@@ -718,8 +718,8 @@ layout or `rigPlan`, re-rig, and the patch lands on the new rig.
   Every op is checked before any keyform changes: a refusal rigs nothing.
 - **Refused** — a malformed op or unknown key, target, role or stop; the rest
   stop (the drawn art; patch a stop at ±30 instead); a part's by-design
-  closure (`SHUT_BY` at 0), which the fold check exempts, so a fold made there
-  would never be reported; a region that catches none of the target's points.
+  closure (`SHUT_BY` at 0), which the fold check exempts unless the part is
+  turned inside out there, so a collapse made there would never be reported; a region that catches none of the target's points.
   Each throws `PatchError`, `patches[i]…`, naming what there is instead.
 - **Echo** — `options.onPatchesApplied` gets a `PatchReport` per op: points
   (or vertices) moved of all, a grid's columns and rows, the largest move.

@@ -273,6 +273,69 @@ describe("checkModelFolds", () => {
     ]);
   });
 
+  describe("a part's warp2d at its shut pose", () => {
+    const SMILE_L: IkiParameter = {
+      id: "ParamEyeLSmile",
+      min: 0,
+      max: 1,
+      default: 0,
+    };
+    /** `eye_L` whose (EyeOpen 0, EyeSmile 1) keyform alone carries `offsets`. */
+    const smilingEye = (offsets: number[], shut = STILL) =>
+      model(
+        [EYE_L, SMILE_L],
+        [
+          {
+            ...triangle("eye_L", undefined),
+            warp2d: {
+              parameter: "ParamEyeLOpen",
+              parameterY: "ParamEyeLSmile",
+              valuesX: [0, 1],
+              valuesY: [0, 1],
+              // Row-major, EyeOpen fastest: (0,0) (1,0) (0,1) (1,1).
+              keyforms2d: [
+                { offsets: shut },
+                { offsets: STILL },
+                { offsets },
+                { offsets: STILL },
+              ],
+            },
+          },
+        ],
+      );
+
+    it("reports a part turned inside out at EyeOpen 0 as a fold, not a by-design closure", () => {
+      const m = smilingEye([0, 0, 0, 0, 0, -2]);
+      const report = checkModelFolds(m);
+      const eye = byId(report, "eye_L");
+
+      expect(eye.kind).toBe("flip");
+      expect(eye.worst!.ratio).toBeCloseTo(-1, 6);
+      expect(eye.worst!.pose.name).toBe("ParamEyeLOpen=0 ParamEyeLSmile=1");
+      expect(report.offenders).toEqual([eye]);
+      const lines = formatFoldReport(report, m.canvas);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatch(/^FOLD flip part eye_L /);
+      expect(lines.join("\n")).not.toContain("FOLDS expected");
+    });
+
+    it.each([
+      ["a part collapsed to nothing", [0, 0, 0, 0, 0, -1]],
+      ["a part a rounding-level hair inside out", [0, 0, 0, 0, 0, -1.0001]],
+    ])("keeps %s at EyeOpen 0 a by-design closure", (_name, offsets) => {
+      const m = smilingEye(offsets);
+      const report = checkModelFolds(m);
+      const eye = byId(report, "eye_L");
+
+      expect(eye.kind).toBe("ok");
+      expect(report.offenders).toEqual([]);
+      expect(formatFoldReport(report, m.canvas)).toEqual([
+        `FOLDS: none over ${report.poses} poses`,
+        expect.stringMatching(/^FOLDS expected: .*eye_L /),
+      ]);
+    });
+  });
+
   it("counts no closure for a part whose shutting parameter the model does not declare", () => {
     const m = model(
       [ANGLE_X],

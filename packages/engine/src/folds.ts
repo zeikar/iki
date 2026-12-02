@@ -125,10 +125,13 @@ export function foldPoses(model: IkiModel): FoldPose[] {
   const poses: FoldPose[] = [];
   const names = new Set<string>();
   const add = (values: Record<string, number>) => {
-    const name = poseName(values);
-    if (names.has(name)) return;
-    names.add(name);
-    poses.push({ name, values });
+    // Not the display name: custom ids holding "=" or spaces can share one.
+    const key = JSON.stringify(
+      Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+    if (names.has(key)) return;
+    names.add(key);
+    poses.push({ name: poseName(values), values });
   };
 
   add({});

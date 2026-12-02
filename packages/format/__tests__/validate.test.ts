@@ -3328,6 +3328,66 @@ describe("parseIkiModel — part warp2d", () => {
     );
   });
 
+  it("refuses a missing entry (a sparse array) in keyforms2d, a stop list or an offsets list", () => {
+    const hole = (a: unknown[], i: number) => {
+      delete a[i];
+      return a;
+    };
+    const keyformHole = goodWarp2d();
+    hole(keyformHole.keyforms2d, 1);
+    expect(() => parseIkiModel(partModel({ warp2d: keyformHole }))).toThrow(
+      /parts\[0\]\.warp2d\.keyforms2d\[1\] must be an object/,
+    );
+    const xHole = goodWarp2d();
+    hole(xHole.valuesX, 0);
+    expect(() => parseIkiModel(partModel({ warp2d: xHole }))).toThrow(
+      /parts\[0\]\.warp2d\.valuesX\[0\] must be a finite number/,
+    );
+    const yHole = goodWarp2d();
+    hole(yHole.valuesY, 1);
+    expect(() => parseIkiModel(partModel({ warp2d: yHole }))).toThrow(
+      /parts\[0\]\.warp2d\.valuesY\[1\] must be a finite number/,
+    );
+    const offsetHole = goodWarp2d();
+    hole(offsetHole.keyforms2d[2].offsets, 4);
+    expect(() => parseIkiModel(partModel({ warp2d: offsetHole }))).toThrow(
+      /parts\[0\]\.warp2d\.keyforms2d\[2\]\.offsets\[4\] must be a finite number/,
+    );
+  });
+
+  it("reads the checked indices, not the array's iterator", () => {
+    const short = <T>(a: T[]): T[] => {
+      Object.defineProperty(a, Symbol.iterator, {
+        value: function* () {
+          yield a[0];
+        },
+      });
+      return a;
+    };
+    const keyforms = goodWarp2d();
+    short(keyforms.keyforms2d);
+    const parsed = parseIkiModel(partModel({ warp2d: keyforms }));
+    expect(parsed.parts[0].warp2d!.keyforms2d).toHaveLength(4);
+
+    const bad = goodWarp2d();
+    short(bad.valuesX);
+    bad.valuesX[1] = Number.NaN;
+    expect(() => parseIkiModel(partModel({ warp2d: bad }))).toThrow(
+      /parts\[0\]\.warp2d\.valuesX\[1\] must be a finite number/,
+    );
+  });
+
+  it("refuses a missing offsets entry on a deformer's warp2d too (the parser is shared)", () => {
+    const input = modelWith2DWarp();
+    const kf = (
+      input.deformers[0] as { warp2d: { keyforms2d: { offsets: unknown[] }[] } }
+    ).warp2d.keyforms2d[3];
+    delete kf.offsets[5];
+    expect(() => parseIkiModel(input)).toThrow(
+      /warp2d\.keyforms2d\[3\]\.offsets\[5\] must be a finite number/,
+    );
+  });
+
   it("refuses an undeclared parameter", () => {
     const w = { ...goodWarp2d(), parameter: "Nope" };
     expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(

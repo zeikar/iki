@@ -250,6 +250,32 @@ describe("checkCustomGate: the tie, folds and slide", () => {
     expect(r.failed).toContain("strip FOLDS");
   });
 
+  it("keeps a pair pose whose display name a custom parameter's own pose carries", () => {
+    const model = bust({});
+    // Its single pose at 10 is named "ParamAngleX=10 ParamHairBackSway=10",
+    // as the pair below is, though it assigns something else.
+    model.parameters.push({
+      id: "ParamAngleX=10 ParamHairBackSway",
+      min: 0,
+      max: 10,
+      default: 0,
+    });
+    const strip = model.parts.find((p) => p.id === "strip")!;
+    const rise = (y: number) => [0, 0, 0, 0, 0, y, 0, y];
+    strip.warps = ["ParamHairBackSway", "ParamAngleX"].map((parameter) => ({
+      parameter,
+      keyforms: [
+        { value: -20, offsets: rise(0) },
+        { value: 0, offsets: rise(0) },
+        { value: 10, offsets: rise(0.6) },
+        { value: 20, offsets: rise(0) },
+      ],
+    }));
+    const r = checkCustomGate(model, part(), paints());
+    expect(r.parts[0].folds.pass).toBe(false);
+    expect(r.parts[0].folds.ratio).toBeLessThan(0);
+  });
+
   it("fails SLIDE when the tie slides past 0.1 face widths in a turn", () => {
     const r = gate({
       stripWarps: [{ param: "ParamAngleX", stop: 30, dx: [30, 30] }],

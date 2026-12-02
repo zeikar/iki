@@ -931,6 +931,26 @@ describe("foldPoses — a part's warp2d", () => {
     expect(two).toEqual(one);
   });
 
+  it("two stop pairs whose names read alike through custom ids are both poses", () => {
+    // `a=1 b=1 c=1` is both {a, "b=1 c"} and {"a=1 b", c} at their top stops.
+    const ids = ["a", "b=1 c", "a=1 b", "c"];
+    const poses = foldPoses(
+      model(
+        ids.map(unit),
+        [],
+        [
+          warp2dPart("p", "a", "b=1 c", [0, 1], [0, 1]),
+          warp2dPart("q", "a=1 b", "c", [0, 1], [0, 1]),
+        ],
+      ),
+    );
+    const has = (values: Record<string, number>) =>
+      poses.some((p) => JSON.stringify(p.values) === JSON.stringify(values));
+
+    expect(has({ a: 1, "b=1 c": 1 })).toBe(true);
+    expect(has({ "a=1 b": 1, c: 1 })).toBe(true);
+  });
+
   it("a pair with an undeclared or fixed parameter adds nothing", () => {
     const fixed: IkiParameter = { id: "ParamB", min: 1, max: 1, default: 1 };
     const part = warp2dPart("p", "ParamA", "ParamB", [0, 1], [0, 1]);

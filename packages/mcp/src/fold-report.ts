@@ -16,6 +16,14 @@ import {
 import type { IkiModel } from "@ikijs/format";
 
 /**
+ * The least ratio a shut-pose hit may have and still be a by-design closure.
+ * A closure collapses a part to (about) nothing; it never turns it inside out.
+ * The committed models' closures reach -1.04e-3 at worst (rounding), so this
+ * is about ten times that.
+ */
+const CLOSURE_FLOOR = -0.01;
+
+/**
  * `checkFolds` over `foldPoses(model)` then one pose per `extraValues` set,
  * appended as given (a set equal to a default pose is checked twice), with
  * the auto-rig's by-design closures (`SHUT_BY`) kept out of `worst`.
@@ -26,7 +34,7 @@ export function checkModelFolds(
 ): FoldReport {
   // An undeclared parameter reads 0 from the store, which is no closure.
   const declared = new Set(model.parameters.map((p) => p.id));
-  return checkFolds(model, {
+  const report = checkFolds(model, {
     poses: [...foldPoses(model), ...extraValues.map(foldPose)],
     // The effective value, not the pose's overrides: the auto-rig's mouth
     // rests shut at its default, so `rest` and the other parameters' singles
@@ -39,6 +47,31 @@ export function checkModelFolds(
       );
     },
   });
+  return reclassInversions(report);
+}
+
+/**
+ * `expected` holds a target's least closure hit; one below `CLOSURE_FLOOR` is
+ * an inversion the closure does not explain, so it joins the findings: it
+ * becomes the target's `worst` when it is the lower, and the target lists no
+ * closure then (only the least expected hit is known, and it is the finding).
+ */
+function reclassInversions(report: FoldReport): FoldReport {
+  const { flip, collapse } = report.thresholds;
+  const targets = report.targets.map((t): FoldTarget => {
+    if (t.expected === undefined || t.expected.ratio >= CLOSURE_FLOOR) return t;
+    const worst =
+      t.worst !== undefined && t.worst.ratio <= t.expected.ratio
+        ? t.worst
+        : t.expected;
+    const kind =
+      worst.ratio <= flip ? "flip" : worst.ratio < collapse ? "collapse" : "ok";
+    return { target: t.target, kind, worst };
+  });
+  const offenders = targets
+    .filter((t) => t.kind !== "ok")
+    .sort((a, b) => a.worst!.ratio - b.worst!.ratio);
+  return { ...report, targets, offenders };
 }
 
 /**

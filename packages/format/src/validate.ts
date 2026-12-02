@@ -53,7 +53,12 @@ function parseNumberArray(value: unknown, path: string): number[] {
   if (!Array.isArray(value)) {
     throw new IkiFormatError(`${path} must be an array`);
   }
-  return value.map((entry, i) => num(entry, `${path}[${i}]`));
+  // An index loop over the checked length: `.map` skips a sparse array's
+  // holes and an overridden iterator can yield fewer entries than `length`.
+  const out: number[] = [];
+  for (let i = 0; i < value.length; i++)
+    out.push(num(value[i], `${path}[${i}]`));
+  return out;
 }
 
 function parseMesh(value: unknown, path: string): IkiMesh {
@@ -304,23 +309,23 @@ function parseGrid2DWarp(
       `${path}.keyforms2d length ${value.keyforms2d.length} must equal valuesX.length * valuesY.length = ${expectedCount}`,
     );
   }
-  const keyforms2d: IkiGrid2DKeyform[] = value.keyforms2d.map(
-    (kf: unknown, k: number) => {
-      if (!isObject(kf)) {
-        throw new IkiFormatError(`${path}.keyforms2d[${k}] must be an object`);
-      }
-      const offsets = parseNumberArray(
-        kf.offsets,
-        `${path}.keyforms2d[${k}].offsets`,
+  const keyforms2d: IkiGrid2DKeyform[] = [];
+  for (let k = 0; k < value.keyforms2d.length; k++) {
+    const kf: unknown = value.keyforms2d[k];
+    if (!isObject(kf)) {
+      throw new IkiFormatError(`${path}.keyforms2d[${k}] must be an object`);
+    }
+    const offsets = parseNumberArray(
+      kf.offsets,
+      `${path}.keyforms2d[${k}].offsets`,
+    );
+    if (offsets.length !== pointComponentCount) {
+      throw new IkiFormatError(
+        `${path}.keyforms2d[${k}].offsets length must equal ${counted} length`,
       );
-      if (offsets.length !== pointComponentCount) {
-        throw new IkiFormatError(
-          `${path}.keyforms2d[${k}].offsets length must equal ${counted} length`,
-        );
-      }
-      return { offsets };
-    },
-  );
+    }
+    keyforms2d.push({ offsets });
+  }
 
   return { parameter, parameterY, valuesX, valuesY, keyforms2d };
 }

@@ -153,7 +153,9 @@ artist agent applies your findings; the orchestrator arbitrates.
   (the drawn upper lash thins to nothing shut, `@ikijs/mcp` 0.39.2 on; the
   shut lashes are what show), and `mouth_inner`,
   `mouth_tongue`, `mouth_teeth`, `lip_lower` and `lip_upper` with
-  `ParamMouthOpenY` at 0. `unavailable` means the server predates the report.
+  `ParamMouthOpenY` at 0. From `@ikijs/mcp` 0.39.3 on, a part turned inside
+  out at its shut pose (ratio under -0.01) is still a `FOLD` line, not a
+  closure. `unavailable` means the server predates the report.
   A host that shows the tool's JSON result instead of its text passes the
   same report as JSON: `folds.offenders` are the `FOLD` lines, worst first
   (each its `target`, its `kind` — flip or collapse — and its `worst`: the

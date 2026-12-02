@@ -509,7 +509,8 @@ structured result. What tells you the turn is cut down or the head mis-measured:
 
 **`FOLD` lines** are report-only and never refuse the rig. `FOLDS expected:`
 lists the closures the rig draws on purpose (an eye or the mouth shut): not
-findings. A `FOLD flip …` or `FOLD collapse …` line names the part, its
+findings (from `@ikijs/mcp` 0.39.3 on, a part turned inside out there is still
+a `FOLD` line). A `FOLD flip …` or `FOLD collapse …` line names the part, its
 `pose [<settings>]` and where it rests in model px (canvas px). One whose only
 pose is the stress pose (`ParamAngleX`, `ParamAngleY` and `ParamAngleZ` all at
 -30, the mouth open, the brows apart) is the extremes stacked: report it to

@@ -526,7 +526,8 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    the model's fold report: a `FOLD` line per warp grid or mesh part
    that flips or collapses at some pose, or `FOLDS: none over N poses`, and a
    `FOLDS expected:` line for the closures the rig draws on purpose (an eye or
-   the mouth shut). A fold never stops the round: it is the critic's input
+   the mouth shut; from `@ikijs/mcp` 0.39.3 on, a part turned inside out
+   there is still a `FOLD` line). A fold never stops the round: it is the critic's input
    (Step 3). The physics report follows it: a `PHYSICS` line per spring and
    chain segment reading `ok`, `frozen` or `unstable`, or `PHYSICS: no rigs`.
    It too is the critic's input and never stops the round. It needs 0.27.0+: a

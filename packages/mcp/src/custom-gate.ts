@@ -376,6 +376,14 @@ function hiddenSide(
   return { leaves, full };
 }
 
+/** A pose's identity: its sorted assignments. `name` is for display only, and
+ *  custom parameter ids holding "=" or spaces can make two poses share one. */
+function poseKey(pose: FoldPose): string {
+  return JSON.stringify(
+    Object.entries(pose.values).sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+}
+
 /** The poses the gate reads for one part: the engine's fold poses, each of the
  *  part's own stops alone, and every combination of two baked parameters'
  *  stops. `baked` also carries the stops of the part's occlusion on its key
@@ -386,10 +394,10 @@ function posesOf(
   baked: Map<string, number[]>,
   base: FoldPose[],
 ): FoldPose[] {
-  const byName = new Map(base.map((p) => [p.name, p]));
+  const byKey = new Map(base.map((p) => [poseKey(p), p]));
   const add = (values: Record<string, number>) => {
     const pose = foldPose(values);
-    if (!byName.has(pose.name)) byName.set(pose.name, pose);
+    if (!byKey.has(poseKey(pose))) byKey.set(poseKey(pose), pose);
   };
   const defaults = new Map(model.parameters.map((p) => [p.id, p.default]));
   for (const [param, stops] of baked) {
@@ -407,7 +415,7 @@ function posesOf(
       }
     }
   }
-  return [...byName.values()];
+  return [...byKey.values()];
 }
 
 /** The part's free end: the centre of the widest run on its painted row
@@ -493,7 +501,7 @@ export function checkCustomGate(
     }
     return posesOf(model, sampledOf, base);
   });
-  const all = new Map(poseSets.flat().map((p) => [p.name, p]));
+  const all = new Map(poseSets.flat().map((p) => [poseKey(p), p]));
 
   const reports = parts.map((part, n): CustomGatePartReport => {
     const poses = poseSets[n];
