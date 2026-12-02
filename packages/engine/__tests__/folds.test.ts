@@ -1157,8 +1157,12 @@ describe("checkFolds — examples/playground/public/hero.iki", () => {
       expect(t.kind).not.toBe("ok");
       const values = t.worst!.pose.values;
       if (t.target.id.startsWith("eye_") || t.target.id.startsWith("lash_")) {
-        expect(values.ParamEyeLOpen).toBe(0);
-        expect(values.ParamEyeROpen).toBe(0);
+        // Its own eye shut: a pose from the part's `warp2d` stops shuts one
+        // eye alone.
+        const own = t.target.id.endsWith("_L")
+          ? "ParamEyeLOpen"
+          : "ParamEyeROpen";
+        expect(values[own]).toBe(0);
         expect(Math.abs(t.worst!.ratio)).toBeLessThan(1e-3);
       } else {
         // The lip set shut: MouthOpenY at its rest, 0.

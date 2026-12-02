@@ -6,8 +6,8 @@
   "partCount": 26,
   "parameterCount": 23,
   "atlasBytes": 743362,
-  "modelBytes": 1771911,
-  "modelSha256": "8d4f6c3c4f28ec80d0e83655a0337992200b3ca84240289f6f0a69e0b601f029",
+  "modelBytes": 1790468,
+  "modelSha256": "e1791ee99bd315713199faae9742e930107257ac21a6901bf83e23be457cff07",
   "turn": {
     "achieved": {
       "eyeShift": 0.1592,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 623,
+    "poses": 759,
     "offenders": [
       {
         "id": "face",
@@ -125,7 +125,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 723,
+    "poses": 859,
     "parts": [
       {
         "id": "tail_R",

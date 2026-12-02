@@ -6,8 +6,8 @@
   "partCount": 34,
   "parameterCount": 32,
   "atlasBytes": 1451688,
-  "modelBytes": 1873436,
-  "modelSha256": "1ebc9ddd33772f6715d5f9a37bf761a7f542a2f82ced5f45a6147ba5af014613",
+  "modelBytes": 1885874,
+  "modelSha256": "c6c2395cc869e688e2a539b188d2e7061f152e93f9fd1d49dfc0d8acd37d61b3",
   "turn": {
     "achieved": {
       "eyeShift": 0.1274,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2177,
+    "poses": 2313,
     "offenders": []
   },
   "physics": [
