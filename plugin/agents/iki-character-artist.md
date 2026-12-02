@@ -471,7 +471,7 @@ and how a new character's round-1 compose corrects the provisional
   `region.x` to `[1 − x[1], 1 − x[0]]` (keep `region.y`) and flip the sign of
   `by.dx` (keep `by.dy`) — the experiment's `eyeWarp_R` at (−30, 0) over
   x [−0.3, 0.15] became `eyeWarp_L` at (+30, 0) over [0.85, 1.3]. On a
-  `warp2d` target, cover each stop the defect shows at. Tag `why` with the
+  `warp2d` target, cover each stop the defect shows at (a part's `keyforms2d`, `@ikijs/mcp` 0.39.3 on, is not such a target). Tag `why` with the
   finding, and never re-add an op `rejected` rules out. Free, like a `retune`.
 - **`regenerate`** — re-draw ONLY the named parts, 2 variants each
   (`<role>_a.png` / `<role>_b.png`), then pick the better and copy it to

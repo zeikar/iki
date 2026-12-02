@@ -848,6 +848,275 @@ describe("foldPoses", () => {
   });
 });
 
+describe("foldPoses — a part's warp2d", () => {
+  const BODY = ["ParamBodyAngleX", "ParamBodyAngleY", "ParamBodyAngleZ"].map(
+    (id): IkiParameter => ({ id, min: -10, max: 10, default: 0 }),
+  );
+  const ARMS = ["ParamArmL", "ParamArmR", "ParamElbowL", "ParamElbowR"].map(
+    (id): IkiParameter => ({ id, min: -10, max: 90, default: 0 }),
+  );
+  const HEAD = [ANGLE_X, ANGLE_Y, ANGLE_Z, EYE_L, EYE_R, MOUTH];
+  const unit = (id: string): IkiParameter => ({
+    id,
+    min: 0,
+    max: 1,
+    default: 0,
+  });
+  const SMILE_L = unit("ParamEyeLSmile");
+  const SMILE_R = unit("ParamEyeRSmile");
+
+  /** A part whose mesh a two-parameter warp moves; offsets are all zero. */
+  function warp2dPart(
+    id: string,
+    parameter: string,
+    parameterY: string,
+    valuesX: number[],
+    valuesY: number[],
+  ): IkiPart {
+    return meshPart(id, TRIANGLE, [0, 1, 2], {
+      warp2d: {
+        parameter,
+        parameterY,
+        valuesX,
+        valuesY,
+        keyforms2d: Array.from(
+          { length: valuesX.length * valuesY.length },
+          () => ({
+            offsets: new Array<number>(6).fill(0),
+          }),
+        ),
+      },
+    });
+  }
+
+  const A = unit("ParamA");
+  const B = unit("ParamB");
+
+  it("every stop pair is a pose of its own, interior stops included, never crossed with an angle", () => {
+    const part = warp2dPart("p", "ParamA", "ParamB", [0, 0.5, 1], [0, 1]);
+    const names = foldPoses(model([...HEAD, A, B], [], [part])).map(
+      (p) => p.name,
+    );
+
+    for (const x of [0, 0.5, 1]) {
+      for (const y of [0, 1]) {
+        expect(names).toContain(`ParamA=${x} ParamB=${y}`);
+      }
+    }
+    // Only the two pairs with X at 0.5 carry it; none beside an angle.
+    expect(names.filter((n) => n.includes("ParamA=0.5"))).toEqual([
+      "ParamA=0.5 ParamB=0",
+      "ParamA=0.5 ParamB=1",
+    ]);
+    expect(
+      names.filter((n) => n.includes("ParamA=") && n.includes("ParamAngle")),
+    ).toEqual([]);
+  });
+
+  it("two parts with the same pair and stops add them once", () => {
+    const one = foldPoses(
+      model([A, B], [], [warp2dPart("p", "ParamA", "ParamB", [0, 1], [0, 1])]),
+    );
+    const two = foldPoses(
+      model(
+        [A, B],
+        [],
+        [
+          warp2dPart("p", "ParamA", "ParamB", [0, 1], [0, 1]),
+          warp2dPart("q", "ParamA", "ParamB", [0, 1], [0, 1]),
+        ],
+      ),
+    );
+
+    expect(two).toEqual(one);
+  });
+
+  it("a pair with an undeclared or fixed parameter adds nothing", () => {
+    const fixed: IkiParameter = { id: "ParamB", min: 1, max: 1, default: 1 };
+    const part = warp2dPart("p", "ParamA", "ParamB", [0, 1], [0, 1]);
+
+    const undeclared = foldPoses(model([A], [], [part]));
+    expect(undeclared).toEqual(foldPoses(model([A])));
+    const onFixed = foldPoses(model([A, fixed], [], [part]));
+    expect(onFixed).toEqual(foldPoses(model([A, fixed])));
+  });
+
+  it("a model with no angle parameter still gets them", () => {
+    const part = warp2dPart("p", "ParamA", "ParamB", [0, 0.5, 1], [0, 1]);
+    const poses = foldPoses(model([A, B], [], [part]));
+
+    expect(poses).toHaveLength(1 + 4 + 6);
+    expect(poses.map((p) => p.name)).toContain("ParamA=0.5 ParamB=0");
+  });
+
+  it("the shut smiling eye: each angle corner once more with EyeOpen at min and EyeSmile at max", () => {
+    const params = [ANGLE_X, ANGLE_Y, ANGLE_Z, EYE_L, SMILE_L];
+    const without = foldPoses(model(params));
+    const withWarp = foldPoses(
+      model(
+        params,
+        [],
+        [warp2dPart("p", "ParamEyeLOpen", "ParamEyeLSmile", [0, 1], [0, 1])],
+      ),
+    );
+    const added = withWarp.filter(
+      (p) => !without.some((q) => q.name === p.name),
+    );
+    const shut = added.filter(
+      (p) =>
+        "ParamAngleX" in p.values &&
+        p.values.ParamEyeLOpen === 0 &&
+        p.values.ParamEyeLSmile === 1,
+    );
+
+    expect(shut).toHaveLength(8);
+    // Those, and the four stop pairs without an angle.
+    expect(added).toHaveLength(8 + 4);
+  });
+
+  it("the eye rule adds 2^angles whatever the lattice's stop count", () => {
+    const params = [ANGLE_X, ANGLE_Y, EYE_L, SMILE_L];
+    const base = foldPoses(
+      model(
+        params,
+        [],
+        [warp2dPart("p", "ParamEyeLOpen", "ParamEyeLSmile", [0, 1], [0, 1])],
+      ),
+    );
+    const dense = foldPoses(
+      model(
+        params,
+        [],
+        [
+          warp2dPart(
+            "p",
+            "ParamEyeLOpen",
+            "ParamEyeLSmile",
+            [0, 0.25, 0.5, 1],
+            [0, 0.5, 1],
+          ),
+        ],
+      ),
+    );
+    const shut = (poses: FoldPose[]) =>
+      poses.filter(
+        (p) =>
+          "ParamAngleX" in p.values &&
+          p.values.ParamEyeLOpen === 0 &&
+          p.values.ParamEyeLSmile === 1,
+      );
+
+    expect(shut(base)).toHaveLength(4);
+    expect(shut(dense)).toHaveLength(4);
+  });
+
+  it("the same pair with the axes swapped is the same eye rule", () => {
+    const params = [ANGLE_X, ANGLE_Y, EYE_L, SMILE_L];
+    const poses = foldPoses(
+      model(
+        params,
+        [],
+        [warp2dPart("p", "ParamEyeLSmile", "ParamEyeLOpen", [0, 1], [0, 1])],
+      ),
+    );
+    const shut = poses.filter(
+      (p) =>
+        "ParamAngleX" in p.values &&
+        p.values.ParamEyeLOpen === 0 &&
+        p.values.ParamEyeLSmile === 1,
+    );
+
+    expect(shut).toHaveLength(4);
+  });
+
+  it("two parts on one pair with different stops add the union of their pairs, each once", () => {
+    const params = [A, B];
+    const part = (id: string, valuesX: number[]) =>
+      warp2dPart(id, "ParamA", "ParamB", valuesX, [0, 1]);
+    const poses = foldPoses(
+      model(params, [], [part("p", [0, 1]), part("q", [0, 0.5, 1])]),
+    );
+    const base = new Set(foldPoses(model(params)).map((p) => p.name));
+    const added = poses.map((p) => p.name).filter((n) => !base.has(n));
+
+    expect(added.sort()).toEqual(
+      [0, 0.5, 1]
+        .flatMap((x) => [0, 1].map((y) => `ParamA=${x} ParamB=${y}`))
+        .sort(),
+    );
+  });
+
+  it("none when both parameters are declared but no part warp2d joins them", () => {
+    const params = [ANGLE_X, ANGLE_Y, EYE_L, SMILE_L];
+    const poses = foldPoses(model(params));
+
+    expect(
+      poses.filter(
+        (p) => p.values.ParamEyeLSmile === 1 && "ParamAngleX" in p.values,
+      ),
+    ).toEqual([]);
+  });
+
+  it("the right eye on its own pair", () => {
+    const params = [ANGLE_X, EYE_L, EYE_R, SMILE_L, SMILE_R];
+    const poses = foldPoses(
+      model(
+        params,
+        [],
+        [warp2dPart("p", "ParamEyeROpen", "ParamEyeRSmile", [0, 1], [0, 1])],
+      ),
+    );
+    const shutR = poses.filter(
+      (p) =>
+        "ParamAngleX" in p.values &&
+        p.values.ParamEyeROpen === 0 &&
+        p.values.ParamEyeRSmile === 1,
+    );
+
+    expect(shutR).toHaveLength(2);
+    expect(
+      poses.some(
+        (p) => "ParamAngleX" in p.values && p.values.ParamEyeLSmile === 1,
+      ),
+    ).toBe(false);
+  });
+
+  it("both eyes' lattices add 136 poses on the full angle set, the 2112 crosses unchanged", () => {
+    const params = [...HEAD, ...BODY, ...ARMS, SMILE_L, SMILE_R];
+    const plain = foldPoses(model(params));
+    const rigged = foldPoses(
+      model(
+        params,
+        [],
+        [
+          warp2dPart("pl", "ParamEyeLOpen", "ParamEyeLSmile", [0, 1], [0, 1]),
+          warp2dPart("pr", "ParamEyeROpen", "ParamEyeRSmile", [0, 1], [0, 1]),
+        ],
+      ),
+    );
+    const crosses = (poses: FoldPose[]) =>
+      poses.filter((p) => Object.keys(p.values).length > 1);
+    const isOriginalCross = (p: FoldPose) =>
+      !("ParamEyeLSmile" in p.values) && !("ParamEyeRSmile" in p.values);
+
+    expect(rigged.length - plain.length).toBe(2 * (4 + 64));
+    expect(crosses(plain).filter(isOriginalCross)).toHaveLength(64 + 64 * 32);
+    expect(crosses(rigged).filter(isOriginalCross)).toHaveLength(64 + 64 * 32);
+  });
+
+  it("checkFolds names the stop pair where a mesh flips only at the off-rest corner", () => {
+    // Only the (1, 1) cell moves a vertex across the triangle's far side.
+    const part = warp2dPart("p", "ParamA", "ParamB", [0, 1], [0, 1]);
+    part.warp2d!.keyforms2d[3] = {
+      offsets: [0, 0, 0, 0, 0, -2],
+    };
+    const report = checkFolds(model([A, B], [], [part]));
+
+    expect(report.offenders).toHaveLength(1);
+    expect(report.offenders[0].worst!.pose.name).toBe("ParamA=1 ParamB=1");
+  });
+});
+
 // --- the shipped hero ---------------------------------------------------------
 
 describe("checkFolds — examples/playground/public/hero.iki", () => {

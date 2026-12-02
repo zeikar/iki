@@ -89,12 +89,32 @@ const CROSSES = [
 ];
 
 /**
+ * Each eye's open and smile parameters. Only this interaction is crossed with
+ * the angle corners: crossing every lattice stop with the 2⁶ corners would
+ * swamp the sweep, and this is the one corner the auto-rig keys on a part (the
+ * shut line bending into the smile arch).
+ */
+const EYE_SMILES = [
+  [P.EyeOpenLeft, P.EyeSmileLeft],
+  [P.EyeOpenRight, P.EyeSmileRight],
+];
+
+/**
  * The poses `checkFolds` checks by default: `rest`; every movable parameter
  * alone at its min and at its max; and, on a model declaring any head or body
  * angle, every min/max corner of those angles alone, then crossed with each
  * eye on its own, the mouth, the arms and the elbows (the last two paired)
- * shut/open — 2⁶ + 2⁶ · 2⁵ = 2112 corner poses at most — where moves no single extreme
- * shows stack up. Deduplicated by `name`.
+ * shut/open — 2⁶ + 2⁶ · 2⁵ = 2112 original angle-cross poses at most — where
+ * moves no single extreme shows stack up.
+ *
+ * Two rules add to those, both only for what a part's `warp2d` carries.
+ * Every authored stop pair (`valuesX` × `valuesY`) is a pose of its own,
+ * interior stops and pairs with one axis at its default included, never
+ * crossed with an angle: that grows with the keyforms the model carries. And
+ * for each eye whose EyeOpen and EyeSmile some part's `warp2d` is keyed on
+ * together, every angle corner with that EyeOpen at its min and that EyeSmile
+ * at its max — the shut smiling eye — at most 2 · 2⁶ = 128 poses whatever the
+ * lattice's size. Deduplicated by `name`.
  */
 export function foldPoses(model: IkiModel): FoldPose[] {
   const byId = new Map(
@@ -115,6 +135,14 @@ export function foldPoses(model: IkiModel): FoldPose[] {
   for (const p of byId.values()) {
     add({ [p.id]: p.min });
     add({ [p.id]: p.max });
+  }
+
+  const lattices = model.parts.flatMap((part) => part.warp2d ?? []);
+  for (const { parameter, parameterY, valuesX, valuesY } of lattices) {
+    if (!byId.has(parameter) || !byId.has(parameterY)) continue;
+    for (const y of valuesY) {
+      for (const x of valuesX) add({ [parameter]: x, [parameterY]: y });
+    }
   }
 
   const angles = declared(ANGLES);
@@ -143,6 +171,20 @@ export function foldPoses(model: IkiModel): FoldPose[] {
   for (const values of angleCorners) add(values);
   const crosses = CROSSES.map(declared).filter((g) => g.length > 0);
   for (const values of expand(angleCorners, crosses)) add(values);
+  for (const [open, smile] of EYE_SMILES) {
+    const openParam = byId.get(open);
+    const smileParam = byId.get(smile);
+    if (!openParam || !smileParam) continue;
+    const joined = lattices.some(
+      (w) =>
+        (w.parameter === open && w.parameterY === smile) ||
+        (w.parameter === smile && w.parameterY === open),
+    );
+    if (!joined) continue;
+    for (const values of angleCorners) {
+      add({ ...values, [open]: openParam.min, [smile]: smileParam.max });
+    }
+  }
   return poses;
 }
 

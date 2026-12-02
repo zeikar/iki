@@ -285,6 +285,44 @@ describe("describeIki", () => {
     expect(summary.parts[0].warps).toBeUndefined();
   });
 
+  it("gives a part with a warp2d a keyforms2d of its parameters and stops, and a part without none", () => {
+    const base = validModel();
+    const result = describeIki({
+      ...base,
+      parameters: [
+        ...base.parameters,
+        { id: "ParamB", min: 0, max: 1, default: 0 },
+      ],
+      parts: [
+        {
+          ...base.parts[0],
+          mesh: warpChildMesh(),
+          warp2d: {
+            parameter: "ParamA",
+            parameterY: "ParamB",
+            valuesX: [-1, 0, 1],
+            valuesY: [0, 1],
+            keyforms2d: Array.from({ length: 6 }, () => ({
+              offsets: Array(6).fill(0),
+            })),
+          },
+        },
+        { ...base.parts[0], id: "plain", order: 1 },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const [withWarp, plain] = result.summary.parts;
+    expect(withWarp.keyforms2d).toEqual({
+      parameterX: "ParamA",
+      parameterY: "ParamB",
+      stopsX: [-1, 0, 1],
+      stopsY: [0, 1],
+    });
+    expect("keyforms2d" in plain).toBe(false);
+  });
+
   it("puts a part's box at its transform and reports faceWidth from the face part", () => {
     const base = validModel();
     const result = describeIki({

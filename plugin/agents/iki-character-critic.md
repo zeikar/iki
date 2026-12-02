@@ -134,8 +134,12 @@ artist agent applies your findings; the orchestrator arbitrates.
   engine's check of every warp grid cell and mesh-part triangle over its own
   pose set (rest, each parameter at its min and at its max, the angle corners
   crossed with the eyes, the mouth, the arms and the elbows), not only the
-  rendered shots. A `FOLD` line names a deformer and a cell, or a part and a
-  triangle, whose area at some pose over its area at rest — the ratio — is a
+  rendered shots. From `@ikijs/mcp` 0.39.3 on, a part's own two-parameter
+  `warp2d` adds every authored stop pair of it as a pose and, when it is keyed
+  on one eye's EyeOpen and EyeSmile together, that eye shut smiling (EyeOpen at
+  its min, EyeSmile at its max) at every angle corner; an older server sweeps
+  the set described here. A `FOLD` line names a deformer and a cell, or a part
+  and a triangle, whose area at some pose over its area at rest — the ratio — is a
   flip (at or under 0: turned inside out, drawn mirrored) or a collapse (under
   0.1: pinched toward a line or a point). It gives the ratio, the pose in
   brackets as its parameter settings (`rest` for none; a host reproduces it by
@@ -244,7 +248,11 @@ artist agent applies your findings; the orchestrator arbitrates.
   `faceWidth` (the `face` part's width in model px, the unit a patch moves
   by), the targets a `patch` can name with their stops — each part's `warps`
   and each `warp2d` grid's `stopsX` / `stopsY` — and `parameters` with their
-  defaults. `unavailable` means the server predates it.
+  defaults. From `@ikijs/mcp` 0.39.3 on, a part's entry may also carry
+  `keyforms2d` (its own two-parameter keyforms: `parameterX`, `parameterY`,
+  `stopsX`, `stopsY`); it is shown and is NOT a patch target: a patch names
+  one of the part's `warps` stops or a feature grid. An older server's entry has no
+  such key. `unavailable` means the server predates it.
 - `patches` — the accepted patch ops (`[]` for none), already in the rig and
   in every render, so a fix one of them made is not found again. A `patch`
   that changes one names its index (`op=<i>`); one that made things worse is
@@ -850,7 +858,9 @@ Every finding carries a `type`, and the type decides who acts:
   reaches the defect, but one displacement at ONE existing keyform stop would:
   a far feature over the ear at ±30, a bangs band shearing at a stop, a nod
   defect local to one feature. Name the target and its stop from `rig-view`
-  (a `warp2d` grid, or a part with `warps`), the region as fractions of one
+  (a `warp2d` grid, or a part with `warps`; from `@ikijs/mcp` 0.39.3 on a
+  part's `keyforms2d` is shown but is not a patch target, and an older
+  server's summary has no such key), the region as fractions of one
   role's rest box (origin top-left, y down; read off its `box`, or its
   `bustBox` against a render), the direction on screen axes and a first
   amount in face widths (render px ÷ `bustScale` ÷ `faceWidth`), with the

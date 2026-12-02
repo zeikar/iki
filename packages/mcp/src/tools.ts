@@ -107,6 +107,13 @@ export interface PartSummary {
   bustBox: { x: number; y: number; w: number; h: number };
   /** The part's own warps: parameter and the keyform stop values. */
   warps?: { parameter: string; stops: number[] }[];
+  /** The part's own two-parameter keyforms; shown, not a patch target. */
+  keyforms2d?: {
+    parameterX: string;
+    parameterY: string;
+    stopsX: number[];
+    stopsY: number[];
+  };
 }
 
 export interface DeformerSummary {
@@ -198,6 +205,14 @@ export function describeIki(model: unknown): DescribeResult {
         parameter: w.parameter,
         stops: w.keyforms.map((k) => k.value),
       }));
+    }
+    if (p.warp2d !== undefined) {
+      entry.keyforms2d = {
+        parameterX: p.warp2d.parameter,
+        parameterY: p.warp2d.parameterY,
+        stopsX: p.warp2d.valuesX,
+        stopsY: p.warp2d.valuesY,
+      };
     }
     return entry;
   });
