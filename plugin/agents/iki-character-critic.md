@@ -508,7 +508,11 @@ individually pretty.
 `rig` is the axis that catches what regeneration cannot fix. Look specifically
 for: a straight seam appearing on turn, the head sliding off the shoulders, the
 iris spilling past the lids at extreme gaze, the eye vanishing entirely at
-blink, brows hidden under hair. On `stress`, look for a part turned inside
+blink, brows hidden under hair. A shut eye is the rig's own drawing
+(`@ikijs/mcp` 0.39.2 on): the upper lash's body mirrored onto a line that
+curves down at its middle, so a shut lash that hangs down and reads thicker
+than the open one is no finding; a lid crease or a stray stroke left above or
+below that line is. On `stress`, look for a part turned inside
 out, a seam, or a region pinched to a line, and on the zoom crops (Step 1)
 for a part sliding over its neighbour. Every `FOLD` line in `folds` is a
 `rig` finding (Step 3); the `FOLDS expected:` line is none. When `folds` is
@@ -753,8 +757,9 @@ name the pose where the change should read. A `rigPlan` retune always names
 its new value, never one outside the field's recommended span, and how far
 `reference-30.png` turns, leads or follows neither moves a field nor lowers the
 `turn` score. At the span's end the field has gone as far as is recommended:
-name no further retune of it. Blink depth — how far the lid comes down at
-`ParamEyeLOpen` 0 — maps to `rigPlan.eyes.blink` the same way, and the hair's sway
+name no further retune of it. Blink depth — how far the lid comes down at the
+eye's ends at `ParamEyeLOpen` 0 (its middle lands lower, along the lower lid) —
+maps to `rigPlan.eyes.blink` the same way, and the hair's sway
 amplitude, where a render shows it, to `rigPlan.hair.sway`.
 
 A turn `clamped` names (`eyeShift`) ran out of the art's room, not the knob's:

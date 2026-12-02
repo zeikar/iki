@@ -406,10 +406,12 @@ function brow(path: string, v: unknown, canvas: CanvasSize): IllustrationBrow {
   };
 }
 
-/** The part ids a role yields besides its own name: only the arms', in
- *  `ROLE_TABLE` (`@ikijs/editor`'s `auto-rig/roles.ts`), which the package
- *  does not export. */
-const YIELDED_PART_IDS = new Set(ARM_ROLES.flatMap((r) => partIdsOfRole(r)));
+/** The part ids a role yields besides its own name: the arms' and the
+ *  upper lashes', in `ROLE_TABLE` (`@ikijs/editor`'s `auto-rig/roles.ts`),
+ *  which the package does not export. */
+const YIELDED_PART_IDS = new Set(
+  [...ARM_ROLES, "lash_L", "lash_R"].flatMap((r) => partIdsOfRole(r)),
+);
 
 /** A role's name or a part id a role yields: the rig reserves both for
  *  roles (`RESERVED` in `@ikijs/editor`'s `auto-rig/custom-parts.ts`), so a

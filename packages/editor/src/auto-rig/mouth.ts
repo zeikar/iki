@@ -114,6 +114,7 @@ import {
   cy,
   unionBoxes,
   type Box,
+  columnRuns,
 } from "./layout";
 import { LIP_ROLES, type LipInsideRole, type LipRole } from "./roles";
 import { LayerGeometryError, type LayerInput } from "./types";
@@ -156,24 +157,6 @@ export const MOUTH_KNOT_PX = 4;
 
 export const isLipSet = (byRole: Map<string, LayerInput>): boolean =>
   LIP_ROLES.every((r) => byRole.has(r));
-
-/** Per canvas column, its opaque runs as `[top, bottom)` crop rows, top
- *  first: the transpose of `rowRuns`. */
-export function columnRuns(layer: LayerInput): Map<number, number[][]> {
-  const cols = new Map<number, number[][]>();
-  (layer.rowRuns ?? []).forEach((runs, k) => {
-    for (let i = 0; i < runs.length; i += 2) {
-      for (let c = runs[i]; c < runs[i + 1]; c++) {
-        const list = cols.get(c) ?? [];
-        const last = list[list.length - 1];
-        if (last !== undefined && last[1] === k) last[1] = k + 1;
-        else list.push([k, k + 1]);
-        cols.set(c, list);
-      }
-    }
-  });
-  return cols;
-}
 
 /** A run's exclusive edges in model y: its top (larger y) and bottom. */
 const edgesOf = (layer: LayerInput, run: number[]) => ({

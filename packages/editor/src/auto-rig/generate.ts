@@ -128,6 +128,7 @@ import {
 } from "./solve";
 import {
   blinkFold,
+  closedLash,
   browBindings,
   browReach,
   gazeBindings,
@@ -135,6 +136,7 @@ import {
   hairHangWeight,
   hairSway,
   lashFold,
+  lashShape,
   localWarp,
   lockHangWeight,
   lockSway,
@@ -144,6 +146,7 @@ import {
   mouthWiden,
   SWAY_RANGE,
   tiltHang,
+  type LashShape,
   type Reach,
 } from "./drivers";
 import {
@@ -376,6 +379,19 @@ export function generateIkiFromLayerSet(
     }
     reach.set(spec.role, built.reach);
     parts.push(built.part);
+    if (spec.role === "lash_L" || spec.role === "lash_R") {
+      const closed = closedLashPart(
+        spec.role,
+        built.part,
+        boxOfLayer(layer),
+        box(spec.role === "lash_L" ? "eye_L" : "eye_R"),
+        lashShape(layer, boxOfLayer(layer)),
+        plan.eyes.blink,
+        parts.length,
+      );
+      reach.set(closed.part.id, closed.reach);
+      parts.push(closed.part);
+    }
   }
 
   // --- the features' grids ---
@@ -388,7 +404,7 @@ export function generateIkiFromLayerSet(
     const area = unionBoxes(
       members.map((p) => {
         const r = reach.get(p.id)!;
-        const b = box(p.id);
+        const b = box(roleOfPart(p.id));
         return {
           x0: b.x0 - r.left - GRID_PAD,
           x1: b.x1 + r.right + GRID_PAD,
@@ -544,6 +560,35 @@ function plateFields(
 
 // --- parts ----------------------------------------------------------------------
 
+/** The closed lash of an upper lash's role (`closedLash`): the second part
+ *  its layer becomes, on the lash's own box and crop, drawn over the lash. */
+function closedLashPart(
+  role: "lash_L" | "lash_R",
+  lash: IkiPart,
+  b: Box,
+  eye: Box,
+  shape: LashShape,
+  travel: number,
+  order: number,
+): { part: IkiPart; reach: Reach } {
+  const eyeOpen = role === "lash_L" ? P.EyeOpenLeft : P.EyeOpenRight;
+  const { mesh, warp, bindings } = closedLash(eyeOpen, b, eye, travel, shape);
+  return {
+    part: {
+      id: partIdsOfRole(role)[1],
+      color: lash.color,
+      width: lash.width,
+      height: lash.height,
+      transform: { ...lash.transform },
+      order,
+      mesh,
+      warps: [warp],
+      bindings,
+    },
+    reach: motionReach([warp], mesh, b),
+  };
+}
+
 /**
  * Whether every opaque pixel of `layer` lies on `under`'s, by their
  * `rowRuns`. A layer measured without them reads as not: clipped to `under`,
@@ -661,7 +706,14 @@ function buildPart(
     case "lash_L":
     case "lash_R":
       warps.push(
-        lashFold(eyeOpen, mesh!, b, box(`eye_${side}`), plan.eyes.blink),
+        lashFold(
+          eyeOpen,
+          mesh!,
+          b,
+          box(`eye_${side}`),
+          plan.eyes.blink,
+          lashShape(byRole.get(spec.role)!, b),
+        ),
       );
       break;
     case "iris_L":

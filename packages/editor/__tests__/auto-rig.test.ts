@@ -139,7 +139,9 @@ describe("generateIkiFromLayerSet: the model", () => {
       "iris_L",
       "iris_R",
       "lash_L",
+      "lash_closed_L",
       "lash_R",
+      "lash_closed_R",
       "brow_L",
       "brow_R",
       "hair_front",
@@ -342,24 +344,157 @@ describe("extreme combined poses", () => {
 describe("the other drivers", () => {
   const { model } = hero;
 
-  it("folds the eye white shut onto a crease, the lash coming down over it", () => {
+  /** The line a shut eye closes on, by the eye part's rest box: its ends
+   *  AMPLITUDE.blink of its height down, its middle 0.16 of its width lower. */
+  const closedLineOf = (m: IkiModel, side: "L" | "R") => {
+    const eye = m.parts.find((p) => p.id === `eye_${side}`)!;
+    const top = eye.transform.y + eye.height / 2;
+    return (x: number) => {
+      const u = (x - eye.transform.x) / (eye.width / 2);
+      return (
+        top -
+        AMPLITUDE.blink * eye.height -
+        0.16 * eye.width * (1 - Math.min(1.15, Math.abs(u)) ** 2)
+      );
+    };
+  };
+
+  it("folds the eye white shut onto a line that sags at its middle, the lash coming down onto it", () => {
     const shut = { [P.EyeOpenLeft]: 0 };
+    const line = closedLineOf(model, "L");
     const v = landVertices(model, "eye_L", shut);
-    const ys = new Set<number>();
-    for (let i = 1; i < v.length; i += 2) ys.add(Math.round(v[i] * 100) / 100);
-    expect(ys.size).toBe(1);
-    const crease = [...ys][0];
-    // The upper lid comes down AMPLITUDE.blink of the eye's height (it rests
-    // at y 100, 66 px tall).
-    expect(crease).toBeCloseTo(100 - AMPLITUDE.blink * 66, 1);
-    const lash = landVertices(model, "lash_L", shut);
-    let lashBottom = Infinity;
-    for (let i = 1; i < lash.length; i += 2)
-      lashBottom = Math.min(lashBottom, lash[i]);
-    expect(lashBottom).toBeLessThanOrEqual(crease);
+    for (let i = 0; i < v.length; i += 2) {
+      expect(v[i + 1]).toBeCloseTo(line(v[i]), 1);
+    }
+    // The upper lid comes down AMPLITUDE.blink of the eye's height at its
+    // ends (it rests at y 100, 66 px tall), and further at its middle.
+    const eye = model.parts.find((p) => p.id === "eye_L")!;
+    expect(line(eye.transform.x - eye.width / 2)).toBeCloseTo(
+      100 - AMPLITUDE.blink * 66,
+      1,
+    );
+    expect(line(eye.transform.x)).toBeCloseTo(
+      100 - AMPLITUDE.blink * 66 - 0.16 * eye.width,
+      1,
+    );
+    // Shut, the lash lies along the line, thinned to a quarter of its
+    // height: inside the closed lash, which keeps 0.95 of it.
+    const lash = model.parts.find((p) => p.id === "lash_L")!;
+    const spread = (open: number) => {
+      const v = landVertices(model, "lash_L", { [P.EyeOpenLeft]: open });
+      let most = 0;
+      for (let i = 0; i < v.length; i += 2) {
+        most = Math.max(most, Math.abs(v[i + 1] - line(v[i])));
+      }
+      return most;
+    };
+    expect(spread(0)).toBeCloseTo(0.125 * lash.height, 1);
+    // It holds 0.85 of its thickness until the eye is a quarter open, its
+    // middle three quarters of the way down by then.
+    expect(
+      lash
+        .warps!.find((w) => w.parameter === P.EyeOpenLeft)!
+        .keyforms.map((k) => k.value),
+    ).toEqual([0, 0.25, 1]);
+    const quarter = landVertices(model, "lash_L", { [P.EyeOpenLeft]: 0.25 });
+    const rest = landVertices(model, "lash_L");
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (let i = 0; i < quarter.length; i += 2) {
+      // The column on the eye's axis... every column keeps the same share.
+      if (Math.abs(quarter[i] - rest[0]) > 0.01) continue;
+      top = Math.max(top, quarter[i + 1]);
+      bottom = Math.min(bottom, quarter[i + 1]);
+    }
+    expect(top - bottom).toBeCloseTo(0.85 * lash.height, 1);
     // The right eye stays open: each eye is its own parameter.
     const right = landVertices(model, "eye_R", shut);
     expect(right).toEqual(landVertices(model, "eye_R"));
+  });
+
+  it("lays a closed lash over each upper lash: the lash's body mirrored, on the line when shut, unseen when open", () => {
+    const line = closedLineOf(model, "L");
+    const lash = model.parts.find((p) => p.id === "lash_L")!;
+    const closed = model.parts.find((p) => p.id === "lash_closed_L")!;
+    expect(closed.order).toBe(lash.order + 1);
+    expect(closed.deformer).toBe(lash.deformer);
+    expect(closed.transform).toEqual(lash.transform);
+    // (1 - open)^6: nothing at rest, whole when shut.
+    const fades = closed.bindings!.filter((b) => b.channel === "opacity");
+    expect(fades).toHaveLength(6);
+    for (const b of fades) {
+      expect(b).toEqual({
+        parameter: P.EyeOpenLeft,
+        channel: "opacity",
+        from: 1,
+        to: 0,
+      });
+    }
+    // Mirrored about the body's middle: its top row samples the crop's
+    // bottom (this lash was measured without runs, so its body is its box).
+    const { vertices, uvs } = closed.mesh!;
+    const topRow = vertices
+      .map((y, i) => ({ y, i }))
+      .filter(({ i }) => i % 2 === 1)
+      .reduce((a, b) => (b.y > a.y ? b : a));
+    expect(uvs[topRow.i]).toBeGreaterThan(0.5);
+    // Shut, it straddles the line column by column.
+    const shut = landVertices(model, "lash_closed_L", { [P.EyeOpenLeft]: 0 });
+    const columns = new Map<number, number[]>();
+    for (let i = 0; i < shut.length; i += 2) {
+      const x = Math.round(shut[i] * 10) / 10;
+      columns.set(x, [...(columns.get(x) ?? []), shut[i + 1]]);
+    }
+    expect(columns.size).toBeGreaterThan(4);
+    for (const [x, ys] of columns) {
+      expect(Math.min(...ys)).toBeLessThan(line(x));
+      expect(Math.max(...ys)).toBeGreaterThan(line(x));
+    }
+    // Open, it rides where the lash is drawn.
+    const open = landVertices(model, "lash_closed_L");
+    const top = lash.transform.y + lash.height / 2;
+    const bottom = lash.transform.y - lash.height / 2;
+    for (let i = 1; i < open.length; i += 2) {
+      expect(open[i]).toBeGreaterThanOrEqual(bottom - 0.01);
+      expect(open[i]).toBeLessThanOrEqual(top + 0.01);
+    }
+  });
+
+  it("rigs a canvas of odd width: the closed lash's columns stay on its crop", () => {
+    // No options: the fixture's measured edges are in the even canvas's frame.
+    const { layers } = character();
+    const odd = { width: CANVAS.width + 1, height: CANVAS.height };
+    const m = generateIkiFromLayerSet(
+      layers.map((l) => ({ ...l, canvasW: odd.width })),
+      odd,
+    );
+    expect(() => parseIkiModel(m)).not.toThrow();
+    for (const v of m.parts.find((p) => p.id === "lash_closed_L")!.mesh!.uvs) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("mirrors the lash's body alone: a lid crease drawn apart above it stays out of the closed lash", () => {
+    const { layers, options } = character();
+    const withRuns = layers.map((l) => {
+      if (l.role !== "lash_L") return l;
+      // A 4 px crease on the crop's top rows, a gap, then the body below.
+      const { x, w, h } = l.bbox;
+      return {
+        ...l,
+        rowRuns: Array.from({ length: h }, (_, k) =>
+          k < 4 || k >= 12 ? [x, x + w] : [],
+        ),
+      };
+    });
+    const m = generateIkiFromLayerSet(withRuns, CANVAS, options);
+    const lash = withRuns.find((l) => l.role === "lash_L")!;
+    const { uvs } = m.parts.find((p) => p.id === "lash_closed_L")!.mesh!;
+    // The mesh samples from the body's top (2 px spare) down: never the crease.
+    let minV = Infinity;
+    for (let i = 1; i < uvs.length; i += 2) minV = Math.min(minV, uvs[i]);
+    expect(minV).toBeCloseTo((12 - 2) / lash.bbox.h, 2);
   });
 
   describe("the lower lash", () => {
@@ -407,16 +542,19 @@ describe("the other drivers", () => {
       expect(strip(model)).toEqual(strip(without));
     });
 
-    it("folds with the white onto its crease", () => {
+    it("folds with the white onto its line", () => {
       const shut = { [P.EyeOpenLeft]: 0 };
-      const crease = landVertices(model, "eye_L", shut)[1];
+      const line = closedLineOf(model, "L");
       const v = landVertices(model, "lash_lower_L", shut);
-      for (let i = 1; i < v.length; i += 2) expect(v[i]).toBeCloseTo(crease, 3);
-      // Half shut, its bottom row stays on the white's.
+      for (let i = 0; i < v.length; i += 2) {
+        expect(v[i + 1]).toBeCloseTo(line(v[i]), 1);
+      }
+      // Half shut, its bottom row stays on the white's (to the offsets'
+      // rounding: the two meshes' columns meet the line at different x).
       const half = { [P.EyeOpenLeft]: 0.5 };
       expect(minY(landVertices(model, "lash_lower_L", half))).toBeCloseTo(
         minY(landVertices(model, "eye_L", half)),
-        3,
+        2,
       );
       expect(landVertices(model, "lash_lower_R", shut)).toEqual(
         landVertices(model, "lash_lower_R"),

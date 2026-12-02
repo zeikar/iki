@@ -15,7 +15,9 @@ import {
 import {
   bh,
   bw,
+  columnRuns,
   cx,
+  cy,
   DEG,
   meshPoints,
   roundTo,
@@ -23,6 +25,7 @@ import {
   type Box,
 } from "./layout";
 import { AMPLITUDE, ROLL_DEG } from "./profile";
+import { type LayerInput } from "./types";
 
 /** Hair sway parameters' range: a physics output, in degrees of swing. */
 export const SWAY_RANGE = 20;
@@ -116,12 +119,54 @@ export function motionReach(
 
 // --- eyes ---------------------------------------------------------------------
 
-/** The eye white folds shut onto a crease, the upper lid coming `travel` of
- *  the eye's height down; as its clip region closes, the iris is cut away
- *  rather than squashed. Shut, it has no height at all: any band left open
- *  shows a strip of iris under the lash. A lower lash (`box`, drawn over the
- *  iris) folds onto the same crease of its `eye`, so it moves with the
- *  white's rows and closes into the seam under the upper lash. */
+/** How far a shut eye's line sags at its middle below its ends, over the
+ *  eye's width: the lids meet along the lower lid's curve. Less reads as a
+ *  ruled line; more, with the lash mirrored onto it, as a grin. */
+const BLINK_SAG = 0.16;
+/** The open lash's thickness as the eye closes, of its drawn one: held to
+ *  LASH_HOLD.keep until the eye is LASH_HOLD.at open, then down to LASH_THIN
+ *  shut, where the closed lash lies over it. Thinner sooner, and a half-shut
+ *  eye's lash reads pale; thicker shut, and a flick of the drawn lash stands
+ *  clear of the closed one. */
+const LASH_HOLD = { at: 0.25, keep: 0.85 };
+const LASH_THIN = 0.25;
+/** The closed lash is the drawn lash's body mirrored about its own middle,
+ *  this much of its thickness: a drawn shut eye's lash hangs down. */
+const CLOSED_LASH_KEEP = 0.95;
+/** How many opacity bindings bring the closed lash in: it shows at
+ *  (1 - open)^n, so with 6 it is under a fifth until the eye is a quarter
+ *  open. Fewer, and it ghosts over a half-shut eye. */
+const CLOSED_LASH_FADE = 6;
+/** The closed lash's mesh: a column every this many px, CLOSED_LASH_ROWS
+ *  rows from the body's top to its bottom, CLOSED_LASH_SPARE px past each. */
+const CLOSED_LASH_STEP = 6;
+const CLOSED_LASH_ROWS = 4;
+const CLOSED_LASH_SPARE = 2;
+
+/** The line a shut eye closes on, model y at model x: its ends `travel` of
+ *  the eye's height down from its top, its middle BLINK_SAG of the eye's
+ *  width lower, though never under the eye's bottom (a long, low eye would
+ *  otherwise shut below its own lower lid). Past the eye's ends it rises a
+ *  little further and holds. */
+export function closedLine(eye: Box, travel: number): (x: number) => number {
+  const c = cx(eye);
+  const half = bw(eye) / 2;
+  return (x) => {
+    const u = Math.max(-1.15, Math.min(1.15, (x - c) / half));
+    return Math.max(
+      eye.y0,
+      eye.y1 - travel * bh(eye) - BLINK_SAG * bw(eye) * (1 - u * u),
+    );
+  };
+}
+
+/** The eye white folds shut onto the closed line, the upper lid coming
+ *  `travel` of the eye's height down at its ends; as its clip region closes,
+ *  the iris is cut away rather than squashed. Shut, it has no height at all:
+ *  any band left open shows a strip of iris under the lash. A lower lash
+ *  (`box`, drawn over the iris) folds onto the same line of its `eye`, so it
+ *  moves with the white's rows and closes into the seam under the upper
+ *  lash. */
 export function blinkFold(
   param: string,
   mesh: IkiMesh,
@@ -129,31 +174,171 @@ export function blinkFold(
   travel: number,
   eye: Box = box,
 ): IkiWarp {
-  const yc = eye.y1 - travel * bh(eye);
-  return localWarp(param, mesh, box, [0, 1], ([, y], v) =>
-    v === 1 ? [0, 0] : [0, yc - y],
+  const line = closedLine(eye, travel);
+  return localWarp(param, mesh, box, [0, 1], ([x, y], v) =>
+    v === 1 ? [0, 0] : [0, line(x) - y],
   );
 }
 
-/** The upper lash comes down onto the crease and flattens over the seam the
- *  folded white leaves. A lash is drawn arched; shut, that arch would read
- *  as a smile, so its middle comes down further than its ends. */
+/** A lash's drawn body, in model space. */
+export interface LashShape {
+  /** The body's [top, bottom] at model x, or null where the lash has no
+   *  paint in that column. */
+  body(x: number): [number, number] | null;
+  /** The body's middle at model x, carried level past its ends. */
+  mid(x: number): number;
+  /** The first and last model columns that hold paint. */
+  x0: number;
+  x1: number;
+}
+
+/**
+ * The lash's body per column, off its `rowRuns`: the thickest run of its
+ * paint, so a lid crease drawn apart above the lash, in the same layer, is
+ * not the lash; a median over 5 columns drops a flick thinner than that. Its
+ * middle is the mean of 9 columns. A lash measured without runs is its box.
+ */
+export function lashShape(layer: LayerInput, b: Box): LashShape {
+  // The crop's columns, the first at b.x0: a canvas of odd width puts that
+  // on a half px, so nothing here is rounded to a whole model x.
+  const left = b.x0;
+  const n = layer.bbox.w;
+  const runs: ([number, number] | null)[] = Array.from(
+    { length: n },
+    () => null,
+  );
+  if (layer.rowRuns === undefined) {
+    runs.fill([b.y1, b.y0]);
+  } else {
+    for (const [col, list] of columnRuns(layer)) {
+      const [top, bottom] = list.reduce((best, run) =>
+        run[1] - run[0] > best[1] - best[0] ? run : best,
+      );
+      runs[col - layer.bbox.x] = [b.y1 - top, b.y1 - bottom];
+    }
+  }
+  // A layer of soft paint alone has runs for no column: its box stands in.
+  if (!runs.some((r) => r !== null)) runs.fill([b.y1, b.y0]);
+  const painted = runs.flatMap((r, k) => (r === null ? [] : [k]));
+  const near = (k: number) =>
+    painted.reduce((best, q) =>
+      Math.abs(q - k) < Math.abs(best - k) ? q : best,
+    );
+  const at = (x: number) => Math.max(0, Math.min(n - 1, Math.floor(x - left)));
+  const median = (k: number, i: 0 | 1) => {
+    const v: number[] = [];
+    for (let d = -2; d <= 2; d++) {
+      const r = runs[k + d];
+      if (r) v.push(r[i]);
+    }
+    v.sort((p, q) => p - q);
+    return v[Math.floor(v.length / 2)];
+  };
+  const body = (x: number): [number, number] | null =>
+    runs[at(x)] === null ? null : [median(at(x), 0), median(at(x), 1)];
+  return {
+    body,
+    mid: (x) => {
+      let sum = 0;
+      for (let d = -4; d <= 4; d++) {
+        const k = near(Math.max(0, Math.min(n - 1, at(x) + d)));
+        sum += (median(k, 0) + median(k, 1)) / 2;
+      }
+      return sum / 9;
+    },
+    x0: left + painted[0],
+    x1: left + painted[painted.length - 1] + 1,
+  };
+}
+
+/** The upper lash comes down onto the closed line, straightened along its
+ *  own middle so that it lies on the line whatever arch it was drawn with,
+ *  and thins as it lands (LASH_HOLD, LASH_THIN): shut, the closed lash
+ *  (`closedLash`) lies over it. */
 export function lashFold(
   param: string,
   mesh: IkiMesh,
   lash: Box,
   eye: Box,
   travel: number,
+  shape: LashShape,
 ): IkiWarp {
-  const yc = eye.y1 - travel * bh(eye) - 0.04 * bh(eye);
-  const c = cx(lash);
-  const half = bw(lash) / 2;
-  const sag = 0.3 * bh(lash);
-  return localWarp(param, mesh, lash, [0, 1], ([x, y], v) => {
+  const line = closedLine(eye, travel);
+  const keep = (v: number) =>
+    v === 0 ? LASH_THIN : v === 1 ? 1 : LASH_HOLD.keep;
+  return localWarp(param, mesh, lash, [0, LASH_HOLD.at, 1], ([x, y], v) => {
     if (v === 1) return [0, 0];
-    const u = (x - c) / half;
-    return [0, yc + (y - lash.y0) * 0.5 - sag * (1 - u * u) - y];
+    const mid = shape.mid(x);
+    return [0, mid + (1 - v) * (line(x) - mid) + keep(v) * (y - mid) - y];
   });
+}
+
+/**
+ * The closed lash: the drawn lash's body mirrored about its own middle,
+ * riding down to the closed line with the open lash and fading in over the
+ * end of the blink (CLOSED_LASH_FADE). A lash is drawn arched over an open
+ * eye, its flicks up; mirrored it is the downward curve of a drawn shut eye.
+ * Its mesh is a ribbon over the body alone, sampling the lash's own crop, so
+ * no texture is added and nothing but the body is mirrored.
+ */
+export function closedLash(
+  param: string,
+  lash: Box,
+  eye: Box,
+  travel: number,
+  shape: LashShape,
+): { mesh: IkiMesh; warp: IkiWarp; bindings: IkiBinding[] } {
+  const line = closedLine(eye, travel);
+  const xs: number[] = [];
+  for (let x = shape.x0; x < shape.x1; x += CLOSED_LASH_STEP) xs.push(x);
+  xs.push(shape.x1);
+  const columns = xs.flatMap((x) => {
+    const body = shape.body(Math.min(x, shape.x1 - 1));
+    return body === null ? [] : [{ x, body }];
+  });
+  const vertices: number[] = [];
+  const uvs: number[] = [];
+  for (let r = 0; r <= CLOSED_LASH_ROWS; r++) {
+    for (const { x, body } of columns) {
+      const top = Math.min(lash.y1, body[0] + CLOSED_LASH_SPARE);
+      const bottom = Math.max(lash.y0, body[1] - CLOSED_LASH_SPARE);
+      const y = top + (r / CLOSED_LASH_ROWS) * (bottom - top);
+      const mid = shape.mid(x);
+      vertices.push(
+        roundTo((x - cx(lash)) / bw(lash), 1e-5),
+        roundTo(
+          (mid - CLOSED_LASH_KEEP * (y - mid) - cy(lash)) / bh(lash),
+          1e-5,
+        ),
+      );
+      uvs.push(
+        roundTo((x - lash.x0) / bw(lash), 1e-5),
+        roundTo((lash.y1 - y) / bh(lash), 1e-5),
+      );
+    }
+  }
+  const n = columns.length;
+  const indices: number[] = [];
+  for (let r = 0; r < CLOSED_LASH_ROWS; r++) {
+    for (let c = 0; c + 1 < n; c++) {
+      const tl = r * n + c;
+      const bl = tl + n;
+      indices.push(bl, bl + 1, tl, tl, bl + 1, tl + 1);
+    }
+  }
+  const mesh = { vertices, uvs, indices };
+  return {
+    mesh,
+    warp: localWarp(param, mesh, lash, [0, 1], ([x], v) =>
+      v === 1 ? [0, 0] : [0, line(x) - shape.mid(x)],
+    ),
+    bindings: Array.from({ length: CLOSED_LASH_FADE }, () => ({
+      parameter: param,
+      channel: "opacity" as const,
+      from: 1,
+      to: 0,
+    })),
+  };
 }
 
 /** Gaze: the iris (and pupil) travel within the white, a fraction of the

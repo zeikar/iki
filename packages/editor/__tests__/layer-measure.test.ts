@@ -107,7 +107,7 @@ describe("createLayerSetMeasurer", () => {
     expect(measurer.finish().layers).toEqual(inputs);
   });
 
-  it("measures the face's, each hair layer's (the side locks' too), the body's, the arms', a lip layer's and a brow's opaque runs per crop row, gaps and empty rows included", () => {
+  it("measures the face's, each hair layer's (the side locks' too), the body's, the arms', a lip layer's, a brow's and an upper lash's opaque runs per crop row, gaps and empty rows included", () => {
     const measurer = createLayerSetMeasurer({ width: CANVAS, height: CANVAS });
     const inputs = [
       ...strandLayers(),
@@ -131,6 +131,11 @@ describe("createLayerSetMeasurer", () => {
       layer("arm_L", [{ x: 5, y: 60, w: 6, h: 20 }]),
       layer("lip_upper", [{ x: 40, y: 56, w: 20, h: 3 }]),
       layer("brow_L", [{ x: 58, y: 28, w: 12, h: 2 }]),
+      // A crease on row 32 over a lash on rows 34..35.
+      layer("lash_L", [
+        { x: 60, y: 32, w: 8, h: 1 },
+        { x: 59, y: 34, w: 10, h: 2 },
+      ]),
       // A side lock on rows 30..33, columns 12..17, a gap on row 34, then
       // 13..17 on rows 35..36.
       layer("hair_side_L", [
@@ -190,6 +195,15 @@ describe("createLayerSetMeasurer", () => {
       ...Array(2).fill([58, 70]),
       [],
     ]);
+    // An upper lash's, the crease's row and the gap under it included, in a
+    // crop from row 31.
+    expect(byRole.get("lash_L")!.rowRuns).toEqual([
+      [],
+      [60, 68],
+      [],
+      ...Array(2).fill([59, 69]),
+      [],
+    ]);
     // A side lock's, its gap row empty, in a crop from row 29.
     expect(byRole.get("hair_side_L")!.rowRuns).toEqual([
       [],
@@ -213,6 +227,7 @@ describe("createLayerSetMeasurer", () => {
           "forearm_pose_R",
           "lip_upper",
           "brow_L",
+          "lash_L",
         ].includes(l.role)
       ) {
         expect(l.rowRuns).toBeUndefined();

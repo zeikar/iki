@@ -151,3 +151,21 @@ export function meshPoints(mesh: IkiMesh, box: Box): [number, number][] {
   }
   return out;
 }
+
+/** Per canvas column, its opaque runs as `[top, bottom)` crop rows, top
+ *  first: the transpose of `rowRuns`. */
+export function columnRuns(layer: LayerInput): Map<number, number[][]> {
+  const cols = new Map<number, number[][]>();
+  (layer.rowRuns ?? []).forEach((runs, k) => {
+    for (let i = 0; i < runs.length; i += 2) {
+      for (let c = runs[i]; c < runs[i + 1]; c++) {
+        const list = cols.get(c) ?? [];
+        const last = list[list.length - 1];
+        if (last !== undefined && last[1] === k) last[1] = k + 1;
+        else list.push([k, k + 1]);
+        cols.set(c, list);
+      }
+    }
+  });
+  return cols;
+}

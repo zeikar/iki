@@ -29,8 +29,8 @@ export {
 } from "./rig-plan";
 export { armGeometry, type ArmGeometry } from "./arms";
 export { forearmPoseGeometry, type ForearmPoseGeometry } from "./forearm-pose";
+export { columnRuns } from "./layout";
 export {
-  columnRuns,
   mouthFold,
   mouthOpening,
   mouthRestShift,

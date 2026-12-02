@@ -252,7 +252,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "blink",
-    what: "how far the upper lid comes down, over the eye's height",
+    what: "how far the upper lid comes down at the eye's ends, over the eye's height (its middle lands lower, along the lower lid)",
   },
 ];
 

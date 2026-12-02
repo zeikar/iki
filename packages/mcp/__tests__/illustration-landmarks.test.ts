@@ -851,6 +851,11 @@ describe("validateLandmarks", () => {
       'landmarks.customParts[1].id "forearm_R" is a role\'s name or a part id a role yields',
     ],
     [
+      "the closed lash's part id, which an upper lash yields, as an id",
+      (lm) => void (lm.customParts[0].id = "lash_closed_L"),
+      'landmarks.customParts[0].id "lash_closed_L" is a role\'s name or a part id a role yields',
+    ],
+    [
       "a repeated id",
       (lm) => void (lm.customParts[1].id = "tail_R"),
       'landmarks.customParts[1].id "tail_R" repeats an earlier entry\'s id',

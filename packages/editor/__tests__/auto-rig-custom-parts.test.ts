@@ -99,6 +99,7 @@ describe("checkCustomParts", () => {
       ...partIdsOfRole(r.role),
     ]);
     expect(reserved).toContain("elbow_L");
+    expect(reserved).toContain("lash_closed_R");
     for (const id of new Set(reserved)) {
       const m = refused([good({ id })]);
       expect(m).toMatch(/^customParts\[0\]\.id /);

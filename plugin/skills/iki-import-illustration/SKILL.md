@@ -630,7 +630,7 @@ the neck (the neck's top showing: move `neckTopY` up), a line left behind on
 the shoulders (Step 5's table), hair coming apart from the head; at each ear
 with a side lock, the near ear whole with the lock riding over it, and on the
 far side the part of the ear the lock covered at rest filled in without the
-ear's drawn lines (a known limit: report it, no landmark fixes it); **eyes shut**, the lid folded down with no white, iris
+ear's drawn lines (a known limit: report it, no landmark fixes it); **eyes shut**, the lid folded down onto a line that curves down at its middle, with no white, iris
 colour or lash left above or below it; **brows up**, the brow moved whole,
 with no trace of it left on the skin or in the hair where it was; **mouth
 open**, the mouth opening without a smear round it; **gaze**, the iris moving
@@ -894,7 +894,7 @@ spots on the body. This is a known limit: report it. Each custom part is cut out
 they make the rig measure the head far wider than it is (one pair of twin tails:
 1.6 times), and the turn goes wrong.** A part's `id` is a plain identifier (letters, digits, `_`, not starting
 with a digit) that no role takes, nor a part id a role yields (`elbow_L`,
-`forearm_R`): `tail_L`, `tail_R`, `ponytail`. Two forms:
+`forearm_R`, `lash_closed_L`): `tail_L`, `tail_R`, `ponytail`. Two forms:
 
 ```json
 {

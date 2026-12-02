@@ -93,8 +93,10 @@ export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "highlight_R", family: "eye_R" },
   { role: "lash_lower_L", family: "eye_L" },
   { role: "lash_lower_R", family: "eye_R" },
-  { role: "lash_L", family: "eye_L" },
-  { role: "lash_R", family: "eye_R" },
+  // Each upper lash is two parts on its one crop: the lash as drawn, and
+  // over it the closed lash that fades in as the eye shuts (`closedLash`).
+  { role: "lash_L", family: "eye_L", parts: ["lash_L", "lash_closed_L"] },
+  { role: "lash_R", family: "eye_R", parts: ["lash_R", "lash_closed_R"] },
   { role: "brow_L", family: "brow_L" },
   { role: "brow_R", family: "brow_R" },
   // The front side locks: over the brows and lashes, under the bangs, which
