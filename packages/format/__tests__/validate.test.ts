@@ -3243,3 +3243,131 @@ describe("physics chains", () => {
     );
   });
 });
+
+describe("parseIkiModel — part warp2d", () => {
+  // One triangle: 3 vertices, 6 offset components.
+  const tri = () => ({
+    vertices: [0, 0, 1, 0, 0, 1],
+    uvs: [0, 0, 1, 0, 0, 1],
+    indices: [0, 1, 2],
+  });
+  const goodWarp2d = () => ({
+    parameter: "ParamX",
+    parameterY: "ParamY",
+    valuesX: [0, 1],
+    valuesY: [0, 1],
+    keyforms2d: [0, 1, 2, 3].map((k) => ({
+      offsets: [k, 0, 0, k, 0, 0],
+    })),
+  });
+  function partModel(
+    partExtra: object = {},
+    parameters: object[] = [
+      { id: "ParamX", min: 0, max: 1, default: 0 },
+      { id: "ParamY", min: 0, max: 1, default: 0 },
+    ],
+  ) {
+    return {
+      version: IKI_FORMAT_VERSION,
+      name: "p2d",
+      canvas: { width: 100, height: 100 },
+      parameters,
+      parts: [
+        {
+          id: "eye",
+          color: [1, 1, 1, 1],
+          width: 1,
+          height: 1,
+          order: 0,
+          transform: { x: 0, y: 0 },
+          mesh: tri(),
+          ...partExtra,
+        },
+      ],
+    };
+  }
+
+  it("accepts a warp2d on a mesh part and returns it intact", () => {
+    const model = parseIkiModel(partModel({ warp2d: goodWarp2d() }));
+    expect(model.parts[0].warp2d).toEqual(goodWarp2d());
+  });
+
+  it("accepts warp2d beside a 1D warp on the same parameter (they sum)", () => {
+    const warps = [
+      {
+        parameter: "ParamX",
+        keyforms: [
+          { value: 0, offsets: [0, 0, 0, 0, 0, 0] },
+          { value: 1, offsets: [1, 1, 1, 1, 1, 1] },
+        ],
+      },
+    ];
+    const model = parseIkiModel(partModel({ warps, warp2d: goodWarp2d() }));
+    expect(model.parts[0].warps).toEqual(warps);
+    expect(model.parts[0].warp2d).toEqual(goodWarp2d());
+  });
+
+  it("a part without warp2d parses with no warp2d key", () => {
+    const model = parseIkiModel(partModel());
+    expect("warp2d" in model.parts[0]).toBe(false);
+  });
+
+  it("refuses warp2d on a part without a mesh", () => {
+    const input = partModel({ warp2d: goodWarp2d() });
+    delete (input.parts[0] as { mesh?: unknown }).mesh;
+    expect(() => parseIkiModel(input)).toThrow(
+      /parts\[0\]\.warp2d requires a mesh/,
+    );
+  });
+
+  it("refuses offsets that do not match the mesh vertices", () => {
+    const w = goodWarp2d();
+    w.keyforms2d[2] = { offsets: [0, 0] };
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.keyforms2d\[2\]\.offsets length must equal mesh\.vertices length/,
+    );
+  });
+
+  it("refuses an undeclared parameter", () => {
+    const w = { ...goodWarp2d(), parameter: "Nope" };
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.parameter "Nope" is not a declared parameter/,
+    );
+  });
+
+  it("refuses an undeclared parameterY", () => {
+    const w = { ...goodWarp2d(), parameterY: "Nope" };
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.parameterY "Nope" is not a declared parameter/,
+    );
+  });
+
+  it("refuses the same parameter on both axes", () => {
+    const w = { ...goodWarp2d(), parameterY: "ParamX" };
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.parameter and parts\[0\]\.warp2d\.parameterY must be different/,
+    );
+  });
+
+  it("refuses a stop outside its parameter's range", () => {
+    const w = { ...goodWarp2d(), valuesY: [0, 2] };
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.valuesY\[1\] 2 is outside parameter "ParamY"/,
+    );
+  });
+
+  it("refuses non-ascending stops", () => {
+    const w = { ...goodWarp2d(), valuesX: [1, 0] };
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.valuesX must be strictly ascending/,
+    );
+  });
+
+  it("refuses a wrong keyforms2d count", () => {
+    const w = goodWarp2d();
+    w.keyforms2d.pop();
+    expect(() => parseIkiModel(partModel({ warp2d: w }))).toThrow(
+      /parts\[0\]\.warp2d\.keyforms2d length 3 must equal valuesX\.length \* valuesY\.length = 4/,
+    );
+  });
+});

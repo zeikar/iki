@@ -6,8 +6,9 @@
  * parts through linear {@link IkiBinding}s. Parts may optionally carry a
  * triangle {@link IkiMesh} with per-vertex UV and per-parameter warp keyforms
  * ({@link IkiWarp}/{@link IkiKeyform}) — both are part of the v1 contract.
- * Two-parameter (joint X+Y) grid warps via {@link IkiGrid2DWarp} (`warp2d`) are supported; each deformer carries
- * 1D grid warps (`warps`, several allowed, one per parameter, summed) or a 2D warp (`warp2d`), not both; further
+ * Two-parameter (joint X+Y) warps via {@link IkiGrid2DWarp} (`warp2d`) are supported, on a deformer's control points
+ * or a part's mesh vertices. A deformer carries 1D grid warps (`warps`, several allowed, one per parameter, summed)
+ * or a 2D warp (`warp2d`), not both; a part sums its `warps` and its `warp2d`. Further
  * advanced warp types remain deferred. Group warp deformers ({@link IkiWarpDeformer}) are part of the v1 contract.
  * A model may also declare named {@link IkiExpression}s and grouped {@link IkiMotionClip}s for a host to play (see animations.ts).
  */
@@ -170,6 +171,12 @@ export interface IkiPart {
   /** Per-vertex warp keyforms applied to `mesh` each frame, every entry's interpolated offsets summed; requires `mesh`. */
   warps?: IkiWarp[];
   /**
+   * Per-vertex offsets keyed on TWO parameters; each keyform's `offsets` has the
+   * same length and order as `mesh.vertices`. Summed with `warps` (a part may
+   * declare both, even on the same parameter); requires `mesh`.
+   */
+  warp2d?: IkiGrid2DWarp;
+  /**
    * Clipping mask. This part renders only inside the (union of the) alpha
    * coverage of the referenced mask parts — e.g. an iris clipped to the eye
    * sclera so it never spills past the eye at extreme gaze. Each id must
@@ -258,12 +265,16 @@ export interface IkiGridKeyform {
  * No per-entry `value` — the (i,j) lattice index plus valuesX/valuesY carry the parameter values.
  */
 export interface IkiGrid2DKeyform {
-  /** Flat per-control-point delta, same length as `grid.points`; ADDED to the rest grid. */
+  /**
+   * Flat delta, ADDED to the rest position: same length as `grid.points` on a
+   * deformer, as `mesh.vertices` on a part.
+   */
   offsets: number[];
 }
 
 /**
- * Per-control-point grid warp driven by TWO parameters (a 2D parameter grid).
+ * Per-point warp driven by TWO parameters (a 2D parameter grid): a deformer's
+ * control points, or a part's mesh vertices.
  *
  * Layout (row-major):
  * - `keyforms2d.length === valuesX.length * valuesY.length`

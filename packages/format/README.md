@@ -78,7 +78,8 @@ const model: IkiModel = {
 ```
 
 Beyond flat parts the schema also carries triangle meshes with per-vertex UV,
-per-vertex and per-control-point warp keyforms (1D and 2D parameter grids),
+per-vertex and per-control-point warp keyforms (1D and 2D parameter grids; a
+part's mesh takes 1D keyforms and one two-parameter keyform grid, summed),
 matrix and warp deformer hierarchies, clipping masks, occlusion (a part hidden
 where other parts cover it, by an amount keyed on a parameter), spring/chain
 physics rigs, and named expressions and motion clips for a host to play. A
@@ -119,7 +120,9 @@ the character's left eye is the part at **positive x**.
 breaking schema change bumps it. Until then the v1 schema is still settling: a
 0.x release may tighten validation and reject a model an earlier one accepted —
 canvas extents must now be `> 0`, for instance. Such changes are called out in
-the changelog. The TypeScript surface can likewise shift between 0.x minors.
+the changelog. The TypeScript surface can likewise shift between 0.x minors. A release
+from before `IkiPart.warp2d` drops that key without an error and draws the part
+without that bend.
 
 ## License
 

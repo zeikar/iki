@@ -216,6 +216,7 @@ function parseGrid2DWarp(
   path: string,
   paramDescriptors: ReadonlyMap<string, { min: number; max: number }>,
   pointComponentCount: number,
+  counted: string,
 ): IkiGrid2DWarp {
   if (!isObject(value)) throw new IkiFormatError(`${path} must be an object`);
 
@@ -314,7 +315,7 @@ function parseGrid2DWarp(
       );
       if (offsets.length !== pointComponentCount) {
         throw new IkiFormatError(
-          `${path}.keyforms2d[${k}].offsets length must equal grid.points length`,
+          `${path}.keyforms2d[${k}].offsets length must equal ${counted} length`,
         );
       }
       return { offsets };
@@ -451,6 +452,7 @@ function parseWarpDeformer(
       `${path}.warp2d`,
       paramDescriptors,
       points.length,
+      "grid.points",
     );
     // Normalize: an inert empty warps array alongside warp2d is dropped so the
     // output model satisfies the XOR contract (EITHER warps XOR warp2d, not both).
@@ -970,6 +972,21 @@ function parsePart(
     );
   }
 
+  // Unlike a deformer's, a part's warp2d sums with its warps (no either-or).
+  let warp2d: IkiPart["warp2d"];
+  if (value.warp2d !== undefined) {
+    if (mesh === undefined) {
+      throw new IkiFormatError(`${path}.warp2d requires a mesh`);
+    }
+    warp2d = parseGrid2DWarp(
+      value.warp2d,
+      `${path}.warp2d`,
+      paramDescriptors,
+      componentCount,
+      "mesh.vertices",
+    );
+  }
+
   let clip: IkiPart["clip"];
   if (value.clip !== undefined) {
     if (!isObject(value.clip)) {
@@ -1014,6 +1031,8 @@ function parsePart(
         : str(value.deformer, `${path}.deformer`),
     mesh,
     warps,
+    // Added only when declared, so a part without it gains no key.
+    ...(warp2d ? { warp2d } : {}),
     clip,
     ...occlusion,
   };
