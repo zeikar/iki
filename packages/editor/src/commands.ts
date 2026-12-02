@@ -1084,6 +1084,10 @@ function isWarpDeformer(model: IkiModel, deformerId: string): boolean {
  *   - ADD/REPLACE while `part.warps` has authored offsets (`length > 0`) —
  *     regenerating the mesh invalidates offset positions silently; the user
  *     must remove the warps first.
+ *   - REMOVE or ADD/REPLACE while `part.warp2d` is present — its keyform
+ *     offsets are bound to the mesh's vertex count AND order, so even a
+ *     same-count replacement would scramble them; the user must remove the
+ *     `warp2d` first.
  *
  * The remove guard checks PRESENCE of `part.warps` (not length) while the
  * add/replace guard checks LENGTH > 0. This asymmetry is intentional: the
@@ -1161,6 +1165,12 @@ export class SetPartMesh implements EditCommand {
           `parts."${this.partId}": cannot remove mesh — part has warps or is attached to a warp deformer; remove its warps / detach from the warp deformer first`,
         );
       }
+      // `warp2d` requires a mesh too (the format rejects it without one).
+      if (part.warp2d !== undefined) {
+        throw new IkiFormatError(
+          `parts."${this.partId}": cannot remove mesh — part has a warp2d, which requires a mesh; remove its warp2d first`,
+        );
+      }
       // Clip-mask guard — the format requires a clip mask to be a mesh part, so
       // stripping the mesh from a referenced mask would dangle the ref and fail
       // toIkiModel(). Mirrors the DeletePart clip-mask guard.
@@ -1191,6 +1201,13 @@ export class SetPartMesh implements EditCommand {
       if ((part.warps?.length ?? 0) > 0) {
         throw new IkiFormatError(
           `parts."${this.partId}": cannot regenerate mesh — part has warps whose offsets are bound to the current rest mesh; remove its warps first`,
+        );
+      }
+      // Unlike `warps`, any replacement is refused: the offsets are bound to
+      // vertex order, so a same-count mesh would still scramble them.
+      if (part.warp2d !== undefined) {
+        throw new IkiFormatError(
+          `parts."${this.partId}": cannot regenerate mesh — part has a warp2d whose offsets are bound to the current rest mesh's vertices; remove its warp2d first`,
         );
       }
     }

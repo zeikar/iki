@@ -184,6 +184,31 @@ describe("round-trip", () => {
     expect(doc.toIkiModel()).toEqual(model);
   });
 
+  it("round-trips a part's warp2d", () => {
+    const tri = {
+      vertices: [0, 0, 1, 0, 0, 1],
+      uvs: [0, 0, 1, 0, 0, 1],
+      indices: [0, 1, 2],
+    };
+    const model = fixtureModel();
+    model.parameters.push({ id: "ParamB", min: -1, max: 1, default: 0 });
+    model.parts[0].mesh = tri;
+    model.parts[0].warp2d = {
+      parameter: "ParamA",
+      parameterY: "ParamB",
+      valuesX: [-1, 1],
+      valuesY: [-1, 1],
+      keyforms2d: [
+        { offsets: [0, 0, 0, 0, 0, 0] },
+        { offsets: [1, 0, 0, 0, 0, 0] },
+        { offsets: [0, 1, 0, 0, 0, 0] },
+        { offsets: [0, 0, 1, 0, 0, 0] },
+      ],
+    };
+    const doc = new EditorDocument(structuredClone(model));
+    expect(doc.toIkiModel()).toEqual(model);
+  });
+
   it("round-trips a model that declares occlusion", () => {
     const tri = {
       vertices: [0, 0, 1, 0, 0, 1],

@@ -79,7 +79,7 @@ function generateRegularGridPoints(
  * Uses a distinct non-white blue tint so it is distinguishable from the canvas
  * background without requiring a texture.
  *
- * No optional keys (`texture`, `mesh`, `deformer`, `bindings`, `warps`) are set
+ * No optional keys (`texture`, `mesh`, `deformer`, `bindings`, `warps`, `warp2d`) are set
  * — the format treats all of them as absent by default.
  */
 export function createDefaultPart(model: IkiModel): IkiPart {

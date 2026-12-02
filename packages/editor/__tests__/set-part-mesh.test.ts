@@ -88,6 +88,39 @@ function emptyWarpsModel(): IkiModel {
   };
 }
 
+/** Model with a part that has a mesh AND a warp2d whose offsets match its vertex count. */
+function warp2dMeshModel(meshCols: number, meshRows: number): IkiModel {
+  const mesh = createGridMesh(meshCols, meshRows);
+  const offsets = new Array<number>(mesh.vertices.length).fill(0);
+  return {
+    version: IKI_FORMAT_VERSION,
+    name: "warped2d",
+    canvas: { width: 1000, height: 1000 },
+    parameters: [
+      { id: "ParamA", min: -1, max: 1, default: 0 },
+      { id: "ParamB", min: -1, max: 1, default: 0 },
+    ],
+    parts: [
+      {
+        id: "warp2d-part",
+        color: [1, 1, 1, 1],
+        width: 100,
+        height: 100,
+        transform: { x: 0, y: 0 },
+        order: 0,
+        mesh,
+        warp2d: {
+          parameter: "ParamA",
+          parameterY: "ParamB",
+          valuesX: [-1, 1],
+          valuesY: [-1, 1],
+          keyforms2d: [{ offsets }, { offsets }, { offsets }, { offsets }],
+        },
+      },
+    ],
+  };
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /** Small atlas UV rect fully within 0..1 for applyAtlas tests. */
@@ -361,6 +394,34 @@ describe("SetPartMesh warp fail-fast", () => {
     expect(() =>
       doc.execute(new SetPartMesh("warp-part", createGridMesh(3, 1))),
     ).toThrow(IkiFormatError);
+
+    expect(JSON.stringify(doc.toIkiModel())).toBe(before);
+    expect(doc.canUndo()).toBe(undoBefore);
+  });
+
+  it("(e) remove-with-warp2d: throws IkiFormatError, model+stacks unchanged", () => {
+    const doc = new EditorDocument(warp2dMeshModel(2, 2));
+    const before = JSON.stringify(doc.toIkiModel());
+    const undoBefore = doc.canUndo();
+
+    const remove = () => doc.execute(new SetPartMesh("warp2d-part", undefined));
+    expect(remove).toThrow(IkiFormatError);
+    expect(remove).toThrow(/warp2d/);
+
+    expect(JSON.stringify(doc.toIkiModel())).toBe(before);
+    expect(doc.canUndo()).toBe(undoBefore);
+  });
+
+  it("(f) replace-with-warp2d: throws IkiFormatError, even at the same vertex count", () => {
+    const doc = new EditorDocument(warp2dMeshModel(2, 2));
+    const before = JSON.stringify(doc.toIkiModel());
+    const undoBefore = doc.canUndo();
+
+    for (const mesh of [createGridMesh(3, 3), createGridMesh(2, 2)]) {
+      expect(() => doc.execute(new SetPartMesh("warp2d-part", mesh))).toThrow(
+        IkiFormatError,
+      );
+    }
 
     expect(JSON.stringify(doc.toIkiModel())).toBe(before);
     expect(doc.canUndo()).toBe(undoBefore);
