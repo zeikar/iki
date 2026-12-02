@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { IkiParameter, IkiWarp } from "@ikijs/format";
+import type { IkiGrid2DWarp, IkiParameter, IkiWarp } from "@ikijs/format";
 import { ParameterStore } from "@ikijs/engine";
-import { applyWarps } from "../src/warp";
+import { applyPartKeyforms, applyWarps } from "../src/warp";
 
 // --- helpers ------------------------------------------------------------------
 
@@ -208,5 +208,111 @@ describe("applyWarps — no allocation, rest preserved", () => {
     expect(out[1]).toBeCloseTo(0 + 20);
     expect(out[2]).toBeCloseTo(1 + 30);
     expect(out[3]).toBeCloseTo(0 + 40);
+  });
+});
+
+// --- applyPartKeyforms ----------------------------------------------------------
+
+const PARAM_Y: IkiParameter = {
+  id: "ParamAngleY",
+  min: -30,
+  max: 30,
+  default: 0,
+};
+
+// Two vertices; the corners (x, y) in {-30, 30}^2, row-major (j * 2 + i).
+function grid2d(corners: number[][]): IkiGrid2DWarp {
+  return {
+    parameter: "ParamAngleX",
+    parameterY: "ParamAngleY",
+    valuesX: [-30, 30],
+    valuesY: [-30, 30],
+    keyforms2d: corners.map((offsets) => ({ offsets })),
+  };
+}
+const ZERO = [0, 0, 0, 0];
+
+describe("applyPartKeyforms", () => {
+  const store = () => makeStore([PARAM_ANGLE_X, PARAM_Y]);
+  const oneD: IkiWarp = {
+    parameter: "ParamAngleX",
+    keyforms: [
+      { value: -30, offsets: [0, 0, 0, 0] },
+      { value: 30, offsets: [3, 0, 3, 0] },
+    ],
+  };
+
+  it("equals applyWarps without a warp2d", () => {
+    const s = store();
+    s.set("ParamAngleX", 15);
+    const a = new Float32Array(4);
+    const b = new Float32Array(4);
+    applyWarps(REST, [oneD], s, a);
+    applyPartKeyforms(REST, [oneD], undefined, s, b);
+    expect(Array.from(b)).toEqual(Array.from(a));
+  });
+
+  it("lands each corner's offsets and blends the middle", () => {
+    const w = grid2d([ZERO, ZERO, ZERO, [4, 8, 0, 0]]);
+    const s = store();
+    const out = new Float32Array(4);
+    s.set("ParamAngleX", 30);
+    s.set("ParamAngleY", 30);
+    applyPartKeyforms(REST, undefined, w, s, out);
+    expect(Array.from(out)).toEqual([4, 8, 1, 0]);
+    s.set("ParamAngleX", 30);
+    s.set("ParamAngleY", -30);
+    applyPartKeyforms(REST, undefined, w, s, out);
+    expect(Array.from(out)).toEqual([0, 0, 1, 0]);
+    s.set("ParamAngleX", 0);
+    s.set("ParamAngleY", 0);
+    applyPartKeyforms(REST, undefined, w, s, out);
+    expect(out[0]).toBeCloseTo(1);
+    expect(out[1]).toBeCloseTo(2);
+  });
+
+  it("sums with a 1D warp on the same parameter", () => {
+    const w = grid2d([ZERO, [1, 0, 0, 0], ZERO, [1, 0, 0, 0]]);
+    const s = store();
+    s.set("ParamAngleX", 30);
+    const out = new Float32Array(4);
+    applyPartKeyforms(REST, [oneD], w, s, out);
+    expect(Array.from(out)).toEqual([0 + 3 + 1, 0, 1 + 3, 0]);
+  });
+
+  it("clamps outside the stops", () => {
+    const w = grid2d([ZERO, [5, 0, 0, 0], ZERO, [5, 0, 0, 0]]);
+    const s = store();
+    const out = new Float32Array(4);
+    s.set("ParamAngleX", 500);
+    applyPartKeyforms(REST, undefined, w, s, out);
+    expect(out[0]).toBe(5);
+  });
+
+  it("leaves every component equal to the 1D result with all-zero corners", () => {
+    const w = grid2d([ZERO, ZERO, ZERO, ZERO]);
+    const s = store();
+    s.set("ParamAngleX", 12.5);
+    s.set("ParamAngleY", -7);
+    const a = new Float32Array(4);
+    const b = new Float32Array(4);
+    applyWarps(REST, [oneD], s, a);
+    applyPartKeyforms(REST, [oneD], w, s, b);
+    expect(Array.from(b)).toEqual(Array.from(a));
+  });
+
+  it("does not write rest", () => {
+    const rest = Float32Array.from(REST);
+    const s = store();
+    s.set("ParamAngleX", 30);
+    s.set("ParamAngleY", 30);
+    applyPartKeyforms(
+      rest,
+      [oneD],
+      grid2d([ZERO, ZERO, ZERO, [9, 9, 9, 9]]),
+      s,
+      new Float32Array(4),
+    );
+    expect(Array.from(rest)).toEqual(Array.from(REST));
   });
 });

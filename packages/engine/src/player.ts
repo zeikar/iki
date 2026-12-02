@@ -1,4 +1,5 @@
 import type {
+  IkiGrid2DWarp,
   IkiModel,
   IkiOcclusion,
   IkiParameter,
@@ -18,7 +19,7 @@ import {
 import { evaluateTransform, resolveDeformers } from "./deform";
 import { occlusionAmount } from "./occlusion";
 import { checkedView, projectView, type IkiView } from "./view";
-import { applyWarps } from "./warp";
+import { applyPartKeyforms } from "./warp";
 import { applyWarpToChild, type ResolvedWarpGrid } from "./warp-grid";
 
 /**
@@ -63,9 +64,14 @@ interface PartMesh {
   index: WebGLBuffer;
   indexCount: number;
   rest: Float32Array;
-  /** Preallocated warp output buffer; only present when `warps` is non-empty. */
+  /**
+   * Preallocated warp output buffer; only present when the part has `warps`
+   * or a `warp2d`, or hangs off a warp deformer.
+   */
   scratch?: Float32Array;
   warps?: IkiWarp[];
+  /** The part's two-parameter keyforms, summed with `warps`. */
+  warp2d?: IkiGrid2DWarp;
   /** The warp deformer this mesh hangs off, if any (its part.deformer is kind:"warp"). */
   warpDeformer?: IkiWarpDeformer;
   /** Local-space scratch (same length as `rest`) for the per-frame warp pipeline. */
@@ -389,15 +395,16 @@ export class IkiPlayer {
             )
           : undefined;
       const isWarpChild = warpDeformer !== undefined;
-      // Only allocate scratch and use DYNAMIC_DRAW when this part has warps or is
-      // a warp child; warp-less static meshes never morph and skip per-frame upload.
-      const hasWarps = (part.warps?.length ?? 0) > 0;
+      // Only allocate scratch and use DYNAMIC_DRAW when this part has warps or a
+      // warp2d, or is a warp child; the rest never morph and skip per-frame upload.
+      const hasWarps =
+        (part.warps?.length ?? 0) > 0 || part.warp2d !== undefined;
       const dynamic = hasWarps || isWarpChild;
       const scratch = dynamic
         ? new Float32Array(mesh.vertices.length)
         : undefined;
       // Warp children also need a second scratch for the part-local pipeline
-      // (applyWarps + TRS) before grid binding.
+      // (part keyforms + TRS) before grid binding.
       const local = isWarpChild
         ? new Float32Array(mesh.vertices.length)
         : undefined;
@@ -451,6 +458,7 @@ export class IkiPlayer {
         rest,
         scratch,
         warps: part.warps,
+        warp2d: part.warp2d,
         warpDeformer,
         local,
       });
@@ -877,7 +885,7 @@ export class IkiPlayer {
         const warpDef = pm.warpDeformer;
         const grid = warpGrids!.get(warpDef.id)!;
         // 1. part-local mesh warps into the local scratch (no-op if none).
-        applyWarps(pm.rest, pm.warps, this.params, pm.local!);
+        applyPartKeyforms(pm.rest, pm.warps, pm.warp2d, this.params, pm.local!);
         // 2. live part TRS (eye/mouth open etc.), baked into the vertices.
         const trs = evaluateTransform(
           part.transform,
@@ -899,9 +907,15 @@ export class IkiPlayer {
         );
         gl.bindBuffer(gl.ARRAY_BUFFER, pm.position);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, pm.scratch!);
-      } else if (pm.warps && pm.warps.length > 0) {
-        // scratch is always allocated when warps is non-empty (see load())
-        applyWarps(pm.rest, pm.warps, this.params, pm.scratch!);
+      } else if ((pm.warps && pm.warps.length > 0) || pm.warp2d) {
+        // scratch is always allocated for such a part (see load())
+        applyPartKeyforms(
+          pm.rest,
+          pm.warps,
+          pm.warp2d,
+          this.params,
+          pm.scratch!,
+        );
         gl.bindBuffer(gl.ARRAY_BUFFER, pm.position);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, pm.scratch!);
       }

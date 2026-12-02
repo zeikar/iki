@@ -354,6 +354,130 @@ describe("checkPhysics — springs that move the parts", () => {
   });
 });
 
+/** A part's `warp2d` on SWAY_X (x) and ANGLE_Y, keyed only at `corner`. */
+function cornerWarp2d(corner: number[]): IkiPart["warp2d"] {
+  const zero = QUAD.map(() => 0);
+  return {
+    parameter: SWAY_X.id,
+    parameterY: ANGLE_Y.id,
+    valuesX: [0, 20],
+    valuesY: [0, 30],
+    keyforms2d: [zero, zero, zero, corner].map((offsets) => ({ offsets })),
+  };
+}
+
+describe("checkPhysics — a part's warp2d", () => {
+  const withWarp2d = (corner: number[], extra: Partial<IkiModel> = {}) =>
+    model({
+      parameters: [ANGLE_X, SWAY_X, ANGLE_Y],
+      parts: [quad("hair", { warp2d: cornerWarp2d(corner) })],
+      physics: [hairSway()],
+      ...extra,
+    });
+
+  it("reads an output keyed only where the other axis is off rest as ok", () => {
+    const t = only(withWarp2d(QUAD.map((_, i) => (i % 2 === 0 ? 0.3 : 0))));
+    expect(t.drives).toEqual([{ kind: "part", id: "hair" }]);
+    expect(t.kind).toBe("ok");
+    expect(t.step.displacementPx).toBeGreaterThan(1);
+  });
+
+  it("reads the same part with every keyform zero as frozen", () => {
+    const t = only(withWarp2d(QUAD.map(() => 0)));
+    expect(t.drives).toEqual([{ kind: "part", id: "hair" }]);
+    expect(t.kind).toBe("frozen");
+  });
+
+  // Guards: a companion pass lands only the parts keyed on its pair, so a part
+  // hung under a deformer whose response depends on the companion is not re-read.
+  it("measures a hung part alone, as if the all-zero warp2d part were absent", () => {
+    const zero8 = new Array<number>(8).fill(0);
+    const by = (dx: number) => [dx, 0, dx, 0, dx, 0, dx, 0];
+    const hung = (extraParts: IkiPart[]) =>
+      only(
+        model({
+          parameters: [ANGLE_X, SWAY_X, ANGLE_Y],
+          deformers: [
+            {
+              kind: "warp",
+              id: "w",
+              grid: {
+                cols: 1,
+                rows: 1,
+                points: [-100, 100, 100, 100, -100, -100, 100, -100],
+              },
+              // The output moves the grid 10 px at rest and 40 px with the companion off rest.
+              warp2d: {
+                parameter: SWAY_X.id,
+                parameterY: ANGLE_Y.id,
+                valuesX: [0, 20],
+                valuesY: [0, 30],
+                keyforms2d: [zero8, by(10), zero8, by(40)].map((offsets) => ({
+                  offsets,
+                })),
+              },
+            },
+          ],
+          parts: [quad("hair", { deformer: "w" }), ...extraParts],
+          physics: [hairSway()],
+        }),
+      );
+    const alone = hung([]);
+    const zero = QUAD.map(() => 0);
+    const withZero = hung([quad("z", { warp2d: cornerWarp2d(zero) })]);
+    expect(alone.step.displacementPx).toBeGreaterThan(1);
+    expect(withZero.step.displacementPx).toBe(alone.step.displacementPx);
+  });
+
+  it("reads a whole companion-off-rest row offset alike as frozen: the output axis is inert", () => {
+    const zero = QUAD.map(() => 0);
+    const k = QUAD.map((_, i) => (i % 2 === 0 ? 0.3 : 0));
+    const t = only(
+      model({
+        parameters: [ANGLE_X, SWAY_X, ANGLE_Y],
+        parts: [
+          quad("hair", {
+            warp2d: {
+              parameter: SWAY_X.id,
+              parameterY: ANGLE_Y.id,
+              valuesX: [0, 20],
+              valuesY: [0, 30],
+              keyforms2d: [zero, zero, k, k].map((offsets) => ({ offsets })),
+            },
+          }),
+        ],
+        physics: [hairSway()],
+      }),
+    );
+    expect(t.kind).toBe("frozen");
+    expect(t.step.displacementPx).toBe(0);
+  });
+
+  it("reads an output on the warp2d's parameterY as ok, its companion stops from valuesX", () => {
+    const zero = QUAD.map(() => 0);
+    const k = QUAD.map((_, i) => (i % 2 === 0 ? 0.3 : 0));
+    const t = only(
+      model({
+        parameters: [ANGLE_X, SWAY_X, ANGLE_Y],
+        parts: [
+          quad("hair", {
+            warp2d: {
+              parameter: ANGLE_Y.id,
+              parameterY: SWAY_X.id,
+              valuesX: [0, 30],
+              valuesY: [0, 20],
+              keyforms2d: [zero, zero, zero, k].map((offsets) => ({ offsets })),
+            },
+          }),
+        ],
+        physics: [hairSway()],
+      }),
+    );
+    expect(t.kind).toBe("ok");
+    expect(t.step.displacementPx).toBeGreaterThan(1);
+  });
+});
+
 describe("checkPhysics — frozen springs", () => {
   it("reads an output nothing reads as frozen", () => {
     const t = only(

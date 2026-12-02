@@ -12,7 +12,7 @@ import {
   resolveDeformers,
 } from "./deform";
 import { ParameterStore } from "./parameter-store";
-import { applyWarps } from "./warp";
+import { applyPartKeyforms } from "./warp";
 import { applyWarpToChild, transformGridPoints } from "./warp-grid";
 
 /** The corners `createUnitQuad` uploads, which a part without a mesh draws. */
@@ -110,7 +110,7 @@ export function landPart(
   { worlds, grids }: ResolvedDeformers,
 ): Float32Array {
   const { part, warpDeformer, local, landed } = landing;
-  applyWarps(landing.vertices, part.warps, store, local);
+  applyPartKeyforms(landing.vertices, part.warps, part.warp2d, store, local);
   const placed = placement(
     part,
     evaluateTransform(part.transform, part.bindings, store),

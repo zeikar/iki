@@ -112,6 +112,100 @@ describe("landParts", () => {
     expect(posed[5] - rest[5]).toBeCloseTo(-0.3, 5);
   });
 
+  it("(c2) a free mesh part with only a warp2d lands its corner offsets", () => {
+    const Y: IkiParameter = {
+      id: "ParamAngleY",
+      min: -30,
+      max: 30,
+      default: 0,
+    };
+    const zero = [0, 0, 0, 0, 0, 0, 0, 0];
+    const m = model(
+      [
+        part("p", {
+          mesh: {
+            vertices: [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5],
+            uvs: new Array<number>(8).fill(0),
+            indices: [0, 1, 2, 0, 2, 3],
+          },
+          warp2d: {
+            parameter: "ParamAngleX",
+            parameterY: "ParamAngleY",
+            valuesX: [0, 30],
+            valuesY: [0, 30],
+            keyforms2d: [
+              { offsets: zero },
+              { offsets: zero },
+              { offsets: zero },
+              { offsets: [0.2, 0.1, 0, 0, 0, 0, 0, 0] },
+            ],
+          },
+        }),
+      ],
+      { parameters: [ANGLE_X, Y] },
+    );
+    const rest = landParts(m, {}, ["p"]).get("p")!;
+    const corner = landParts(m, { ParamAngleX: 30, ParamAngleY: 30 }, [
+      "p",
+    ]).get("p")!;
+    expect(corner[0] - rest[0]).toBeCloseTo(2, 5);
+    expect(corner[1] - rest[1]).toBeCloseTo(1, 5);
+    expect(corner.slice(2)).toEqual(rest.slice(2));
+    const other = landParts(m, { ParamAngleX: 30, ParamAngleY: 0 }, ["p"]).get(
+      "p",
+    )!;
+    expect(other).toEqual(rest);
+  });
+
+  it("(c3) a warp child's warp2d is applied before the grid samples it", () => {
+    const Y: IkiParameter = {
+      id: "ParamAngleY",
+      min: -30,
+      max: 30,
+      default: 0,
+    };
+    const zero = new Array<number>(10).fill(0);
+    const moved = [...zero];
+    moved[4] = 0.2;
+    moved[5] = 0.1;
+    const m = model(
+      [
+        part("p", {
+          width: 1,
+          height: 1,
+          deformer: "w",
+          mesh: {
+            vertices: [-0.5, -0.5, 0.5, -0.5, 0, 0, 0.5, 0.5, -0.5, 0.5],
+            uvs: new Array<number>(10).fill(0),
+            indices: [0, 1, 2, 1, 3, 2, 3, 4, 2, 4, 0, 2],
+          },
+          warp2d: {
+            parameter: "ParamAngleX",
+            parameterY: "ParamAngleY",
+            valuesX: [0, 30],
+            valuesY: [0, 30],
+            keyforms2d: [
+              { offsets: zero },
+              { offsets: zero },
+              { offsets: zero },
+              { offsets: moved },
+            ],
+          },
+        }),
+      ],
+      {
+        parameters: [ANGLE_X, Y],
+        deformers: [{ kind: "warp", id: "w", grid: GRID }],
+      },
+    );
+    const rest = landParts(m, {}, ["p"]).get("p")!;
+    const posed = landParts(m, { ParamAngleX: 30, ParamAngleY: 30 }, ["p"]).get(
+      "p",
+    )!;
+    expect(posed[4] - rest[4]).toBeCloseTo(0.2, 5);
+    expect(posed[5] - rest[5]).toBeCloseTo(0.1, 5);
+  });
+
   it("(d) an unknown id is absent and no ids give an empty map", () => {
     const m = model([part("p")]);
     expect(landParts(m, {}, ["nope"]).has("nope")).toBe(false);

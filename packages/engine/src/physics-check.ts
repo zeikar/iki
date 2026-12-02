@@ -111,7 +111,9 @@ interface StepExcitation extends Excitation {
  *
  * `displacementPx` is the largest vertex move of any part with the output
  * alone at every distinct value the run emitted, step or idle, against the
- * parts landed at rest. `frozen` when nothing reads the output, no input of a
+ * parts landed at rest; a part whose `warp2d` pairs the output with another
+ * parameter is also read with that one at each of its authored stops, against
+ * itself there. `frozen` when nothing reads the output, no input of a
  * spring has a range, nothing turns a chain's anchor, or the step moves the
  * parts under 1 model px. `unstable`, before frozen, when a
  * spring's one-sub-step map has a spectral radius over 1 or sits on its
@@ -292,6 +294,8 @@ function drivesOf(model: IkiModel, output: string): PhysicsTarget["drives"] {
     [
       ...(p.bindings ?? []).map((b) => b.parameter),
       ...(p.warps ?? []).map((w) => w.parameter),
+      p.warp2d?.parameter,
+      p.warp2d?.parameterY,
     ].includes(output),
   );
   const deformers = (model.deformers ?? []).filter((d) =>
@@ -374,6 +378,8 @@ function unstableWhy(
  * part landed at the resting store through the live deformers resolved at
  * rest — so a binding or keyform away from zero at rest is not motion. Every
  * part lands, so a deformer- or chain-driven part counts by the same path.
+ * The parts whose `warp2d` pairs the output with another parameter are read
+ * again with that one at each of its stops (see `companions`).
  */
 function displacer(
   model: IkiModel,
@@ -406,17 +412,82 @@ function displacer(
       landings.forEach((landing, i) => {
         if (!affected.has(landing.part)) return;
         const landed = landPart(landing, store, resolved);
-        const base = baselines[i];
-        for (let j = 0; j < landed.length; j += 2) {
-          const dx = landed[j] - base[j];
-          const dy = landed[j + 1] - base[j + 1];
-          most = Math.max(most, dx * dx + dy * dy);
-        }
+        most = Math.max(most, farthestSq(landed, baselines[i]));
       });
     }
     store.reset();
+
+    // A `warp2d` keyed only where its other axis is off rest reads nothing at
+    // rest, so each of those parts is also measured with the other axis at
+    // each of its authored stops, against itself at the same stop.
+    for (const { companion, stops, indices } of companions(model, output.id)) {
+      for (const stop of stops) {
+        store.set(companion, stop);
+        const atStop = resolveDeformers(deformers, store);
+        const bases = indices.map((i) =>
+          Float32Array.from(landPart(landings[i], store, atStop)),
+        );
+        for (const value of values) {
+          store.set(output.id, value);
+          const resolved = resolveDeformers(deformers, store);
+          indices.forEach((i, k) => {
+            most = Math.max(
+              most,
+              farthestSq(landPart(landings[i], store, resolved), bases[k]),
+            );
+          });
+        }
+        store.reset();
+      }
+    }
     return Math.sqrt(most);
   };
+}
+
+/** The largest squared move of any vertex of `landed` from `base`. */
+function farthestSq(landed: Float32Array, base: Float32Array): number {
+  let most = 0;
+  for (let j = 0; j < landed.length; j += 2) {
+    const dx = landed[j] - base[j];
+    const dy = landed[j + 1] - base[j + 1];
+    most = Math.max(most, dx * dx + dy * dy);
+  }
+  return most;
+}
+
+/**
+ * For each parameter paired with `output` by a part's `warp2d`: the part
+ * indices keyed on that pair and the pair's authored stops of the other
+ * parameter, off its default (at its default the rest sweep already reads).
+ */
+function companions(
+  model: IkiModel,
+  output: string,
+): { companion: string; stops: number[]; indices: number[] }[] {
+  const pairs = new Map<string, { stops: Set<number>; indices: number[] }>();
+  model.parts.forEach((p, i) => {
+    const w = p.warp2d;
+    if (w === undefined) return;
+    const [companion, stops] =
+      w.parameter === output && w.parameterY !== output
+        ? [w.parameterY, w.valuesY]
+        : w.parameterY === output && w.parameter !== output
+          ? [w.parameter, w.valuesX]
+          : [undefined, []];
+    if (companion === undefined) return;
+    const pair = pairs.get(companion) ?? { stops: new Set(), indices: [] };
+    stops.forEach((v) => pair.stops.add(v));
+    pair.indices.push(i);
+    pairs.set(companion, pair);
+  });
+  return [...pairs].map(([companion, { stops, indices }]) => {
+    const rest = model.parameters.find((q) => q.id === companion)?.default;
+    return {
+      companion,
+      stops: [...stops].filter((v) => v !== rest).sort((a, b) => a - b),
+      indices,
+    };
+  });
 }
 
 /**
@@ -451,6 +522,8 @@ function affectedParts(model: IkiModel, output: string): Set<IkiPart> {
         [
           ...(p.bindings ?? []).map((b) => b.parameter),
           ...(p.warps ?? []).map((w) => w.parameter),
+          p.warp2d?.parameter,
+          p.warp2d?.parameterY,
         ].includes(output) || hung(p.deformer),
     ),
   );
