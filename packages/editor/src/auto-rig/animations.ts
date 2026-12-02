@@ -80,6 +80,10 @@ const EXPRESSIONS: DefaultExpression[] = [
     parameters: [
       { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
       { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
+      // Shut into the arch of a laughing eye, where the model has upper
+      // lashes to draw it with.
+      { parameter: P.EyeSmileLeft, value: 1, blend: "add" },
+      { parameter: P.EyeSmileRight, value: 1, blend: "add" },
       { parameter: P.MouthForm, value: 1, blend: "add" },
       { parameter: P.MouthOpen, value: 0.8, blend: "overwrite" },
       ...browsY(0.4),

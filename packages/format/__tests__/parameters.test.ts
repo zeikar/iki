@@ -8,6 +8,8 @@ describe("StandardParameter", () => {
       MouthForm: "ParamMouthForm",
       EyeOpenLeft: "ParamEyeLOpen",
       EyeOpenRight: "ParamEyeROpen",
+      EyeSmileLeft: "ParamEyeLSmile",
+      EyeSmileRight: "ParamEyeRSmile",
       EyeballX: "ParamEyeBallX",
       EyeballY: "ParamEyeBallY",
       AngleX: "ParamAngleX",

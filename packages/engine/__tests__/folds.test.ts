@@ -876,6 +876,9 @@ describe("checkFolds — examples/playground/public/hero.iki", () => {
     expect(report.offenders.map((t) => t.target.id).sort()).toEqual([
       "eye_L",
       "eye_R",
+      // The drawn upper lash thins to nothing under the shut lashes.
+      "lash_L",
+      "lash_R",
       "lash_lower_L",
       "lash_lower_R",
       "lip_upper",

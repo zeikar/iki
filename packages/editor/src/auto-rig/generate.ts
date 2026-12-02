@@ -141,6 +141,8 @@ import {
   lockHangWeight,
   lockSway,
   motionReach,
+  shutLashFades,
+  smileLashFold,
   mouthForm,
   mouthOpenGrow,
   mouthWiden,
@@ -380,7 +382,7 @@ export function generateIkiFromLayerSet(
     reach.set(spec.role, built.reach);
     parts.push(built.part);
     if (spec.role === "lash_L" || spec.role === "lash_R") {
-      const closed = closedLashPart(
+      for (const extra of shutLashParts(
         spec.role,
         built.part,
         boxOfLayer(layer),
@@ -388,9 +390,10 @@ export function generateIkiFromLayerSet(
         lashShape(layer, boxOfLayer(layer)),
         plan.eyes.blink,
         parts.length,
-      );
-      reach.set(closed.part.id, closed.reach);
-      parts.push(closed.part);
+      )) {
+        reach.set(extra.part.id, extra.reach);
+        parts.push(extra.part);
+      }
     }
   }
 
@@ -560,9 +563,13 @@ function plateFields(
 
 // --- parts ----------------------------------------------------------------------
 
-/** The closed lash of an upper lash's role (`closedLash`): the second part
- *  its layer becomes, on the lash's own box and crop, drawn over the lash. */
-function closedLashPart(
+/**
+ * The two parts an upper lash's layer becomes besides the lash, on its box and
+ * crop and drawn over it: the two shut lashes, which show as the eye shuts
+ * and the drawn lash thins away (`shutLashFades`). EyeSmile says which: the
+ * closed lash (`closedLash`) at 0, the smiling lash (`smileLashFold`) at 1.
+ */
+function shutLashParts(
   role: "lash_L" | "lash_R",
   lash: IkiPart,
   b: Box,
@@ -570,23 +577,43 @@ function closedLashPart(
   shape: LashShape,
   travel: number,
   order: number,
-): { part: IkiPart; reach: Reach } {
-  const eyeOpen = role === "lash_L" ? P.EyeOpenLeft : P.EyeOpenRight;
-  const { mesh, warp, bindings } = closedLash(eyeOpen, b, eye, travel, shape);
-  return {
-    part: {
-      id: partIdsOfRole(role)[1],
-      color: lash.color,
-      width: lash.width,
-      height: lash.height,
-      transform: { ...lash.transform },
-      order,
-      mesh,
-      warps: [warp],
-      bindings,
-    },
-    reach: motionReach([warp], mesh, b),
+): { part: IkiPart; reach: Reach }[] {
+  const left = role === "lash_L";
+  const eyeOpen = left ? P.EyeOpenLeft : P.EyeOpenRight;
+  const eyeSmile = left ? P.EyeSmileLeft : P.EyeSmileRight;
+  const [, closedId, smileId] = partIdsOfRole(role);
+  const own = {
+    color: lash.color,
+    width: lash.width,
+    height: lash.height,
+    transform: { ...lash.transform },
   };
+  const closed = closedLash(eyeOpen, b, eye, travel, shape);
+  const smile = smileLashFold(eyeOpen, lash.mesh!, b, eye, travel, shape);
+  return [
+    {
+      part: {
+        id: closedId,
+        ...own,
+        order,
+        mesh: closed.mesh,
+        warps: [closed.warp],
+        bindings: shutLashFades(eyeOpen, eyeSmile, false),
+      },
+      reach: motionReach([closed.warp], closed.mesh, b),
+    },
+    {
+      part: {
+        id: smileId,
+        ...own,
+        order: order + 1,
+        mesh: structuredClone(lash.mesh!),
+        warps: [smile],
+        bindings: shutLashFades(eyeOpen, eyeSmile, true),
+      },
+      reach: motionReach([smile], lash.mesh!, b),
+    },
+  ];
 }
 
 /**
@@ -1132,6 +1159,9 @@ function declareParameters(roles: Set<string>): IkiParameter[] {
   }
   add(P.EyeOpenLeft, "Eye L", 0, 1, 1);
   add(P.EyeOpenRight, "Eye R", 0, 1, 1);
+  // The shape an eye shuts into is its upper lash's (`shutLashParts`).
+  if (roles.has("lash_L")) add(P.EyeSmileLeft, "Eye L Smile", 0, 1, 0);
+  if (roles.has("lash_R")) add(P.EyeSmileRight, "Eye R Smile", 0, 1, 0);
   if ([...roles].some((r) => /^(iris|pupil|highlight)_/.test(r))) {
     add(P.EyeballX, "Gaze X", -1, 1, 0);
     add(P.EyeballY, "Gaze Y", -1, 1, 0);

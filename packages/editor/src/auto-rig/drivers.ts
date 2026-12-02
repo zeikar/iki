@@ -123,25 +123,50 @@ export function motionReach(
  *  eye's width: the lids meet along the lower lid's curve. Less reads as a
  *  ruled line; more, with the lash mirrored onto it, as a grin. */
 const BLINK_SAG = 0.16;
-/** The open lash's thickness as the eye closes, of its drawn one: held to
- *  LASH_HOLD.keep until the eye is LASH_HOLD.at open, then down to LASH_THIN
- *  shut, where the closed lash lies over it. Thinner sooner, and a half-shut
- *  eye's lash reads pale; thicker shut, and a flick of the drawn lash stands
- *  clear of the closed one. */
-const LASH_HOLD = { at: 0.25, keep: 0.85 };
-const LASH_THIN = 0.25;
+/** The drawn lash's thickness as the eye closes, of its drawn one, at each
+ *  eye-open value (linear between): most of it until the eye is a tenth
+ *  open, then down to nothing shut (`SHUT_BY`), where a shut lash
+ *  (`shutLashFades`) is what shows. Thinner sooner, and a nearly shut eye's
+ *  lash reads pale over a sliver of iris; anything left of it shut would lie
+ *  on the closed line under a smiling eye's arch. */
+const LASH_KEEP: readonly [open: number, keep: number][] = [
+  [0, 0],
+  [0.1, 0.6],
+  [0.25, 0.85],
+  [1, 1],
+];
 /** The closed lash is the drawn lash's body mirrored about its own middle,
  *  this much of its thickness: a drawn shut eye's lash hangs down. */
 const CLOSED_LASH_KEEP = 0.95;
-/** How many opacity bindings bring the closed lash in: it shows at
- *  (1 - open)^n, so with 6 it is under a fifth until the eye is a quarter
- *  open. Fewer, and it ghosts over a half-shut eye. */
-const CLOSED_LASH_FADE = 6;
+/** How many opacity bindings on the eye-open parameter bring a shut lash
+ *  in: it shows at (1 - open)^n, so with 6 it is under a fifth until the eye
+ *  is a quarter open. Fewer, and it ghosts over a half-shut eye. */
+const SHUT_LASH_FADE = 6;
 /** The closed lash's mesh: a column every this many px, CLOSED_LASH_ROWS
  *  rows from the body's top to its bottom, CLOSED_LASH_SPARE px past each. */
 const CLOSED_LASH_STEP = 6;
 const CLOSED_LASH_ROWS = 4;
 const CLOSED_LASH_SPARE = 2;
+
+/** How far a smiling shut eye's line arches, over the eye's width: its ends
+ *  this far under its middle. The closed line's sag, turned over. */
+const SMILE_ARCH = 0.16;
+
+/** The line a smiling eye shuts on, model y at model x: an arch whose middle
+ *  is `travel` of the eye's height down, where the closed line's ends are,
+ *  and whose ends are SMILE_ARCH of the eye's width lower (never under the
+ *  eye's bottom). */
+export function smileLine(eye: Box, travel: number): (x: number) => number {
+  const c = cx(eye);
+  const half = bw(eye) / 2;
+  return (x) => {
+    const u = Math.max(-1.15, Math.min(1.15, (x - c) / half));
+    return Math.max(
+      eye.y0,
+      eye.y1 - travel * bh(eye) - SMILE_ARCH * bw(eye) * u * u,
+    );
+  };
+}
 
 /** The line a shut eye closes on, model y at model x: its ends `travel` of
  *  the eye's height down from its top, its middle BLINK_SAG of the eye's
@@ -253,8 +278,8 @@ export function lashShape(layer: LayerInput, b: Box): LashShape {
 
 /** The upper lash comes down onto the closed line, straightened along its
  *  own middle so that it lies on the line whatever arch it was drawn with,
- *  and thins as it lands (LASH_HOLD, LASH_THIN): shut, the closed lash
- *  (`closedLash`) lies over it. */
+ *  and thins to nothing as it lands (LASH_KEEP): shut, a shut lash is what
+ *  shows (`closedLash`, `smileLashFold`). */
 export function lashFold(
   param: string,
   mesh: IkiMesh,
@@ -264,19 +289,62 @@ export function lashFold(
   shape: LashShape,
 ): IkiWarp {
   const line = closedLine(eye, travel);
-  const keep = (v: number) =>
-    v === 0 ? LASH_THIN : v === 1 ? 1 : LASH_HOLD.keep;
-  return localWarp(param, mesh, lash, [0, LASH_HOLD.at, 1], ([x, y], v) => {
+  const keep = new Map(LASH_KEEP);
+  const stops = LASH_KEEP.map(([open]) => open);
+  return localWarp(param, mesh, lash, stops, ([x, y], v) => {
     if (v === 1) return [0, 0];
     const mid = shape.mid(x);
-    return [0, mid + (1 - v) * (line(x) - mid) + keep(v) * (y - mid) - y];
+    return [0, mid + (1 - v) * (line(x) - mid) + keep.get(v)! * (y - mid) - y];
   });
+}
+
+/** The smiling lash, the other shut lash: the lash as drawn, come down whole
+ *  onto the smile line with no thinning and no mirror, since a laughing eye
+ *  is the lash's own arch, its flicks up. Like the closed lash it shows only
+ *  as the eye shuts (`shutLashFades`). */
+export function smileLashFold(
+  param: string,
+  mesh: IkiMesh,
+  lash: Box,
+  eye: Box,
+  travel: number,
+  shape: LashShape,
+): IkiWarp {
+  const line = smileLine(eye, travel);
+  return localWarp(param, mesh, lash, [0, 1], ([x], v) =>
+    v === 1 ? [0, 0] : [0, line(x) - shape.mid(x)],
+  );
+}
+
+/**
+ * A shut lash's opacity bindings: SHUT_LASH_FADE on the eye-open parameter,
+ * so it shows at (1 - open)^n, and one on the smile parameter that says
+ * which of the two it is: the closed lash is whole at smile 0 and gone at 1
+ * (`smiling` false), the smiling lash the reverse. A part's opacity bindings
+ * multiply, and the drawn lash carries none, so an open eye is the same at
+ * any smile; a shut eye between 0 and 1 shows both lashes, each in part.
+ */
+export function shutLashFades(
+  eyeOpen: string,
+  eyeSmile: string,
+  smiling: boolean,
+): IkiBinding[] {
+  const fade = (parameter: string, shown: 0 | 1): IkiBinding => ({
+    parameter,
+    channel: "opacity",
+    from: 1 - shown,
+    to: shown,
+  });
+  return [
+    ...Array.from({ length: SHUT_LASH_FADE }, () => fade(eyeOpen, 0)),
+    fade(eyeSmile, smiling ? 1 : 0),
+  ];
 }
 
 /**
  * The closed lash: the drawn lash's body mirrored about its own middle,
- * riding down to the closed line with the open lash and fading in over the
- * end of the blink (CLOSED_LASH_FADE). A lash is drawn arched over an open
+ * riding down to the closed line with the drawn lash and fading in over the
+ * end of the blink (`shutLashFades`). A lash is drawn arched over an open
  * eye, its flicks up; mirrored it is the downward curve of a drawn shut eye.
  * Its mesh is a ribbon over the body alone, sampling the lash's own crop, so
  * no texture is added and nothing but the body is mirrored.
@@ -287,7 +355,7 @@ export function closedLash(
   eye: Box,
   travel: number,
   shape: LashShape,
-): { mesh: IkiMesh; warp: IkiWarp; bindings: IkiBinding[] } {
+): { mesh: IkiMesh; warp: IkiWarp } {
   const line = closedLine(eye, travel);
   const xs: number[] = [];
   for (let x = shape.x0; x < shape.x1; x += CLOSED_LASH_STEP) xs.push(x);
@@ -332,12 +400,6 @@ export function closedLash(
     warp: localWarp(param, mesh, lash, [0, 1], ([x], v) =>
       v === 1 ? [0, 0] : [0, line(x) - shape.mid(x)],
     ),
-    bindings: Array.from({ length: CLOSED_LASH_FADE }, () => ({
-      parameter: param,
-      channel: "opacity" as const,
-      from: 1,
-      to: 0,
-    })),
   };
 }
 

@@ -23,6 +23,12 @@ export const StandardParameter = {
   EyeOpenLeft: "ParamEyeLOpen",
   /** Right eye open (0 closed .. 1 open). */
   EyeOpenRight: "ParamEyeROpen",
+  /** Left eye's smile (0 .. 1): the shape the eye shuts into, from the
+   *  downward curve of a resting shut eye at 0 to the upward arch of a
+   *  laughing one at 1. An open eye looks the same at either. */
+  EyeSmileLeft: "ParamEyeLSmile",
+  /** Right eye's smile (0 .. 1). */
+  EyeSmileRight: "ParamEyeRSmile",
   /** Eyeball gaze, horizontal (-1 .. 1). */
   EyeballX: "ParamEyeBallX",
   /** Eyeball gaze, vertical (-1 .. 1). */

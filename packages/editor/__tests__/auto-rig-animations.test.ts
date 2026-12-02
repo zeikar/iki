@@ -70,6 +70,25 @@ describe("the auto-rig's default expressions and motions", () => {
     expect(ids(bare)).toEqual(["smile", "laugh", "surprised"]);
   });
 
+  it("shuts laugh's eyes into the smiling lash's arch, where the character has upper lashes", () => {
+    const smiles = (m: IkiModel) =>
+      m
+        .expressions!.find((e) => e.id === "laugh")!
+        .parameters.filter((t) => t.parameter.includes("Smile"));
+    expect(smiles(hero)).toEqual([
+      { parameter: P.EyeSmileLeft, value: 1, blend: "add" },
+      { parameter: P.EyeSmileRight, value: 1, blend: "add" },
+    ]);
+    // Without them it still laughs, its eyes shut on the resting line.
+    const lashless = rig({}, (l) => !l.role.startsWith("lash_"));
+    expect(smiles(lashless)).toEqual([]);
+    expect(
+      lashless
+        .expressions!.find((e) => e.id === "laugh")!
+        .parameters.some((t) => t.parameter === P.EyeOpenLeft),
+    ).toBe(true);
+  });
+
   it("leaves out the brow terms on a character without brows", () => {
     const m = rig({ extras: true }, (l) => !l.role.startsWith("brow_"));
     expect(ids(m)).toEqual(["smile", "laugh", "surprised", "shy"]);

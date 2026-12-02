@@ -140,8 +140,10 @@ describe("generateIkiFromLayerSet: the model", () => {
       "iris_R",
       "lash_L",
       "lash_closed_L",
+      "lash_smile_L",
       "lash_R",
       "lash_closed_R",
+      "lash_smile_R",
       "brow_L",
       "brow_R",
       "hair_front",
@@ -377,8 +379,8 @@ describe("the other drivers", () => {
       100 - AMPLITUDE.blink * 66 - 0.16 * eye.width,
       1,
     );
-    // Shut, the lash lies along the line, thinned to a quarter of its
-    // height: inside the closed lash, which keeps 0.95 of it.
+    // Shut, the lash lies on the line with no height left: the shut lashes
+    // are what show.
     const lash = model.parts.find((p) => p.id === "lash_L")!;
     const spread = (open: number) => {
       const v = landVertices(model, "lash_L", { [P.EyeOpenLeft]: open });
@@ -388,14 +390,14 @@ describe("the other drivers", () => {
       }
       return most;
     };
-    expect(spread(0)).toBeCloseTo(0.125 * lash.height, 1);
-    // It holds 0.85 of its thickness until the eye is a quarter open, its
-    // middle three quarters of the way down by then.
+    expect(spread(0)).toBeCloseTo(0, 1);
+    // It holds 0.85 of its thickness until the eye is a quarter open (its
+    // middle three quarters of the way down by then) and 0.6 until a tenth.
     expect(
       lash
         .warps!.find((w) => w.parameter === P.EyeOpenLeft)!
         .keyforms.map((k) => k.value),
-    ).toEqual([0, 0.25, 1]);
+    ).toEqual([0, 0.1, 0.25, 1]);
     const quarter = landVertices(model, "lash_L", { [P.EyeOpenLeft]: 0.25 });
     const rest = landVertices(model, "lash_L");
     let top = -Infinity;
@@ -419,17 +421,17 @@ describe("the other drivers", () => {
     expect(closed.order).toBe(lash.order + 1);
     expect(closed.deformer).toBe(lash.deformer);
     expect(closed.transform).toEqual(lash.transform);
-    // (1 - open)^6: nothing at rest, whole when shut.
+    // (1 - open)^6: nothing at rest, whole when shut. And out under a smile.
     const fades = closed.bindings!.filter((b) => b.channel === "opacity");
-    expect(fades).toHaveLength(6);
-    for (const b of fades) {
-      expect(b).toEqual({
+    expect(fades).toEqual([
+      ...Array(6).fill({
         parameter: P.EyeOpenLeft,
         channel: "opacity",
         from: 1,
         to: 0,
-      });
-    }
+      }),
+      { parameter: P.EyeSmileLeft, channel: "opacity", from: 1, to: 0 },
+    ]);
     // Mirrored about the body's middle: its top row samples the crop's
     // bottom (this lash was measured without runs, so its body is its box).
     const { vertices, uvs } = closed.mesh!;
@@ -458,6 +460,78 @@ describe("the other drivers", () => {
       expect(open[i]).toBeGreaterThanOrEqual(bottom - 0.01);
       expect(open[i]).toBeLessThanOrEqual(top + 0.01);
     }
+  });
+
+  it("shuts into a smiling lash under EyeSmile: the drawn lash whole on an arch, in place of the closed lash, an open eye unchanged", () => {
+    const lash = model.parts.find((p) => p.id === "lash_L")!;
+    const closed = model.parts.find((p) => p.id === "lash_closed_L")!;
+    const smile = model.parts.find((p) => p.id === "lash_smile_L")!;
+    expect(smile.order).toBe(closed.order + 1);
+    expect(smile.deformer).toBe(lash.deformer);
+    expect(smile.mesh).toEqual(lash.mesh);
+    // EyeSmile is declared with the lash, 0 at rest, and is the whole swap.
+    expect(model.parameters.find((p) => p.id === P.EyeSmileLeft)).toEqual({
+      id: P.EyeSmileLeft,
+      name: "Eye L Smile",
+      min: 0,
+      max: 1,
+      default: 0,
+    });
+    // The drawn lash carries no opacity binding, so an open eye is the same
+    // at any smile; the two shut lashes show at (1 - open)^6, the closed one
+    // also at (1 - smile), the smiling one at smile.
+    const shutting = Array(6).fill({
+      parameter: P.EyeOpenLeft,
+      channel: "opacity",
+      from: 1,
+      to: 0,
+    });
+    const onSmile = (from: number, to: number) => ({
+      parameter: P.EyeSmileLeft,
+      channel: "opacity",
+      from,
+      to,
+    });
+    expect(lash.bindings ?? []).toEqual([]);
+    expect(closed.bindings).toEqual([...shutting, onSmile(1, 0)]);
+    expect(smile.bindings).toEqual([...shutting, onSmile(0, 1)]);
+    // Open, it is the lash where it is drawn.
+    expect(landVertices(model, "lash_smile_L")).toEqual(
+      landVertices(model, "lash_L"),
+    );
+    // Shut, it keeps its height and lies on an arch: its middle
+    // AMPLITUDE.blink of the eye's height down, its ends 0.16 of the eye's
+    // width lower (this lash was measured without runs, so its middle is its
+    // box's).
+    const eye = model.parts.find((p) => p.id === "eye_L")!;
+    const arch = (x: number) => {
+      const u = (x - eye.transform.x) / (eye.width / 2);
+      return (
+        eye.transform.y +
+        eye.height / 2 -
+        AMPLITUDE.blink * eye.height -
+        0.16 * eye.width * Math.min(1.15, Math.abs(u)) ** 2
+      );
+    };
+    const rest = landVertices(model, "lash_smile_L");
+    const shut = landVertices(model, "lash_smile_L", { [P.EyeOpenLeft]: 0 });
+    for (let i = 0; i < shut.length; i += 2) {
+      expect(shut[i + 1] - arch(shut[i])).toBeCloseTo(
+        rest[i + 1] - lash.transform.y,
+        1,
+      );
+    }
+    expect(arch(eye.transform.x)).toBeGreaterThan(
+      arch(eye.transform.x + eye.width / 2),
+    );
+    // A set without an upper lash declares no smile.
+    const { layers, options } = character();
+    const bare = generateIkiFromLayerSet(
+      layers.filter((l) => !l.role.startsWith("lash_")),
+      CANVAS,
+      options,
+    );
+    expect(bare.parameters.some((p) => p.id === P.EyeSmileLeft)).toBe(false);
   });
 
   it("rigs a canvas of odd width: the closed lash's columns stay on its crop", () => {

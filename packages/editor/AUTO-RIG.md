@@ -90,7 +90,7 @@ candidate.
 | `chinShare`  | looking down, the chin drops this share of the plate's top                                                                           | 0.75   |
 | `rollDeg`    | AngleZ ±30 rolls the head this many degrees about the chin                                                                           | 14     |
 | `gaze`       | the iris travels this many iris widths sideways, half as far up and down                                                             | 0.2    |
-| `blink`      | the upper lid comes down this share of the eye's height                                                                              | 0.6    |
+| `blink`      | the upper lid comes down this share of the eye's height at the eye's ends (its middle lands lower)                                   | 0.6    |
 | `mouthOpen`  | a single mouth drawing opens to this height over its rest width                                                                      | 0.8    |
 | `mouthWiden` | the mouth widens to this much of its width open                                                                                      | 1.2    |
 | `brow`       | a brow raises and lowers this far, hh                                                                                                | 0.15   |
@@ -347,17 +347,17 @@ AngleX and AngleY keyforms (per vertex, under `headDeformer`); each feature
 family rides its own small warp grid, baked from its field at
 `AngleX, AngleY ∈ {−30, 0, 30}`:
 
-| Family (grid)             | Parts                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `eyeWarp_L/R`             | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_lower_*`, `lash_*`                 |
-| `browWarp_L/R`            | `brow_*`                                                                              |
-| `noseWarp`                | `nose`                                                                                |
-| `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`          |
-| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                           |
-| — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                            |
-| — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                            |
-| — (`forearmDeformer_L/R`) | `forearm_*` and `elbow_*`: the forearm and its cap, about the elbow (`ParamElbowL/R`) |
-| — (`armPoseDeformer_L/R`) | `forearm_pose_*`: the raised forearm, about A's elbow (`ParamArmPoseAngleL/R`)        |
+| Family (grid)             | Parts                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `eyeWarp_L/R`             | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_lower_*`, `lash_*`, `lash_closed_*`, `lash_smile_*` |
+| `browWarp_L/R`            | `brow_*`                                                                                               |
+| `noseWarp`                | `nose`                                                                                                 |
+| `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`                           |
+| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                            |
+| — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                                             |
+| — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                                             |
+| — (`forearmDeformer_L/R`) | `forearm_*` and `elbow_*`: the forearm and its cap, about the elbow (`ParamElbowL/R`)                  |
+| — (`armPoseDeformer_L/R`) | `forearm_pose_*`: the raised forearm, about A's elbow (`ParamArmPoseAngleL/R`)                         |
 
 ## The body
 
@@ -584,7 +584,7 @@ each field named `group.key`; a field not set is the profile's:
 | `hair.follow`         | `hairFollow`    | the front hair's share of the plate's turn (never less than the back hair's own, 0.3 of the plate's turn: a share under that has no effect)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `hair.outlineFollow`  | `outlineFollow` | the front hair's outer edge's share of the turn, where it draws the head's outline (never less than the back hair's own turn, 0.3 of the plate's; at 0 the outline turns only as the back hair does); more on each row where the back hair paints behind that edge through every turn and nod, up to the front hair's follow there (`hair.follow`; over the far eye's rows, as far as that eye's corner goes). On its cap (its rows above the far eye's), the turn — alone or with the nod and the roll — never puts the outer edge further outside the back hair painted behind it than the nod alone puts it. Where the nod alone keeps it inside, the edge never leaves the back hair. The nod's own motion is the cap slide's. A cap row whose back hair at rest leaves its edge's own pixel bare draws the outline itself and is not bound (in a cell it shares with a blended row it eases toward the back hair's motion). Under a blended cap row at or below the plate's top the blend ramps out evenly in distance, bound rows or not, to nothing at the first vertex row at or below the eyes' top (where the far eye's lead is whole; stepped up while it lies under the irises' top, never past the row under the cap's last; the mesh gains rows there, inside its box, where it had fewer than three), and no cap row blends less than the one under it. The blend is per vertex column: it holds a cap row's bound edges, and in toward the axis it falls as fast as each cell can lean (no cell's width at a full turn changing by more than a quarter of its rest width beyond today's and the cut's), so the bangs over the face keep riding the face. |
 | `hair.sway`           | `sway`          | the hair sway amplitude                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `eyes.blink`          | `blink`         | how far the upper lid comes down, over the eye's height                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `eyes.blink`          | `blink`         | how far the upper lid comes down at the eye's ends, over the eye's height (its middle lands lower, along the lower lid)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Defaults, hard ranges, recommended spans (the span our candidates rendered
 without a defect on our own characters; at the top end `turn.amount` and
@@ -862,13 +862,29 @@ above under the head's roll is the same effect).
 
 ## Everything else
 
-- **Blink** — the eye white folds to zero height on a crease, its upper edge
-  coming down `blink` (0.6) of the eye's height (its clip region closes, so
-  the iris is cut away, never squashed); the lash comes down onto the crease
-  and flattens over the seam, its middle sagging further than its ends so the
-  drawn arch does not close into a smile. A lower lash — the lower lid's line
-  and lashes, drawn over the iris — folds onto the same crease with the white,
-  so it never parts from the white's lower edge and closes into the seam.
+- **Blink** — the eye white folds to zero height on the closed line
+  (`closedLine`): its ends `blink` (0.6) of the eye's height down, its middle
+  0.16 of the eye's width lower, along the lower lid (its clip region closes,
+  so the iris is cut away, never squashed). A lower lash — the lower lid's
+  line and lashes, drawn over the iris — folds onto the same line with the
+  white, so it never parts from the white's lower edge and closes into the
+  seam. The upper lash's layer is three parts. The drawn lash (`lash_*`) is
+  straightened along its own middle (its body's, read off `rowRuns`:
+  `lashShape`) as it comes down onto the line, holds 0.85 of its thickness
+  until the eye is a quarter open and 0.6 until a tenth, and thins to nothing
+  shut. Over it lie the
+  two shut lashes, each at (1 − open)^6, so neither shows at rest: the closed
+  lash (`lash_closed_*`), a ribbon over the body alone mirrored about its
+  middle, which gives a shut eye the downward curve of a drawn one; and the
+  smiling lash (`lash_smile_*`), the lash whole and unmirrored on an arch
+  (`smileLine`: the closed line turned over), a laughing eye. EyeSmile says
+  which: the closed lash's opacity is also (1 − smile), the smiling lash's
+  smile. An open eye is the same at any smile, since the drawn lash carries
+  no binding; a shut eye between 0 and 1 shows both in part. As an eye closes
+  with smile at 1, the white and the drawn lash still close on the closed
+  line and the arch fades in over them: from about a quarter open the two show
+  together, the arch faint at first. Making the white follow the arch would take a deformer keyed
+  on EyeOpen × EyeSmile.
 - **Gaze** — iris, pupil (and half as far, a highlight) translate 0.2 of the
   iris's width sideways and 0.1 up or down, clipped to the white; they sit
   under the eye grid, so the turn carries them.
@@ -983,14 +999,14 @@ Every rigged model declares three head motions and up to six expressions
 (`animations.ts`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A term adds unless noted.
 
-| Expression  | Terms                                                                                                         | Description                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                               | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness." |
-| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."           |
-| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                       | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                    |
-| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                      | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                              |
-| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite)                                                               | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                |
-| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                  | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."               |
+| Expression  | Terms                                                                                                                                  | Description                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                                                        | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness." |
+| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."           |
+| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                                                | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                    |
+| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                               | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                              |
+| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite)                                                                                        | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                |
+| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                           | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."               |
 
 One clip per group, so a host plays (`Nod`, 0). Keys are `[t s, value]`. A
 model with a pose forearm adds `Wave` (below the table).
@@ -1214,8 +1230,10 @@ model with a pose forearm adds `Wave` (below the table).
   a clip interrupted mid-wave fades the switch back over its fade rather than
   snapping it.
 - The legs never move: everything under the hips is planted.
-- `laugh`'s shut eyes are the blink's fold, with no smile arch: the happy eye
-  (an EyeSmile parameter) is deferred.
+- `laugh` shuts into the smiling lash's arch (EyeSmile). Only the shut eye
+  smiles: an open eye is the same at any EyeSmile, so `smile` has no happy
+  eye, and the arch fades in over the closing eye rather than the eye closing
+  on it (a deformer keyed on EyeOpen × EyeSmile would do both).
 - `surprised` cannot widen the eyes: EyeOpen rests at its max.
 - `shy`'s downward gaze barely shows on our characters: the iris travels only
   0.1 of its width up or down at full gaze, and `shy` asks for 0.65 of that.

@@ -385,15 +385,17 @@ describe("rig patches: refusals", () => {
     expect(message).toContain("eyeWarp_L");
   });
 
-  it("refuses the stop where the rig shuts a part, but not a lash's", () => {
-    const shut = (target: string): RigPatch => ({
+  it("refuses the stop where the rig shuts a part, the drawn lash's too, but not a lash's stop before it", () => {
+    const at = (target: string, open: number): RigPatch => ({
       target,
-      at: { [P.EyeOpenLeft]: 0 },
+      at: { [P.EyeOpenLeft]: open },
       region: { role: target, ...WHOLE },
       by: { dx: 0, dy: 0.01 },
     });
-    expect(refusal(shut("eye_L"))).toContain("eyeWarp_L");
-    expect(rig([shut("lash_L")]).patches![0].moved).toBeGreaterThan(0);
+    expect(refusal(at("eye_L", 0))).toContain("eyeWarp_L");
+    // Shut, the drawn lash has no height: the shut lashes are what show.
+    expect(refusal(at("lash_L", 0))).toContain("shuts lash_L on purpose");
+    expect(rig([at("lash_L", 0.25)]).patches![0].moved).toBeGreaterThan(0);
   });
 
   it("refuses a part's roll stop, which would turn the displacement off the screen axes", () => {

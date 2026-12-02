@@ -360,8 +360,8 @@ describe("describeIkiAt", () => {
 });
 
 describe("listStandardParameters", () => {
-  it("returns exactly 30 entries", () => {
-    expect(listStandardParameters()).toHaveLength(30);
+  it("returns exactly 32 entries", () => {
+    expect(listStandardParameters()).toHaveLength(32);
   });
 
   it("ids match the full set of StandardParameter values", () => {

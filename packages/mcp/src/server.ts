@@ -985,7 +985,7 @@ export function createIkiMcpServer(): McpServer {
               .unknown()
               .optional()
               .describe(
-                "Optional, at most 16: parts cut out of the back hair as `custom/<id>.png` (twin tails, a ponytail). Each `{ id, tie, polygon }` (the back hair inside the polygon) or `{ id, tie, side, line, below, ribbonBox? }` (the back hair on `side` (`left` or `right`, as the viewer sees it) of `line`, PTS top to bottom with y strictly ascending, where the part leaves the head's hair; under the line's last point, everything on that side of the column x = `below`; `ribbonBox` [x0, y0, x1, y1] around a ribbon or tie goes with the part). `id` a plain identifier no role takes, nor a part id a role yields (`elbow_L`, `forearm_R`, `lash_closed_L`); `tie` [x, y] where the part hangs from the head. A part left in the back hair widens the head the turn is fitted to.",
+                "Optional, at most 16: parts cut out of the back hair as `custom/<id>.png` (twin tails, a ponytail). Each `{ id, tie, polygon }` (the back hair inside the polygon) or `{ id, tie, side, line, below, ribbonBox? }` (the back hair on `side` (`left` or `right`, as the viewer sees it) of `line`, PTS top to bottom with y strictly ascending, where the part leaves the head's hair; under the line's last point, everything on that side of the column x = `below`; `ribbonBox` [x0, y0, x1, y1] around a ribbon or tie goes with the part). `id` a plain identifier no role takes, nor a part id a role yields (`elbow_L`, `forearm_R`, `lash_closed_L`, `lash_smile_L`); `tie` [x, y] where the part hangs from the head. A part left in the back hair widens the head the turn is fitted to.",
               ),
           })
           .passthrough()

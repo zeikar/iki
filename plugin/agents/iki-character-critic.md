@@ -144,8 +144,10 @@ artist agent applies your findings; the orchestrator arbitrates.
   px from the top-left — the layer PNGs' own pixels, not a render's.
   `FOLDS: none over N poses` means nothing folds. The `FOLDS expected:` line
   names, by part id, ratio and the parameter that shuts it, the closures the
-  rig draws on purpose: `eye_L` and `lash_lower_L` shut by `ParamEyeLOpen`,
-  `eye_R` and `lash_lower_R` by `ParamEyeROpen`, and `mouth_inner`,
+  rig draws on purpose: `eye_L`, `lash_lower_L` and `lash_L` shut by
+  `ParamEyeLOpen`, `eye_R`, `lash_lower_R` and `lash_R` by `ParamEyeROpen`
+  (the drawn upper lash thins to nothing shut, `@ikijs/mcp` 0.39.2 on; the
+  shut lashes are what show), and `mouth_inner`,
   `mouth_tongue`, `mouth_teeth`, `lip_lower` and `lip_upper` with
   `ParamMouthOpenY` at 0. `unavailable` means the server predates the report.
   A host that shows the tool's JSON result instead of its text passes the
@@ -512,7 +514,11 @@ blink, brows hidden under hair. A shut eye is the rig's own drawing
 (`@ikijs/mcp` 0.39.2 on): the upper lash's body mirrored onto a line that
 curves down at its middle, so a shut lash that hangs down and reads thicker
 than the open one is no finding; a lid crease or a stray stroke left above or
-below that line is. On `stress`, look for a part turned inside
+below that line is. With `ParamEyeLSmile` / `ParamEyeRSmile` at 1, as the
+`laugh` expression sets them, the shut eye is instead the drawn lash on an
+upward arch; an open eye is the same at any smile, and from about a
+quarter open a closing eye shows the arch over its closing line, faint at first, which is the
+rig's known limit and no finding. On `stress`, look for a part turned inside
 out, a seam, or a region pinched to a line, and on the zoom crops (Step 1)
 for a part sliding over its neighbour. Every `FOLD` line in `folds` is a
 `rig` finding (Step 3); the `FOLDS expected:` line is none. When `folds` is

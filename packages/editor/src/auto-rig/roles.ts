@@ -47,15 +47,18 @@ export const isLipInsideRole = (role: string): role is LipInsideRole =>
 
 /**
  * The parts the auto-rig flattens on purpose, each with the parameter that
- * shuts it at 0: an eye's sclera and lower lid as ITS OWN lid closes, and the
- * lip set with its tongue and teeth as the mouth shuts. A fold check exempts
+ * shuts it at 0: an eye's sclera, lower lid and drawn upper lash as ITS OWN
+ * lid closes (the shut lashes are what show then), and the lip set with its
+ * tongue and teeth as the mouth shuts. A fold check exempts
  * these closures; a patch may not land on them.
  */
 export const SHUT_BY: ReadonlyMap<string, string> = new Map([
   ["eye_L", P.EyeOpenLeft],
   ["lash_lower_L", P.EyeOpenLeft],
+  ["lash_L", P.EyeOpenLeft],
   ["eye_R", P.EyeOpenRight],
   ["lash_lower_R", P.EyeOpenRight],
+  ["lash_R", P.EyeOpenRight],
   ...[...LIP_ROLES, ...LIP_INSIDE_ROLES].map((id): [string, string] => [
     id,
     P.MouthOpen,
@@ -93,10 +96,19 @@ export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "highlight_R", family: "eye_R" },
   { role: "lash_lower_L", family: "eye_L" },
   { role: "lash_lower_R", family: "eye_R" },
-  // Each upper lash is two parts on its one crop: the lash as drawn, and
-  // over it the closed lash that fades in as the eye shuts (`closedLash`).
-  { role: "lash_L", family: "eye_L", parts: ["lash_L", "lash_closed_L"] },
-  { role: "lash_R", family: "eye_R", parts: ["lash_R", "lash_closed_R"] },
+  // Each upper lash is three parts on its one crop: the lash as drawn, and
+  // over it the two shut lashes that fade in as the eye shuts, the closed
+  // lash (`closedLash`) and under EyeSmile the smiling one (`smileLashFold`).
+  {
+    role: "lash_L",
+    family: "eye_L",
+    parts: ["lash_L", "lash_closed_L", "lash_smile_L"],
+  },
+  {
+    role: "lash_R",
+    family: "eye_R",
+    parts: ["lash_R", "lash_closed_R", "lash_smile_R"],
+  },
   { role: "brow_L", family: "brow_L" },
   { role: "brow_R", family: "brow_R" },
   // The front side locks: over the brows and lashes, under the bangs, which

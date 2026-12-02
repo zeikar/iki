@@ -186,12 +186,21 @@ a brow drawn past the face's paint, or without runs, is left whole. And for
 lid crease drawn apart above it in the same layer is not; without runs the
 lash's whole box is its body.
 
-Each upper lash becomes two parts on its one crop: `lash_L`, the lash as drawn,
-and over it `lash_closed_L`, its body mirrored about its own middle. The eye
-shuts on a line that sags at its middle along the lower lid; the drawn lash
-comes down onto that line and thins, and the closed lash fades in over the end
-of the blink (at (1 − open)^6, so it does not show at rest). A shut eye is then
-the downward curve of a drawn one, not a ruled line, with nothing new drawn.
+Each upper lash becomes three parts on its one crop: `lash_L`, the lash as
+drawn; over it `lash_closed_L`, its body mirrored about its own middle; and
+`lash_smile_L`, the lash again. The eye shuts on a line that sags at its middle
+along the lower lid; the drawn lash comes down onto that line and thins to
+nothing, and the closed lash fades in over the end of the blink (at
+(1 − open)^6, so it does not show at rest). A shut eye is then the downward
+curve of a drawn one, not a ruled line, with nothing new drawn.
+
+`ParamEyeLSmile` / `ParamEyeRSmile` (0 to 1, declared with the upper lash)
+choose the shape the eye shuts into: the smiling lash is the other shut lash,
+the lash whole on an arch, the upward curve of a laughing eye, and it shows in
+the closed lash's place as the smile goes to 1. An open eye is the same at any
+smile, and a shut eye between 0 and 1 shows both lashes in part. The eye still
+closes on the resting line, so from about a quarter open the arch shows
+over it, faintly at first. The default `laugh` expression shuts the eyes at 1.
 
 `createLayerSetMeasurer(canvas)` measures all of it — `rowHalfWidths`,
 `rowRuns`, `denseCore`, `headHalfWidth`, `headEdges` and `strandEdges` — off

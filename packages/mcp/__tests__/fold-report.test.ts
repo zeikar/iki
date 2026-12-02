@@ -404,6 +404,8 @@ describe("checkModelFolds", () => {
     expect(closures.map((t) => t.target.id).sort()).toEqual([
       "eye_L",
       "eye_R",
+      "lash_L",
+      "lash_R",
       "lash_lower_L",
       "lash_lower_R",
       "lip_upper",
