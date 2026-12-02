@@ -3,11 +3,11 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 25,
+  "partCount": 27,
   "parameterCount": 22,
   "atlasBytes": 630550,
-  "modelBytes": 1472555,
-  "modelSha256": "e405ddc6a9ea4498d67c0d356f1f4a2a74f412fd1380380f08ac38912a732cc3",
+  "modelBytes": 1489229,
+  "modelSha256": "09b44a53b0eed84f8c51c739a2b4d032868cb3d6a84f9b055a6a7fa1dd1f9c5b",
   "turn": {
     "achieved": {
       "eyeShift": 0.1021,
