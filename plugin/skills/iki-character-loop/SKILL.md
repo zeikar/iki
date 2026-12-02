@@ -584,7 +584,25 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    sheet the face is a fraction of each frame, and a part that slides or
    stretches against the face reads as a few pixels. With `rig-view` or the
    sweep `unavailable`, skip it: the appeal critic's `motion` and the critic's
-   `nod` are `unavailable`.
+   `nod` and `laugh` are `unavailable`.
+   When `rig-view`'s `parameters` list both `ParamEyeLSmile` and
+   `ParamEyeRSmile` (a rig with both upper lashes, `@ikijs/mcp` 0.39.2 on),
+   the face call's `poses` carry two more with the same `crop`, the eyes
+   shutting into a laugh:
+   `{ name: "laugh-closing", values: { ParamEyeLOpen: 0.15, ParamEyeROpen: 0.15, ParamEyeLSmile: 1, ParamEyeRSmile: 1 }, crop }`
+   and
+   `{ name: "laugh-shut", values: { ParamEyeLOpen: 0, ParamEyeROpen: 0, ParamEyeLSmile: 1, ParamEyeRSmile: 1 }, crop }`,
+   written to `renders/face/laugh-closing.png` and
+   `renders/face/laugh-shut.png`. No standard pose raises the smile, so
+   without these nobody sees how the eye shuts under the `laugh` expression.
+   The face call's own fold report is not passed on: `folds` stays the first
+   call's, which already covers the shut laughing eye (a stop of the bend's
+   keyforms, `@ikijs/mcp` 0.39.3 on). The closing eye is 0.15
+   open and no less so that the face call's result stays free of `FOLD` lines
+   nobody acts on: at a tenth an eye sits on the report's collapse line.
+   A model that lacks either parameter gets neither pose (the engine ignores
+   an undeclared id, and would draw a plain blink on that side under the
+   name): the critic's `laugh` is `unavailable`.
    The rest shot is untouched by construction, which matters because every
    proportion the critic measures is measured against it.
 
@@ -658,7 +676,10 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    ones, or `sweep.nod`), `nod` (`<workdir>/renders/face/turn-nod/sheet.png`
    and the dir of its frames, `<workdir>/renders/face/turn-nod/`; or
    `unavailable` from a server before 0.32.0, or when item 4 skipped the face
-   call), `roll` (a character with custom parts:
+   call), `laugh` (`<workdir>/renders/face/laugh-closing.png` and
+   `<workdir>/renders/face/laugh-shut.png`; or `unavailable` when the model
+   lacks a smile parameter, or when item 4 skipped the face call),
+   `roll` (a character with custom parts:
    `<workdir>/renders/face/roll/sheet.png` and the dir of its frames, or
    `unavailable` when item 4 skipped the face call; absent otherwise),
    `rig-view` (item 2's summary, or

@@ -244,6 +244,15 @@ artist agent applies your findings; the orchestrator arbitrates.
   cell (f090, mid-leg at top speed) catch the hair mid-swing, and each nod leg
   starts as the turn's swing settles. Or `unavailable` (a server before
   0.32.0).
+- `laugh` — two face-cropped shots with `ParamEyeLSmile` and `ParamEyeRSmile`
+  at 1, as the `laugh` expression sets them: `renders/face/laugh-closing.png`
+  (both eyes 0.15 open) and `renders/face/laugh-shut.png` (both shut). No
+  other render raises the smile, so these are where the laughing eye is
+  judged (Step 2's `rig`). `unavailable` when the model declares no smile
+  parameter on one side or both (no upper lash there, or a rig before
+  `@ikijs/mcp` 0.39.2), or when the
+  orchestrator skipped the face call: then the laughing eye goes unjudged,
+  never read off a blink, and PROGRESS says so.
 - `rig-view` — the `describe_iki` summary of this round's model: each part's
   rest `box` in model px from the canvas's top-left (y down) and the same box
   as `bustBox` in `renders`' px (`bustScale` of them per model px),
@@ -526,7 +535,9 @@ curves down at its middle, so a shut lash that hangs down and reads thicker
 than the open one is no finding; a lid crease or a stray stroke left above or
 below that line is. With `ParamEyeLSmile` / `ParamEyeRSmile` at 1, as the
 `laugh` expression sets them, the shut eye is instead the drawn lash on an
-upward arch; an open eye is the same at any smile. From `@ikijs/mcp` 0.39.3
+upward arch; an open eye is the same at any smile. Read the laughing eye off
+`laugh`: the arch on `laugh-shut`, the eye on its way there on
+`laugh-closing`. From `@ikijs/mcp` 0.39.3
 on the closing eye bends toward the arch with the smile (the white, the lower
 lash and both lashes shut onto one line), so a half-shut eye at smile 1 lies
 between its open shape and the arch and reaches the arch shut, and a shut eye
@@ -996,7 +1007,7 @@ FINDINGS
    problem: <what is seen, on which render, with the `custom` line it contradicts or adds to>
 
 PROGRESS
-<per axis: how each score moved against its best so far (round 1: as given); what is blocking. A `turn` score from a round whose `scores` line came before `sweep` was passed is not comparable with yours: compare `turn` only against sweep rounds, and say so once. With `sweep` `unavailable`, write `turn: stills only`>
+<per axis: how each score moved against its best so far (round 1: as given); what is blocking. A `turn` score from a round whose `scores` line came before `sweep` was passed is not comparable with yours: compare `turn` only against sweep rounds, and say so once. With `sweep` `unavailable`, write `turn: stills only`. With `laugh` `unavailable`, write `rig: laugh unjudged`>
 ```
 
 Order findings by impact. If there are none, write `FINDINGS: none`.
