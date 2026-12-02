@@ -1,5 +1,17 @@
 # @ikijs/editor
 
+## 0.38.0
+
+### Minor Changes
+
+- 5591dad: A re-rigged model with an upper lash closes its eye into the smile arch. The eye white, the lower lash, the drawn lash and the closed lash carry a `warp2d` on EyeOpen and EyeSmile, and the smiling lash one that takes back the lift its own warp already makes, so every part shuts onto one line that bends with EyeSmile: with EyeSmile above 0 the closing eye differs at every stage from before, and at 1 it bends toward the arch as it closes and lies on it shut, not on the closed line under a fading arch. EyeSmile 0, an open eye and the rest pose are unchanged, and so are the eye's lattices; the fully shut laughing eye looks as it did, since what moves there has no height or no opacity. An engine from before part `warp2d` draws the previous eye.
+
+### Patch Changes
+
+- 3170e2b: `SetPartMesh` refuses to remove or regenerate the mesh of a part that carries a `warp2d`, as it does for a part with `warps`. The keyform offsets are bound to the mesh's vertex order, so even a replacement with the same vertex count is refused.
+- Updated dependencies [77caf7a]
+  - @ikijs/format@0.14.0
+
 ## 0.37.0
 
 ### Minor Changes
