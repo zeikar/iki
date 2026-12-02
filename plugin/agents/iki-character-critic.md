@@ -524,9 +524,17 @@ curves down at its middle, so a shut lash that hangs down and reads thicker
 than the open one is no finding; a lid crease or a stray stroke left above or
 below that line is. With `ParamEyeLSmile` / `ParamEyeRSmile` at 1, as the
 `laugh` expression sets them, the shut eye is instead the drawn lash on an
-upward arch; an open eye is the same at any smile, and from about a
-quarter open a closing eye shows the arch over its closing line, faint at first, which is the
-rig's known limit and no finding. On `stress`, look for a part turned inside
+upward arch; an open eye is the same at any smile. From `@ikijs/mcp` 0.39.3
+on the closing eye bends toward the arch with the smile (the white, the lower
+lash and both lashes shut onto one line), so a half-shut eye at smile 1 lies
+between its open shape and the arch and reaches the arch shut, and a shut eye
+between smile 0 and 1 shows both shut lashes in part on one line: that is no
+finding. From `@ikijs/mcp` 0.39.3 on, a closing eye at smile 1 that still shows
+a flat closing line with the arch fading in over it as a separate outline is a
+`rig` finding: the model predates the bend, so re-rig it. A `@ikijs/mcp` 0.39.2 server renders the closing
+line under a fading arch instead, so from about a quarter open a closing eye
+shows the arch over its closing line, faint at first, which is the rig's known
+limit there and no finding. On `stress`, look for a part turned inside
 out, a seam, or a region pinched to a line, and on the zoom crops (Step 1)
 for a part sliding over its neighbour. Every `FOLD` line in `folds` is a
 `rig` finding (Step 3); the `FOLDS expected:` line is none. When `folds` is

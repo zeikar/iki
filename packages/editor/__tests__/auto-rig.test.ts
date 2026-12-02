@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   StandardParameter as P,
@@ -361,6 +362,46 @@ describe("the other drivers", () => {
     };
   };
 
+  /** The arch a smiling eye shuts on, by the eye part's rest box: its middle
+   *  where the closed line's ends are, its ends 0.16 of its width lower. */
+  const smileLineOf = (m: IkiModel, side: "L" | "R") => {
+    const eye = m.parts.find((p) => p.id === `eye_${side}`)!;
+    const top = eye.transform.y + eye.height / 2;
+    return (x: number) => {
+      const u = (x - eye.transform.x) / (eye.width / 2);
+      return (
+        top -
+        AMPLITUDE.blink * eye.height -
+        0.16 * eye.width * Math.min(1.15, Math.abs(u)) ** 2
+      );
+    };
+  };
+
+  /** The lower lid's line along the bottom of the white, in its frame. */
+  const lowerLashLayer = (
+    layers: LayerInput[],
+    side: "L" | "R",
+  ): LayerInput => {
+    const eye = layers.find((l) => l.role === `eye_${side}`)!;
+    return {
+      ...eye,
+      role: `lash_lower_${side}`,
+      fileName: `lash_lower_${side}.png`,
+      bbox: { ...eye.bbox, y: eye.bbox.y + 46, h: 20 },
+      cropH: 20,
+    };
+  };
+
+  /** A part's landed y by column (x to 0.1), as [x, ys] pairs. */
+  const columnsOf = (v: Float32Array): [number, number[]][] => {
+    const columns = new Map<number, number[]>();
+    for (let i = 0; i < v.length; i += 2) {
+      const x = Math.round(v[i] * 10) / 10;
+      columns.set(x, [...(columns.get(x) ?? []), v[i + 1]]);
+    }
+    return [...columns];
+  };
+
   it("folds the eye white shut onto a line that sags at its middle, the lash coming down onto it", () => {
     const shut = { [P.EyeOpenLeft]: 0 };
     const line = closedLineOf(model, "L");
@@ -499,22 +540,17 @@ describe("the other drivers", () => {
     expect(landVertices(model, "lash_smile_L")).toEqual(
       landVertices(model, "lash_L"),
     );
-    // Shut, it keeps its height and lies on an arch: its middle
+    // Shut at smile 1, it keeps its height and lies on an arch: its middle
     // AMPLITUDE.blink of the eye's height down, its ends 0.16 of the eye's
     // width lower (this lash was measured without runs, so its middle is its
     // box's).
     const eye = model.parts.find((p) => p.id === "eye_L")!;
-    const arch = (x: number) => {
-      const u = (x - eye.transform.x) / (eye.width / 2);
-      return (
-        eye.transform.y +
-        eye.height / 2 -
-        AMPLITUDE.blink * eye.height -
-        0.16 * eye.width * Math.min(1.15, Math.abs(u)) ** 2
-      );
-    };
+    const arch = smileLineOf(model, "L");
     const rest = landVertices(model, "lash_smile_L");
-    const shut = landVertices(model, "lash_smile_L", { [P.EyeOpenLeft]: 0 });
+    const shut = landVertices(model, "lash_smile_L", {
+      [P.EyeOpenLeft]: 0,
+      [P.EyeSmileLeft]: 1,
+    });
     for (let i = 0; i < shut.length; i += 2) {
       expect(shut[i + 1] - arch(shut[i])).toBeCloseTo(
         rest[i + 1] - lash.transform.y,
@@ -573,17 +609,7 @@ describe("the other drivers", () => {
 
   describe("the lower lash", () => {
     const { layers, options } = character();
-    // The lower lid's line along the bottom of the white, in its frame.
-    const lower = (side: "L" | "R"): LayerInput => {
-      const eye = layers.find((l) => l.role === `eye_${side}`)!;
-      return {
-        ...eye,
-        role: `lash_lower_${side}`,
-        fileName: `lash_lower_${side}.png`,
-        bbox: { ...eye.bbox, y: eye.bbox.y + 46, h: 20 },
-        cropH: 20,
-      };
-    };
+    const lower = (side: "L" | "R") => lowerLashLayer(layers, side);
     const without = generateIkiFromLayerSet(layers, CANVAS, options);
     const model = generateIkiFromLayerSet(
       [...layers, lower("L"), lower("R")],
@@ -633,6 +659,259 @@ describe("the other drivers", () => {
       expect(landVertices(model, "lash_lower_R", shut)).toEqual(
         landVertices(model, "lash_lower_R"),
       );
+    });
+  });
+
+  describe("the shut line bends with EyeSmile", () => {
+    const { layers: baseLayers, options: baseOptions } = character();
+    const lowerModel = generateIkiFromLayerSet(
+      [
+        ...baseLayers,
+        lowerLashLayer(baseLayers, "L"),
+        lowerLashLayer(baseLayers, "R"),
+      ],
+      CANVAS,
+      baseOptions,
+    );
+    const sha = (v: unknown) =>
+      createHash("sha256").update(JSON.stringify(v)).digest("hex");
+    const lattices = (m: IkiModel) =>
+      sha(m.deformers!.filter((d) => /^eyeWarp_[LR]$/.test(d.id)));
+    const plain = (m: IkiModel): IkiModel => ({
+      ...m,
+      parts: m.parts.map(({ warp2d: _w, ...p }) => p),
+    });
+    const withoutWarp2d = (m: IkiModel) => sha(plain(m));
+
+    // Pins taken from the generator before the bend, to prove everything but
+    // `warp2d` is byte-equal to it; a later change that moves the rig on
+    // purpose re-records them.
+    const LAT =
+      "4a31137247eea4581ca6b415e85a9ab6443df05393a78c73755304f581427410";
+    it.each([
+      [
+        "the fixture",
+        hero.model,
+        LAT,
+        "83400777862c9033db54097e6b2860c50f1ff800789dfedf2cdaebd9a4eb9e8f",
+      ],
+      [
+        "with a lower lash",
+        lowerModel,
+        LAT,
+        "722f8eef23142be5b5a20c7d4e109d2b90316604c0c6c2d2cb489916c95aacb1",
+      ],
+    ])("%s", (_name, m, lat, whole) => {
+      expect(lattices(m)).toBe(lat);
+      expect(withoutWarp2d(m)).toBe(whole);
+    });
+    const heroPlain = plain(hero.model);
+    const lowerPlain = plain(lowerModel);
+    const bent = ["eye", "lash", "lash_closed"] as const;
+    const idsOf = (side: "L" | "R", lower: boolean) => [
+      ...bent.map((r) => `${r}_${side}`),
+      ...(lower ? [`lash_lower_${side}`] : []),
+    ];
+    const part = (m: IkiModel, id: string) => m.parts.find((p) => p.id === id)!;
+
+    it.each([
+      ["L", P.EyeOpenLeft, P.EyeSmileLeft],
+      ["R", P.EyeOpenRight, P.EyeSmileRight],
+    ] as const)(
+      "carries a warp2d on (EyeOpen, EyeSmile), %s: the lift at one corner only, in y",
+      (side, open, smile) => {
+        for (const [m, lower] of [
+          [hero.model, false],
+          [lowerModel, true],
+        ] as const) {
+          const keyed = (id: string, at: number) => {
+            const w = part(m, id).warp2d!;
+            const n = part(m, id).mesh!.vertices.length;
+            expect(w.parameter, id).toBe(open);
+            expect(w.parameterY, id).toBe(smile);
+            expect(w.valuesX).toEqual([0, 1]);
+            expect(w.valuesY).toEqual([0, 1]);
+            expect(w.keyforms2d, id).toHaveLength(4);
+            w.keyforms2d.forEach((k, j) => {
+              expect(k.offsets, id).toHaveLength(n);
+              if (j !== at) {
+                expect(
+                  k.offsets.every((v) => Object.is(v, 0)),
+                  `${id} corner ${j}`,
+                ).toBe(true);
+              } else {
+                for (let i = 0; i < n; i += 2) {
+                  expect(Object.is(k.offsets[i], 0), id).toBe(true);
+                }
+                expect(
+                  k.offsets.some((v) => v !== 0),
+                  id,
+                ).toBe(true);
+              }
+            });
+            return w;
+          };
+          for (const id of idsOf(side, lower)) keyed(id, 2);
+          keyed(`lash_smile_${side}`, 0);
+          // Where the arch is above the closed line (across the eye's middle)
+          // the corner lifts, and where it is below (toward the corners) it
+          // lowers; the smiling
+          // lash's is the lift taken back.
+          const up = part(m, `lash_closed_${side}`).warp2d!.keyforms2d[2];
+          const back = part(m, `lash_smile_${side}`).warp2d!.keyforms2d[0];
+          expect(Math.max(...up.offsets)).toBeGreaterThan(0);
+          expect(Math.min(...back.offsets)).toBeLessThan(0);
+          for (const id of ["iris", "pupil", "highlight"]) {
+            const other = m.parts.find((p) => p.id === `${id}_${side}`);
+            if (other !== undefined) {
+              expect("warp2d" in other, `${id}_${side}`).toBe(false);
+            }
+          }
+        }
+      },
+    );
+
+    it.each([
+      ["L", P.EyeOpenLeft, P.EyeSmileLeft],
+      ["R", P.EyeOpenRight, P.EyeSmileRight],
+    ] as const)(
+      "lies on the arch at open 0, smile 1, %s: the white and both lashes, the closed lash straddling it",
+      (side, open, smile) => {
+        for (const [m, lower] of [
+          [hero.model, false],
+          [lowerModel, true],
+        ] as const) {
+          const arch = smileLineOf(m, side);
+          const shut = { [open]: 0, [smile]: 1 };
+          for (const id of idsOf(side, lower).filter(
+            (id) => !id.startsWith("lash_closed"),
+          )) {
+            const v = landVertices(m, id, shut);
+            for (let i = 0; i < v.length; i += 2) {
+              expect(v[i + 1], id).toBeCloseTo(arch(v[i]), 1);
+            }
+          }
+          const columns = columnsOf(
+            landVertices(m, `lash_closed_${side}`, shut),
+          );
+          expect(columns.length).toBeGreaterThan(4);
+          for (const [x, ys] of columns) {
+            expect(Math.min(...ys)).toBeLessThan(arch(x));
+            expect(Math.max(...ys)).toBeGreaterThan(arch(x));
+          }
+        }
+      },
+    );
+
+    it("lies, at open 0, on the line that share of the way from the closed line to the arch: the white and each shut lash's column middles", () => {
+      const m = hero.model;
+      const closedAt = closedLineOf(m, "L");
+      const arch = smileLineOf(m, "L");
+      const middles = (id: string, params: Record<string, number>) =>
+        columnsOf(landVertices(m, id, params)).map(([x, ys]) => ({
+          x,
+          y: ys.reduce((a, b) => a + b, 0) / ys.length,
+        }));
+      for (const s of [0.25, 0.5, 0.75]) {
+        const params = { [P.EyeOpenLeft]: 0, [P.EyeSmileLeft]: s };
+        const on = (x: number) => closedAt(x) + s * (arch(x) - closedAt(x));
+        const v = landVertices(m, "eye_L", params);
+        for (let i = 0; i < v.length; i += 2) {
+          expect(v[i + 1], `smile ${s}`).toBeCloseTo(on(v[i]), 1);
+        }
+        for (const id of ["lash_closed_L", "lash_smile_L"]) {
+          for (const { x, y } of middles(id, params)) {
+            expect(y, `${id} smile ${s}`).toBeCloseTo(on(x), 2);
+          }
+        }
+      }
+    });
+
+    it("is the part's 1D warps alone where the corner it adds is not reached", () => {
+      for (const [m, plainModel, ids] of [
+        [hero.model, heroPlain, idsOf("L", false)],
+        [lowerModel, lowerPlain, idsOf("L", true)],
+      ] as const) {
+        for (const id of ids) {
+          for (const open of [0, 0.1, 0.25, 0.5, 1]) {
+            const at = { [P.EyeOpenLeft]: open };
+            expect(landVertices(m, id, at), `${id} open ${open}`).toEqual(
+              landVertices(plainModel, id, at),
+            );
+          }
+          for (const smile of [0, 0.5, 1]) {
+            const at = { [P.EyeOpenLeft]: 1, [P.EyeSmileLeft]: smile };
+            expect(landVertices(m, id, at), `${id} smile ${smile}`).toEqual(
+              landVertices(plainModel, id, at),
+            );
+          }
+        }
+        for (const open of [0, 0.1, 0.25, 0.5, 0.9, 1]) {
+          const at = { [P.EyeOpenLeft]: open, [P.EyeSmileLeft]: 1 };
+          expect(landVertices(m, "lash_smile_L", at), `open ${open}`).toEqual(
+            landVertices(plainModel, "lash_smile_L", at),
+          );
+        }
+        for (const smile of [0, 0.5, 1]) {
+          const at = { [P.EyeOpenLeft]: 1, [P.EyeSmileLeft]: smile };
+          expect(landVertices(m, "lash_smile_L", at)).toEqual(
+            landVertices(plainModel, "lash_smile_L", at),
+          );
+        }
+      }
+    });
+
+    it("keeps the bent parts inside the eye's lattice, and at smile 0 the four", () => {
+      for (const [m, lower] of [
+        [hero.model, false],
+        [lowerModel, true],
+      ] as const) {
+        const grid = m.deformers!.find((d) => d.id === "eyeWarp_L")! as {
+          grid: { points: number[] };
+        };
+        const xs = grid.grid.points.filter((_, i) => i % 2 === 0);
+        const ys = grid.grid.points.filter((_, i) => i % 2 === 1);
+        const inside = (id: string, params: Record<string, number>) => {
+          const v = oracle.preBindVertices(m, id, params);
+          for (let i = 0; i < v.length; i += 2) {
+            expect(v[i], id).toBeGreaterThanOrEqual(Math.min(...xs));
+            expect(v[i], id).toBeLessThanOrEqual(Math.max(...xs));
+            expect(v[i + 1], id).toBeGreaterThanOrEqual(Math.min(...ys));
+            expect(v[i + 1], id).toBeLessThanOrEqual(Math.max(...ys));
+          }
+        };
+        for (const id of [...idsOf("L", lower), "lash_smile_L"]) {
+          inside(id, { [P.EyeOpenLeft]: 0, [P.EyeSmileLeft]: 1 });
+        }
+        for (const id of idsOf("L", lower)) {
+          inside(id, { [P.EyeOpenLeft]: 0, [P.EyeSmileLeft]: 0 });
+        }
+      }
+    });
+
+    it("is declared only where the side has an upper lash", () => {
+      const { layers, options } = character();
+      const warpOf = (m: IkiModel) =>
+        m.parts.filter((p) => "warp2d" in p).map((p) => p.id);
+      expect(
+        warpOf(
+          generateIkiFromLayerSet(
+            layers.filter((l) => !l.role.startsWith("lash_")),
+            CANVAS,
+            options,
+          ),
+        ),
+      ).toEqual([]);
+      const leftOnly = warpOf(
+        generateIkiFromLayerSet(
+          layers.filter((l) => l.role !== "lash_R"),
+          CANVAS,
+          options,
+        ),
+      );
+      expect(leftOnly.length).toBeGreaterThan(0);
+      expect(leftOnly.every((id) => id.endsWith("_L"))).toBe(true);
+      expect(leftOnly).toContain("eye_L");
     });
   });
 

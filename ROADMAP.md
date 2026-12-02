@@ -13,7 +13,7 @@ deliberately deferred.
    - **4a. Rotation deformer + pivot + parent hierarchy** — done
    - **4b. Warp mesh, keyform, per-vertex UV** — done
    - **4c. Warp deformer (group warp)** — done
-   - **4d. Advanced warp depth** — 2D parameter grids (joint `AngleX`×`AngleY` keyform blend via `warp2d`, true Live2D-style), several 1D grid warps summed on one deformer (one per parameter; `warps` XOR `warp2d`) and matrix deformers under a warp — done. Deferred (revisit when enhancing the look): Bezier/bicubic smooth warp patches (vs. the current bilinear); nested warp deformers; glue / clipping-aware deformation / path deformers
+   - **4d. Advanced warp depth** — 2D parameter grids (joint `AngleX`×`AngleY` keyform blend via `warp2d`, true Live2D-style), several 1D grid warps summed on one deformer (one per parameter; `warps` XOR `warp2d`) and matrix deformers under a warp — done; a part can carry its own `warp2d` too (per-vertex keyforms on two parameters, summed with its `warps`), which the auto-rig uses to bend a closing eye into the smile arch. Deferred (revisit when enhancing the look): Bezier/bicubic smooth warp patches (vs. the current bilinear); nested warp deformers; glue / clipping-aware deformation / path deformers
 5. **Editor** — author parts, meshes, and bindings
    - **5a. Load → numeric part edit → live preview → validated export** — done
    - **5b. Texture/atlas import + per-part UV (quad parts)** — done
@@ -53,4 +53,4 @@ deliberately deferred.
    - Slice 1 — done: optional `expressions` and `motions` in the `.iki` format, the engine players on `IkiMotion`, and play buttons in the playground
    - Slice 2 — done: `ParamCheek` fades an auto-rigged blush from faint at rest to as drawn; every auto-rigged model declares the Nod, Shake and Tilt head motions and up to six described default expressions (smile, laugh, angry, sad, surprised, shy — each only where the face has the parts it shows), their values picked by eye on our own characters; the playground hero wears a blush and ships its own set
    - Done in Charivo: its adapter plays the declared expressions and motions (see 2)
-   - EyeSmile, the shut eye's shape — done: `ParamEyeLSmile` / `ParamEyeRSmile` swap a smiling lash in as the eye shuts, so `laugh` shuts into an arch. Deferred: the happy eye of an open or closing eye, for `smile` (it needs a warp keyed on EyeOpen × EyeSmile)
+   - EyeSmile, the shut eye's shape — done: `ParamEyeLSmile` / `ParamEyeRSmile` swap a smiling lash in as the eye shuts, so `laugh` shuts into an arch, and the closing eye bends into it (a part `warp2d` on EyeOpen × EyeSmile on the white, the lashes and the lower lash). Deferred: the happy eye of an open eye, for `smile`

@@ -9,6 +9,7 @@
 import {
   StandardParameter as P,
   type IkiBinding,
+  type IkiGrid2DWarp,
   type IkiMesh,
   type IkiWarp,
 } from "@ikijs/format";
@@ -301,7 +302,9 @@ export function lashFold(
 /** The smiling lash, the other shut lash: the lash as drawn, come down whole
  *  onto the smile line with no thinning and no mirror, since a laughing eye
  *  is the lash's own arch, its flicks up. Like the closed lash it shows only
- *  as the eye shuts (`shutLashFades`). */
+ *  as the eye shuts (`shutLashFades`). Shut it lies on the arch at any smile;
+ *  `smileBend` takes it back to the shared shut line (the closed line at
+ *  smile 0) at smile 0. */
 export function smileLashFold(
   param: string,
   mesh: IkiMesh,
@@ -316,13 +319,68 @@ export function smileLashFold(
   );
 }
 
+/** How far the arch lies above the closed line at model x: the lift a smile
+ *  gives the shut line. Positive across the eye's middle, negative toward its
+ *  corners (|u| > 1/sqrt 2), where the arch's ends dip below the closed line's.
+ *  It is of the two clamped lines, so it is read per vertex and never from a
+ *  closed form. */
+const smileLift = (eye: Box, travel: number): ((x: number) => number) => {
+  const arch = smileLine(eye, travel);
+  const closed = closedLine(eye, travel);
+  return (x) => arch(x) - closed(x);
+};
+
+/**
+ * What lets an eye's parts shut onto one line that bends with EyeSmile: at
+ * eye-open `o` and smile `s` they lie on (1 - o)(closed line + s lift) + o
+ * (their own rest line). The 1D warps already take each part to the closed
+ * line at open 0, so this is a `warp2d` on (eye-open, smile) whose only
+ * non-zero corner is the interaction: the lift at (open 0, smile 1) for the
+ * white, the lower lash, the drawn lash and the closed lash, which then lie on
+ * the arch (the closed lash's body straddling it), and, for the smiling lash,
+ * whose 1D warp already goes to the arch, the lift taken back at (open 0,
+ * smile 0). `shutsOn` is what the part's own 1D warp shuts it onto: the closed
+ * line, which the smile then lifts, or the arch, which a smile 0 lowers.
+ * Every other corner is an exact zero, so smile 0 and an open eye are the
+ * part's 1D warps alone. Offsets are y only, at each vertex's rest x.
+ */
+export function smileBend(
+  eyeOpen: string,
+  eyeSmile: string,
+  mesh: IkiMesh,
+  box: Box,
+  eye: Box,
+  travel: number,
+  shutsOn: "closed" | "arch",
+): IkiGrid2DWarp {
+  const lift = smileLift(eye, travel);
+  const h = bh(box);
+  const at = shutsOn === "closed" ? 2 : 0;
+  const sign = shutsOn === "closed" ? 1 : -1;
+  const pts = meshPoints(mesh, box);
+  const zeros = () => pts.flatMap(() => [0, 0]);
+  return {
+    parameter: eyeOpen,
+    parameterY: eyeSmile,
+    valuesX: [0, 1],
+    valuesY: [0, 1],
+    keyforms2d: [0, 1, 2, 3].map((k) => ({
+      offsets:
+        k === at
+          ? pts.flatMap(([x]) => [0, roundTo((sign * lift(x)) / h, 1e-4)])
+          : zeros(),
+    })),
+  };
+}
+
 /**
  * A shut lash's opacity bindings: SHUT_LASH_FADE on the eye-open parameter,
  * so it shows at (1 - open)^n, and one on the smile parameter that says
  * which of the two it is: the closed lash is whole at smile 0 and gone at 1
  * (`smiling` false), the smiling lash the reverse. A part's opacity bindings
  * multiply, and the drawn lash carries none, so an open eye is the same at
- * any smile; a shut eye between 0 and 1 shows both lashes, each in part.
+ * any smile; a shut eye between 0 and 1 shows both lashes, each in part, on
+ * one line (`smileBend`).
  */
 export function shutLashFades(
   eyeOpen: string,

@@ -880,11 +880,36 @@ above under the head's roll is the same effect).
   (`smileLine`: the closed line turned over), a laughing eye. EyeSmile says
   which: the closed lash's opacity is also (1 − smile), the smiling lash's
   smile. An open eye is the same at any smile, since the drawn lash carries
-  no binding; a shut eye between 0 and 1 shows both in part. As an eye closes
-  with smile at 1, the white and the drawn lash still close on the closed
-  line and the arch fades in over them: from about a quarter open the two show
-  together, the arch faint at first. Making the white follow the arch would take a deformer keyed
-  on EyeOpen × EyeSmile.
+  no binding; a shut eye between 0 and 1 shows both in part. Every part of
+  the eye shuts onto one line that bends with the smile: at eye-open `o` and
+  smile `s` the white, the lower lash, the drawn lash and the closed lash lie
+  on (1 − o)·(closed line + s·lift) + o·(their own rest line), `lift` being
+  the arch less the closed line at the vertex's rest x (`smileLift`: positive
+  across the eye's middle, negative toward its corners, |u| > 1/√2, where the
+  arch's ends dip below the closed line's, so the smile lowers the corners as
+  well as raising the middle; read per vertex from the two clamped lines,
+  never a closed form).
+  It is a part `warp2d` (`smileBend`) on (EyeOpen, EyeSmile) with stops
+  [0, 1] × [0, 1] and four keyforms of the mesh's length, y offsets only, and
+  one non-zero corner: `+lift` at (open 0, smile 1) on those four parts, whose
+  1D warps already close them onto the closed line; the smiling lash's 1D warp
+  already goes to the arch, so its `warp2d` is `−lift` at (open 0, smile 0).
+  A part gets one only where its side has an upper lash, since EyeSmile is
+  declared only then. Every other corner is an exact zero, so smile 0, an
+  open eye and the rest pose are as they were. The fully shut laughing eye
+  looks as it did, though those four parts' vertices do move at (open 0,
+  smile 1): the white, the drawn lash and the lower lash have no height
+  there, the closed lash's opacity is 0 at smile 1, and the smiling lash has
+  a zero at that corner. A closing eye at smile 1 bends toward the arch as it
+  closes, on (1 − o)·arch + o·its rest line, and reaches it shut, rather than
+  closing on the closed line under a fading arch. The iris, pupil and highlight get none:
+  they are clipped to the white, which the line closes. The eye's lattice is
+  unchanged (`motionReach` reads the 1D warps only): the bent line stays in
+  the eye's own box, but toward smile 0 the smiling lash's lowest rows can
+  pass the lattice's bottom and are clamped there by the engine; that is
+  accepted, since at smile 0 that lash's opacity is 0, so the clamp is largest
+  where it is invisible. An engine without part `warp2d` draws the previous
+  eye (the closed line under a fading arch).
 - **Gaze** — iris, pupil (and half as far, a highlight) translate 0.2 of the
   iris's width sideways and 0.1 up or down, clipped to the white; they sit
   under the eye grid, so the turn carries them.
@@ -1230,10 +1255,10 @@ model with a pose forearm adds `Wave` (below the table).
   a clip interrupted mid-wave fades the switch back over its fade rather than
   snapping it.
 - The legs never move: everything under the hips is planted.
-- `laugh` shuts into the smiling lash's arch (EyeSmile). Only the shut eye
-  smiles: an open eye is the same at any EyeSmile, so `smile` has no happy
-  eye, and the arch fades in over the closing eye rather than the eye closing
-  on it (a deformer keyed on EyeOpen × EyeSmile would do both).
+- `laugh` shuts into the smiling lash's arch (EyeSmile), and the eye closes
+  onto it, the white and the lashes bending toward the arch with the smile.
+  Only the shut eye smiles: an open eye is the same at any EyeSmile, so
+  `smile` has no happy open eye (that would take a keyform of the open eye).
 - `surprised` cannot widen the eyes: EyeOpen rests at its max.
 - `shy`'s downward gaze barely shows on our characters: the iris travels only
   0.1 of its width up or down at full gaze, and `shy` asks for 0.65 of that.

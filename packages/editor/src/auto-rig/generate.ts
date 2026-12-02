@@ -142,6 +142,7 @@ import {
   lockSway,
   motionReach,
   shutLashFades,
+  smileBend,
   smileLashFold,
   mouthForm,
   mouthOpenGrow,
@@ -404,6 +405,11 @@ export function generateIkiFromLayerSet(
       (p) => roleSpec(roleOfPart(p.id)).family === family,
     );
     if (members.length === 0) continue;
+    // `reach` is the 1D warps' and bindings' (`motionReach`): a part's
+    // `warp2d` is not in it. The smile's bend stays inside the eye's own box;
+    // toward smile 0 the smiling lash's lowest rows can pass the lattice's
+    // bottom and are clamped there. That is accepted: at smile 0 its opacity
+    // is 0 (`shutLashFades`), so the clamp is largest where it is invisible.
     const area = unionBoxes(
       members.map((p) => {
         const r = reach.get(p.id)!;
@@ -568,6 +574,9 @@ function plateFields(
  * crop and drawn over it: the two shut lashes, which show as the eye shuts
  * and the drawn lash thins away (`shutLashFades`). EyeSmile says which: the
  * closed lash (`closedLash`) at 0, the smiling lash (`smileLashFold`) at 1.
+ * The two shut lashes, the white, the lower lash and the drawn lash all shut
+ * onto one line, the closed line bent toward the arch by the smile
+ * (`smileBend`).
  */
 function shutLashParts(
   role: "lash_L" | "lash_R",
@@ -590,6 +599,8 @@ function shutLashParts(
   };
   const closed = closedLash(eyeOpen, b, eye, travel, shape);
   const smile = smileLashFold(eyeOpen, lash.mesh!, b, eye, travel, shape);
+  const bend = (mesh: IkiMesh, shutsOn: "closed" | "arch") =>
+    smileBend(eyeOpen, eyeSmile, mesh, b, eye, travel, shutsOn);
   return [
     {
       part: {
@@ -598,6 +609,7 @@ function shutLashParts(
         order,
         mesh: closed.mesh,
         warps: [closed.warp],
+        warp2d: bend(closed.mesh, "closed"),
         bindings: shutLashFades(eyeOpen, eyeSmile, false),
       },
       reach: motionReach([closed.warp], closed.mesh, b),
@@ -609,6 +621,7 @@ function shutLashParts(
         order: order + 1,
         mesh: structuredClone(lash.mesh!),
         warps: [smile],
+        warp2d: bend(lash.mesh!, "arch"),
         bindings: shutLashFades(eyeOpen, eyeSmile, true),
       },
       reach: motionReach([smile], lash.mesh!, b),
@@ -690,6 +703,21 @@ function buildPart(
   if (mesh !== undefined) part.mesh = mesh;
   const side = spec.role.endsWith("_L") ? "L" : "R";
   const eyeOpen = side === "L" ? P.EyeOpenLeft : P.EyeOpenRight;
+  const eyeSmile = side === "L" ? P.EyeSmileLeft : P.EyeSmileRight;
+  // The shut line bends with the smile for every part that shuts onto it, and
+  // EyeSmile is declared only with an upper lash.
+  const bendWithSmile = () => {
+    if (!byRole.has(`lash_${side}`)) return;
+    part.warp2d = smileBend(
+      eyeOpen,
+      eyeSmile,
+      mesh!,
+      b,
+      box(`eye_${side}`),
+      plan.eyes.blink,
+      "closed",
+    );
+  };
   const hh = frame.hh;
   const swayAmp = plan.hair.sway * plan.profile.AMPLITUDE.sway * hh;
   switch (spec.role) {
@@ -723,12 +751,14 @@ function buildPart(
     case "eye_L":
     case "eye_R":
       warps.push(blinkFold(eyeOpen, mesh!, b, plan.eyes.blink));
+      bendWithSmile();
       break;
     case "lash_lower_L":
     case "lash_lower_R":
       warps.push(
         blinkFold(eyeOpen, mesh!, b, plan.eyes.blink, box(`eye_${side}`)),
       );
+      bendWithSmile();
       break;
     case "lash_L":
     case "lash_R":
@@ -742,6 +772,7 @@ function buildPart(
           lashShape(byRole.get(spec.role)!, b),
         ),
       );
+      bendWithSmile();
       break;
     case "iris_L":
     case "iris_R":

@@ -198,9 +198,12 @@ curve of a drawn one, not a ruled line, with nothing new drawn.
 choose the shape the eye shuts into: the smiling lash is the other shut lash,
 the lash whole on an arch, the upward curve of a laughing eye, and it shows in
 the closed lash's place as the smile goes to 1. An open eye is the same at any
-smile, and a shut eye between 0 and 1 shows both lashes in part. The eye still
-closes on the resting line, so from about a quarter open the arch shows
-over it, faintly at first. The default `laugh` expression shuts the eyes at 1.
+smile, and a shut eye between 0 and 1 shows both lashes in part. The eye
+closes onto that shape: its white, its lower lash and both lashes bend toward
+the arch with the smile (a part `warp2d` on EyeOpen × EyeSmile), so at smile 1
+it bends toward the arch as it closes and lies on it shut. At smile 0 it closes as before,
+and an engine without part `warp2d` draws the old closing line under a fading
+arch. The default `laugh` expression shuts the eyes at 1.
 
 `createLayerSetMeasurer(canvas)` measures all of it — `rowHalfWidths`,
 `rowRuns`, `denseCore`, `headHalfWidth`, `headEdges` and `strandEdges` — off
