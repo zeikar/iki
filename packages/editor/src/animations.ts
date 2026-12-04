@@ -283,3 +283,15 @@ export function defaultMotions(
   );
   return waves ? { ...HEAD_MOTIONS, ...WAVE } : HEAD_MOTIONS;
 }
+
+/** The default expressions and motions for a model that declares the
+ *  `declared` parameter ids: what the auto-rig writes into every model. */
+export function defaultAnimations(declared: ReadonlySet<string>): {
+  expressions: IkiExpression[];
+  motions: Record<string, IkiMotionClip[]>;
+} {
+  return {
+    expressions: defaultExpressions(declared),
+    motions: defaultMotions(declared),
+  };
+}

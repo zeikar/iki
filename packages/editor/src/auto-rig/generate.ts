@@ -15,7 +15,7 @@
  * and two ears that lag. Blink, gaze, brows, mouth, breath and
  * hair sway are part warps and bindings under those. The model also declares
  * the default expressions and the Nod, Shake and Tilt motions, and
- * with a pose forearm the Wave (`animations.ts`). The mouth has two paths,
+ * with a pose forearm the Wave (`../animations.ts`). The mouth has two paths,
  * chosen by the layers: `mouth` alone stretches, with `mouth_open` it
  * crossfades; the lip set folds open like the eyelid (`mouth.ts`), its
  * optional `mouth_tongue` and `mouth_teeth` clipped to its interior.
@@ -35,7 +35,7 @@ import {
   type IkiWarp,
   type IkiWarpDeformer,
 } from "@ikijs/format";
-import { defaultExpressions, defaultMotions } from "./animations";
+import { defaultAnimations } from "../animations";
 import {
   ARM_RANGE,
   ELBOW_RANGE,
@@ -513,8 +513,7 @@ export function generateIkiFromLayerSet(
     parts,
     deformers: deformerList,
     ...(physics !== undefined ? { physics } : {}),
-    expressions: defaultExpressions(new Set(parameters.map((p) => p.id))),
-    motions: defaultMotions(new Set(parameters.map((p) => p.id))),
+    ...defaultAnimations(new Set(parameters.map((p) => p.id))),
   };
 
   // Reported only for a model that validates.

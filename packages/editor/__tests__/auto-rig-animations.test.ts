@@ -5,7 +5,7 @@ import {
   type IkiModel,
 } from "@ikijs/format";
 import { generateIkiFromLayerSet, type LayerInput } from "@ikijs/editor";
-import { defaultExpressions, defaultMotions } from "../src/auto-rig/animations";
+import { defaultExpressions, defaultMotions } from "../src/animations";
 import { REQUIRED_ROLES } from "../src/auto-rig/roles";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
 import { fullBody } from "./helpers/full-body";
