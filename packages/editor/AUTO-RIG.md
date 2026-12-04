@@ -1020,29 +1020,38 @@ above under the head's roll is the same effect).
 
 ## Expressions and motions
 
-Every rigged model declares three head motions and up to six expressions
-(`animations.ts`), each with a description a host picks it by — an LLM
+Every rigged model declares six motions and up to eight expressions
+(`src/animations.ts`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A term adds unless noted.
 
-| Expression  | Terms                                                                                                                                  | Description                                                                                            |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                                                        | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness." |
-| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."           |
-| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                                                | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                    |
-| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                               | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                              |
-| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite)                                                                                        | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                |
-| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                           | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."               |
+| Expression  | Terms                                                                                                                                              | Description                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                                                                    | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                |
+| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65             | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                          |
+| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                                                            | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                                                   |
+| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                                           | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                             |
+| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite)                                                                                                    | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                               |
+| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                                       | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                              |
+| `nervous`   | BrowLY/BrowRY +0.3 · BrowLAngle −0.6 / BrowRAngle +0.6 · MouthForm −0.6 · MouthOpenY 0.12 (overwrite) · EyeBallX +0.45 · EyeBallY −0.2             | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                         |
+| `relieved`  | EyeLOpen/EyeROpen 0.5 (multiply) · EyeLSmile/EyeRSmile +0.5 · MouthForm +0.7 · BrowLY/BrowRY +0.1 · BrowLAngle −0.5 / BrowRAngle +0.5 · Cheek +0.2 | "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry." |
 
 One clip per group, so a host plays (`Nod`, 0). Keys are `[t s, value]`. A
 model with a pose forearm adds `Wave` (below the table).
 
-| Group   | Curve  | Keys                                                        | Duration | Fade-in | Description                                                               |
-| ------- | ------ | ----------------------------------------------------------- | -------- | ------- | ------------------------------------------------------------------------- |
-| `Nod`   | AngleY | (0, 0) (0.3, −18) (0.6, 4) (0.8, −1) (1, 0)                 | 1.0 s    | 0.4 s   | "Nods yes: agreement, acknowledgement, understanding."                    |
-| `Shake` | AngleX | (0, 0) (0.2, −18) (0.45, 18) (0.7, −16) (0.95, 10) (1.2, 0) | 1.2 s    | 0.15 s  | "Shakes the head no: disagreement, refusal, disbelief."                   |
-| `Tilt`  | AngleZ | (0, 0) (0.35, 20) (1, 20) (1.4, 0)                          | 1.4 s    | 0.4 s   | "Tilts the head to one side and back: curiosity, puzzlement, a question." |
+| Group    | Curve      | Keys                                                        | Duration | Fade-in | Description                                                                                  |
+| -------- | ---------- | ----------------------------------------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
+| `Nod`    | AngleY     | (0, 0) (0.3, −18) (0.6, 4) (0.8, −1) (1, 0)                 | 1.0 s    | 0.4 s   | "Nods yes: agreement, acknowledgement, understanding."                                       |
+| `Shake`  | AngleX     | (0, 0) (0.2, −18) (0.45, 18) (0.7, −16) (0.95, 10) (1.2, 0) | 1.2 s    | 0.15 s  | "Shakes the head no: disagreement, refusal, disbelief."                                      |
+| `Tilt`   | AngleZ     | (0, 0) (0.35, 20) (1, 20) (1.4, 0)                          | 1.4 s    | 0.4 s   | "Tilts the head to one side and back: curiosity, puzzlement, a question."                    |
+| `Flinch` | AngleY     | (0, 0) (0.08, 8) (0.3, 5) (0.7, 0)                          | 0.7 s    | 0.05 s  | "Flinches back in a short start: a sudden scare, a jolt, something going wrong at once."     |
+|          | BodyAngleY | (0, 0) (0.08, 4) (0.3, 2) (0.7, 0)                          |          |         |                                                                                              |
+| `Bounce` | BodyAngleY | (0, 0) (0.15, 6) (0.3, 0) (0.45, 6) (0.6, 0) (1, 0)         | 1.0 s    | 0.1 s   | "Bounces twice with excitement: cheering, celebrating, a win or big joy."                    |
+|          | AngleY     | (0, 0) (0.18, 6) (0.33, −2) (0.48, 6) (0.63, −2) (1, 0)     |          |         |                                                                                              |
+| `Droop`  | AngleY     | (0, 0) (0.5, −20) (1.6, −18) (2.4, 0)                       | 2.4 s    | 0.4 s   | "Droops the head and slumps, then slowly recovers: defeat, disappointment, a deflated sigh." |
+|          | AngleZ     | (0, 0) (0.5, 4) (1.6, 4) (2.4, 0)                           |          |         |                                                                                              |
+|          | BodyAngleY | (0, 0) (0.6, −4) (1.6, −4) (2.4, 0)                         |          |         |                                                                                              |
 
-- **The Wave.** `defaultMotions(declared)` returns the head groups always
+- **The Wave.** `defaultMotions(declared)` returns the six groups always
   and `Wave` only when `ParamArmR`, `ParamArmPoseR` and `ParamArmPoseAngleR`
   are all declared: the validator rejects a curve on an undeclared parameter,
   and a bust has none of them. "Waves hello with the right hand: greeting,
@@ -1061,14 +1070,16 @@ model with a pose forearm adds `Wave` (below the table).
   the layers they move (`brow_L` / `brow_R`; an iris, pupil or highlight; a
   blush). An expression whose look rests on a missing part is left out, so a
   host never picks one the face cannot show: `shy` needs the blush, `angry`
-  and `sad` need a brow. `smile`, `laugh` and `surprised` rest on the mouth
-  and the eyes, which the rig always declares, so a model with only the
-  required layers keeps those three. A kept expression keeps only its terms
+  and `sad` need a brow. `smile`, `laugh`, `surprised`, `nervous` and
+  `relieved` rest on the mouth and the eyes, which the rig always declares,
+  so a model with only the required layers keeps those five (`nervous` keeps
+  its mouth and glance, because brows may hide under the bangs anyway). A kept expression keeps only its terms
   on parameters the model declares; each keeps a term on EyeOpen, MouthOpenY
-  or MouthForm, so none is emptied. The head motions use ids that are always
-  declared (the head angles); the Wave moves the right arm and its pose
-  forearm, so it is attached only when its three ids are declared, which is
-  why the motions are filtered too.
+  or MouthForm, so none is emptied. Flinch, Bounce and Droop also move the
+  body, whose ids a bust without a `body` layer does not declare: a clip keeps
+  only its curves on declared ids, and each keeps a head curve, so none is
+  emptied. The Wave moves the right arm and its pose forearm, so it is
+  attached only when its three ids are declared.
 - **Brow signs.** Brow angles are raw per side and CCW-positive on screen.
   The character's left brow sits at +x, so its inner end is its screen-left
   end, which a CCW turn drops; the right brow's inner end is its screen-right
@@ -1076,9 +1087,10 @@ model with a pose forearm adds `Wave` (below the table).
   `angry` is L +, R − (inner ends down); `sad` and `shy` are L −, R + (inner
   ends up).
 - **Fades.** No expression sets a fade, so each fades over the format's
-  `DEFAULT_FADE_SECONDS` (0.4 s); so do Nod and Tilt, capped at half the
-  clip. Shake fades in over 0.15 s: its first swing peaks at 0.2 s, and the
-  default fade damped it. The Wave fades in and out over its switch's 0.15 s
+  `DEFAULT_FADE_SECONDS` (0.4 s); so do Nod, Tilt and Droop, capped at half
+  the clip. Shake fades in over 0.15 s: its first swing peaks at 0.2 s, and
+  the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce
+  (0.1 s in) peak sooner still. The Wave fades in and out over its switch's 0.15 s
   ramp, and its switch curve is `linear`, so the crossfade lasts exactly the
   ramp. No other curve sets an interpolation, so each is `smooth`. There is
   no `Idle` group, so the procedural idle stays whole.
@@ -1088,7 +1100,10 @@ model with a pose forearm adds `Wave` (below the table).
   motions and `blushRest`, rendered side by side on both characters; the
   picked set was then confirmed as one clip on both. The strong set won for
   every expression and motion, the medium for `blushRest`; Shake's shorter
-  fade-in was the one change of shape.
+  fade-in was the one change of shape. `nervous`, `relieved`, Flinch, Bounce
+  and Droop were picked the same way on Twin (the hero) in 2026-12; the
+  medium set won. `nervous` first rested on the brows alone, which Twin's
+  bangs hide, so it gained the mouth and the glance.
 
 ## Known limits
 

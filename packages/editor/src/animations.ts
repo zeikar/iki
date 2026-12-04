@@ -2,17 +2,18 @@
  * The expressions and motions an auto-rigged model declares, each with a
  * description a host (an LLM, say) picks it by.
  *
- * The expressions' and head motions' values are our own, picked by eye on Bob
- * and the long-haired character (2026-10) from soft, medium and strong
- * candidates; the Wave's were picked by eye on street. A term's
- * blend follows its parameter: EyeOpen multiplies, so the procedural blink
- * keeps running under it (at 0 the eyes stay shut); MouthOpenY overwrites,
- * and a host's lip-sync, written after the expression, wins; everything else
- * adds onto a parameter that rests at 0, clamped to its range. Among the
- * head motions only Shake sets a fade; they and the expressions play with the
- * format's `DEFAULT_FADE_SECONDS`, capped at half a clip, and none of their
- * curves sets an interpolation, so each is smooth. The Wave sets its fades to
- * its switch's ramp and keys that switch linear.
+ * The values are our own, picked by eye from soft, medium and strong
+ * candidates: the first six expressions and Nod, Shake and Tilt on Bob and
+ * the long-haired character (2026-10), nervous, relieved, Flinch, Bounce and
+ * Droop on Twin (2026-12), the Wave on street. A term's blend follows its
+ * parameter: EyeOpen multiplies, so the procedural blink keeps running under
+ * it (at 0 the eyes stay shut); MouthOpenY overwrites, and a host's
+ * lip-sync, written after the expression, wins; everything else adds onto a
+ * parameter that rests at 0, clamped to its range. Shake, Flinch and Bounce
+ * peak too soon for the default fade and set their own; the other motions
+ * and the expressions play with the format's `DEFAULT_FADE_SECONDS`, capped
+ * at half a clip. Only the Wave's switch sets an interpolation (linear), so
+ * every other curve is smooth, and the Wave's fades equal that switch's ramp.
  */
 
 import {
@@ -134,6 +135,36 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...browsTilt(-0.25),
     ],
   },
+  {
+    id: "nervous",
+    description:
+      "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead.",
+    parameters: [
+      ...browsY(0.3),
+      ...browsTilt(-0.6),
+      // The brows may hide under the bangs, so the mouth and a glance away
+      // carry the look too.
+      { parameter: P.MouthForm, value: -0.6, blend: "add" },
+      { parameter: P.MouthOpen, value: 0.12, blend: "overwrite" },
+      { parameter: P.EyeballX, value: 0.45, blend: "add" },
+      { parameter: P.EyeballY, value: -0.2, blend: "add" },
+    ],
+  },
+  {
+    id: "relieved",
+    description:
+      "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry.",
+    parameters: [
+      { parameter: P.EyeOpenLeft, value: 0.5, blend: "multiply" },
+      { parameter: P.EyeOpenRight, value: 0.5, blend: "multiply" },
+      { parameter: P.EyeSmileLeft, value: 0.5, blend: "add" },
+      { parameter: P.EyeSmileRight, value: 0.5, blend: "add" },
+      { parameter: P.MouthForm, value: 0.7, blend: "add" },
+      ...browsY(0.1),
+      ...browsTilt(-0.5),
+      cheek(0.2),
+    ],
+  },
 ];
 
 /** The default expressions a model with the `declared` parameters can show,
@@ -150,13 +181,14 @@ export function defaultExpressions(
 }
 
 /**
- * The head motions, one clip per group: a host plays (`Nod`, 0). AngleX,
- * AngleY and AngleZ are always declared, so these need no filter. AngleY −30
+ * The motions every model plays, one clip per group: a host plays (`Nod`, 0).
+ * AngleX, AngleY and AngleZ are always declared; the body's are not, and
+ * `defaultMotions` filters them out. AngleY −30
  * looks down and +30 up, so a nod dips negative; AngleZ + tilts the top of
  * the head toward the viewer's right. No `Idle` group, so the procedural idle
  * stays whole.
  */
-const HEAD_MOTIONS: Record<string, IkiMotionClip[]> = {
+const MOTIONS: Record<string, IkiMotionClip[]> = {
   Nod: [
     {
       description: "Nods yes: agreement, acknowledgement, understanding.",
@@ -210,6 +242,107 @@ const HEAD_MOTIONS: Record<string, IkiMotionClip[]> = {
             [0.35, 20],
             [1, 20],
             [1.4, 0],
+          ],
+        },
+      ],
+    },
+  ],
+  // The three below also move the body, where the model has one
+  // (`defaultMotions` drops a curve on an undeclared parameter). BodyAngleY
+  // + rises and − bows. Flinch and Bounce peak sooner than the default fade
+  // would let them, so they set their own.
+  Flinch: [
+    {
+      description:
+        "Flinches back in a short start: a sudden scare, a jolt, something going wrong at once.",
+      duration: 0.7,
+      fadeIn: 0.05,
+      fadeOut: 0.2,
+      curves: [
+        {
+          parameter: P.AngleY,
+          keys: [
+            [0, 0],
+            [0.08, 8],
+            [0.3, 5],
+            [0.7, 0],
+          ],
+        },
+        {
+          parameter: P.BodyAngleY,
+          keys: [
+            [0, 0],
+            [0.08, 4],
+            [0.3, 2],
+            [0.7, 0],
+          ],
+        },
+      ],
+    },
+  ],
+  Bounce: [
+    {
+      description:
+        "Bounces twice with excitement: cheering, celebrating, a win or big joy.",
+      duration: 1,
+      fadeIn: 0.1,
+      curves: [
+        {
+          parameter: P.BodyAngleY,
+          keys: [
+            [0, 0],
+            [0.15, 6],
+            [0.3, 0],
+            [0.45, 6],
+            [0.6, 0],
+            [1, 0],
+          ],
+        },
+        {
+          parameter: P.AngleY,
+          keys: [
+            [0, 0],
+            [0.18, 6],
+            [0.33, -2],
+            [0.48, 6],
+            [0.63, -2],
+            [1, 0],
+          ],
+        },
+      ],
+    },
+  ],
+  Droop: [
+    {
+      description:
+        "Droops the head and slumps, then slowly recovers: defeat, disappointment, a deflated sigh.",
+      duration: 2.4,
+      curves: [
+        {
+          parameter: P.AngleY,
+          keys: [
+            [0, 0],
+            [0.5, -20],
+            [1.6, -18],
+            [2.4, 0],
+          ],
+        },
+        {
+          parameter: P.AngleZ,
+          keys: [
+            [0, 0],
+            [0.5, 4],
+            [1.6, 4],
+            [2.4, 0],
+          ],
+        },
+        {
+          parameter: P.BodyAngleY,
+          keys: [
+            [0, 0],
+            [0.6, -4],
+            [1.6, -4],
+            [2.4, 0],
           ],
         },
       ],
@@ -272,16 +405,26 @@ const WAVE: Record<string, IkiMotionClip[]> = {
   ],
 };
 
-/** The motions a model with the `declared` parameters can play: the head's
- *  always, and the Wave when the right arm, its pose switch and its pose
- *  angle are all declared. */
+/** The motions a model with the `declared` parameters can play: each clip
+ *  keeping only its curves on them (the head's are always declared, so no
+ *  clip empties), and the Wave when the right arm, its pose switch and its
+ *  pose angle are all declared. */
 export function defaultMotions(
   declared: ReadonlySet<string>,
 ): Record<string, IkiMotionClip[]> {
+  const motions = Object.fromEntries(
+    Object.entries(MOTIONS).map(([group, clips]) => [
+      group,
+      clips.map((clip) => ({
+        ...clip,
+        curves: clip.curves.filter((c) => declared.has(c.parameter)),
+      })),
+    ]),
+  );
   const waves = [P.ArmRight, P.ArmPoseRight, P.ArmPoseAngleRight].every((id) =>
     declared.has(id),
   );
-  return waves ? { ...HEAD_MOTIONS, ...WAVE } : HEAD_MOTIONS;
+  return waves ? { ...motions, ...WAVE } : motions;
 }
 
 /** The default expressions and motions for a model that declares the

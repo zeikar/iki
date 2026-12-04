@@ -6,8 +6,8 @@
   "partCount": 26,
   "parameterCount": 24,
   "atlasBytes": 549172,
-  "modelBytes": 847966,
-  "modelSha256": "bab6a65e5c8aa21e1f0e50823e6734f120a77583b555284aa05ca85b24bfdd5c",
+  "modelBytes": 850314,
+  "modelSha256": "6cc258a6e524234d7bc4dadbfe1a5517bdeb48ad12bb44f4b8f15c538e58748b",
   "turn": {
     "achieved": {
       "eyeShift": 0.1243,
@@ -105,7 +105,10 @@
   "motions": [
     "Nod",
     "Shake",
-    "Tilt"
+    "Tilt",
+    "Flinch",
+    "Bounce",
+    "Droop"
   ],
   "expressions": [
     "smile",
@@ -113,6 +116,8 @@
     "angry",
     "sad",
     "surprised",
-    "shy"
+    "shy",
+    "nervous",
+    "relieved"
   ]
 }
