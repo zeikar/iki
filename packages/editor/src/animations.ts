@@ -143,9 +143,9 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...browsY(0.3),
       ...browsTilt(-0.6),
       // The brows may hide under the bangs, so the mouth and a glance away
-      // carry the look too.
+      // carry the look too. No MouthOpen: held at a sliver, the two-drawing
+      // mouth would show both drawings at once.
       { parameter: P.MouthForm, value: -0.6, blend: "add" },
-      { parameter: P.MouthOpen, value: 0.12, blend: "overwrite" },
       { parameter: P.EyeballX, value: 0.45, blend: "add" },
       { parameter: P.EyeballY, value: -0.2, blend: "add" },
     ],

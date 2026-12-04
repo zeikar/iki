@@ -72,6 +72,20 @@ describe("the auto-rig's default expressions and motions", () => {
     }
   });
 
+  it("raises the body in Flinch and Bounce and bows head and body in Droop", () => {
+    const peak = (group: string, parameter: string) => {
+      const keys = withBlush.motions![group][0].curves.find(
+        (c) => c.parameter === parameter,
+      )!.keys;
+      return keys.reduce((m, [, v]) => (Math.abs(v) > Math.abs(m) ? v : m), 0);
+    };
+    expect(peak("Flinch", P.AngleY)).toBeGreaterThan(0);
+    expect(peak("Flinch", P.BodyAngleY)).toBeGreaterThan(0);
+    expect(peak("Bounce", P.BodyAngleY)).toBeGreaterThan(0);
+    expect(peak("Droop", P.AngleY)).toBeLessThan(0);
+    expect(peak("Droop", P.BodyAngleY)).toBeLessThan(0);
+  });
+
   it("drops the body's curves on a character without a body", () => {
     const bodiless = rig({}, (l) => l.role !== "body");
     expect(bodiless.parameters.some((p) => p.id === P.BodyAngleY)).toBe(false);
@@ -158,9 +172,11 @@ describe("the auto-rig's default expressions and motions", () => {
     const angry = of("angry");
     expect(value(angry, P.BrowLeftAngle)).toBeGreaterThan(0);
     expect(value(angry, P.BrowRightAngle)).toBe(-value(angry, P.BrowLeftAngle));
-    const sad = of("sad");
-    expect(value(sad, P.BrowLeftAngle)).toBeLessThan(0);
-    expect(value(sad, P.BrowRightAngle)).toBe(-value(sad, P.BrowLeftAngle));
+    for (const id of ["sad", "nervous", "relieved"]) {
+      const e = of(id);
+      expect(value(e, P.BrowLeftAngle)).toBeLessThan(0);
+      expect(value(e, P.BrowRightAngle)).toBe(-value(e, P.BrowLeftAngle));
+    }
   });
 
   it("drops only the gaze term for a character without an iris", () => {

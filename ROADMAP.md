@@ -52,5 +52,6 @@ deliberately deferred.
 9. **Expressions and motions** — in progress
    - Slice 1 — done: optional `expressions` and `motions` in the `.iki` format, the engine players on `IkiMotion`, and play buttons in the playground
    - Slice 2 — done: `ParamCheek` fades an auto-rigged blush from faint at rest to as drawn; every auto-rigged model declares the Nod, Shake and Tilt head motions and up to six described default expressions (smile, laugh, angry, sad, surprised, shy — each only where the face has the parts it shows), their values picked by eye on our own characters; the playground hero wears a blush and ships its own set
+   - Slice 2b — done: the default set gains `nervous` and `relieved` and the Flinch, Bounce and Droop motions (the last three also move the body, where there is one), picked by eye on Twin for Charivo's VTuber; the set lives in `@ikijs/editor`'s `src/animations.ts`, apart from the rig
    - Done in Charivo: its adapter plays the declared expressions and motions (see 2)
    - EyeSmile, the shut eye's shape — done: `ParamEyeLSmile` / `ParamEyeRSmile` swap a smiling lash in as the eye shuts, so `laugh` shuts into an arch, and the closing eye bends into it (a part `warp2d` on EyeOpen × EyeSmile on the white, the lashes and the lower lash). Deferred: the happy eye of an open eye, for `smile`

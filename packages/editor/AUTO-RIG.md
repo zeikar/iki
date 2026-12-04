@@ -1032,7 +1032,7 @@ choosing from the descriptions, say. A term adds unless noted.
 | `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                                           | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                             |
 | `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite)                                                                                                    | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                               |
 | `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                                       | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                              |
-| `nervous`   | BrowLY/BrowRY +0.3 · BrowLAngle −0.6 / BrowRAngle +0.6 · MouthForm −0.6 · MouthOpenY 0.12 (overwrite) · EyeBallX +0.45 · EyeBallY −0.2             | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                         |
+| `nervous`   | BrowLY/BrowRY +0.3 · BrowLAngle −0.6 / BrowRAngle +0.6 · MouthForm −0.6 · EyeBallX +0.45 · EyeBallY −0.2                                           | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                         |
 | `relieved`  | EyeLOpen/EyeROpen 0.5 (multiply) · EyeLSmile/EyeRSmile +0.5 · MouthForm +0.7 · BrowLY/BrowRY +0.1 · BrowLAngle −0.5 / BrowRAngle +0.5 · Cheek +0.2 | "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry." |
 
 One clip per group, so a host plays (`Nod`, 0). Keys are `[t s, value]`. A
@@ -1066,34 +1066,35 @@ model with a pose forearm adds `Wave` (below the table).
   under it and at 0 the eyes stay shut. MouthOpenY overwrites, and a host's
   lip-sync, written after the expression, wins. Every other term adds onto a
   parameter that rests at 0, and the engine clamps the sum to its range.
-- **The filter.** A model declares the brows, the gaze and Cheek only with
-  the layers they move (`brow_L` / `brow_R`; an iris, pupil or highlight; a
+- **The filter.** A model declares the brows, the gaze and Cheek only with the
+  layers they move (`brow_L` / `brow_R`; an iris, pupil or highlight; a
   blush). An expression whose look rests on a missing part is left out, so a
   host never picks one the face cannot show: `shy` needs the blush, `angry`
   and `sad` need a brow. `smile`, `laugh`, `surprised`, `nervous` and
-  `relieved` rest on the mouth and the eyes, which the rig always declares,
-  so a model with only the required layers keeps those five (`nervous` keeps
-  its mouth and glance, because brows may hide under the bangs anyway). A kept expression keeps only its terms
-  on parameters the model declares; each keeps a term on EyeOpen, MouthOpenY
-  or MouthForm, so none is emptied. Flinch, Bounce and Droop also move the
-  body, whose ids a bust without a `body` layer does not declare: a clip keeps
-  only its curves on declared ids, and each keeps a head curve, so none is
-  emptied. The Wave moves the right arm and its pose forearm, so it is
+  `relieved` rest on the mouth and the eyes, which the rig always declares, so
+  a model with only the required layers keeps those five. `nervous` asks no
+  brows because the bangs may hide them anyway: its mouth carries it, with a
+  glance aside where the model has an iris. A kept expression keeps only its
+  terms on parameters the model declares; each keeps a term on EyeOpen,
+  MouthOpenY or MouthForm, so none is emptied. Flinch, Bounce and Droop also
+  move the body, whose ids a bust without a `body` layer does not declare: a
+  clip keeps only its curves on declared ids, and each keeps a head curve, so
+  none is emptied. The Wave moves the right arm and its pose forearm, so it is
   attached only when its three ids are declared.
 - **Brow signs.** Brow angles are raw per side and CCW-positive on screen.
   The character's left brow sits at +x, so its inner end is its screen-left
   end, which a CCW turn drops; the right brow's inner end is its screen-right
   end, which a CCW turn lifts. A mirror pair therefore takes opposite signs:
-  `angry` is L +, R − (inner ends down); `sad` and `shy` are L −, R + (inner
-  ends up).
+  `angry` is L +, R − (inner ends down); `sad`, `shy`, `nervous` and
+  `relieved` are L −, R + (inner ends up).
 - **Fades.** No expression sets a fade, so each fades over the format's
   `DEFAULT_FADE_SECONDS` (0.4 s); so do Nod, Tilt and Droop, capped at half
   the clip. Shake fades in over 0.15 s: its first swing peaks at 0.2 s, and
-  the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce
-  (0.1 s in) peak sooner still. The Wave fades in and out over its switch's 0.15 s
+  the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce (0.1 s
+  in) peak sooner still. The Wave fades in and out over its switch's 0.15 s
   ramp, and its switch curve is `linear`, so the crossfade lasts exactly the
-  ramp. No other curve sets an interpolation, so each is `smooth`. There is
-  no `Idle` group, so the procedural idle stays whole.
+  ramp. No other curve sets an interpolation, so each is `smooth`. There is no
+  `Idle` group, so the procedural idle stays whole.
 - **How the values were picked.** By eye, on Bob (with his blush) and the
   long-haired character, in 2026-10: soft, medium and strong candidates
   (0.7, 1 and 1.3 times a starting set of our own) for the expressions, the
@@ -1103,7 +1104,9 @@ model with a pose forearm adds `Wave` (below the table).
   fade-in was the one change of shape. `nervous`, `relieved`, Flinch, Bounce
   and Droop were picked the same way on Twin (the hero) in 2026-12; the
   medium set won. `nervous` first rested on the brows alone, which Twin's
-  bangs hide, so it gained the mouth and the glance.
+  bangs hide, so it gained the mouth and the glance; a parted mouth
+  (MouthOpenY 0.12) was tried and dropped, barely visible on Twin and a
+  double drawing on the crossfading mouth. `relieved` was checked on Bob too.
 
 ## Known limits
 
