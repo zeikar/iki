@@ -162,6 +162,23 @@ describe("the auto-rig's default expressions and motions", () => {
     );
   });
 
+  it("keeps nervous on brows alone, without its glance", () => {
+    // The ids a face with brows and no iris, pupil or highlight declares.
+    const declared = new Set(hero.parameters.map((p) => p.id));
+    declared.delete(P.EyeballX);
+    declared.delete(P.EyeballY);
+    const nervous = defaultExpressions(declared).find(
+      (e) => e.id === "nervous",
+    )!;
+    expect(nervous.parameters.map((t) => t.parameter)).toEqual([
+      P.BrowLeftY,
+      P.BrowRightY,
+      P.BrowLeftAngle,
+      P.BrowRightAngle,
+      P.MouthForm,
+    ]);
+  });
+
   it("tilts the brows as a mirror pair: inner ends down in angry, up in sad", () => {
     const of = (id: string) => hero.expressions!.find((e) => e.id === id)!;
     const angry = of("angry");
