@@ -124,13 +124,8 @@ describe("the auto-rig's default expressions and motions", () => {
       ),
       CANVAS,
     );
-    expect(ids(bare)).toEqual([
-      "smile",
-      "laugh",
-      "surprised",
-      "nervous",
-      "relieved",
-    ]);
+    // nervous needs a brow or the gaze, the bare face has neither.
+    expect(ids(bare)).toEqual(["smile", "laugh", "surprised", "relieved"]);
   });
 
   it("shuts laugh's eyes into the smiling lash's arch, where the character has upper lashes", () => {

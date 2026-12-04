@@ -139,6 +139,8 @@ const EXPRESSIONS: DefaultExpression[] = [
     id: "nervous",
     description:
       "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead.",
+    // The brows or the glance: the mouth alone would be a plain frown.
+    needs: [...BROWS, P.EyeballX],
     parameters: [
       ...browsY(0.3),
       ...browsTilt(-0.6),

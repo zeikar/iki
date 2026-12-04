@@ -1070,17 +1070,18 @@ model with a pose forearm adds `Wave` (below the table).
   layers they move (`brow_L` / `brow_R`; an iris, pupil or highlight; a
   blush). An expression whose look rests on a missing part is left out, so a
   host never picks one the face cannot show: `shy` needs the blush, `angry`
-  and `sad` need a brow. `smile`, `laugh`, `surprised`, `nervous` and
-  `relieved` rest on the mouth and the eyes, which the rig always declares, so
-  a model with only the required layers keeps those five. `nervous` asks no
-  brows because the bangs may hide them anyway: its mouth carries it, with a
-  glance aside where the model has an iris. A kept expression keeps only its
-  terms on parameters the model declares; each keeps a term on EyeOpen,
-  MouthOpenY or MouthForm, so none is emptied. Flinch, Bounce and Droop also
-  move the body, whose ids a bust without a `body` layer does not declare: a
-  clip keeps only its curves on declared ids, and each keeps a head curve, so
-  none is emptied. The Wave moves the right arm and its pose forearm, so it is
-  attached only when its three ids are declared.
+  and `sad` need a brow, and `nervous` a brow or the gaze, because on the
+  mouth alone it would be a plain frown. It takes either one because the bangs
+  may hide the brows: then its mouth and a glance aside carry it. `smile`,
+  `laugh`, `surprised` and `relieved` rest on the mouth and the eyes, which
+  the rig always declares, so a model with only the required layers keeps
+  those four. A kept expression keeps only its terms on parameters the model
+  declares; each keeps a term on EyeOpen, MouthOpenY or MouthForm, so none is
+  emptied. Flinch, Bounce and Droop also move the body, whose ids a bust
+  without a `body` layer does not declare: a clip keeps only its curves on
+  declared ids, and each keeps a head curve, so none is emptied. The Wave
+  moves the right arm and its pose forearm, so it is attached only when its
+  three ids are declared.
 - **Brow signs.** Brow angles are raw per side and CCW-positive on screen.
   The character's left brow sits at +x, so its inner end is its screen-left
   end, which a CCW turn drops; the right brow's inner end is its screen-right

@@ -67,7 +67,7 @@ as drawn. Every rigged model also declares the motions Nod, Shake, Tilt,
 Flinch, Bounce and Droop (the last three also move the body, where there is
 one) and up to eight default expressions (smile, laugh, angry, sad,
 surprised, shy, nervous, relieved; shy needs a blush, angry and sad need
-brows), each with a description a host picks by (`AUTO-RIG.md`).
+brows, nervous brows or an iris), each with a description a host picks by (`AUTO-RIG.md`).
 
 The rig turns the head by parallax, not a reshaped face, with values of our
 own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
