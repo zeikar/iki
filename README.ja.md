@@ -201,7 +201,7 @@ Live2D Cubism は業界標準で、エディタ、ツール、エコシステム
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
-いますぐ本番品質の 2D リギングが必要なら、Cubism を使ってください。スクリプトから扱えるオープンな Web 向け形式が欲しいなら、Iki はまさにそのためのプロジェクトです。
+いますぐ本番品質の 2D リギングが必要なら、Cubism を使ってください。スクリプトから扱えるオープンな Web 向け形式が欲しいなら、Iki はまさにそのためのプロジェクトです。Spine も含め、どれがどの用途に合うかは[詳しい比較](https://zeikar.dev/iki/live2d-alternative/)（英語）にまとめています。
 
 <a id="packages"></a>
 

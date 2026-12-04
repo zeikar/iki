@@ -201,7 +201,7 @@ Live2D Cubism 是行业标准。在创作者最看重的每个方面，包括编
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
-如果你现在就需要生产级的 2D 绑定，请用 Cubism。如果你想要一个能用脚本操作的开放 Web 格式，Iki 就是为此而做的。
+如果你现在就需要生产级的 2D 绑定，请用 Cubism。如果你想要一个能用脚本操作的开放 Web 格式，Iki 就是为此而做的。包括 Spine 在内，各自适合什么用途，详见[完整对比](https://zeikar.dev/iki/live2d-alternative/)（英文）。
 
 <a id="packages"></a>
 

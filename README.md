@@ -280,7 +280,9 @@ place: a permissive license, a plain-text format, and a rig an agent can build.
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
 If you need production-grade 2D rigging today, use Cubism. If you want an open
-web format you can script against, that is what this is.
+web format you can script against, that is what this is. A longer
+[comparison](https://zeikar.dev/iki/live2d-alternative/) also covers Spine,
+and which one fits which job.
 
 ## Packages
 

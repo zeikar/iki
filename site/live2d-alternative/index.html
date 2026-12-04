@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live2D Alternatives Compared: Inochi2D, Spine and Iki</title>
+    <meta
+      name="description"
+      content="Live2D Cubism, Inochi2D, Spine and Iki side by side: license and price, editor, web runtime, file format, and which one rigs a character for you."
+    />
+    <link rel="canonical" href="https://zeikar.dev/iki/live2d-alternative/" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1320'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='%23E9A23B' font-family='sans-serif'%3E%E6%81%AF%3C/text%3E%3C/svg%3E"
+    />
+
+    <meta
+      property="og:title"
+      content="Live2D alternatives compared: Inochi2D, Spine and Iki"
+    />
+    <meta
+      property="og:description"
+      content="Live2D Cubism, Inochi2D, Spine and Iki side by side: license and price, editor, web runtime, file format, and which one rigs a character for you."
+    />
+    <meta property="og:image" content="https://zeikar.dev/iki/og.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:url"
+      content="https://zeikar.dev/iki/live2d-alternative/"
+    />
+    <meta property="og:type" content="article" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Same GA4 snippet as the landing page and the playground. -->
+    <script>
+      if (location.hostname === "zeikar.dev") {
+        var gaScript = document.createElement("script");
+        gaScript.async = true;
+        gaScript.src =
+          "https://www.googletagmanager.com/gtag/js?id=G-TL9N5ZKRN2";
+        document.head.appendChild(gaScript);
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () {
+          dataLayer.push(arguments);
+        };
+        gtag("js", new Date());
+        var gaInternal = false;
+        try {
+          gaInternal = localStorage.getItem("ga_internal") === "1";
+        } catch (e) {}
+        gtag(
+          "config",
+          "G-TL9N5ZKRN2",
+          gaInternal ? { traffic_type: "internal" } : {},
+        );
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Live2D alternatives compared: Inochi2D, Spine and Iki",
+        "description": "Live2D Cubism, Inochi2D, Spine and Iki side by side: license and price, editor, web runtime, file format, and which one rigs a character for you.",
+        "url": "https://zeikar.dev/iki/live2d-alternative/",
+        "image": "https://zeikar.dev/iki/og.png",
+        "dateModified": "2026-12-05",
+        "author": {
+          "@type": "Person",
+          "name": "Zeikar",
+          "url": "https://zeikar.dev/about/"
+        },
+        "about": {
+          "@type": "SoftwareApplication",
+          "name": "Iki",
+          "url": "https://zeikar.dev/iki/"
+        }
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="../base.css" />
+    <style>
+      .intro {
+        padding-block: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 3vw, 2rem);
+      }
+
+      .intro .deck {
+        margin: 1.25rem 0 0;
+        max-width: 64ch;
+        color: var(--muted);
+        font-size: 1.0625rem;
+      }
+
+      .intro .deck a,
+      .facts dd a,
+      .pkgs a {
+        color: var(--paper);
+      }
+
+      /* The comparison has five columns of prose, wider than a phone: it
+         scrolls sideways inside its own box instead of squeezing the cells. */
+      .scroll {
+        overflow-x: auto;
+      }
+
+      .compare {
+        min-width: 760px;
+      }
+
+      /* The row labels stay put while the columns scroll under them. */
+      .compare th[scope="row"],
+      .compare thead th:first-child {
+        position: sticky;
+        left: 0;
+        background: var(--ink);
+      }
+
+      /* Row labels are th, so they need back the divider and padding that
+         .pkgs th drops for the header row. */
+      .compare tbody tr:last-child th {
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .compare th[scope="row"] {
+        border-top: 1px solid var(--rule);
+        padding-top: 1rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--paper);
+        white-space: nowrap;
+      }
+
+      .compare thead th {
+        color: var(--paper);
+        font-size: 0.9375rem;
+        font-weight: 700;
+      }
+
+      /* Amber marks Iki's column head only; a whole column of it would
+         outshout the table. */
+      .compare thead th:last-child {
+        color: var(--amber);
+      }
+
+      .compare td:last-child {
+        color: var(--paper);
+      }
+
+      .compare td {
+        color: var(--muted);
+        font-size: 0.9375rem;
+      }
+
+      .compare td:first-child {
+        font-size: 0.9375rem;
+        font-family: var(--sans);
+        white-space: normal;
+      }
+
+      .sources {
+        margin: 1rem 0 0;
+        color: var(--muted);
+        font-size: 0.8125rem;
+      }
+
+      .sources a {
+        color: var(--muted);
+      }
+
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell masthead">
+      <a class="wordmark" href="../">Iki<span class="glyph">息</span></a>
+      <nav>
+        <a href="../playground/">Playground</a>
+        <a href="../editor/">Editor</a>
+        <a href="https://github.com/zeikar/iki">GitHub</a>
+        <a href="https://www.npmjs.com/package/@ikijs/engine">npm</a>
+      </nav>
+    </header>
+    <main>
+      <div class="shell intro">
+        <h1>Live2D alternatives, compared</h1>
+        <p class="deck">
+          Live2D Cubism is the standard way to make a 2D character that blinks,
+          talks and turns its head. If its price, its license or its closed
+          model format is what sends you looking, these are the other options:
+          Inochi2D, Spine, and Iki, the engine this site is about. Iki is the
+          newest and least mature of them, and this page says where that
+          matters.
+        </p>
+      </div>
+
+      <section class="shell band" id="table" style="padding-top: 1rem">
+        <h2>At a glance</h2>
+        <p class="lede">
+          Four tools for animating a 2D character from layered art. Facts as of
+          December 2026, from each project's own pages (sources at the end).
+        </p>
+        <div class="scroll">
+          <table class="pkgs compare">
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr">Tool</span></th>
+                <th scope="col">Live2D Cubism</th>
+                <th scope="col">Inochi2D</th>
+                <th scope="col">Spine</th>
+                <th scope="col">Iki</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">License and price</th>
+                <td>
+                  Proprietary. A free editor tier with caps on parts, meshes and
+                  textures; PRO by subscription. Businesses need a publication
+                  license to ship with the SDK; individuals and small businesses
+                  are exempt.
+                </td>
+                <td>Free, open source (BSD-2-Clause)</td>
+                <td>
+                  Paid, per user: Essential (no meshes) or Professional;
+                  Enterprise above $500k in revenue. The runtimes are covered by
+                  the editor license.
+                </td>
+                <td>
+                  Free, open source (MIT). No publication license, no revenue
+                  tiers.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Editor</th>
+                <td>Cubism Editor, desktop</td>
+                <td>Inochi Creator, desktop</td>
+                <td>Spine editor, desktop</td>
+                <td>
+                  In the browser, no install; plus a Claude Code / Codex plugin
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Model format</th>
+                <td><code>.moc3</code>, compiled and proprietary</td>
+                <td>INP / INX, open; may change before 1.0</td>
+                <td>Spine JSON or binary skeleton data</td>
+                <td>
+                  <code>.iki</code>, plain JSON, typed and validated; may change
+                  before 1.0
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">On a web page</th>
+                <td>Cubism SDK for Web, under the SDK license</td>
+                <td>
+                  Inox2D, an experimental Rust / WebAssembly port, not yet for
+                  production
+                </td>
+                <td>spine-ts: Canvas, WebGL and a web player</td>
+                <td>
+                  <code>@ikijs/engine</code>, TypeScript and WebGL2, from npm
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Automatic rigging</th>
+                <td>
+                  Helps you start one: generates head-turn motion from face
+                  deformers, and since 5.1 a humanoid's deformer hierarchy and
+                  hair sway (AI-assisted). Templates reuse an existing rig. You
+                  finish the rig in the editor.
+                </td>
+                <td>Rigged by hand</td>
+                <td>Rigged and animated in the editor</td>
+                <td>
+                  The whole face and head rig, from named layers, one picture,
+                  or parts an AI draws
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">VTubing</th>
+                <td>The format VTube Studio loads</td>
+                <td>Inochi Session, its own VTubing app</td>
+                <td>Not aimed at VTubing</td>
+                <td>
+                  No face tracking yet; your code or a host app drives it, and
+                  it runs in an OBS browser source
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Maturity</th>
+                <td>Industry standard</td>
+                <td>Established, pre-1.0</td>
+                <td>Mature, widely used in games</td>
+                <td>Early (0.x)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="shell band" id="pick" style="padding-top: 0">
+        <h2>Which one to pick</h2>
+        <p class="lede">
+          The deciding question is usually where the character has to end up.
+        </p>
+        <dl class="facts">
+          <div>
+            <dt>A VTuber model for VTube Studio</dt>
+            <dd>
+              Live2D Cubism. Iki can't export
+              <code>.moc3</code> and has no face tracking, so it doesn't fit
+              this yet.
+            </dd>
+          </div>
+          <div>
+            <dt>A free, open editor and VTubing app</dt>
+            <dd>
+              Inochi2D: Inochi Creator to rig, Inochi Session to stream, both
+              open source.
+            </dd>
+          </div>
+          <div>
+            <dt>Game characters, full body</dt>
+            <dd>
+              Spine, built for skeletal animation of game characters and shipped
+              with runtimes for most game engines.
+            </dd>
+          </div>
+          <div>
+            <dt>A character in a web page or an app</dt>
+            <dd>
+              Iki. The model is plain JSON, the runtime installs from npm, and
+              your code drives the mouth, gaze and expression.
+              <a href="https://github.com/zeikar/charivo">Charivo</a> uses it
+              for AI characters that talk, with voice and lip-sync.
+            </dd>
+          </div>
+          <div>
+            <dt>No time to rig by hand</dt>
+            <dd>
+              Iki, which finishes the face and head rig for you, or Cubism's
+              auto-generation and templates, which give you a head start on a
+              rig you finish yourself.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="shell band" id="iki" style="padding-top: 0">
+        <h2>Where Iki is different: it rigs the whole face for you</h2>
+        <p class="lede">
+          Iki's auto-rigger wires blink, gaze, lip-sync, head turn, nod and
+          tilt, brows, breathing and hair physics, with no hand rigging. The
+          editor is there for touch-ups, not required. Start from whichever you
+          have.
+        </p>
+        <dl class="facts">
+          <div>
+            <dt>Layers you already have</dt>
+            <dd>
+              Open the <a href="../editor/">editor</a> and import one PNG per
+              part, named <code>face</code>, <code>eye_L</code>,
+              <code>hair_front</code> and so on, or a plain PSD of the same
+              layers. It rigs them in your browser in seconds, with no AI and no
+              upload. <a href="../editor/?sample">Watch it rig a sample</a>.
+            </dd>
+          </div>
+          <div>
+            <dt>One finished picture</dt>
+            <dd>
+              The Claude Code / Codex plugin cuts a front-facing bust into
+              layers in place, fills in what each layer hides, and rigs them. At
+              rest the model is your picture.
+            </dd>
+          </div>
+          <div>
+            <dt>A sentence</dt>
+            <dd>
+              Describe a character, an image model draws each part on its own,
+              and the plugin composes, checks and rigs them.
+            </dd>
+          </div>
+          <div>
+            <dt>An AI agent, over MCP</dt>
+            <dd>
+              <a href="https://www.npmjs.com/package/@ikijs/mcp"
+                ><code>@ikijs/mcp</code></a
+              >
+              is an MCP server with tools to compose and measure parts
+              (<code>compose_layers_from_parts</code>,
+              <code>measure_layers</code>), cut a picture
+              (<code>cut_layers_from_illustration</code>), rig
+              (<code>auto_rig_from_layers</code>) and render poses to check the
+              result (<code>render_poses</code>). Any MCP client can call them.
+            </dd>
+          </div>
+        </dl>
+        <p class="caveat">
+          What Iki can't do yet: load Live2D models, track a face from a webcam,
+          or turn a character more than about 30° either way. The picture cut
+          needs a front-facing bust with both eyes uncovered, and until 1.0 a
+          newer release may refuse a model an older one saved. See
+          <a href="https://github.com/zeikar/iki#what-it-is-not-yet"
+            >what it is not, yet</a
+          >.
+        </p>
+      </section>
+
+      <section class="shell band" id="faq" style="padding-top: 0">
+        <h2>Questions</h2>
+        <dl class="facts">
+          <div>
+            <dt>Is there a free Live2D alternative?</dt>
+            <dd>
+              Yes. Inochi2D and Iki are free and open source, and Cubism itself
+              has a free editor tier with caps on model size. Spine is paid.
+            </dd>
+          </div>
+          <div>
+            <dt>Can Iki open Live2D models?</dt>
+            <dd>
+              No. <code>.moc3</code> is a compiled, proprietary format, and Iki
+              has its own: a <code>.iki</code> file of plain JSON, with the
+              textures inside.
+            </dd>
+          </div>
+          <div>
+            <dt>Can AI rig a 2D character?</dt>
+            <dd>
+              Iki rigs a whole face and head from separated layers with no AI at
+              all, and its plugin uses an image model to make those layers from
+              a picture or a sentence. Cubism can generate head-turn motion,
+              deformers and hair sway, or apply a template, inside a rig you
+              finish in the editor.
+            </dd>
+          </div>
+          <div>
+            <dt>Can I use it commercially?</dt>
+            <dd>
+              Iki is MIT: ship it in anything, with no fee and no license to
+              sign. Check Cubism's SDK license and Spine's runtime license
+              before you ship with them.
+            </dd>
+          </div>
+        </dl>
+        <p class="sources">
+          Sources, read on 5 December 2026:
+          <a href="https://www.live2d.com/en/cubism/comparison/"
+            >Cubism FREE and PRO</a
+          >,
+          <a href="https://www.live2d.com/en/sdk/license/">Cubism SDK license</a
+          >,
+          <a
+            href="https://docs.live2d.com/en/cubism-editor-manual/new-function5-1/"
+            >Cubism 5.1</a
+          >,
+          <a href="https://github.com/Inochi2D/inochi-creator">Inochi Creator</a
+          >, <a href="https://github.com/Inochi2D/inox2d">Inox2D</a>,
+          <a href="https://esotericsoftware.com/spine-purchase">Spine pricing</a
+          >,
+          <a href="https://esotericsoftware.com/spine-runtimes"
+            >Spine runtimes</a
+          >. Corrections welcome as
+          <a href="https://github.com/zeikar/iki/issues">an issue</a>.
+        </p>
+      </section>
+    </main>
+    <footer class="shell">
+      <div class="colophon">
+        <span
+          >Iki is MIT licensed. Built by
+          <a href="https://github.com/zeikar">zeikar</a>.</span
+        >
+        <span><a href="../">Iki home</a></span>
+      </div>
+    </footer>
+  </body>
+</html>
