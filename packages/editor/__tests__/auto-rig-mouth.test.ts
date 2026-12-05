@@ -37,6 +37,7 @@ import {
   mouthMesh,
   mouthOpening,
   mouthRestShift,
+  teethLift,
 } from "../src/auto-rig/mouth";
 import { LayerGeometryError, type LayerInput } from "../src/auto-rig/types";
 import { AMPLITUDE } from "../src/auto-rig/profile";
@@ -1079,28 +1080,88 @@ describe("the lip set's inside parts on the bust", () => {
     expect(() => parseIkiModel(model)).not.toThrow();
   });
 
-  it("meshes them on the knots and moves them with the interior under MouthForm", () => {
+  it("meshes them on the knots and moves them with the interior under MouthForm, the teeth's bottom edge held on a smile", () => {
     const innerPts = meshPoints(
       part("mouth_inner").mesh!,
       boxOf("mouth_inner"),
     );
+    // The bend at the mouth's centre, which every part takes whole.
+    const drop = -0.3 * rig.frame.amp;
     for (const role of INSIDE) {
-      expect(part(role).mesh).toEqual(mouthMesh(boxOf(role), rig.knots).mesh);
+      const { mesh, xs } = mouthMesh(boxOf(role), rig.knots);
+      expect(part(role).mesh).toEqual(mesh);
       const pts = meshPoints(part(role).mesh!, boxOf(role));
       for (const form of [-1, 1]) {
         const mine = keyform(role, P.MouthForm, form);
         const theirs = keyform("mouth_inner", P.MouthForm, form);
         let shared = 0;
-        pts.forEach(([x], i) => {
+        const shares = new Set<number>();
+        pts.forEach(([x, y], i) => {
           const j = innerPts.findIndex(([ix]) => Math.abs(ix - x) < 1e-3);
           if (j < 0) return;
           shared++;
           expect(Math.abs(mine[i][0] - theirs[j][0])).toBeLessThan(1e-2);
-          expect(Math.abs(mine[i][1] - theirs[j][1])).toBeLessThan(1e-2);
+          // The fixture's teeth: two rows under the opening's top.
+          const col = Math.min(
+            OPENING.x1,
+            Math.max(OPENING.x0, columnOfKnot(xs[i % xs.length], op)),
+          );
+          const bottom = 500 - (topRow(col) + 2);
+          const share =
+            role === "mouth_teeth" && form === 1
+              ? Math.min(1, Math.max(0, (y - bottom) / 2))
+              : 1;
+          shares.add(share);
+          const dy = drop * form + share * (theirs[j][1] - drop * form);
+          expect(Math.abs(mine[i][1] - dy)).toBeLessThan(1e-2);
         });
         expect(shared).toBeGreaterThan(0);
+        // Smiling, the teeth's top goes with the line and their bottom holds.
+        if (role === "mouth_teeth" && form === 1) {
+          expect(shares).toContain(0);
+          expect(shares).toContain(1);
+        } else expect([...shares]).toEqual([1]);
       }
     }
+    // In px, at the teeth's first column: on a smile the bottom vertex only
+    // drops with the centre while the top one rises; on a frown they move as
+    // one.
+    const cols = mouthMesh(boxOf("mouth_teeth"), rig.knots).xs.length;
+    const smile = keyform("mouth_teeth", P.MouthForm, 1);
+    const frown = keyform("mouth_teeth", P.MouthForm, -1);
+    const [top, bottom] = [0, smile.length - cols];
+    expect(smile[bottom][1]).toBeCloseTo(drop, 2);
+    expect(smile[top][1]).toBeGreaterThan(smile[bottom][1] + 1);
+    expect(frown[top][1]).toBeCloseTo(frown[bottom][1], 6);
+  });
+
+  it("reads the teeth's share off their own paint: a column without any as its left neighbour, a layer without runs as its crop", () => {
+    const layer = byRole.get("mouth_teeth")!;
+    // One knot per call: the knot at model x samples canvas column x + 500.
+    const share = (l: LayerInput, col: number, y: number) =>
+      teethLift(l, [col - 500], op)([col - 500, y], 0);
+    // Two rows of paint under the opening's top: rows 592..594 at the centre
+    // (model y -92..-94), 594..596 at the ends.
+    expect([-92, -93, -94, -96].map((y) => share(layer, 500, y))).toEqual([
+      1, 0.5, 0, 0,
+    ]);
+    expect([-92, -94, -95, -96].map((y) => share(layer, 470, y))).toEqual([
+      1, 1, 0.5, 0,
+    ]);
+    // The paint steps down a row from column 514 to 515.
+    expect(share(layer, 514, -94)).toBe(0);
+    expect(share(layer, 515, -94)).toBe(0.5);
+    expect(
+      share(
+        cut(layer, 515, () => true),
+        515,
+        -94,
+      ),
+    ).toBe(0);
+    const { rowRuns: _runs, ...bare } = layer;
+    expect([-92, -94, -96].map((y) => share(bare, 500, y))).toEqual([
+      1, 0.5, 0,
+    ]);
   });
 
   it("leaves MouthOpen at 1 the thin alone and closes each column by one travel", () => {

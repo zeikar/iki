@@ -36,7 +36,8 @@ export interface LayerInput {
    *  report. The body's place the hips (where it splits into legs), and an
    *  arm's place its shoulder and elbow pivots, a pose forearm's its
    *  elbow-end pivot, and a lip set's place the mouth's opening: the upper
-   *  line's bottom, the interior's span, the skin's top. A brow's, against
+   *  line's bottom, the interior's span, the skin's top. The teeth's give
+   *  their top and bottom edges, which a smile holds apart. A brow's, against
    *  the face's, say whether it is drawn on the face (and so clipped to it).
    *  An upper lash's give its body apart from a lid crease drawn in the same
    *  layer: the body is what closes the eye. */

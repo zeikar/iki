@@ -4,7 +4,9 @@
  * outline band), `lip_lower` (the lower lip's skin) and `lip_upper` (the upper
  * lip line and the corner hooks). Between the interior and the skin it may
  * carry two inside parts, `mouth_tongue` then `mouth_teeth`, cut from the
- * interior and clipped to it: the rig reads nothing off them but their box.
+ * interior and clipped to it: the rig reads nothing off the tongue but its
+ * box, and off the teeth their own paint's top and bottom edges, for the
+ * smile (`teethLift`).
  *
  * What the rig reads is the layers' own alpha edges, as exclusive run
  * boundaries in model y (+y up; a run of crop rows `[a, b)` is the span
@@ -426,6 +428,46 @@ export function mouthFold(
         return [pull * k, thin - y + (shut - thin) * k];
       }
     }
+  };
+}
+
+/**
+ * The share of a smile's corner lift (`mouthForm`'s `lift`) each vertex of
+ * `mouth_teeth` takes, by its knot's column and its rest y: all of it at the
+ * top edge of the teeth's own paint in that column and above, none at the
+ * bottom edge and below, linear between. Teeth do not bend with the lips: on
+ * the full bend their band, a few px thick, read as a white outline curling
+ * up into the corners. Their top stays under the line, so no interior shows
+ * between the two, and their bottom edge stays as straight as drawn; the
+ * band is taller toward the corners, where a smile bares more of them (a
+ * bottom edge taking half the lift was tried on the corpus and the straight
+ * one picked by the user, 2026-12-05). A column with no paint reads the
+ * nearest one with some (the left on a tie); a layer without `rowRuns` reads
+ * as its crop.
+ */
+export function teethLift(
+  teeth: LayerInput,
+  xs: number[],
+  opening: Opening,
+): (p: [number, number], i: number) => number {
+  const cols = columnRuns(teeth);
+  const box = boxOfLayer(teeth);
+  const span = (col: number) => {
+    if (cols.size === 0) return { top: box.y1, bottom: box.y0 };
+    let runs: number[][] | undefined;
+    for (
+      let d = 0;
+      (runs = cols.get(col - d) ?? cols.get(col + d)) === undefined;
+      d++
+    );
+    return {
+      top: edgesOf(teeth, runs[0]).top,
+      bottom: edgesOf(teeth, runs[runs.length - 1]).bottom,
+    };
+  };
+  return ([, y], i) => {
+    const { top, bottom } = span(columnOfKnot(xs[i % xs.length], opening));
+    return Math.min(1, Math.max(0, (y - bottom) / (top - bottom)));
   };
 }
 

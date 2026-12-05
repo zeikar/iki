@@ -527,18 +527,25 @@ export const mouthFrameOf = (box: Box): MouthFrame => ({
   amp: 0.3 * bh(box),
 });
 
-/** Smile lifts the corners and widens the mouth a little; frown the reverse. */
+/** Smile lifts the corners and widens the mouth a little; frown the reverse.
+ *  `lift` is the share of a smile's corner lift (the bend's `u²` term) a
+ *  vertex takes, 1 everywhere by default: the teeth hold their bottom edge
+ *  with it (`teethLift`). The drop at the centre and the frown are not
+ *  shared out. */
 export function mouthForm(
   mesh: IkiMesh,
   box: Box,
   frame: MouthFrame = mouthFrameOf(box),
+  lift: (p: Vec, i: number) => number = () => 1,
 ): IkiWarp {
   const { c, half, amp: a } = frame;
-  return localWarp(P.MouthForm, mesh, box, [-1, 0, 1], ([x], v) => {
+  return localWarp(P.MouthForm, mesh, box, [-1, 0, 1], (p, v, i) => {
     if (v === 0) return [0, 0];
+    const x = p[0];
     const u = (x - c) / half;
     const widen = v > 0 ? 0.05 : 0.03;
-    return [v * widen * (x - c), v * a * (u * u - 0.3)];
+    const share = v > 0 ? lift(p, i) : 1;
+    return [v * widen * (x - c), v * a * (share * u * u - 0.3)];
   });
 }
 

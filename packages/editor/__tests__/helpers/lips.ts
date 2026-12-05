@@ -1,9 +1,9 @@
 /**
  * A synthetic lip set (`mouth_inner`, `lip_lower`, `lip_upper`) with the alpha
  * runs the measurer would record, on the character's 1000 canvas in its
- * mouth's place, and optionally its inside parts (`mouth_tongue`,
- * `mouth_teeth`), which the measurer records no runs for. Rows are canvas
- * rows (y down); the model y of a row boundary is `500 - row`.
+ * mouth's place, and optionally its inside parts: `mouth_tongue`, which the
+ * measurer records no runs for, and `mouth_teeth`, with its own. Rows are
+ * canvas rows (y down); the model y of a row boundary is `500 - row`.
  */
 import type { LayerInput } from "../../src/auto-rig/types";
 
@@ -37,8 +37,8 @@ export interface LipOptions {
   /** The line and the skin end at the opening's end columns: no hooks. */
   noHooks?: boolean;
   /** Add `mouth_tongue` (the three rows above the band, inside the opening's
-   *  columns) and `mouth_teeth` (two rows under the line, from the
-   *  interior's top), without `rowRuns`. */
+   *  columns), without `rowRuns`, and `mouth_teeth` (two rows under the
+   *  line, from the interior's top), with them. */
   inside?: boolean;
   /** The interior's height scaled by this (default 1). */
   depth?: number;
@@ -143,7 +143,7 @@ export function lipSet(opts: LipOptions = {}): LayerInput[] {
         layer(
           "mouth_teeth",
           inner.slice(0, xs.length).map(([x, r0]): Col => [x, r0, r0 + 2]),
-          true,
+          false,
           g,
         ),
       ]

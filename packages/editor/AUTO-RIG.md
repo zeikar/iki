@@ -961,13 +961,21 @@ above under the head's roll is the same effect).
   and the taper (not a flick's sideways pull). The set may carry
   `mouth_tongue` and `mouth_teeth` (the composer cuts them from the interior's
   light paint), drawn between the interior and the skin, clipped to
-  `mouth_inner` and meshed on its knots; the rig reads nothing off them but
-  their box. Each moves rigidly per column: the teeth, their rows above the
+  `mouth_inner` and meshed on its knots; the rig reads nothing off the tongue
+  but its box, and off the teeth the top and bottom edges of their own paint
+  per column (`rowRuns`; without them, their crop). Each moves rigidly per
+  column: the teeth, their rows above the
   line's bottom thinned with the stack, by the line's travel, so they ride
   under it; the tongue by the interior's bottom edge's, so it rides the
   opening's bottom. Shut, the interior has no area, and the clip hides both.
   Every part shares one MouthForm frame (the three's union's), so the corners
-  stay joined. The mouth's anchor for the head's frame and the turn is the
+  stay joined. The teeth alone do not take the whole smile: teeth do not bend
+  with the lips, and a band a few px thick bent into the smile's curve read
+  as a white outline curling up into the corners. They drop with the mouth's
+  centre like every part, but of the corners' lift their top edge takes all,
+  so it stays under the line, and their bottom edge none, so it stays as
+  straight as drawn; the band is taller toward the corners. A frown bends
+  them whole. The mouth's anchor for the head's frame and the turn is the
   seam at the opening's centre. The path is chosen by the layers present:
   `mouth_open` crossfades, `mouth` alone stretches, the lip set folds; a
   partial set, one mixed with `mouth` or `mouth_open`, or an inside part

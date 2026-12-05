@@ -130,6 +130,7 @@ describe("createLayerSetMeasurer", () => {
       ]),
       layer("arm_L", [{ x: 5, y: 60, w: 6, h: 20 }]),
       layer("lip_upper", [{ x: 40, y: 56, w: 20, h: 3 }]),
+      layer("mouth_teeth", [{ x: 42, y: 59, w: 16, h: 2 }]),
       layer("brow_L", [{ x: 58, y: 28, w: 12, h: 2 }]),
       // A crease on row 32 over a lash on rows 34..35.
       layer("lash_L", [
@@ -189,6 +190,12 @@ describe("createLayerSetMeasurer", () => {
       ...Array(3).fill([40, 60]),
       [],
     ]);
+    // The teeth's, whose paint edges a smile reads.
+    expect(byRole.get("mouth_teeth")!.rowRuns).toEqual([
+      [],
+      ...Array(2).fill([42, 58]),
+      [],
+    ]);
     // A brow's, in a crop from row 27.
     expect(byRole.get("brow_L")!.rowRuns).toEqual([
       [],
@@ -226,6 +233,7 @@ describe("createLayerSetMeasurer", () => {
           "forearm_pose_L",
           "forearm_pose_R",
           "lip_upper",
+          "mouth_teeth",
           "brow_L",
           "lash_L",
         ].includes(l.role)

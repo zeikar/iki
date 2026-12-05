@@ -99,6 +99,7 @@ import {
   isLipSet,
   mouthFoldWarp,
   mouthMesh,
+  teethLift,
   type MouthRig,
 } from "./mouth";
 import { bake, lattice, X_STOPS, Y_STOPS, type Lattice } from "./grid";
@@ -863,7 +864,14 @@ function buildPart(
       // Every travel is a warp, so `extra` stays 0 and `motionReach` sees it.
       warps.push(
         mouthFoldWarp(spec.role, mesh!, knotXs!, b, lips!.opening),
-        mouthForm(mesh!, b, lips!.frame),
+        mouthForm(
+          mesh!,
+          b,
+          lips!.frame,
+          spec.role === "mouth_teeth"
+            ? teethLift(byRole.get(spec.role)!, knotXs!, lips!.opening)
+            : undefined,
+        ),
         mouthWiden(mesh!, b, lips!.frame),
       );
       if (isLipInsideRole(spec.role)) part.clip = { masks: ["mouth_inner"] };
