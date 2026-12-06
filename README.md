@@ -123,6 +123,14 @@ them as above. The model keeps the picture's own pixels, so at rest it is your
 picture; a closed mouth is stretched open to talk, and a generated mouth talks
 more cleanly (the skill asks before drawing one).
 
+<p align="center">
+  <img src="./.github/assets/stella-picture.png" width="260" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." />
+  →
+  <img src="./.github/assets/stella-rigged.gif" width="260" alt="The same picture rigged with the plugin, turning its head, blinking and talking." />
+</p>
+
+<p align="center"><sub>Stella: drawn by an image model, then cut and rigged by an agent with the plugin. Her open mouth came from the skill's optional step; the agent also had an image model draw the back hair her head and shoulders hid and the body under her side locks.</sub></p>
+
 It needs a front-facing bust on a transparent or one-colour background, with
 both eyes uncovered and the face at least about a quarter of the picture's
 width. A three-quarter view, a hand or a prop over the face, or a busy
