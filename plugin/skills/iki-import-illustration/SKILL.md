@@ -405,7 +405,9 @@ Two routes:
 - **Keep the drawn mouth** (the default). The cut writes it as the `mouth`
   role, and the rig stretches it open on `ParamMouthOpenY` (as tall as 0.8 of
   its width, and a little wider). Free and exactly the picture at rest; fine for a portrait, a blurred
-  band when it talks.
+  band when it talks. A mouth drawn as one thin line has nothing to stretch
+  into an opening: it never reads as open, a curved line only bending deeper
+  and a straight one thickening into a band.
 - **Generate a lip set.** Draw `mouth_keyed.png` (an open mouth, its inside
   flat `#00FF00`) and `mouth_interior.png` (the cavity, teeth and tongue alone)
   and pass both to the cut, which places the set on the drawn corners: the
@@ -418,8 +420,10 @@ has a closed mouth, so there is no open mouth for talking. I can have an image
 model draw one to match your picture: that sends your picture to the image
 service and may cost money, and the mouth at rest becomes the drawn-in line
 instead of yours. Or I keep your mouth and stretch it open, which is free but
-looks blurry when talking. Which do you prefer?" If they decline or do not
-answer, keep the drawn mouth. (Asking at the start lets the images draw while
+looks blurry when talking. Which do you prefer?" When the character is meant
+to talk — a VTuber, a host app that lip-syncs it, a talking demo — recommend
+the lip set in that question: the stretched mouth is what everyone watching
+sees on every line. If they decline or do not answer, keep the drawn mouth. (Asking at the start lets the images draw while
 you place landmarks.)
 
 To generate: run `gen-images.sh` from the **iki-create-image** skill's
