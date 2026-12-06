@@ -93,6 +93,14 @@ codex plugin add iki@iki
 
 把一张画好的正面图交给插件，比如：_“帮我把这张图绑定好，让它动起来：`my-character.png`”_，就像本页顶部附近那段录屏一样。插件的 `iki-import-illustration` 技能会先找出图上眼睛、嘴和头发的位置（`view_illustration_grid`），再按原位切成图层，并补画出每个图层被遮住的部分（`cut_layers_from_illustration`），然后像上面一样完成绑定。模型保留原图本身的像素，所以静止时它就是你的原图。原图是闭嘴的话，说话时会直接把嘴拉开；换成生成的嘴，说话效果会更干净（技能会先征求你的同意再画）。
 
+<p align="center">
+  <img src="./.github/assets/stella-picture.png" width="260" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" />
+  →
+  <img src="./.github/assets/stella-rigged.gif" width="260" alt="同一张图经插件绑定后，会转头、眨眼、说话。" />
+</p>
+
+<p align="center"><sub>Stella：先由图像模型画出，再由智能体用插件切分并绑定。张开的嘴来自技能的可选步骤；被头和肩膀挡住的后发，以及侧发下面的身体，是智能体另外让图像模型画的。</sub></p>
+
 它需要一张正面半身像，背景透明或为纯色，双眼没有被遮挡，脸宽至少约为图片宽度的四分之一。四分之三侧面、手或道具挡住了脸、背景杂乱的图，都会被拒绝。全身图里的手臂仍然画在身体上，脸也会太小，所以要先裁成半身像：下巴以下保留的部分，要比眼睛到下巴的距离稍多一些。刚好裁到下巴下方的图同样会被拒绝。
 
 <a id="auto-rig-layers-you-already-have"></a>
