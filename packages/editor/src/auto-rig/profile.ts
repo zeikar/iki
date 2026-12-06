@@ -62,7 +62,8 @@ export interface ProfileValues {
   blink: number;
   /** A single mouth drawing opens to this height over its rest width. */
   mouthOpen: number;
-  /** The mouth widens to this much of its width open. */
+  /** A single mouth drawing or the closed/open pair widens to this much of
+   *  its width open; the lip set opens at its drawn width. */
   mouthWiden: number;
   /** A brow raises and lowers this far, hh. */
   brow: number;

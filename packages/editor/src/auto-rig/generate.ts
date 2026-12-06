@@ -872,7 +872,9 @@ function buildPart(
             ? teethLift(byRole.get(spec.role)!, knotXs!, lips!.opening)
             : undefined,
         ),
-        mouthWiden(mesh!, b, lips!.frame),
+        // No `mouthWiden`: the open drawing is already wider than the
+        // tapered closed line, and on top of it the widening read as the
+        // mouth stretching sideways (+25..34 % at full open on the corpus).
       );
       if (isLipInsideRole(spec.role)) part.clip = { masks: ["mouth_inner"] };
       break;

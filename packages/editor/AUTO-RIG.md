@@ -92,7 +92,7 @@ candidate.
 | `gaze`       | the iris travels this many iris widths sideways, half as far up and down                                                             | 0.2    |
 | `blink`      | the upper lid comes down this share of the eye's height at the eye's ends (its middle lands lower)                                   | 0.6    |
 | `mouthOpen`  | a single mouth drawing opens to this height over its rest width                                                                      | 0.8    |
-| `mouthWiden` | the mouth widens to this much of its width open                                                                                      | 1.2    |
+| `mouthWiden` | a single mouth drawing or the closed/open pair widens to this much of its width open (the lip set opens at its drawn width)          | 1.2    |
 | `brow`       | a brow raises and lowers this far, hh                                                                                                | 0.15   |
 | `breath`     | a breath lifts the shoulders this far, hh, and the head two thirds of it                                                             | 0.03   |
 | `sway`       | a hair tip travels this far at full sway (±20), hh                                                                                   | 0.24   |
@@ -955,8 +955,10 @@ above under the head's roll is the same effect).
   composer folds the outline's side wall beside the opening with the
   interior; a wall a hand split leaves standing at an end column gets no
   travel, only the thin and the taper. The fold's keyform at 1 is the thin
-  alone, and the whole stack at MouthOpen 1 is the drawing thinned and
-  widened 1.2× like `mouth_open`. The composer's closed preview resamples
+  alone, and the whole stack at MouthOpen 1 is the drawing thinned, at its
+  drawn width: unlike `mouth_open` it does not widen, since the open drawing
+  is already wider than the tapered closed line and a widening on top read as
+  the mouth stretching sideways. The composer's closed preview resamples
   each lip column through the meshes' own landed rows, so it shows the thin
   and the taper (not a flick's sideways pull). The set may carry
   `mouth_tongue` and `mouth_teeth` (the composer cuts them from the interior's

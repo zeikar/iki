@@ -29,18 +29,18 @@
  * it under its old top, so the interior's rows above `Tu` come down by the
  * same scale. The fold below acts on the thinned positions.
  *
- * MouthOpen 0 folds shut onto a seam, 1 is the art as drawn and thinned (the
- * widening of `mouthWiden` apart). The line comes down until its bottom edge
- * is on the seam, the skin until its top is one overlap `w'` up under the
- * line, and the interior's bottom rides the skin's top, so the band is never
- * covered. The interior's top closes onto the same edge, `S + w'`: the whole
- * column scales by `v` about it, so shut its height is zero (a degenerate
- * triangle draws nothing, at every column and between knots; an inverted
- * sliver would leak through texture filtering where the line is thin), and
- * its top sits `w'(1 - v)` above the line's bottom edge, under the line's ink,
- * so the slit between the line and the skin is always backed. The slit opens
- * once `v * H > w'(1 - v)`; that dead zone is accepted: lip-sync noise near 0
- * does not flicker through it.
+ * MouthOpen 0 folds shut onto a seam, 1 is the art as drawn and thinned (no
+ * `mouthWiden`: the lip set opens at its drawn width). The line comes down
+ * until its bottom edge is on the seam, the skin until its top is one overlap
+ * `w'` up under the line, and the interior's bottom rides the skin's top, so
+ * the band is never covered. The interior's top closes onto the same edge,
+ * `S + w'`: the whole column scales by `v` about it, so shut its height is
+ * zero (a degenerate triangle draws nothing, at every column and between
+ * knots; an inverted sliver would leak through texture filtering where the
+ * line is thin), and its top sits `w'(1 - v)` above the line's bottom edge,
+ * under the line's ink, so the slit between the line and the skin is always
+ * backed. The slit opens once `v * H > w'(1 - v)`; that dead zone is accepted:
+ * lip-sync noise near 0 does not flicker through it.
  *
  * Shut, the line is shaped the way an artist draws a closed mouth: from
  * `END_TAPER_FROM` of the opening's half-width out, each column is squashed
@@ -616,7 +616,7 @@ export function mouthMesh(
 
 export interface MouthRig {
   opening: Opening;
-  /** The Form and widen frame of the three's union, shared by every part
+  /** The Form frame of the three's union, shared by every part
    *  (the inside parts lie inside `mouth_inner`'s box). */
   frame: MouthFrame;
   knots: number[];
