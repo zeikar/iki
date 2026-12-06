@@ -9,13 +9,9 @@
 [English](./README.md) | 日本語 | [简体中文](./README.zh-CN.md)
 
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
-[![@ikijs/format on npm](https://img.shields.io/npm/v/@ikijs/format?label=%40ikijs%2Fformat&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/format)
-[![@ikijs/mcp on npm](https://img.shields.io/npm/v/@ikijs/mcp?label=%40ikijs%2Fmcp&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/mcp)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=anthropic&logoColor=white)](./plugin)
-[![Codex plugin](https://img.shields.io/badge/Codex-plugin-412991?logo=openai&logoColor=white)](./plugin#codex)
-[![Live demo](https://img.shields.io/badge/demo-zeikar.dev%2Fiki-E9A23B)](https://zeikar.dev/iki/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Built with HyperClaude](https://img.shields.io/badge/Built%20with-HyperClaude-D97757?logo=anthropic&logoColor=white)](https://zeikar.dev/hyperclaude/)
+
+**[▶ ライブデモ](https://zeikar.dev/iki/)** · **[エディタでサンプルをリギング（インストール不要）](https://zeikar.dev/iki/editor/?sample)** · **[自分のページで使う](#play-a-model)** · **[AI で作る](#make-a-character-with-ai)**
 
 </div>
 
@@ -28,15 +24,27 @@
   </tr>
   <tr>
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="エンジンで描画された Iki のキャラクター。顔を左右に向け、まばたきし、話しています。" /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/import-picture.png" width="220" alt="正面向きのツインテールの女の子の完成イラスト。" /></a></td>
+    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/import-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、話しています。" /></a></td>
+    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、話しています。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>同じキャラクターを 2 つの方法で作りました。どちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。<a href="https://zeikar.dev/iki/">デモを見る</a>。</sub></p>
+<p align="center"><sub>Twin は文章ひとつから、パーツごとに描きました。Stella は 1 枚絵から切り出し、開いた口と頭に隠れていた髪を画像生成モデルが描き足しました。どちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。<a href="https://zeikar.dev/iki/">Twin のデモを見る</a>か、<a href="https://zeikar.dev/charivo/playground/">Stella と話してみてください</a>。</sub></p>
 
 **Iki** は、動く 2D キャラクターを Web ページ上で再生する、MIT ライセンスの無料エンジンです。Live2D や [Inochi2D](https://inochi2d.com/) の代わりに使えます。自動リガーは、パーツ（顔、目、口、髪など）に分けたキャラクターを受け取り、それぞれが動くように組み上げます。ここで言う「リギング」とはこの作業のことです。キャラクターはまばたきし、視線を動かし、話し、顔を左右に向け、うなずき、髪も揺れます。
+
+自動リガーは、レイヤーから形を計測する単純なジオメトリ処理です。ダウンロードが必要なモデルはなく、ブラウザ上でも動きます。AI は任意です。AI はパーツを描いたり切り分けたりするもので、手持ちのレイヤーならエディタが AI をまったく使わずにリギングします。
+
+ステータス：初期段階（0.x）で、頻繁にリリースしています。1.0 までは形式が変わる可能性があります（[まだできないこと](#what-it-is-not-yet)）。
+
+[AI で作る](#make-a-character-with-ai) · [手持ちのレイヤーをリギングする](#auto-rig-layers-you-already-have) · [自分のページで使う](#play-a-model) · [他ツールとの比較](#how-iki-compares) · [FAQ](#faq)
+
+**インストールなしで今すぐ試せます：**
+
+- [エディタがサンプルキャラクターをリギングする様子を見る](https://zeikar.dev/iki/editor/?sample)
+- [完成したキャラクターをプレイグラウンドで動かす](https://zeikar.dev/iki/playground/)
+- 私が作っている、話す AI キャラクターのためのフレームワーク Charivo で、[Stella・Twin・Mint と声付きで話す](https://zeikar.dev/charivo/playground/)
 
 手元にあるものに合わせて、次のどれからでも始められます。
 
@@ -45,33 +53,35 @@
 | キャラクターを頼むと、画像生成モデルが[パーツをすべて描き](#draw-every-part)、プラグインがリギングします。      | プラグインが[正面向きのバストアップをパーツに切り分け](#cut-a-picture-you-already-have)、各パーツに隠れていた部分も描き足します。 | パーツごとの PNG、または同じレイヤー構成のシンプルな PSD を[エディタで自動リギング](#auto-rig-layers-you-already-have)します。AI もインストールもアップロードも不要です。 |
 | _必要なもの：_ Claude Code または Codex（AI コーディングアシスタント）と[プラグイン](#make-a-character-with-ai) | _必要なもの：_ Claude Code または Codex とプラグイン                                                                              | _必要なもの：_ ブラウザだけ                                                                                                                                               |
 
-**インストールなしで今すぐ試せます：**
-
-- [Charivo で Twin と Mint が反応し、声付きで話す様子を見る](https://zeikar.dev/charivo/playground/)
-- [エディタがサンプルキャラクターをリギングする様子を見る](https://zeikar.dev/iki/editor/?sample)
-- [完成したキャラクターをプレイグラウンドで動かす](https://zeikar.dev/iki/playground/)
-
-どの方法でも、できあがるのは 1 つの `.iki` ファイルです。テクスチャも含んだプレーンな JSON で、ファイルは作った人のものです。WebGL ランタイムが[どのブラウザでも再生](#play-a-model)し、アプリ側は口・視線・表情を設定してキャラクターを動かします。話す AI キャラクターのためのフレームワーク [Charivo](https://github.com/zeikar/charivo) もこの方式です。Charivo のライブデモでは、上のキャラクター [Twin](https://charivo.vercel.app/?character=twin) や、全身モデルの [Mint](https://charivo.vercel.app/?character=mint) と、チャット・音声・リップシンク付きで会話できます。
+どの方法でも、できあがるのは 1 つの `.iki` ファイルです。テクスチャも含んだプレーンな JSON で、ファイルは作った人のものです。WebGL ランタイムが[どのブラウザでも再生](#play-a-model)し、アプリ側は口・視線・表情を設定してキャラクターを動かします。私が作っている、話す AI キャラクターのためのフレームワーク [Charivo](https://github.com/zeikar/charivo) もこの方式です。Charivo のライブデモでは、上の描いたキャラクター [Twin](https://charivo.vercel.app/?character=twin) や、全身モデルの [Mint](https://charivo.vercel.app/?character=mint) と、チャット・音声・リップシンク付きで会話できます。
 
 <a id="make-a-character-with-ai"></a>
 
 ## AI でキャラクターを作る
 
-3 つの方法のうち 2 つは、同じプラグインを使います。画像生成モデルに**パーツをすべて描かせる**方法と、**手持ちの 1 枚絵をパーツに切り分ける**方法です。どちらでも、リギング済みの `.iki` モデルができます。[Claude Code](https://github.com/anthropics/claude-code) にプラグインを入れるには：
+3 つの方法のうち 2 つは、同じプラグインを使います。画像生成モデルに**パーツをすべて描かせる**方法と、**手持ちの 1 枚絵をパーツに切り分ける**方法です。どちらでも、リギング済みの `.iki` モデルができます。
+
+必要なもの：
+
+- [Claude Code](https://github.com/anthropics/claude-code) または [Codex](https://github.com/openai/codex)
+- パーツを描く場合：Codex CLI の画像ツール（Claude Code から使う場合も同じ）。ChatGPT のプランで `codex login` しておく必要があります。画像は 1 枚ごとに課金され、生成にはそれぞれ数分かかります。キャラクター 1 体で 15〜20 枚です（良いほうを選ぶため 2 回描くパーツもあります）。Codex がない場合は、プラグインがプロンプトを渡すので、別の画像生成ツールで実行できます。
+- ツールサーバー用に Node 22 以降、レンダリング結果のチェック用に Chrome・Edge・Chromium のいずれか
+
+詳しくはプラグインの[前提条件](./plugin#prerequisites)を参照してください。Claude Code にプラグインを入れるには：
 
 ```
 /plugin marketplace add zeikar/iki
 /plugin install iki@iki
 ```
 
-[Codex](https://github.com/openai/codex) の場合：
+Codex の場合：
 
 ```bash
 codex plugin marketplace add zeikar/iki
 codex plugin add iki@iki
 ```
 
-Codex では、新しいセッションを始めると読み込まれます。どちらにも同じものが入ります。プラグインの手順書（「スキル」）と、アシスタントが呼び出すツールサーバー（MCP サーバー）です。ローカルのチェックアウトから使う方法や前提条件は、[プラグインのインストールガイド](./plugin#codex)を参照してください。
+Codex では、新しいセッションを始めると読み込まれます。どちらにも同じものが入ります。プラグインの手順書（「スキル」）と、アシスタントが呼び出すツールサーバー（MCP サーバー）です。ローカルのチェックアウトから使う方法は、[プラグインのインストールガイド](./plugin#codex)を参照してください。
 
 <a id="draw-every-part"></a>
 
@@ -83,25 +93,30 @@ Codex では、新しいセッションを始めると読み込まれます。�
 2. 1 枚のキャンバスに**合成してチェック**し（`compose_layers_from_parts`、`measure_layers`）、動かすと破綻する形を見つけます。
 3. パーツを**リギング**します（`auto_rig_from_layers`）。まぶたが折りたたまれるまばたき、視線、リップシンク、顔の左右の向き・うなずき・首の傾き、眉、呼吸、髪の揺れを付け、`.iki` モデルに書き出します。
 
-描画は Claude Code から使う場合でも [Codex CLI](https://github.com/openai/codex) の画像ツールで行うため、ChatGPT のプランで `codex login` しておく必要があります。画像は 1 枚ごとに課金され、生成にはそれぞれ数分かかります。キャラクター 1 体で 15〜20 枚です（良いほうを選ぶため 2 回描くパーツもあります）。Codex がない場合は、プラグインがプロンプトを渡すので、別の画像生成ツールで実行できます。ツールサーバーには Node 22 以降、レンダリング結果のチェックには Chrome・Edge・Chromium のいずれかが必要です。詳しくはプラグインの[前提条件](./plugin#prerequisites)を参照してください。
-
-1 回の実行でできるのはたたき台です。実行したフォルダの `iki-char/iki-character.iki` に書き出されます（[開き方はこちら](#see-your-model-move)。リポジトリ内で実行する場合は `iki-char/` を `.gitignore` に追加してください）。このページ冒頭のキャラクターもたたき台から始まり、プラグインの `iki-character-loop` で仕上げたものです。
+1 回の実行でできるのはたたき台です。実行したフォルダの `iki-char/iki-character.iki` に書き出されます（[開き方はこちら](#see-your-model-move)。リポジトリ内で実行する場合は `iki-char/` を `.gitignore` に追加してください）。このページ冒頭の Twin もたたき台から始まり、プラグインの `iki-character-loop` で仕上げたものです。
 
 <a id="cut-a-picture-you-already-have"></a>
 
 ### 手持ちの 1 枚絵を切り分ける
 
-完成した正面向きのイラストを 1 枚プラグインに渡します。たとえば _「この絵を動くようにリギングして：`my-character.png`」_。このページ冒頭近くの動画がその例です。`iki-import-illustration` スキルが、絵のどこに目・口・髪があるかを見つけ（`view_illustration_grid`）、元の位置のままレイヤーに切り分けて、各レイヤーに隠れていた部分を描き足し（`cut_layers_from_illustration`）、あとは上と同じようにリギングします。モデルは元の絵のピクセルをそのまま使うので、静止状態では元の絵そのものです。閉じた口は引き伸ばして開けるため、話すときは生成した口のほうがきれいに動きます（新しく口を描くかどうかは、スキルが事前に尋ねます）。
+完成した正面向きのイラストを 1 枚プラグインに渡します。たとえば _「この絵を動くようにリギングして：`my-character.png`」_。下の動画がその例です。`iki-import-illustration` スキルが、絵のどこに目・口・髪があるかを見つけ（`view_illustration_grid`）、元の位置のままレイヤーに切り分けて、各レイヤーに隠れていた部分を描き足し（`cut_layers_from_illustration`）、あとは上と同じようにリギングします。モデルは元の絵のピクセルをそのまま使うので、静止状態では元の絵そのものです。閉じた口は引き伸ばして開けるため、話すときは生成した口のほうがきれいに動きます（新しく口を描くかどうかは、スキルが事前に尋ねます）。
 
 <p align="center">
-  <img src="./.github/assets/stella-picture.png" width="260" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" />
+  <img src="./.github/assets/import-picture.png" width="260" alt="正面向きのツインテールの女の子の完成イラスト。" />
   →
-  <img src="./.github/assets/stella-rigged.gif" width="260" alt="同じ絵をプラグインでリギングしたもの。顔を左右に向け、まばたきし、話しています。" />
+  <img src="./.github/assets/import-rigged.gif" width="260" alt="同じ絵をプラグインでリギングしたもの。顔を左右に向け、まばたきし、話しています。" />
 </p>
 
-<p align="center"><sub>Stella：画像モデルが描いた絵を、エージェントがプラグインで切り分けてリギングしました。開いた口はスキルの任意のステップで描いたものです。頭と肩に隠れていた後ろ髪と、横髪の下の胴体は、エージェントが別に画像モデルで描かせました。</sub></p>
+<p align="center"><sub>ふたたび Twin です。今度は彼女の 1 枚絵から切り出し、プラグインでリギングしました。開いた口はスキルの任意のステップで描いたものです。このページ冒頭の Stella はさらに一歩進めて、頭と肩に隠れていた後ろ髪と、横髪の下の胴体も、エージェントが別に画像モデルで描かせました。</sub></p>
 
-使えるのは、背景が透明または単色の、正面向きのバストアップです。両目が隠れておらず、顔の幅が絵の幅のおよそ 4 分の 1 以上ある必要があります。斜め向き（3/4 ビュー）、顔にかかる手や小物、ごちゃついた背景の絵は受け付けません。全身の絵では腕が胴体に描き込まれたままになり、顔も小さすぎるため、先にバストアップにトリミングしてください。あごの下は、目からあごまでの長さより少し多めに残します。あごのすぐ下で切ったものも受け付けません。
+必要なのは、無地の背景に描かれた正面向きのバストアップで、両目が見えていることです。
+
+<details>
+<summary>使える絵の条件</summary>
+
+正確には、背景が透明または単色で、両目が隠れておらず、顔の幅が絵の幅のおよそ 4 分の 1 以上ある必要があります。斜め向き（3/4 ビュー）、顔にかかる手や小物、ごちゃついた背景の絵は受け付けません。全身の絵では腕が胴体に描き込まれたままになり、顔も小さすぎるため、先にバストアップにトリミングしてください。あごの下は、目からあごまでの長さより少し多めに残します。あごのすぐ下で切ったものも受け付けません。
+
+</details>
 
 <a id="auto-rig-layers-you-already-have"></a>
 
@@ -109,7 +124,12 @@ Codex では、新しいセッションを始めると読み込まれます。�
 
 すでにレイヤー分けされた絵なら、AI もインストールもいりません。[エディタ](https://zeikar.dev/iki/editor/)を開き、右側のパネルで **Import layer set** を押して、パーツごとの PNG か、同じレイヤー構成の PSD を選びます。自動リガーがブラウザ内でレイヤーを計測してリギングし、数秒で終わります。ファイルがブラウザの外に出ることはありません。**Export .iki** でモデルをダウンロードできます。手元に絵がない場合は、[サンプルのリギングを見る](https://zeikar.dev/iki/editor/?sample)か、エディタで **Try sample layers** を押してください。
 
-どのパーツかはレイヤー名で決まります。レイヤーはすべて同じサイズで、各パーツはキャラクター上の位置に描きます。`Eye-L`、`eye l`、`eye_L.png` はどれも `eye_L` として読み込まれます。`_L` と `_R` はキャラクター自身から見た左右なので、`eye_L` は画面では右にあります。
+各レイヤーにはパーツ名（`face`、`eye_L`、`mouth`、`hair_front` など）を付けます。レイヤーはすべて同じサイズで、各パーツはキャラクター上の位置に描きます。
+
+<details>
+<summary>レイヤー名と PSD のルール</summary>
+
+`Eye-L`、`eye l`、`eye_L.png` はどれも `eye_L` として読み込まれます。`_L` と `_R` はキャラクター自身から見た左右なので、`eye_L` は画面では右にあります。
 
 | レイヤー                                                          | 内容                                                                                                                                                                                           |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -124,6 +144,8 @@ Codex では、新しいセッションを始めると読み込まれます。�
 | `forearm_pose_L`、`forearm_pose_R`                                | 上げた状態で描いたもう 1 本の前腕。手を振るときに差し替わります（腕が必要です）                                                                                                                |
 
 リギングの出来は、パーツの分け方で決まります。目が描き込まれた顔や、ひとかたまりの髪では、別々に動かせるものがありません。PSD は、これらのレイヤーを単純に重ねただけのものにしてください。各レイヤーは表示状態のラスターパーツ 1 つで、パーツ名が付いており、描画モードは通常、不透明度は 100% にします。背景やラフのレイヤーは削除し、グループ、マスク、クリッピングしたレイヤー、レイヤー効果は各パーツに統合してください。テキスト、シェイプ、スマートオブジェクト、調整レイヤーも受け付けず、該当するレイヤー名を示してエラーになります（8 bit RGB、最大 64 メガピクセル、PSB は非対応）。統合済みの 1 枚絵なら、上の[切り分け](#cut-a-picture-you-already-have)を使ってください。
+
+</details>
 
 エージェントやスクリプトからは、[`@ikijs/mcp`](./packages/mcp) の `auto_rig_from_layers` に PNG のパスを渡せば同じことができます。どちらの裏側でも動いている関数は、[`@ikijs/editor`](./packages/editor#auto-rig) の `generateIkiFromLayerSet` です。
 
@@ -148,7 +170,7 @@ import { IkiMotion, IkiPlayer } from "@ikijs/engine";
 import { loadIkiModel, StandardParameter } from "@ikijs/format";
 
 const canvas = document.querySelector("canvas")!;
-// 自分のファイル、または手始めにこのファイル（ページ冒頭のキャラクター）。
+// 自分のファイル、または手始めにこのファイル（ページ冒頭の Twin）。
 const url = "https://zeikar.dev/iki/playground/hero.iki";
 const model = loadIkiModel(await (await fetch(url)).text());
 
@@ -175,7 +197,12 @@ requestAnimationFrame(tick);
 player.start();
 ```
 
-組み込みに必要なのは、このモジュールスクリプトだけです。canvas に CSS でサイズを指定すれば、プレイヤーがその大きさいっぱいに描画します。エンジンはアプリについて何も知りません。アプリがパラメータ（口の開きや顔の角度など、名前の付いたスライダー）を設定し、エンジンはそれを描くだけです。自動リギングしたモデルはどれも同じ[標準パラメータ ID](./packages/format/src/parameters.ts) に反応するので、モデルごとに対応付ける必要はありません。`motion.playExpression("smile")` や `motion.playMotion("Nod", 0)` で、モデルに定義された表情やモーションを再生できます。`motion.setGazeTarget(x, y)` は目を 1 点（x、y とも -1〜1）に向けたままにし、顔もそれを追います。全身モデルの画角は `player.setView` で調整します（[`@ikijs/engine`](./packages/engine#usage)）。
+組み込みに必要なのは、このモジュールスクリプトだけです。canvas に CSS でサイズを指定すれば、プレイヤーがその大きさいっぱいに描画します。エンジンはアプリについて何も知りません。アプリがパラメータ（口の開きや顔の角度など、名前の付いたスライダー）を設定し、エンジンはそれを描くだけです。自動リギングしたモデルはどれも同じ[標準パラメータ ID](./packages/format/src/parameters.ts) に反応するので、モデルごとに対応付ける必要はありません。あとは次のとおりです。
+
+- `motion.playExpression("smile")` で、モデルに定義された表情を再生します。
+- `motion.playMotion("Nod", 0)` で、モデルのモーションの 1 つを再生します。
+- `motion.setGazeTarget(x, y)` は目を 1 点（x、y とも -1〜1）に向けたままにし、顔もそれを追います。
+- `player.setView` で全身モデルの画角を調整します（[`@ikijs/engine`](./packages/engine#usage)）。
 
 WebGL2 が動く環境ならどこでも動きます。ブラウザ、Electron のウィンドウ、OBS のブラウザソースなどです。ネイティブ版や Unity 版のランタイムはありません。
 
@@ -191,12 +218,7 @@ Iki はまだ初期段階（0.x）です。キャラクターをリギングし�
 
 ## 他ツールとの比較
 
-Live2D Cubism は業界標準で、エディタ、ツール、エコシステム、そしてリギングで到達できるクオリティの上限など、アーティストにとって重要なあらゆる面で Iki よりはるかに成熟しています。[Inochi2D](https://inochi2d.com/) は、この分野で実績のあるオープンソースプロジェクトです。Iki はどちらも置き換えるつもりはありません。Iki が作られたのは、求めていた 3 つの条件をすべて満たすものがなかったからです。制約の少ないライセンス、プレーンテキストの形式、そしてエージェントが組めるリグです。
-
-- **AI エージェントが作れるキャラクター。** パーツ画像を入れると、リギング済みのモデルが出てきます。Claude Code / Codex のプラグインでも、任意の MCP クライアントでも使えます。Iki が本当に探求しているのはこの部分です。
-- **商用利用も無料。** MIT ライセンスです。出版許諾契約も、売上に応じた区分もありません。
-- **オープンな形式。** `.iki` モデルは、型付きで検証済みのプレーンな JSON で、ファイルは作った人のものです。モデルの自動生成が現実的になるのも、この形式のおかげです。
-- **Web ネイティブ。** TypeScript で書かれた WebGL ランタイムで、ネイティブのツールチェーンは不要です。
+Live2D Cubism は業界標準で、エディタ、ツール、エコシステム、そしてリギングで到達できるクオリティの上限など、アーティストにとって重要なあらゆる面で Iki よりはるかに成熟しています。[Inochi2D](https://inochi2d.com/) は、この分野で実績のあるオープンソースプロジェクトです。Iki は、制約の少ないライセンス、ファイルが作った人のものになるプレーンな JSON 形式、そして AI エージェントが Claude Code / Codex のプラグインや任意の MCP クライアントから組めるリグを、ひとつにまとめたプロジェクトです。
 
 |                           | Live2D Cubism                                                                                                   | Inochi2D                         | Iki                                                                                                     |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -215,15 +237,15 @@ Live2D Cubism は業界標準で、エディタ、ツール、エコシステム
 
 ## パッケージ
 
-| パッケージ                                       | 内容                                                                                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| [`@ikijs/engine`](./packages/engine)             | `.iki` モデルを再生する WebGL2 ランタイム                                                                                |
-| [`@ikijs/format`](./packages/format)             | `.iki` 形式：型、ローダー、バリデーター                                                                                  |
-| [`@ikijs/editor`](./packages/editor)             | 自動リガーと、画面を持たない編集コア（コマンド、元に戻す・やり直し）。ツール開発向け                                     |
-| [`@ikijs/mcp`](./packages/mcp)                   | AI アシスタントが呼び出すツールサーバー（MCP）：パーツの合成とチェック、1 枚絵の切り分け、リギング、ポーズのレンダリング |
-| [`plugin/`](./plugin)                            | Claude Code / Codex のプラグイン：キャラクター用スキルとツールサーバーを一度にインストール                               |
-| [Playground](https://zeikar.dev/iki/playground/) | 6 体のテストモデルをスライダーで動かせるほか、自分の `.iki` ファイルも読み込めます（[ソース](./examples/playground)）    |
-| [Editor](https://zeikar.dev/iki/editor/)         | レイヤーの自動リギング、パーツ・デフォーマ・物理演算の編集、`.iki` の書き出し（[ソース](./examples/editor)）             |
+| パッケージ                                       | 内容                                                                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`@ikijs/engine`](./packages/engine)             | `.iki` モデルを再生する WebGL2 ランタイム                                                                                         |
+| [`@ikijs/format`](./packages/format)             | `.iki` 形式：型、ローダー、バリデーター                                                                                           |
+| [`@ikijs/editor`](./packages/editor)             | 自動リガーと、画面を持たない編集コア（コマンド、元に戻す・やり直し）。ツール開発向け                                              |
+| [`@ikijs/mcp`](./packages/mcp)                   | AI アシスタントが呼び出すツールサーバー（MCP）：パーツの合成とチェック、1 枚絵の切り分け、リギング、ポーズのレンダリング          |
+| [`plugin/`](./plugin)                            | Claude Code / Codex のプラグイン：キャラクター用スキルとツールサーバーを一度にインストール                                        |
+| [Playground](https://zeikar.dev/iki/playground/) | 6 体のサンプルモデルにスライダーでポーズを付けられるほか、自分の `.iki` ファイルも読み込めます（[ソース](./examples/playground)） |
+| [Editor](https://zeikar.dev/iki/editor/)         | レイヤーの自動リギング、パーツ・デフォーマ・物理演算の編集、`.iki` の書き出し（[ソース](./examples/editor)）                      |
 
 <a id="quick-start-this-repo"></a>
 
@@ -236,6 +258,8 @@ pnpm install
 pnpm build
 pnpm playground   # Vite の URL を開いてスライダーを動かす
 ```
+
+コントリビュートする場合は [CONTRIBUTING.md](./CONTRIBUTING.md) を参照してください。
 
 <a id="the-iki-format"></a>
 
@@ -263,7 +287,7 @@ pnpm playground   # Vite の URL を開いてスライダーを動かす
 
 ## ロードマップ
 
-[ROADMAP.md](./ROADMAP.md) に、実装済みの機能と後回しにした機能をまとめています。
+[ROADMAP.md](./ROADMAP.md) に、実装済みの機能と後回しにした機能をまとめています。各パッケージの変更点は [Releases](https://github.com/zeikar/iki/releases) にあります。
 
 <a id="license"></a>
 
