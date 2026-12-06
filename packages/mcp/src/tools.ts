@@ -18,6 +18,8 @@ import {
   createLayerSetMeasurer,
   detectAlphaBbox,
   generateIkiFromLayerSet,
+  LIP_INSIDE_ROLES,
+  LIP_ROLES,
   parseLayerRoles,
   partIdsOfRole,
   BakeError,
@@ -493,8 +495,9 @@ export interface AutoRigInput {
   outputPath?: string;
   /** Palette-quantize the atlas PNG to this many colours (integer, 2..256).
    *  Omitted = lossless. See renderAtlasToDataUri for the size/quality trade.
-   *  A `nose` layer is left out of the quantized page, on a second, lossless
-   *  page of its own, because the palette rims a soft-shaded nose's feather. */
+   *  A `nose` layer and the lip set are left out of the quantized page, on a
+   *  second, lossless page of their own, because the palette rims a
+   *  soft-shaded nose's feather and a lip's soft shade. */
   quantizeColors?: number;
   /** Head-turn cues to fit the rig to, as `measure_turn_reference` reports
    *  them. */
@@ -539,8 +542,8 @@ export type AutoRigResult =
       canvas: { width: number; height: number };
       partCount: number;
       /** The atlas's embedded size: its data URI's length, summed over
-       *  every page: the nose's own under `quantizeColors`, and the custom
-       *  parts' page. */
+       *  every page: the nose's and the lip set's under `quantizeColors`, and
+       *  the custom parts' page. */
       atlasBytes: number;
       /** The head's half-width at the eye row, measured off the layers.
        *  Absent when the opaque (alpha >= 128) union has no span there — a
@@ -657,14 +660,21 @@ function expectInput<T>(label: string, fn: () => T): T {
 }
 
 /**
- * The role that keeps a lossless atlas page of its own under `quantizeColors`.
- * At 256 colours a soft nose's feather took the hair edge's lavender palette
- * entries and drew a rim around the nose; changing the dither, the effort, the
- * alpha floor or the alpha curve did not fix it. A lossless page for the nose
- * alone did, and the hero's model came to about 1.28 MB, against 3.18 MB with
- * the whole atlas lossless.
+ * The roles that keep a lossless atlas page of their own under
+ * `quantizeColors`. At 256 colours a soft nose's feather took the hair edge's
+ * lavender palette entries and drew a rim around the nose; changing the
+ * dither, the effort, the alpha floor or the alpha curve did not fix it. A
+ * lossless page for the nose alone did, and the hero's model came to about
+ * 1.28 MB, against 3.18 MB with the whole atlas lossless. The lip set's soft
+ * lower-lip shade took the same lavender on a picture with lavender hair (a
+ * line of it under the mouth at every opening), so its parts share that page:
+ * they are small crops, so the page stays small.
  */
-const LOSSLESS_PAGE_ROLE = "nose";
+const LOSSLESS_PAGE_ROLES: ReadonlySet<string> = new Set([
+  "nose",
+  ...LIP_ROLES,
+  ...LIP_INSIDE_ROLES,
+]);
 
 /** Pack `crops` onto one atlas page and render it — palette-quantized to
  *  `quantizeColors` when that is set. A page over MAX_ATLAS_SIDE on either side
@@ -704,14 +714,14 @@ async function renderAtlasPage(
  *
  * The head turn is fitted to `input.turnTargets`, on what @ikijs/editor's
  * `createLayerSetMeasurer` measures off the decoded layers (the head
- * half-width, `headEdges`, `strandEdges`, the face's `rowHalfWidths`, the face's
- * and hair layers' opaque runs and the nose's dense core, returned as
+ * half-width, `headEdges`, `strandEdges`, the face's `rowHalfWidths`, the
+ * face's and hair layers' opaque runs and the nose's dense core, returned as
  * `noseCore`); what the solve settled on comes back in `turn`. Under
- * `quantizeColors` the nose is atlased alone on a second, lossless page, which
- * the palette would otherwise rim; `atlasBytes` sums every page, the custom
- * page included. The generator replays `input.patches` on the fresh rig before
- * it validates and reports the turn, and what each op moved comes back in
- * `patches`; a refused op writes nothing.
+ * `quantizeColors` the nose and the lip set are atlased on a second, lossless
+ * page, which the palette would otherwise rim; `atlasBytes` sums every page,
+ * the custom page included. The generator replays `input.patches` on the fresh
+ * rig before it validates and reports the turn, and what each op moved comes
+ * back in `patches`; a refused op writes nothing.
  *
  * Re-host of examples/editor/src/store.ts `importLayerSet` with the three DOM
  * pixel functions swapped for the sharp-backed ./node-images helpers; the pure
@@ -1021,21 +1031,21 @@ export async function autoRigFromLayers(
     }
     const doc = new EditorDocument(model);
 
-    // Under quantizeColors the nose is page 1, alone and lossless (see
-    // LOSSLESS_PAGE_ROLE), and page 0 every other crop; otherwise one page.
-    const losslessCrop =
+    // Under quantizeColors the nose and the lip set are page 1, lossless (see
+    // LOSSLESS_PAGE_ROLES), and page 0 every other crop; otherwise one page.
+    const losslessCrops =
       quantizeColors === undefined
-        ? undefined
-        : crops.find((c) => c.id === LOSSLESS_PAGE_ROLE);
+        ? []
+        : crops.filter((c) => LOSSLESS_PAGE_ROLES.has(c.id));
     const pages =
-      losslessCrop === undefined
+      losslessCrops.length === 0
         ? [await renderAtlasPage(crops, quantizeColors)]
         : [
             await renderAtlasPage(
-              crops.filter((c) => c !== losslessCrop),
+              crops.filter((c) => !losslessCrops.includes(c)),
               quantizeColors,
             ),
-            await renderAtlasPage([losslessCrop], undefined),
+            await renderAtlasPage(losslessCrops, undefined),
           ];
     // The custom parts' page is the last, quantized on a palette of its own,
     // so adding one leaves the bytes of the pages above untouched.
@@ -1086,19 +1096,19 @@ export async function autoRigFromLayers(
     }
 
     // applyAtlas takes a single page: it sets every part's index to 0 and
-    // remaps each mesh's uvs into its rect, which for the nose is already in
-    // page 1's space — so the nose only needs its index, set on a clone
-    // because getModel() hands back the document's live model, read-only.
+    // remaps each mesh's uvs into its rect, which for page 1's parts is
+    // already in that page's space — so they only need their index, set on a
+    // clone because getModel() hands back the document's live model, read-only.
     doc.applyAtlas({
       textures: [{ source: pages[0].dataUri }],
       partTextureAssignments,
     });
     let patched = doc.getModel();
-    if (losslessCrop !== undefined || customPage !== undefined) {
+    if (losslessCrops.length > 0 || customPage !== undefined) {
       patched = structuredClone(patched);
       patched.textures = allPages.map((p) => ({ source: p.dataUri }));
-      if (losslessCrop !== undefined) {
-        for (const partId of partIdsOfRole(losslessCrop.id)) {
+      for (const crop of losslessCrops) {
+        for (const partId of partIdsOfRole(crop.id)) {
           patched.parts.find((p) => p.id === partId)!.texture!.index = 1;
         }
       }

@@ -922,8 +922,7 @@ describe("the lip set on the bust", () => {
     }
   });
 
-  it("leaves the fold at 1 the thin alone, and the stack there the art widened and thinned", () => {
-    const c = rig.frame.c;
+  it("leaves the fold at 1 the thin alone, and the stack there the art thinned at its drawn width", () => {
     const op = rig.opening;
     /** A vertex's thin at its knot's column: the line's whole column toward
      *  its bottom (the box's margin past the last hook reads the hook), the
@@ -955,7 +954,7 @@ describe("the lip set on the bust", () => {
         if (thin !== 0) moved++;
         expect(one[2 * i]).toBe(0);
         near(one[2 * i + 1] * bh(box), thin);
-        near(at[i][0], c + AMPLITUDE.mouthOpenWidth * (x - c));
+        near(at[i][0], x);
         near(at[i][1], y + thin);
       });
       // The line's rows off its bottom, the interior's top row where it

@@ -2213,6 +2213,43 @@ describe("autoRigFromLayers", () => {
     expect(worst).toBe(0);
   });
 
+  it("puts a quantized rig's lip set on the lossless page too", async () => {
+    const dir = tmpDir();
+    const paths = await writeLipLayers(dir);
+    const outPath = path.join(dir, "model.iki");
+
+    const result = await autoRigFromLayers({
+      layers: paths.map((p) => ({ path: p })),
+      outputPath: outPath,
+      quantizeColors: 16,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const model = parseIkiModel(JSON.parse(fs.readFileSync(outPath, "utf8")));
+    const textures = model.textures!;
+    expect(textures).toHaveLength(2);
+    expect(result.atlasBytes).toBe(
+      textures[0].source.length + textures[1].source.length,
+    );
+    expect(
+      (await sharp(pngOf(textures[0])).metadata()).paletteBitDepth,
+    ).toBeDefined();
+    expect(
+      (await sharp(pngOf(textures[1])).metadata()).paletteBitDepth,
+    ).toBeUndefined();
+    const lipSet = new Set([
+      "mouth_inner",
+      "lip_lower",
+      "lip_upper",
+      "mouth_teeth",
+      "mouth_tongue",
+    ]);
+    for (const part of model.parts) {
+      expect(part.texture?.index, part.id).toBe(lipSet.has(part.id) ? 1 : 0);
+    }
+  });
+
   it("keeps an unquantized rig's nose on the one shared page", async () => {
     const dir = tmpDir();
     const paths = await writeSoftNoseLayers(dir);
