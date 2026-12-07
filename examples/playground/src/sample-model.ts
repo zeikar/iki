@@ -1,5 +1,6 @@
-// The playground's hand-authored demo model (canonical source; the editor keeps
-// a local copy of this file).
+// The playground's hand-authored demo model. The editor's default model
+// (examples/editor/src/sample-model.ts) began as a copy of it; the two are now
+// separate models and are edited independently.
 import {
   StandardParameter,
   type IkiBinding,
