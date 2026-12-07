@@ -6,20 +6,21 @@ A stdio [MCP](https://modelcontextprotocol.io/) server that exposes `.iki` model
 
 ## Tools
 
-| Tool                           | Description                                                                                                                                                          |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `validate_iki`                 | Validate a raw `.iki` model — accepts an object or a JSON string — fail-fast, one error at a time.                                                                   |
-| `describe_iki`                 | Return a summary of a valid model (inline or by `modelPath`): canvas, parameters, parts, deformers, expressions, motions, and its `generator` when it records one.   |
-| `list_standard_parameters`     | List the recommended standard parameter ids (e.g. `ParamAngleX`, `ParamMouthOpenY`) with descriptions.                                                               |
-| `describe_rig_plan`            | List the fields of `auto_rig_from_layers`'s `rigPlan` with their defaults, ranges, recommended spans, steps and poses.                                               |
-| `auto_rig_from_layers`         | Auto-rig role-named PNG layers into a renderable `.iki` written to disk; returns the output path.                                                                    |
-| `compose_layers_from_parts`    | Compose generated part PNGs into canvas-aligned, role-named layers, with the geometry report inline.                                                                 |
-| `measure_layers`               | Re-run that same geometry report over an already-composed layers directory.                                                                                          |
-| `measure_turn_reference`       | Measure how far a head turns between a front and a turned image at the same scale, as three ratios.                                                                  |
-| `render_poses`                 | Render a rigged `.iki` into the character loop's pose PNGs through the installed Chrome, Edge or Chromium, and its turn and turn-and-nod sweeps.                     |
-| `probe_rig`                    | Measure a rigged `.iki` without rendering: where points of a part land in a pose, and the opaque runs of a layer PNG.                                                |
-| `view_illustration_grid`       | Write a zoomed, gridded view of one finished picture on the layer canvas, optionally with landmarks drawn, for reading coordinates off it.                           |
-| `cut_layers_from_illustration` | Cut one finished front-facing picture into in-place role layers from agent-placed landmarks, with numeric checks; optionally a generated lip set on the drawn mouth. |
+| Tool                           | Description                                                                                                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `validate_iki`                 | Validate a raw `.iki` model — accepts an object or a JSON string — fail-fast, one error at a time.                                                                      |
+| `describe_iki`                 | Return a summary of a valid model (inline or by `modelPath`): canvas, parameters, parts, deformers, expressions, motions, and its `generator` when it records one.      |
+| `list_standard_parameters`     | List the recommended standard parameter ids (e.g. `ParamAngleX`, `ParamMouthOpenY`) with descriptions.                                                                  |
+| `describe_rig_plan`            | List the fields of `auto_rig_from_layers`'s `rigPlan` with their defaults, ranges, recommended spans, steps and poses.                                                  |
+| `auto_rig_from_layers`         | Auto-rig role-named PNG layers into a renderable `.iki` written to disk; returns the output path.                                                                       |
+| `compose_layers_from_parts`    | Compose generated part PNGs into canvas-aligned, role-named layers, with the geometry report inline.                                                                    |
+| `measure_layers`               | Re-run that same geometry report over an already-composed layers directory.                                                                                             |
+| `measure_turn_reference`       | Measure how far a head turns between a front and a turned image at the same scale, as three ratios.                                                                     |
+| `render_poses`                 | Render a rigged `.iki` into the character loop's pose PNGs through the installed Chrome, Edge or Chromium, and its turn and turn-and-nod sweeps.                        |
+| `probe_rig`                    | Measure a rigged `.iki` without rendering: where points of a part land in a pose, and the opaque runs of a layer PNG.                                                   |
+| `view_illustration_grid`       | Write a zoomed, gridded view of one finished picture on the layer canvas, optionally with landmarks drawn, for reading coordinates off it.                              |
+| `cut_layers_from_illustration` | Cut one finished front-facing picture into in-place role layers from agent-placed landmarks, with numeric checks; optionally a generated lip set on the drawn mouth.    |
+| `merge_generated_layer`        | Merge an image model's drawing of what a cut hides (the body under the hair) into one layer, only under the pixels the layers above cover, so the picture is unchanged. |
 
 The `model` input for `validate_iki` and `describe_iki` accepts either a plain JSON object or a JSON string — the server normalises both. `describe_iki` also takes `modelPath` instead (exactly one of the two; resolved against the working directory, under it), so a written rig never crosses the context, and returns the patch writer's view of it: per part the rest `box` in model px, the `bustBox` in bust-render px and its `warps` with their stops, and, when it carries its own two-parameter `warp2d`, `keyforms2d` (`{ parameterX, parameterY, stopsX, stopsY }`; shown, not a patch target); per `warp2d` deformer `stopsX` and `stopsY`; and `faceWidth` (the `face` part's width, the unit of a patch's `by`) and `bustScale`.
 
@@ -126,6 +127,24 @@ Cuts one finished, front-facing character picture (PNG, JPEG or WebP) into the r
 
 A worked example, cut from one picture with its landmarks and rigged on every corpus run: [`corpus/twin-picture`](https://github.com/zeikar/iki/tree/main/corpus/twin-picture).
 
+### `merge_generated_layer`
+
+Merges an image model's drawing of what a picture's cut hides — the body under the hair, the hair behind the head — into one layer of the cut, only on the pixels a layer drawn after it covers at rest. The layers still flatten to the same picture, byte for byte, while what the rig's moves uncover is drawn paint instead of the cut's made-up fill.
+
+- **Frame** — canvas px, origin top-left, x right, y down: the layers' frame, the one `cut_layers_from_illustration` and `view_illustration_grid` use. The drawing is scaled to the canvas width and top-aligned (its rows past the layers' height dropped, missing rows clear), then registered: a scale about the canvas centre and a shift, so its point `q` lands on `c + scale * (q - c) + (dx, dy)`. The search runs coarse at quarter resolution (scale 0.96 to 1.04 by 0.01, shift up to 24 px by 4) then fine at full resolution round the coarse best (±0.01 by 0.005, ±4 px by 1), minimising the mismatch between the drawing's silhouette and the union of `fitTo`, counted only where no layer outside `fitTo` covers it. Pixels past the drawing's edges as registered are unknown, and the target stays as it is there.
+- **Cover** — the layers are drawn in the rig's own order (`ROLE_TABLE`), each custom part right after its `after` role; a pixel is covered where a layer drawn after the target is fully opaque (alpha 255). A part the rig clips (an iris to its eye) covers only where the layer it is clipped to is alpha 255 too, and nothing when the set has no such layer. A layer whose file is not what the rig draws at rest never covers: `mouth_open` and `forearm_pose_L`/`_R` (faded out at rest), `blush_L`/`_R` (drawn at the profile's rest opacity) and the lip set (its files are the open mouth).
+- **`layers`** — the cut's role layers as `auto_rig_from_layers` takes them, `{ path, fileName? }`, all one canvas size.
+- **`customParts`** — optional, the rig's own entries; only `id`, `path` and `after` are read. An id the rig refuses (a role's name, a part id a role yields, not a plain identifier, a repeat) is refused here too. A part left out covers nothing.
+- **`target`** — the layer merged into: a role of `layers` or a custom part's id.
+- **`generatedPath`** — the drawing (PNG, JPEG or WebP), the hidden part drawn whole at the picture's framing on one flat backdrop. **`key`** — that backdrop, `green` (#00FF00) or `magenta` (#FF00FF), keyed out on a soft ramp with its spill pulled; a drawing whose top and side edges are not mostly that colour is refused (the bottom edge is not read: a bust runs off it).
+- **`fitTo`** — optional roles and custom part ids the drawing shows, registered against; `[target]` by default.
+- **`registration`** — optional `{ scale, dx, dy }`: skips the search and is only scored. Pass a previous result's `registration` to merge the same drawing into a second target where the first landed.
+- **`region`** — optional polygons in canvas px (3 or more points each, at most 16): only covered pixels inside them change.
+- **`mode`** — `fill` (default): only where the target already has paint, replacing the cut's made-up fill: the drawing is blended over the target's colour by its alpha (a soft or partly keyed pixel mixes with it) and the target's alpha is kept, so the layer never grows. `over`: the drawing composited over the target wherever covered. `replace`: the target becomes the drawing there, cleared where the drawing is clear.
+- **`colour`** — matched to the target's own visible paint (opaque and not covered). `local` (default): the drawing moved by the difference of the two low-frequency means (a blur of `colourRadius` px, default 14, at most 256), weighted by how much visible paint is near. `global`: one affine colour map fitted by least squares on the pixels both paint.
+- **`outputPath`** — a `.png` under the working directory, its folder existing; may be the target's own file.
+- **Result** — `{ ok: true, outputPath, target, registration: { scale, dx, dy, mismatch, care, searched }, mode, colour, colourRadius?, covered, painted, cleared }`. The text is the written path, `MERGE <target>: registration scale <s> shift (<dx>, <dy>), mismatch <n> of <care> px (<share>)`, `MERGE <target>: mode <mode>, covered <n> px, painted <n> px, cleared <n> px, colour <colour>` (with `radius <r>` under `local`), and a `WARN registration: …` line when the mismatch is over a share of the care pixels (provisional until measured on real pictures; the tool's description states the current figure) or a searched registration ran out on the edge of the search (scale 0.95 or 1.05, or a 28 px shift: the drawing is framed differently from the picture — redraw it at the picture's framing, or pass `registration`). A refusal writes nothing and comes back as `INVALID: <field> …`: an unknown target, a `customParts[i].after` that is no role of the set, layers of different sizes, a drawing off its key, a bad region, an output outside the working directory, no covered pixel in the region, or every covered pixel past the drawing's edges as registered.
+
 ## Usage
 
 Run directly with npx (no install needed):
@@ -157,7 +176,7 @@ codex mcp add iki -- npx -y @ikijs/mcp
 
 ## Scope note
 
-Current tools cover read/validate, auto-rigging a model from PNG layers (`auto_rig_from_layers`), composing/measuring the role layers a generated character needs (`compose_layers_from_parts`, `measure_layers`), measuring a rendered head turn against a reference one (`measure_turn_reference`), rendering a rigged model's poses (`render_poses`), measuring where its parts land (`probe_rig`), and cutting one finished picture into in-place role layers from agent-placed landmarks (`view_illustration_grid`, `cut_layers_from_illustration`). PSD input and granular model-mutation primitives (add part, bind parameter, export) are deferred to future slices.
+Current tools cover read/validate, auto-rigging a model from PNG layers (`auto_rig_from_layers`), composing/measuring the role layers a generated character needs (`compose_layers_from_parts`, `measure_layers`), measuring a rendered head turn against a reference one (`measure_turn_reference`), rendering a rigged model's poses (`render_poses`), measuring where its parts land (`probe_rig`), cutting one finished picture into in-place role layers from agent-placed landmarks (`view_illustration_grid`, `cut_layers_from_illustration`), and merging a generated drawing of what that cut hides into one of its layers (`merge_generated_layer`). PSD input and granular model-mutation primitives (add part, bind parameter, export) are deferred to future slices.
 
 ## License
 

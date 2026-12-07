@@ -107,6 +107,18 @@ export {
   type CutLayersFromIllustrationInput,
   type CutLayersFromIllustrationResult,
 } from "./illustration-cut";
+export {
+  mergeGeneratedLayer,
+  formatMergeReport,
+  type ChromaKey,
+  type ColourTransfer,
+  type MergeCustomPartInput,
+  type MergeGeneratedInput,
+  type MergeGeneratedResult,
+  type MergeMode,
+  type Registration,
+  type RegistrationFit,
+} from "./merge-generated";
 export type {
   IllustrationBrow,
   IllustrationCustomCut,

@@ -10,6 +10,7 @@ import {
   chromaKey,
   coveredMask,
   drawOrder,
+  formatMergeReport,
   mergeGeneratedLayer,
   mergeLayer,
   NOT_DRAWN_AT_REST,
@@ -20,6 +21,7 @@ import {
   type CanvasLayer,
   type ChromaKey,
   type MergeGeneratedInput,
+  type MergeGeneratedResult,
   type MergeMode,
   type RgbaImage,
 } from "../src/merge-generated";
@@ -426,7 +428,7 @@ describe("registerDrawing", () => {
       dx: 0,
       dy: 0,
     });
-    expect([fit.scale, fit.dx, fit.dy]).toEqual([1, 0, 0]);
+    expect([fit.scale, fit.dx, fit.dy, fit.searched]).toEqual([1, 0, 0, false]);
     expect(fit.mismatch).toBeGreaterThan(2000);
     expect(fit.care).toBe(560 * 1400);
   });
@@ -454,8 +456,121 @@ describe("registerDrawing", () => {
       ["body"],
     );
     const fit = registerDrawing(drawing, canvas, masks.silhouette, masks.care);
-    expect([fit.scale, fit.dx, fit.dy]).toEqual([1.02, -6, 5]);
+    expect([fit.scale, fit.dx, fit.dy, fit.searched]).toEqual([
+      1.02,
+      -6,
+      5,
+      true,
+    ]);
     expect(fit.mismatch).toBeLessThanOrEqual(10);
+  });
+
+  it("stops on the edge of its range when the drawing is shifted past it", () => {
+    const warped = warpDrawing(drawing, canvas, { scale: 1, dx: 40, dy: 0 });
+    const masks = careMasks(
+      canvas,
+      [{ id: "body", rgba: warped.rgba }],
+      ["body"],
+    );
+    const fit = registerDrawing(drawing, canvas, masks.silhouette, masks.care);
+    expect(fit.dx).toBe(28);
+  });
+});
+
+describe("formatMergeReport", () => {
+  const merged = (
+    registration: Partial<
+      Extract<MergeGeneratedResult, { ok: true }>["registration"]
+    >,
+    extra: Partial<Extract<MergeGeneratedResult, { ok: true }>> = {},
+  ): Extract<MergeGeneratedResult, { ok: true }> => ({
+    ok: true,
+    outputPath: "/work/layers/body.png",
+    target: "body",
+    registration: {
+      scale: 0.98,
+      dx: 8,
+      dy: -4,
+      mismatch: 120,
+      care: 48000,
+      searched: true,
+      ...registration,
+    },
+    mode: "fill",
+    colour: "local",
+    colourRadius: 14,
+    covered: 5000,
+    painted: 4200,
+    cleared: 0,
+    ...extra,
+  });
+
+  it("prints the path, the registration and what the merge changed", () => {
+    expect(formatMergeReport(merged({}))).toBe(
+      [
+        "/work/layers/body.png",
+        "MERGE body: registration scale 0.98 shift (8, -4), mismatch 120 of 48000 px (0.3%)",
+        "MERGE body: mode fill, covered 5000 px, painted 4200 px, cleared 0 px, colour local radius 14",
+      ].join("\n"),
+    );
+    const global = formatMergeReport(
+      merged(
+        {},
+        {
+          mode: "replace",
+          colour: "global",
+          colourRadius: undefined,
+          cleared: 30,
+        },
+      ),
+    );
+    expect(global.split("\n")[2]).toBe(
+      "MERGE body: mode replace, covered 5000 px, painted 4200 px, cleared 30 px, colour global",
+    );
+  });
+
+  it("warns a mismatch over the limit", () => {
+    const lines = formatMergeReport(merged({ mismatch: 6000 })).split("\n");
+    expect(lines).toHaveLength(4);
+    expect(lines[3]).toMatch(
+      /^WARN registration: mismatch 12\.5% of the care pixels, over 10\.0%: .* or pass registration$/,
+    );
+    expect(
+      formatMergeReport(merged({ mismatch: 6000, searched: false })),
+    ).toMatch(
+      /WARN registration: mismatch 12\.5% .* or the registration you passed$/,
+    );
+  });
+
+  it("prints no share and warns nothing when no care pixel is left", () => {
+    const lines = formatMergeReport(
+      merged({ mismatch: 0, care: 0, searched: false }),
+    ).split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe(
+      "MERGE body: registration scale 0.98 shift (8, -4), mismatch 0 of 0 px (none)",
+    );
+  });
+
+  it("warns a search that ran out on the edge of its range, and not a given registration there", () => {
+    for (const [reg, edge] of [
+      [{ scale: 0.95 }, "scale 0.95"],
+      [{ scale: 1.05 }, "scale 1.05"],
+      [{ dx: -28 }, "dx -28"],
+      [{ dx: 28, dy: 28 }, "dx 28, dy 28"],
+    ] as const) {
+      const lines = formatMergeReport(merged(reg)).split("\n");
+      expect(lines).toHaveLength(4);
+      expect(lines[3]).toBe(
+        `WARN registration: ${edge} on the edge of the search (scale 0.95 to 1.05, shift up to 28 px): the drawing is framed differently from the picture and the search ran out; redraw it at the picture's framing, or pass registration`,
+      );
+      expect(
+        formatMergeReport(merged({ ...reg, searched: false })).split("\n"),
+      ).toHaveLength(3);
+    }
+    expect(
+      formatMergeReport(merged({ scale: 0.955, dx: 27 })).split("\n"),
+    ).toHaveLength(3);
   });
 });
 
@@ -1197,6 +1312,31 @@ describe("mergeGeneratedLayer", () => {
         },
         /^customParts\[0\]\.after must be a role of the set/,
       );
+    });
+
+    it("a custom part id the rig refuses", async () => {
+      const { base } = await writeSet();
+      const [tail, bun] = base.customParts!;
+      for (const [parts, error] of [
+        [
+          [{ ...tail, id: "arm_L" }],
+          /^customParts\[0\]\.id "arm_L" is a role's name or a part id a role yields/,
+        ],
+        [
+          [{ ...tail, id: "elbow_L" }],
+          /^customParts\[0\]\.id "elbow_L" is a role's name or a part id a role yields/,
+        ],
+        [
+          [{ ...tail, id: "my-tail" }],
+          /^customParts\[0\]\.id must be a plain identifier/,
+        ],
+        [
+          [tail, { ...bun, id: "tail" }],
+          /^customParts\[1\]\.id "tail" repeats an earlier entry's id/,
+        ],
+      ] as const) {
+        await refused({ customParts: [...parts] }, error);
+      }
     });
 
     it("layers of different canvas sizes", () =>

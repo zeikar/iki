@@ -1190,6 +1190,139 @@ describe("MCP server integration", () => {
     // pixel loops past the config's 30 s on a CI runner.
   }, 180_000);
 
+  it("merge_generated_layer is registered, merges over synthetic layers and prints the path and both MERGE lines, and refuses a bad target as INVALID: target", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    expect(tools.map((t) => t.name)).toContain("merge_generated_layer");
+    const dir = tmpDir();
+    // The cut's 1100 px wide canvas, which the drawing is scaled to.
+    const size = { width: 1100, height: 100 };
+    const BODY = [120, 140, 200];
+    const write = async (
+      name: string,
+      at: (x: number, y: number) => number[] | null,
+    ) => {
+      const rgba = Buffer.alloc(size.width * size.height * 4);
+      for (let y = 0; y < size.height; y++) {
+        for (let x = 0; x < size.width; x++) {
+          const c = at(x, y);
+          if (c) rgba.set(c, (y * size.width + x) * 4);
+        }
+      }
+      const file = path.join(dir, name);
+      await sharp(rgba, { raw: { ...size, channels: 4 } })
+        .png()
+        .toFile(file);
+      return file;
+    };
+    const inBody = (x: number, y: number) => x >= 200 && x < 900 && y >= 50;
+    const layers = [
+      {
+        path: await write("body.png", (x, y) =>
+          inBody(x, y) ? [...BODY, 255] : null,
+        ),
+      },
+      {
+        path: await write("face.png", (x, y) =>
+          x >= 400 && x < 700 && y >= 10 && y < 75
+            ? [240, 200, 180, 255]
+            : null,
+        ),
+      },
+      {
+        path: await write("eye_L.png", (x, y) =>
+          x >= 450 && x < 480 && y >= 30 && y < 40
+            ? [255, 255, 255, 255]
+            : null,
+        ),
+      },
+      {
+        path: await write("eye_R.png", (x, y) =>
+          x >= 620 && x < 650 && y >= 30 && y < 40
+            ? [255, 255, 255, 255]
+            : null,
+        ),
+      },
+      {
+        path: await write("mouth.png", (x, y) =>
+          x >= 530 && x < 570 && y >= 60 && y < 66 ? [150, 60, 60, 255] : null,
+        ),
+      },
+    ];
+    // The body drawn whole, a little darker, on a green backdrop.
+    const generatedPath = await write("gen.png", (x, y) =>
+      inBody(x, y) ? [100, 120, 180, 255] : [0, 255, 0, 255],
+    );
+    const outputPath = path.join(dir, "body-merged.png");
+    const result = await pair.client.callTool({
+      name: "merge_generated_layer",
+      arguments: {
+        layers,
+        target: "body",
+        generatedPath,
+        key: "green",
+        outputPath,
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      ok: true,
+      target: "body",
+      mode: "fill",
+      colour: "local",
+      // Every pixel the face covers; fill paints the body's rows 50 to 74.
+      covered: 300 * 65,
+      painted: 300 * 25,
+    });
+    const [text] = result.content as { type: string; text: string }[];
+    const lines = text.text.split("\n");
+    // The drawing fits: no WARN line.
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe(fs.realpathSync(outputPath));
+    expect(lines[1]).toMatch(
+      /^MERGE body: registration scale [\d.]+ shift \(-?\d+, -?\d+\), mismatch \d+ of \d+ px \(\d+\.\d%\)$/,
+    );
+    expect(lines[2]).toBe(
+      "MERGE body: mode fill, covered 19500 px, painted 7500 px, cleared 0 px, colour local radius 14",
+    );
+
+    const refused = await pair.client.callTool({
+      name: "merge_generated_layer",
+      arguments: {
+        layers,
+        target: "tail",
+        generatedPath,
+        key: "green",
+        outputPath: path.join(dir, "refused.png"),
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect(refused.structuredContent).toMatchObject({ ok: false });
+    const [msg] = refused.content as { type: string; text: string }[];
+    expect(msg.text).toMatch(/^INVALID: target "tail" is no layer of the set/);
+    expect(fs.existsSync(path.join(dir, "refused.png"))).toBe(false);
+
+    // A custom part named for a role, which the rig would refuse.
+    const badId = await pair.client.callTool({
+      name: "merge_generated_layer",
+      arguments: {
+        layers,
+        customParts: [{ id: "arm_L", path: layers[0].path, after: "body" }],
+        target: "body",
+        generatedPath,
+        key: "green",
+        outputPath: path.join(dir, "refused.png"),
+      },
+    });
+    expect(badId.isError).toBeFalsy();
+    expect(badId.structuredContent).toMatchObject({ ok: false });
+    const [idMsg] = badId.content as { type: string; text: string }[];
+    expect(idMsg.text).toMatch(
+      /^INVALID: customParts\[0\]\.id "arm_L" is a role's name or a part id a role yields/,
+    );
+    expect(fs.existsSync(path.join(dir, "refused.png"))).toBe(false);
+  });
+
   it("render_poses refuses an outDir outside the working directory", async () => {
     pair = await createPair();
     const result = await pair.client.callTool({

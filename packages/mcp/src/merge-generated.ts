@@ -33,7 +33,7 @@ import {
   type Mask,
   type Point,
 } from "./illustration";
-import { points } from "./illustration-landmarks";
+import { ID_PATTERN, isReservedId, points } from "./illustration-landmarks";
 import {
   AutoRigInputError,
   MAX_COLOUR_RADIUS,
@@ -78,6 +78,8 @@ export interface RegistrationFit extends Registration {
   /** The pixels the mismatch is counted over: the care pixels every
    *  candidate the search compared reads the drawing at. */
   care: number;
+  /** False for a given registration, only scored. */
+  searched: boolean;
 }
 
 // The soft key ramp (iki-char/hybrid/mint/key.py): a pixel whose key strength
@@ -97,14 +99,33 @@ const MIN_EDGE_KEY_SHARE = 0.5;
 // The search (iki-char/promo-pic/tilt/gen/reg.py, reg2.py): coarse at quarter
 // resolution, then fine at full resolution round the coarse best, where a
 // 1 px step shows.
-const COARSE_FACTOR = 4;
-const COARSE_SCALES = [0.96, 0.97, 0.98, 0.99, 1, 1.01, 1.02, 1.03, 1.04];
+export const COARSE_FACTOR = 4;
+export const COARSE_SCALES = [
+  0.96, 0.97, 0.98, 0.99, 1, 1.01, 1.02, 1.03, 1.04,
+];
 /** In quarter-resolution px: +-24 canvas px by 4. */
-const COARSE_SHIFT = 6;
-const FINE_SCALE_STEP = 0.005;
+export const COARSE_SHIFT = 6;
+export const FINE_SCALE_STEP = 0.005;
 /** Fine scales either side of the coarse best: +-0.01 by FINE_SCALE_STEP. */
 const FINE_SCALE_STEPS = 2;
-const FINE_SHIFT = 4;
+export const FINE_SHIFT = 4;
+const roundScale = (s: number) => Math.round(s * 1000) / 1000;
+/** The farthest scales and shifts the search reaches: a registration found
+ *  on one is where it ran out, the drawing framed past its reach. Rounded as
+ *  registerDrawing rounds every scale it tries, so a scale found on the edge
+ *  equals one of these exactly. */
+export const SEARCH_SCALES: readonly [number, number] = [
+  roundScale(COARSE_SCALES[0] - FINE_SCALE_STEPS * FINE_SCALE_STEP),
+  roundScale(
+    COARSE_SCALES[COARSE_SCALES.length - 1] +
+      FINE_SCALE_STEPS * FINE_SCALE_STEP,
+  ),
+];
+export const SEARCH_SHIFT = COARSE_SHIFT * COARSE_FACTOR + FINE_SHIFT;
+// A mismatch over this share of the care pixels is warned. Provisional: no
+// real registration has been measured yet; it is to become the largest
+// mismatch share the real pictures' registrations reach.
+export const MAX_MISMATCH_SHARE = 0.1;
 
 function keyStrength(r: number, g: number, b: number, key: ChromaKey): number {
   return key === "green" ? g - Math.max(r, b) : Math.min(r, b) - g;
@@ -520,8 +541,6 @@ const shrink = ({ width, height }: CanvasSize): CanvasSize => ({
   height: Math.floor(height / COARSE_FACTOR),
 });
 
-const roundScale = (s: number) => Math.round(s * 1000) / 1000;
-
 interface Candidate extends Registration {
   mismatch: number;
 }
@@ -562,6 +581,7 @@ export function registerDrawing(
       ...given,
       mismatch: full.score(runs, 0, 0, w),
       care: full.care(w),
+      searched: false,
     };
   }
   if (full.silhouette === 0) {
@@ -652,7 +672,7 @@ export function registerDrawing(
       }
     }
   }
-  return { ...best, care: full.care(fineWindow) };
+  return { ...best, care: full.care(fineWindow), searched: true };
 }
 
 /** A drawing laid on the layers' canvas. */
@@ -999,12 +1019,24 @@ async function readLayerSet(
       `layers: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
-  // An id names the layer to `target` and `fitTo`, so it may name one only.
-  const ids = new Set(roles);
+  // The ids the rig refuses, so a merged part is one it can rig; an id names
+  // the layer to `target` and `fitTo`, so it may name one only.
+  const ids = new Set<string>();
   entries.forEach(({ id }, i) => {
-    if (typeof id !== "string" || id === "" || ids.has(id)) {
+    const at = `customParts[${i}].id`;
+    if (typeof id !== "string" || !ID_PATTERN.test(id)) {
       throw new AutoRigInputError(
-        `customParts[${i}].id must be a name no role or earlier part of the set takes, got ${JSON.stringify(id)}`,
+        `${at} must be a plain identifier (letters, digits, underscore; not starting with a digit), got ${JSON.stringify(id)}`,
+      );
+    }
+    if (isReservedId(id)) {
+      throw new AutoRigInputError(
+        `${at} "${id}" is a role's name or a part id a role yields: auto_rig_from_layers refuses those, so pick a name no role would take`,
+      );
+    }
+    if (ids.has(id)) {
+      throw new AutoRigInputError(
+        `${at} "${id}" repeats an earlier entry's id`,
       );
     }
     ids.add(id);
@@ -1166,4 +1198,45 @@ export async function mergeGeneratedLayer(
     if (e instanceof AutoRigInputError) return { ok: false, error: e.message };
     throw e;
   }
+}
+
+const shareOf = (n: number, of: number) => `${((n / of) * 100).toFixed(1)}%`;
+
+/**
+ * The merge's text: the written path, the registration and its mismatch,
+ * what the merge changed, then a `WARN registration` line for a mismatch over
+ * {@link MAX_MISMATCH_SHARE} of the care pixels and one for a search that
+ * ran out on the edge of its range.
+ */
+export function formatMergeReport(
+  r: Extract<MergeGeneratedResult, { ok: true }>,
+): string {
+  const { scale, dx, dy, mismatch, care, searched } = r.registration;
+  const colour =
+    r.colourRadius === undefined
+      ? r.colour
+      : `${r.colour} radius ${r.colourRadius}`;
+  const lines = [
+    r.outputPath,
+    `MERGE ${r.target}: registration scale ${scale} shift (${dx}, ${dy}), mismatch ${mismatch} of ${care} px (${care > 0 ? shareOf(mismatch, care) : "none"})`,
+    `MERGE ${r.target}: mode ${r.mode}, covered ${r.covered} px, painted ${r.painted} px, cleared ${r.cleared} px, colour ${colour}`,
+  ];
+  if (care > 0 && mismatch / care > MAX_MISMATCH_SHARE) {
+    lines.push(
+      `WARN registration: mismatch ${shareOf(mismatch, care)} of the care pixels, over ${shareOf(MAX_MISMATCH_SHARE, 1)}: the drawing's silhouette disagrees with the fitTo layers'; check that fitTo names the layers the drawing shows, ${searched ? "or pass registration" : "or the registration you passed"}`,
+    );
+  }
+  if (searched) {
+    const edges = [
+      ...(SEARCH_SCALES.includes(scale) ? [`scale ${scale}`] : []),
+      ...(Math.abs(dx) >= SEARCH_SHIFT ? [`dx ${dx}`] : []),
+      ...(Math.abs(dy) >= SEARCH_SHIFT ? [`dy ${dy}`] : []),
+    ];
+    if (edges.length > 0) {
+      lines.push(
+        `WARN registration: ${edges.join(", ")} on the edge of the search (scale ${SEARCH_SCALES[0]} to ${SEARCH_SCALES[1]}, shift up to ${SEARCH_SHIFT} px): the drawing is framed differently from the picture and the search ran out; redraw it at the picture's framing, or pass registration`,
+      );
+    }
+  }
+  return lines.join("\n");
 }

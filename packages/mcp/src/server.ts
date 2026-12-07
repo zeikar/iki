@@ -28,6 +28,19 @@ import { renderPoses } from "./render-poses";
 import { probeRig, type ProbeInput } from "./probe";
 import { viewIllustrationGrid } from "./illustration-grid";
 import { cutLayersFromIllustration, formatCutReport } from "./illustration-cut";
+import {
+  COARSE_FACTOR,
+  COARSE_SCALES,
+  COARSE_SHIFT,
+  FINE_SCALE_STEP,
+  FINE_SHIFT,
+  formatMergeReport,
+  MAX_MISMATCH_SHARE,
+  mergeGeneratedLayer,
+  SEARCH_SCALES,
+  SEARCH_SHIFT,
+} from "./merge-generated";
+import { MAX_COLOUR_RADIUS, MAX_LANDMARK_BODY_ONLY } from "./limits";
 
 /** Injected by tsup (and vitest) from this package's package.json version. */
 declare const __MCP_VERSION__: string;
@@ -1010,6 +1023,129 @@ export function createIkiMcpServer(): McpServer {
       try {
         const r = await cutLayersFromIllustration(args);
         const text = r.ok ? formatCutReport(r) : `INVALID: ${r.error}`;
+        return { content: [{ type: "text", text }], structuredContent: r };
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        return {
+          content: [{ type: "text", text: `Unexpected error: ${error}` }],
+          structuredContent: { ok: false, error },
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "merge_generated_layer",
+    {
+      description: `Merges an image model's drawing of what a picture's cut hides (the body under the hair, the hair behind the head) into ONE layer of the cut, only on the pixels a layer drawn after it covers at rest, so the layers still flatten to the same picture, byte for byte, while the rig's moves uncover drawn paint instead of the cut's made-up fill. FRAME: canvas px, origin top-left, x right, y down, the layers' frame (the cut's, \`view_illustration_grid\`'s). The drawing is scaled to the canvas width and top-aligned, then registered: a scale about the canvas centre and a shift searched (coarse at 1/${COARSE_FACTOR} resolution over scale ${COARSE_SCALES[0]} to ${COARSE_SCALES[COARSE_SCALES.length - 1]} and shift up to ${COARSE_SHIFT * COARSE_FACTOR} px, then fine at full resolution, by ${FINE_SCALE_STEP} and 1 px up to ${FINE_SHIFT} px, round the coarse best) to minimise the mismatch between its silhouette and the union of \`fitTo\`, counted only where no layer outside \`fitTo\` covers it; \`registration\` skips the search. Pixels past the drawing's edges as registered are unknown: the target stays as it is there. Draw order: the roles in the rig's own order, each custom part right after its \`after\` role. Covered: a layer drawn after the target is fully opaque there (alpha 255); a part the rig clips (an iris to its eye) covers only where the layer it is clipped to is alpha 255 too, and nothing when the set has no such layer; a layer whose file is not what the rig draws at rest never covers (mouth_open and forearm_pose_L/R, faded out at rest; blush_L/R, drawn at the profile's rest opacity; the lip set, whose files are the open mouth). Only covered pixels inside \`region\` change. The drawing's colour is matched to the target's own visible paint (opaque and not covered) by \`colour\`. Text result: the written path, \`MERGE <target>: registration scale <s> shift (<dx>, <dy>), mismatch <n> of <care> px (<share>)\`, \`MERGE <target>: mode <mode>, covered <n> px, painted <n> px, cleared <n> px, colour <colour>[ radius <r>]\`, and a \`WARN registration: …\` line when the mismatch is over ${MAX_MISMATCH_SHARE * 100}% of the care pixels (check \`fitTo\`) or a searched registration lands on the edge of the search (scale ${SEARCH_SCALES[0]} or ${SEARCH_SCALES[1]}, or a shift of ${SEARCH_SHIFT} px: the drawing is framed differently from the picture, so redraw it at the picture's framing or pass \`registration\`). The structured result carries \`registration\` (\`scale\`, \`dx\`, \`dy\`, \`mismatch\`, \`care\`, \`searched\`): pass its \`scale\`, \`dx\`, \`dy\` as \`registration\` to merge the same drawing into a second target. A refusal writes nothing and comes back as \`INVALID: <field> …\`: a target that is no layer of the set, a custom part id the rig refuses or a \`customParts[i].after\` that is no role of the set, layers of different canvas sizes, a drawing whose top and side edges are not mostly the \`key\` colour, a \`region\` polygon under 3 points, an \`outputPath\` outside the working directory, no covered pixel in the region (nothing to merge), or every covered pixel past the drawing's edges as registered.`,
+      inputSchema: {
+        layers: z
+          .array(
+            z.object({
+              fileName: z
+                .string()
+                .optional()
+                .describe(
+                  "Role-bearing filename; defaults to the basename of `path`.",
+                ),
+              path: z
+                .string()
+                .describe("PNG file path (resolved against cwd)."),
+            }),
+          )
+          .describe(
+            "The cut's role layers, as auto_rig_from_layers takes them: full-canvas PNGs, all the same size.",
+          ),
+        customParts: z
+          .array(
+            z.object({
+              id: z.string().describe("The part's id, as the rig takes it."),
+              path: z
+                .string()
+                .describe(
+                  "The part's own canvas-sized PNG (resolved against cwd).",
+                ),
+              after: z
+                .string()
+                .describe(
+                  "A role of the set: the part is drawn right after it, so it covers that role and the layers before it.",
+                ),
+            }),
+          )
+          .optional()
+          .describe(
+            "The custom parts the rig will take (the cut's `custom/<id>.png`): pass auto_rig_from_layers' own entries; only `id`, `path` and `after` are read. A part left out covers nothing here.",
+          ),
+        target: z
+          .string()
+          .describe(
+            "The layer merged into: a role of `layers` or a custom part's id.",
+          ),
+        generatedPath: z
+          .string()
+          .describe(
+            "The image model's drawing (PNG, JPEG or WebP; resolved against cwd): the hidden part drawn whole, at the picture's framing, on one flat `key` backdrop.",
+          ),
+        key: z
+          .enum(["green", "magenta"])
+          .describe(
+            "The flat backdrop the drawing was made on, keyed out: green #00FF00, or magenta #FF00FF for green paint.",
+          ),
+        fitTo: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "The roles and custom part ids the drawing shows, whose union its silhouette is registered against; `[target]` when omitted. A drawing of the hair with its tails fits to the hair layers and the tails.",
+          ),
+        registration: z
+          .object({
+            scale: z.number().describe("Over 0, about the canvas centre."),
+            dx: z.number().describe("Canvas px."),
+            dy: z.number().describe("Canvas px."),
+          })
+          .optional()
+          .describe(
+            "Skips the search: a previous call's result `registration` for the same drawing, so a second target lands where the first did.",
+          ),
+        region: z
+          .array(z.array(z.array(z.number()).length(2)))
+          .optional()
+          .describe(
+            `Polygons in canvas px (each a list of [x, y], 3 or more; at most ${MAX_LANDMARK_BODY_ONLY}): only covered pixels inside them change. Keep a merge off what the drawing gets wrong, or to one side's tail. Every covered pixel when omitted.`,
+          ),
+        mode: z
+          .enum(["fill", "over", "replace"])
+          .optional()
+          .describe(
+            "How the drawing goes in; `fill` when omitted. `fill`: replace the cut's made-up fill only, where the target already has paint: the drawing blended over the target's colour by its alpha (a soft or partly keyed pixel mixes with it) and the target's alpha kept, so the layer never grows. `over`: paint the drawing over the target under the covering layers, growing it where the drawing reaches past it. `replace`: the target becomes the drawing there, cleared where the drawing is clear.",
+          ),
+        colour: z
+          .enum(["local", "global"])
+          .optional()
+          .describe(
+            "How the drawing's colour is matched to the target's visible paint; `local` when omitted. `local`: moved by the difference of the two blurred means, weighted by how much visible paint is near: follows shading, for a merge beside the target's own paint. `global`: one affine colour map fitted on the pixels both paint: for a drawing whose palette is off as a whole.",
+          ),
+        colourRadius: z
+          .number()
+          .optional()
+          .describe(
+            `The local transfer's blur radius in canvas px, over 0 and at most ${MAX_COLOUR_RADIUS}; 14 when omitted. Only with \`colour: local\`.`,
+          ),
+        outputPath: z
+          .string()
+          .describe(
+            "A `.png` path (resolved against cwd, under it; its folder must exist): may be the target's own file. Overwritten if present.",
+          ),
+      },
+    },
+    async (args) => {
+      try {
+        // The schema holds each point to two numbers (a tuple would be the
+        // array-form `items` draft 2020-12 forbids).
+        const region = args.region as [number, number][][] | undefined;
+        const r = await mergeGeneratedLayer({ ...args, region });
+        const text = r.ok ? formatMergeReport(r) : `INVALID: ${r.error}`;
         return { content: [{ type: "text", text }], structuredContent: r };
       } catch (err) {
         const error = err instanceof Error ? err.message : String(err);

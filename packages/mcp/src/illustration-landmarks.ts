@@ -235,7 +235,7 @@ const SIDE_CUT_KEYS = ["side", "line", "below", "ribbonBox"] as const;
 /** The custom-part id rule of `@ikijs/editor`'s `checkCustomParts`
  *  (`auto-rig/custom-parts.ts`), which does not export it: mirrored so the
  *  cut and the rig tell a user one rule. */
-const ID_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const ID_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const fail = (message: string): never => {
   throw new AutoRigInputError(message);
@@ -408,8 +408,7 @@ function brow(path: string, v: unknown, canvas: CanvasSize): IllustrationBrow {
 }
 
 /** The part ids a role yields besides its own name: the arms' and the
- *  upper lashes', in `ROLE_TABLE` (`@ikijs/editor`'s `auto-rig/roles.ts`),
- *  which the package does not export. */
+ *  upper lashes', in `ROLE_TABLE` (`@ikijs/editor`'s `auto-rig/roles.ts`). */
 const YIELDED_PART_IDS = new Set(
   [...ARM_ROLES, "lash_L", "lash_R"].flatMap((r) => partIdsOfRole(r)),
 );
@@ -418,7 +417,7 @@ const YIELDED_PART_IDS = new Set(
  *  roles (`RESERVED` in `@ikijs/editor`'s `auto-rig/custom-parts.ts`), so a
  *  custom part named either is refused there. `partIdsOfRole` throws on any
  *  name but a role's. */
-function isReservedId(id: string): boolean {
+export function isReservedId(id: string): boolean {
   if (YIELDED_PART_IDS.has(id)) return true;
   try {
     partIdsOfRole(id);
