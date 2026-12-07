@@ -83,6 +83,11 @@ export interface IllustrationPolygonCut {
    *  misses a strand leaves it in the back hair, where it widens the head
    *  the turn is fitted to. */
   polygon: Point[];
+  /** `"body"`: the part is hair lying over the body (over a shoulder or a
+   *  collar), drawn right after the body and carried nowhere under its
+   *  edge. Absent, the part is drawn under the body, run on under its
+   *  edge. */
+  over?: "body";
 }
 
 /** A custom part's cut: the back hair on one side of a boundary line. */
@@ -107,6 +112,11 @@ export interface IllustrationSideCut {
   /** A box around a ribbon or tie: its strongly coloured paint that is not
    *  hair goes with the part instead of staying in the back hair. */
   ribbonBox?: Box;
+  /** `"body"`: the part is hair lying over the body (over a shoulder or a
+   *  collar), drawn right after the body and carried nowhere under its
+   *  edge. Absent, the part is drawn under the body, run on under its
+   *  edge. */
+  over?: "body";
 }
 
 export type IllustrationCustomCut =
@@ -226,7 +236,16 @@ const KEYS = {
   brow: ["line", "halfWidth", "tailHalfWidth"],
   nose: ["box"],
   mouth: ["box", "cornerL", "cornerR"],
-  custom: ["id", "tie", "polygon", "side", "line", "below", "ribbonBox"],
+  custom: [
+    "id",
+    "tie",
+    "polygon",
+    "side",
+    "line",
+    "below",
+    "ribbonBox",
+    "over",
+  ],
 } as const;
 
 /** The keys of a side cut beyond `id` and `tie`. */
@@ -451,6 +470,10 @@ function customCut(
   }
   ids.add(name);
   const tie = point(`${path}.tie`, required(path, o, "tie"), canvas);
+  if (o.over !== undefined && o.over !== "body") {
+    fail(`${path}.over must be "body", got ${show(o.over)}`);
+  }
+  const over = o.over === undefined ? {} : { over: "body" as const };
 
   const sideKeys = SIDE_CUT_KEYS.filter((k) => o[k] !== undefined);
   if (o.polygon !== undefined) {
@@ -463,6 +486,7 @@ function customCut(
       id: name,
       tie,
       polygon: points(`${path}.polygon`, o.polygon, 3, canvas),
+      ...over,
     };
   }
   if (sideKeys.length === 0) {
@@ -486,6 +510,7 @@ function customCut(
     side: side as "left" | "right",
     line,
     below,
+    ...over,
   };
   if (o.ribbonBox !== undefined) {
     cut.ribbonBox = box(`${path}.ribbonBox`, o.ribbonBox, canvas);

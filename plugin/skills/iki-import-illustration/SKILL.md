@@ -472,7 +472,9 @@ that works.
   ],
   "outputPath": "iki-char/character.iki",
   "quantizeColors": 256,
-  // only with custom parts, one entry per part, tie = its landmark's tie:
+  // only with custom parts, one entry per part of the cut's result, its tie and
+  // after taken from that part: tie = its landmark's tie, after = "body" for a
+  // part cut with "over": "body" and "hair_back" for any other:
   "customParts": [
     {
       "id": "tail_L",
@@ -947,6 +949,21 @@ with a digit) that no role takes, nor a part id a role yields (`elbow_L`,
   and the back hair's (the cut fills back hair in under the root for this). Put
   it on the hair at the root, a few px inside the part. Off: a tie off the root
   tears the part from the head as it swings.
+- `over` (optional, either form; its only value `"body"`): the part is hair
+  lying over the body, over the shoulders or a collar, rather than hanging
+  behind it. A part drawn under the body, as a tail behind the shoulder is,
+  slides behind the clothes when it sways or the head turns, and once the
+  body's hole under it is filled in, the body hides it at rest. With `over`
+  the part is drawn right after the body instead: the cut's result gives the
+  part `after: "body"`, and the part is rigged `"after": "body"`. The cut then
+  carries none of it on under the body's edge (a part drawn under the body
+  gets 16 px there, which over the clothes would be made-up hair at rest).
+  The body has no paint under that hair until it is filled in, so the clothes
+  show a hole when the part sways. Needs `@ikijs/mcp` 0.40.0 or later: an
+  older server refuses it as an unknown key
+  (`INVALID: landmarks.customParts[i].over is not one of id, tie, polygon, side, line, below, ribbonBox`);
+  then leave it out and report the hair over the body as the known limit
+  above.
 
 Off: a line or polygon that misses a strand leaves it in the back hair (where
 it widens the head); one inside the part leaves its root in the back hair
@@ -994,7 +1011,7 @@ A limit of `none` means the check only reports.
 | `fills.hair_back.sideHair`    | warn                                                                                             | the back hair behind the side locks down to `shellLower`, filled by construction                                                                                                                  | none                    | —                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `fills.custom.<id>.root`      | warn                                                                                             | the head's hair under the part's root made up far from any back hair                                                                                                                              | 0.25                    | move that part's `line` or `polygon` to where the part leaves the head's hair                                                                                                                                                                                                                                                                                                                                                  |
 | `fills.hair_back.underBody`   | warn                                                                                             | the back hair carried under the body's edge, made up far from any back hair                                                                                                                       | 0.25                    | check on `preview-labels.png` that the hair above the shoulders is tinted as hair; add `samples.hair` points on its tones                                                                                                                                                                                                                                                                                                      |
-| `fills.custom.<id>.underBody` | warn                                                                                             | the same for a custom part                                                                                                                                                                        | 0.25                    | make the part's cut take its hair down to the shoulder                                                                                                                                                                                                                                                                                                                                                                         |
+| `fills.custom.<id>.underBody` | warn                                                                                             | the same for a custom part; not written for a part cut with `over: "body"`                                                                                                                        | 0.25                    | make the part's cut take its hair down to the shoulder                                                                                                                                                                                                                                                                                                                                                                         |
 | `fills.body.neck`             | warn                                                                                             | the neck carried up to `neckTopY`, filled by construction                                                                                                                                         | none                    | —                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `fills.hair_front.strands`    | warn                                                                                             | the share of a strand refilled through a brow's band made up over 40 px from its own hair                                                                                                         | 0.25                    | narrow `brows.<side>.halfWidth` to the brow                                                                                                                                                                                                                                                                                                                                                                                    |
 | `fills.hair_side_<side>.root` | warn                                                                                             | the share of the lock's root, carried up under the bangs, made up over 40 px from the lock's own hair (a lock of strands thinner than about 5 px has none clear of its lines)                     | 0.25                    | it never shows at rest; check on `preview-labels.png` that the polygon holds the lock                                                                                                                                                                                                                                                                                                                                          |

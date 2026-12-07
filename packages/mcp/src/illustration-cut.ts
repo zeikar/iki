@@ -145,6 +145,9 @@ export interface CutCustomPart {
   pixels: number;
   /** The landmark's tie, for the custom part's rig. */
   tie: Point;
+  /** The role the part is drawn right after: pass it as the part's `after`
+   *  to `auto_rig_from_layers` and `merge_generated_layer`. */
+  after: "hair_back" | "body";
 }
 
 export type CutLayersFromIllustrationResult =
@@ -300,7 +303,12 @@ interface FillRegion {
 
 interface BuiltLayers {
   roles: Map<string, LayerPaint>;
-  parts: { id: string; tie: Point; paint: LayerPaint }[];
+  parts: {
+    id: string;
+    tie: Point;
+    after: CutCustomPart["after"];
+    paint: LayerPaint;
+  }[];
   fills: FillRegion[];
   features: FeatureCut;
   /** Where the picture's paint is opaque: what a fill may lie under. */
@@ -416,7 +424,8 @@ function frontHairLayer(ctx: CutContext, fills: FillRegion[]): LayerPaint {
 
 /** The back hair, with the head's shell behind the face and the bangs down
  *  to shellLower, the hair under each custom part's root and under the
- *  body's edge; and each custom part with its own margin under the body. */
+ *  body's edge; and each custom part with its own margin under the body,
+ *  but for a part over the body, which has nothing under it to run on. */
 function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
   const { pic, lm, labels } = ctx;
   const { width } = pic;
@@ -488,6 +497,9 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
 
   const parts = labels.parts.map(({ cut, mask }, k) => {
     const paint = paintOf(pic, mask);
+    if (cut.over === "body") {
+      return { id: cut.id, tie: cut.tie, after: "body" as const, paint };
+    }
     const own = hairSources(ctx, mask);
     fills.push({
       id: `custom.${cut.id}.underBody`,
@@ -496,7 +508,7 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
       limit: FILL_LIMIT,
       hint: `${cut.id} under the body's edge is made up far from its own hair: check landmarks.customParts[${k}] takes the part's hair down to the shoulder`,
     });
-    return { id: cut.id, tie: cut.tie, paint };
+    return { id: cut.id, tie: cut.tie, after: "hair_back" as const, paint };
   });
   return { hairBack, parts };
 }
@@ -504,7 +516,8 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
 /**
  * The body: as drawn, and the neck carried up behind the chin to neckTopY,
  * under the face and the front hair only (the back hair and the custom
- * parts are drawn under the body). Each column under the jaw's lowest face
+ * parts are drawn under the body, but for a part `over` it, under which
+ * nothing of the body is filled). Each column under the jaw's lowest face
  * row carries up the neck's own skin nearest under the jaw: skin-class
  * body paint clear of lines (`neckSkin`), found down through the body's
  * paint within NECK_REACH rows, past the jaw's line and the shadow it casts.
@@ -854,15 +867,15 @@ async function lipSetLayers(
 
 // ---- checks ----
 
-/** Each written layer in draw order: the roles by ORDER, the custom parts
- *  right after the back hair. */
+/** Each written layer in draw order: the roles by ORDER, each custom part
+ *  right after its `after` role. */
 function stackOrder(built: BuiltLayers): Buffer[] {
   const out: Buffer[] = [];
   for (const role of ORDER) {
     const layer = built.roles.get(role);
     if (layer) out.push(encodeLayer(layer));
-    if (role === "hair_back") {
-      for (const p of built.parts) out.push(encodeLayer(p.paint));
+    for (const p of built.parts) {
+      if (p.after === role) out.push(encodeLayer(p.paint));
     }
   }
   return out;
@@ -1650,10 +1663,10 @@ export async function cutLayersFromIllustration(
         writeFileAtomic(file, data);
         return { role, path: file, ...coverage(pic, layer) };
       });
-      customParts = partFiles.map(({ id, tie, paint, data }) => {
+      customParts = partFiles.map(({ id, tie, after, paint, data }) => {
         const file = path.join(customDir, `${id}.png`);
         writeFileAtomic(file, data);
-        return { id, path: file, tie, ...coverage(pic, paint) };
+        return { id, path: file, tie, after, ...coverage(pic, paint) };
       });
       writeFileAtomic(labelsPath, previews.labels);
       writeFileAtomic(landmarksPath, previews.landmarks);

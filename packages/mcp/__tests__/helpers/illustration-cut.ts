@@ -96,14 +96,13 @@ export async function coverAt(r: Ok, x: number, y: number): Promise<number[]> {
   return Promise.all(files.map(async (f) => (await pixelsOf(f)).at(x, y)[3]));
 }
 
-/** The written layers' RGBA, in draw order (the layers come in it, the
- *  custom parts right after the back hair). */
+/** The written layers' RGBA, in draw order (the layers come in it, each
+ *  custom part right after its `after` role). */
 export async function stackOf(r: Ok): Promise<Buffer[]> {
-  const files = r.layers.flatMap((l) =>
-    l.role === "hair_back"
-      ? [l.path, ...r.customParts.map((p) => p.path)]
-      : [l.path],
-  );
+  const files = r.layers.flatMap((l) => [
+    l.path,
+    ...r.customParts.filter((p) => p.after === l.role).map((p) => p.path),
+  ]);
   return Promise.all(files.map((f) => sharp(f).ensureAlpha().raw().toBuffer()));
 }
 

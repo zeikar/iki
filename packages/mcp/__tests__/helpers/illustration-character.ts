@@ -562,6 +562,11 @@ export const EYE_STROKE = {
   ] as [number, number][],
 };
 
+/** A strand of the back hair hanging beside the neck down over the torso,
+ *  outlined, drawn over the torso and under the face: hair lying over the
+ *  body. */
+export const OVER_BODY_STRAND = { x0: 465, x1: 490, y0: 620, y1: 900 };
+
 /** What `writeCharacter` draws past the bust itself. */
 export interface CharacterOptions {
   /** On no backdrop at all. */
@@ -574,6 +579,8 @@ export interface CharacterOptions {
   neckTips?: boolean;
   /** CHIN_SHADOW. */
   chinShadow?: boolean;
+  /** OVER_BODY_STRAND. */
+  overBodyStrand?: boolean;
   /** TEMPLE_LOCK. */
   templeLock?: boolean;
   /** SIDE_LOCK on each side; "overEye" or "nearEye" with that lobe off the
@@ -673,6 +680,20 @@ function shapes(
         )
       : []),
     [TORSO, c.torso, true],
+    ...(o.overBodyStrand
+      ? [
+          [
+            rect(
+              OVER_BODY_STRAND.x0,
+              OVER_BODY_STRAND.y0,
+              OVER_BODY_STRAND.x1,
+              OVER_BODY_STRAND.y1,
+            ),
+            c.hair,
+            true,
+          ] as [Inside, RGB, boolean],
+        ]
+      : []),
     [ellipse(345, 450, 32, 48), c.skin, true],
     [ellipse(755, 450, 32, 48), c.skin, true],
     [ellipse(550, 430, 200, 230), c.skin, true],

@@ -209,6 +209,17 @@ describe("validateLandmarks", () => {
     expect(out.customParts[0]).not.toHaveProperty("ribbonBox");
   });
 
+  it("keeps over on either cut form, and leaves the key out when it is", () => {
+    const lm = full();
+    lm.customParts[0].over = "body";
+    lm.customParts[1].over = "body";
+    const out = validateLandmarks(lm, CANVAS);
+    expect(out.customParts.map((p) => p.over)).toEqual(["body", "body"]);
+    for (const part of validateLandmarks(full(), CANVAS).customParts) {
+      expect(part).not.toHaveProperty("over");
+    }
+  });
+
   it("keeps a sideHair polygon per side given, and leaves the key out when it is", () => {
     const lm = full();
     const R = [
@@ -869,6 +880,16 @@ describe("validateLandmarks", () => {
       "neither cut form",
       (lm) => void delete lm.customParts[1].polygon,
       "landmarks.customParts[1] must carry either polygon, or side, line and below",
+    ],
+    [
+      "over a role that is not the body",
+      (lm) => void (lm.customParts[1].over = "hair_back"),
+      'landmarks.customParts[1].over must be "body", got "hair_back"',
+    ],
+    [
+      "over on a side cut that is not a string",
+      (lm) => void (lm.customParts[0].over = true),
+      'landmarks.customParts[0].over must be "body", got true',
     ],
     [
       "a side that is no side",

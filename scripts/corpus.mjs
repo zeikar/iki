@@ -389,7 +389,7 @@ async function pictureInputs(name, characterDir, picture, rigPlan) {
     path: part.path,
     anchor: "hair_back",
     tie: part.tie,
-    after: "hair_back",
+    after: part.after,
   }));
   const bakes =
     customParts.length === 0

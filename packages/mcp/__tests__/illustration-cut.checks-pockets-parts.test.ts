@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { cutLayersFromIllustration } from "../src/illustration-cut";
@@ -7,6 +8,7 @@ import {
   characterLandmarks,
   GAP,
   ORNAMENT,
+  OVER_BODY_STRAND,
   PINK_ON_PEACH,
   POCKET,
   TORSO_BODY_ONLY,
@@ -25,6 +27,7 @@ import {
   coverAt,
   W,
   CUT_HOOK_TIMEOUT,
+  EDGE,
   off,
 } from "./helpers/illustration-cut";
 
@@ -243,6 +246,72 @@ describe("cutLayersFromIllustration checks", () => {
     expect((await pixelsOf(part(wider, "tail_L").path)).at(765, 600)[3]).toBe(
       255,
     );
+  });
+
+  it("cuts hair lying over the body as a part drawn after it, with nothing carried under the body's edge", async () => {
+    const picture_ = await picture(PINK_ON_PEACH, { overBodyStrand: true });
+    const s = OVER_BODY_STRAND;
+    // Below the back hair's own lower edge: the strand alone.
+    const top = 715;
+    const lm = characterLandmarks();
+    lm.customParts.push({
+      id: "strand",
+      tie: [477, top + 10],
+      polygon: [
+        [s.x0 - 12, top],
+        [s.x1 + 12, top],
+        [s.x1 + 12, s.y1 + 15],
+        [s.x0 - 12, s.y1 + 15],
+      ],
+    });
+    const under = await cut(picture_, lm);
+    lm.customParts[2].over = "body";
+    const over = await cut(picture_, lm);
+
+    // The strand's outline and its soft edge: where the picture paints it.
+    const ring = 4 + EDGE;
+    const outside = async (r: Ok) => {
+      const { info, at } = await pixelsOf(part(r, "strand").path);
+      let n = 0;
+      for (let y = 0; y < info.height; y++) {
+        for (let x = 0; x < info.width; x++) {
+          const inRing =
+            x >= s.x0 - ring &&
+            x <= s.x1 + ring &&
+            y >= top &&
+            y <= s.y1 + ring;
+          if (!inRing && at(x, y)[3] > 0) n++;
+        }
+      }
+      return n;
+    };
+    const fill = "fills.custom.strand.underBody";
+    // Drawn under the body, the strand runs on under the torso's edge.
+    expect(check(under, fill)).toBeDefined();
+    expect(await outside(under)).toBeGreaterThan(0);
+
+    expect(await outside(over)).toBe(0);
+    expect(over.checks.map((c) => c.id)).not.toContain(fill);
+    expect((await pixelsOf(part(over, "strand").path)).at(477, 850)[3]).toBe(
+      255,
+    );
+    // The body has a hole under the strand, as drawn.
+    expect((await pixelsOf(layer(over, "body").path)).at(477, 850)[3]).toBe(0);
+    expect(check(over, "stack").pass).toBe(true);
+    expect(over.customParts.map((p) => [p.id, p.after])).toEqual([
+      ["tail_R", "hair_back"],
+      ["tail_L", "hair_back"],
+      ["strand", "body"],
+    ]);
+
+    // Every other file as without the key.
+    const bytes = (file: string) => fs.readFileSync(file);
+    for (const l of over.layers) {
+      expect(bytes(l.path)).toEqual(bytes(layer(under, l.role).path));
+    }
+    for (const id of ["tail_R", "tail_L"]) {
+      expect(bytes(part(over, id).path)).toEqual(bytes(part(under, id).path));
+    }
   });
 
   it("stacks a picture with real transparency back into it", async () => {
