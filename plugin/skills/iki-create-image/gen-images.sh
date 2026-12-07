@@ -17,8 +17,14 @@
 # --check runs only the preflight (codex installed, logged in, image tool on)
 # and prints the model the jobs would run on.
 #
-# Outputs land in <work_dir>/; per-job transcripts in <work_dir>/.gen-logs/
-# under the job's output path (`variants/face-b.png` ->
+# Outputs are names or sub-paths under <work_dir>/ (their folder must already
+# exist); a path relative to the project, an absolute one, or one with a `..`
+# segment is refused before any job: it would resolve under the work dir to a
+# folder that is not there (or outside it), and the image would be paid for,
+# then lost to a failed copy.
+#
+# Per-job transcripts go in <work_dir>/.gen-logs/ under the job's output path
+# (`variants/face-b.png` ->
 # `.gen-logs/variants/face-b.png.stdout`), so batches running in one work dir
 # at once keep their jobs apart.
 #
@@ -69,6 +75,12 @@ for item in "$@"; do
   prompt=${item%%::*}
   output=${item#*::}
   [ -n "$prompt" ] && [ -n "$output" ] || die "empty prompt or output: $item"
+  case "$output" in
+    /*) die "output must be under the work dir, not absolute: $output (work dir: $work_dir)" ;;
+    ..|../*|*/../*|*/..) die "output must stay inside the work dir, no '..' segment: $output resolves to $work_dir/$output (work dir: $work_dir)" ;;
+  esac
+  [ -d "$(dirname "$work_dir/$output")" ] ||
+    die "output folder does not exist: $output resolves to $work_dir/$output — outputs are relative to the work dir ($work_dir), not the project"
   for seen in ${outputs[@]+"${outputs[@]}"}; do
     [ "$seen" = "$output" ] && die "duplicate output filename: $output"
   done

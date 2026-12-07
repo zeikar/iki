@@ -30,9 +30,13 @@ tool, write into `<work_dir>` (which must already exist) and keep each job's
 transcript in `<work_dir>/.gen-logs/`: `gen-images.sh` under the job's output
 path (`.gen-logs/variants/face-b.png.stdout`), so two batches may run in one
 workdir at once as long as their output paths differ, and each reference
-script under its reference's name (`.gen-logs/reference-30.stdout`). **Billed, minutes per image** — confirm
-the user is OK spending before the first job. Run them as background Bash jobs
-and let the completion notice say when a batch is done; do not sleep-poll.
+script under its reference's name (`.gen-logs/reference-30.stdout`).
+`gen-images.sh` outputs are names or sub-paths under `<work_dir>` and their
+folder must exist: a path relative to the project (`iki-char/x/out.png`) or an
+absolute one is refused before any job, with the path it would have resolved to.
+
+**Billed, minutes per image** — confirm the user is OK spending before the
+first job. Run them as background Bash jobs and let the completion notice say when a batch is done; do not sleep-poll.
 
 ## Before the first job
 
