@@ -24,9 +24,19 @@
       content="Drive an auto-rigged 2D character with the parameters a host would: blink, gaze, mouth, head turn, brows and hair physics, in the browser."
     />
     <meta property="og:image" content="https://zeikar.dev/iki/og.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
     <meta property="og:url" content="https://zeikar.dev/iki/playground/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
 
     <!-- Page views on the published site only, in zeikar.dev's own GA4
          property. A browser that once opened zeikar.dev/?internal is tagged so
@@ -128,13 +138,23 @@
       .note {
         color: #9a9aa5;
       }
+      #panel p.links {
+        margin-top: -12px;
+      }
+      #panel p.links a {
+        color: inherit;
+      }
     </style>
   </head>
   <body>
     <div id="stage"><canvas id="iki"></canvas></div>
     <aside id="panel">
-      <h1>Iki</h1>
+      <h1>Iki playground: a Live2D-style 2D character on the web</h1>
       <p>Drag the sliders — a host (Charivo) drives these same parameters.</p>
+      <p class="links">
+        <a href="../">Iki home</a> ·
+        <a href="https://github.com/zeikar/iki">Star on GitHub</a>
+      </p>
       <div id="controls"></div>
     </aside>
     <script type="module" src="/src/main.ts"></script>

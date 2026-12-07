@@ -3,12 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>
-      Iki — the open Live2D alternative that rigs itself · AI rigging
-    </title>
+    <title>Iki — open-source Live2D alternative that rigs itself</title>
     <meta
       name="description"
-      content="Free, MIT-licensed Live2D alternative with AI rigging for the web. Auto-rig PNG or PSD layers, one finished picture, or parts an AI draws, with no hand rigging."
+      content="Free, open-source (MIT) Live2D alternative for the web: auto-rig PNG/PSD layers, one picture or AI-drawn parts into a 2D character that blinks and talks."
     />
     <link rel="canonical" href="https://zeikar.dev/iki/" />
     <link
@@ -27,9 +25,17 @@
     <meta property="og:image" content="https://zeikar.dev/iki/og.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
     <meta property="og:url" content="https://zeikar.dev/iki/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
 
     <!-- Page views on the published site only, in zeikar.dev's own GA4
          property. A browser that once opened zeikar.dev/?internal is tagged so
@@ -71,12 +77,25 @@
         "isAccessibleForFree": true,
         "license": "https://opensource.org/licenses/MIT",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "screenshot": "https://zeikar.dev/iki/hero.webp",
+        "featureList": [
+          "Auto-rig PNG or PSD layers in the browser",
+          "Rig one finished, front-facing picture",
+          "Rig parts drawn by an image model",
+          "WebGL2 runtime for web pages",
+          "Open, plain JSON model format"
+        ],
+        "keywords": "Live2D alternative, auto-rigging, 2D character animation, VTuber, AITuber",
         "author": {
           "@type": "Person",
           "name": "Zeikar",
-          "url": "https://github.com/zeikar"
+          "url": "https://zeikar.dev/about/",
+          "sameAs": ["https://github.com/zeikar"]
         },
-        "sameAs": ["https://github.com/zeikar/iki"]
+        "sameAs": [
+          "https://github.com/zeikar/iki",
+          "https://www.npmjs.com/package/@ikijs/engine"
+        ]
       }
     </script>
 
@@ -278,6 +297,7 @@
       <nav>
         <a href="playground/">Playground</a>
         <a href="editor/">Editor</a>
+        <a href="live2d-alternative/">vs Live2D</a>
         <a href="https://github.com/zeikar/iki">GitHub</a>
         <a href="https://www.npmjs.com/package/@ikijs/engine">npm</a>
       </nav>
@@ -300,7 +320,7 @@
             <span>that rigs itself.</span>
           </h1>
           <p class="deck">
-            Iki is a free, MIT-licensed 2D puppet engine for the web. Its
+            Iki is a free, open-source (MIT) 2D puppet engine for the web. Its
             auto-rigger takes layers you already have, one finished picture, or
             parts an image model draws, and makes them blink, talk, turn and
             nod, with no hand rigging. The model is
@@ -472,7 +492,7 @@
       </section>
 
       <section class="shell band" id="make" style="padding-top: 0">
-        <h2>Ask for a character</h2>
+        <h2>Generate a character with AI (Claude Code / Codex plugin)</h2>
         <p class="lede">
           Install the plugin in
           <a href="https://github.com/anthropics/claude-code">Claude Code</a>
@@ -519,9 +539,44 @@ codex plugin add iki@iki
           </div>
         </dl>
       </section>
+      <section class="shell band" id="play" style="padding-top: 0">
+        <h2>Play a Live2D-style character in any web page</h2>
+        <p class="lede">
+          A <code>.iki</code> model plays on a <code>&lt;canvas&gt;</code> in
+          your own page, from npm, in a module script with a bundler. Your app
+          sets its mouth, gaze and expression; <code>IkiMotion</code> keeps it
+          blinking and breathing in between. The full example is in the
+          <a href="https://github.com/zeikar/iki#play-a-model">README</a>.
+        </p>
+        <pre
+          class="install"
+        ><code>npm install @ikijs/engine @ikijs/format</code></pre>
+        <pre
+          class="install"
+        ><code>import { IkiMotion, IkiPlayer } from "@ikijs/engine";
+import { loadIkiModel } from "@ikijs/format";
+
+const url = "https://zeikar.dev/iki/playground/hero.iki";
+const model = loadIkiModel(await (await fetch(url)).text());
+const player = new IkiPlayer(document.querySelector("canvas"));
+await player.load(model);
+
+const motion = new IkiMotion(
+  model,
+  (id) =&gt; player.getParameter(id),
+  (id, value) =&gt; player.setParameter(id, value),
+);
+const tick = (now) =&gt; {
+  motion.update(now);
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+player.start();
+motion.playExpression("smile");</code></pre>
+      </section>
 
       <section class="shell band" style="padding-top: 0">
-        <h2>What runs today</h2>
+        <h2>Features: AI auto-rigging, WebGL2 runtime, open format</h2>
         <p class="lede">
           Iki is early, but none of this is a mockup — each of these works
           today.
@@ -574,7 +629,13 @@ codex plugin add iki@iki
               to
               <a href="https://charivo.vercel.app/?character=twin">Twin</a> or
               <a href="https://charivo.vercel.app/?character=mint">Mint</a> in
-              its live demo.
+              its live demo, hear Stella's recorded lines in its
+              <a href="https://zeikar.dev/charivo/playground/">Playground</a>,
+              or run its
+              <a
+                href="https://github.com/zeikar/charivo/tree/main/examples/vtuber"
+                >AITuber (AI VTuber) example</a
+              >, an AI-hosted show on an Iki character.
             </dd>
           </div>
         </dl>

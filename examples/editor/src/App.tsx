@@ -60,6 +60,25 @@ export function App() {
           overflowY: "auto",
         }}
       >
+        <p style={{ margin: "0 0 12px", fontSize: 11, color: "#9a9aa5" }}>
+          <a
+            href="../"
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: "inherit" }}
+          >
+            Iki home
+          </a>{" "}
+          ·{" "}
+          <a
+            href="https://github.com/zeikar/iki"
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: "inherit" }}
+          >
+            Star on GitHub
+          </a>
+        </p>
         <PartsTree />
       </aside>
 

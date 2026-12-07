@@ -1,0 +1,22 @@
+# Iki
+
+> Iki is a free, open-source (MIT) Live2D alternative for the web: an auto-rigger that turns PNG or PSD layers, one finished picture, or parts drawn by an image model into an animated 2D character, and a WebGL2 runtime that plays it in any web page.
+
+Facts:
+
+- License: MIT, free for commercial use; no publication license or revenue tiers.
+- Model format: `.iki`, one plain, typed and validated JSON file with its textures; it is not Live2D's `.moc3`, and Iki cannot load or export Live2D models.
+- The auto-rigger is geometry measured from the layers' pixels, with no machine-learning model to download. It wires blink, gaze, lip-sync, head turn (about 30° either way), nod and tilt, brows, breathing and hair physics.
+- Three ways in: auto-rig layers you already have in the browser editor (no AI, no install); cut one front-facing picture into layers and rig it with the Claude Code / Codex plugin; or have an image model draw every part with the plugin.
+- Runtime: `@ikijs/engine` (TypeScript, WebGL2) and `@ikijs/format` on npm. It runs in a browser, an Electron window or an OBS browser source; there is no native or Unity runtime.
+- No webcam face tracking: your code or a host app drives the character. Charivo, by the same author, is a framework for talking AI characters that plays Iki models, including an AITuber (AI VTuber) example.
+- Status: early (0.x), released often; the format can still change before 1.0.
+
+## Links
+
+- [README](https://github.com/zeikar/iki#readme): what it is, the three ways in, and how to play a model in a page
+- [Live2D alternatives compared](https://zeikar.dev/iki/live2d-alternative/): Live2D Cubism, Inochi2D, Spine and Iki side by side
+- [Playground](https://zeikar.dev/iki/playground/): drive sample characters with sliders
+- [Editor](https://zeikar.dev/iki/editor/): auto-rig PNG or PSD layers in the browser
+- [@ikijs/engine on npm](https://www.npmjs.com/package/@ikijs/engine)
+- [Claude Code / Codex plugin](https://github.com/zeikar/iki/tree/main/plugin)

@@ -24,9 +24,19 @@
       content="Import PNG layers or a PSD named by role and get a rigged 2D character in seconds, in the browser. Edit the rig and export an open .iki model."
     />
     <meta property="og:image" content="https://zeikar.dev/iki/og.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
     <meta property="og:url" content="https://zeikar.dev/iki/editor/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
     <style>
       :root {
         color-scheme: dark;
@@ -50,7 +60,25 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What a crawler or a reader without JavaScript sees; React replaces it
+         on mount. -->
+    <div id="root">
+      <div style="padding: 24px; max-width: 40rem">
+        <h1>Iki editor: auto-rig PNG or PSD layers in the browser</h1>
+        <p>
+          Import PNG layers or a PSD named by part — face, eyes, mouth, hair —
+          and get a 2D character that blinks, talks and turns, in seconds, with
+          no install. Iki is an open-source Live2D alternative; export an open
+          <code>.iki</code> model and play it in any web page.
+        </p>
+        <p>
+          <a href="../" style="color: inherit">Iki home</a> ·
+          <a href="https://github.com/zeikar/iki" style="color: inherit"
+            >Star on GitHub</a
+          >
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

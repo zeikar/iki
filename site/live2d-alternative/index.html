@@ -26,11 +26,19 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta
+      property="og:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
+    <meta
       property="og:url"
       content="https://zeikar.dev/iki/live2d-alternative/"
     />
     <meta property="og:type" content="article" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image:alt"
+      content="Iki, the open Live2D alternative that rigs itself, with AI-drawn character parts"
+    />
 
     <!-- Same GA4 snippet as the landing page and the playground. -->
     <script>
@@ -65,11 +73,13 @@
         "description": "Live2D Cubism, Inochi2D, Spine and Iki side by side: license and price, editor, web runtime, file format, and which one rigs a character for you.",
         "url": "https://zeikar.dev/iki/live2d-alternative/",
         "image": "https://zeikar.dev/iki/og.png",
-        "dateModified": "2026-12-05",
+        "datePublished": "2026-12-05",
+        "dateModified": "2026-12-07",
         "author": {
           "@type": "Person",
           "name": "Zeikar",
-          "url": "https://zeikar.dev/about/"
+          "url": "https://zeikar.dev/about/",
+          "sameAs": ["https://github.com/zeikar"]
         },
         "about": {
           "@type": "SoftwareApplication",
@@ -191,6 +201,7 @@
       <nav>
         <a href="../playground/">Playground</a>
         <a href="../editor/">Editor</a>
+        <a href="./">vs Live2D</a>
         <a href="https://github.com/zeikar/iki">GitHub</a>
         <a href="https://www.npmjs.com/package/@ikijs/engine">npm</a>
       </nav>
@@ -316,6 +327,24 @@
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section
+        class="shell band"
+        id="live2d-vs-inochi2d"
+        style="padding-top: 0"
+      >
+        <h2>Live2D vs Inochi2D</h2>
+        <p class="lede">
+          Both rig a character by hand in a desktop editor. Live2D Cubism is
+          proprietary, with a free editor tier and a publication license for
+          larger businesses that ship with its SDK. Inochi2D is free and open
+          source (BSD-2-Clause), with an open format; it is established but
+          pre-1.0, and its web runtime is still experimental. The practical
+          split is streaming: VTube Studio loads only Live2D's
+          <code>.moc3</code>, so an Inochi2D model streams through its own app,
+          Inochi Session.
+        </p>
       </section>
 
       <section class="shell band" id="pick" style="padding-top: 0">
