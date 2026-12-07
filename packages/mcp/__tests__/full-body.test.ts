@@ -12,8 +12,8 @@ import {
   armGeometry,
   createLayerSetMeasurer,
   forearmPoseGeometry,
+  ROLE_TABLE,
 } from "@ikijs/editor";
-import { ROLE_TABLE } from "../../editor/src/auto-rig/roles";
 import { ARM_WIDTH, SHOULDER_DROP } from "../src/compose-arms";
 import {
   CANVAS,

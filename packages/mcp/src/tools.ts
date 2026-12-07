@@ -60,7 +60,7 @@ import { checkModelFolds } from "./fold-report";
 import { paintRuns, type PaintRuns } from "./probe";
 import { BUST_SIZE, bustPadY } from "./render-poses";
 import {
-  decodePng,
+  LayerSetDecoder,
   cropToBuffer,
   renderAtlasToDataUri,
   type AtlasCrop,
@@ -68,10 +68,7 @@ import {
 import {
   AutoRigInputError,
   MAX_LAYERS,
-  MAX_LAYER_DIM,
-  MAX_CANVAS_DIM,
   MAX_ATLAS_SIDE,
-  MAX_TOTAL_PIXELS,
   MAX_OUTPUT_BYTES,
   resolveInputPath,
   confineToWorkingDirectory,
@@ -830,7 +827,7 @@ export async function autoRigFromLayers(
     // examples/editor/src/auto-rig-image.ts); all layers must match it.
     let canvasW = 0;
     let canvasH = 0;
-    let totalPixels = 0;
+    const decoder = new LayerSetDecoder();
     // Measures each layer while its decoded pixels are live, keeping none of
     // them (see createLayerSetMeasurer). Created once the first layer gives the
     // canvas.
@@ -846,31 +843,14 @@ export async function autoRigFromLayers(
     );
     for (let i = 0; i < resolvedLayers.length; i++) {
       const { resolved, fileName } = resolvedLayers[i];
-      const png = await decodePng(resolved);
-      if (png.width > MAX_LAYER_DIM || png.height > MAX_LAYER_DIM) {
-        throw new AutoRigInputError(
-          `layer ${resolved} dimension ${png.width}x${png.height} exceeds ${MAX_LAYER_DIM}`,
-        );
-      }
-      totalPixels += png.width * png.height;
-      if (totalPixels > MAX_TOTAL_PIXELS) {
-        throw new AutoRigInputError(
-          `total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
-        );
-      }
+      const png = await decoder.decode(resolved, {
+        dim: `layer ${resolved}`,
+        size: `layer "${fileName}"`,
+      });
       if (i === 0) {
         canvasW = png.width;
         canvasH = png.height;
-        if (canvasW > MAX_CANVAS_DIM || canvasH > MAX_CANVAS_DIM) {
-          throw new AutoRigInputError(
-            `canvas ${canvasW}x${canvasH} exceeds ${MAX_CANVAS_DIM}`,
-          );
-        }
         measurer = createLayerSetMeasurer({ width: canvasW, height: canvasH });
-      } else if (png.width !== canvasW || png.height !== canvasH) {
-        throw new AutoRigInputError(
-          `layer "${fileName}" size ${png.width}x${png.height} differs from canvas ${canvasW}x${canvasH}`,
-        );
       }
 
       const role = roleByFileName.get(fileName);
@@ -905,23 +885,10 @@ export async function autoRigFromLayers(
       const at = `customParts[${i}]`;
       const { id } = customEntries[i];
       const resolved = customPaths[i];
-      const png = await decodePng(resolved);
-      if (png.width > MAX_LAYER_DIM || png.height > MAX_LAYER_DIM) {
-        throw new AutoRigInputError(
-          `${at}.path ${resolved} dimension ${png.width}x${png.height} exceeds ${MAX_LAYER_DIM}`,
-        );
-      }
-      totalPixels += png.width * png.height;
-      if (totalPixels > MAX_TOTAL_PIXELS) {
-        throw new AutoRigInputError(
-          `total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
-        );
-      }
-      if (png.width !== canvasW || png.height !== canvasH) {
-        throw new AutoRigInputError(
-          `${at}.path size ${png.width}x${png.height} differs from canvas ${canvasW}x${canvasH}`,
-        );
-      }
+      const png = await decoder.decode(resolved, {
+        dim: `${at}.path ${resolved}`,
+        size: `${at}.path`,
+      });
       const bbox = detectAlphaBbox(png.rgba, png.width, png.height);
       if (bbox === null) {
         throw new AutoRigInputError(

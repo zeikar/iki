@@ -51,6 +51,10 @@ export const MAX_LANDMARK_CUSTOM_PARTS = 16;
 export const MAX_LANDMARK_SAMPLES = 32;
 /** Max `bodyOnly` polygons in one illustration's landmarks. */
 export const MAX_LANDMARK_BODY_ONLY = 16;
+/** Max `colourRadius` of `merge_generated_layer` (canvas px): a blur's
+ *  window grows with it, and wider a local mean spans a whole bust, which
+ *  `colour: global` fits in one map. */
+export const MAX_COLOUR_RADIUS = 256;
 
 /**
  * Expected, caller-input-caused failure. The tool catches ONLY this class and

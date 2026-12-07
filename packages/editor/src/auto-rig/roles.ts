@@ -4,6 +4,7 @@
  */
 
 import { StandardParameter as P } from "@ikijs/format";
+import type { LayerInput } from "./types";
 
 /** Which turn family a role rides: each family is baked on its own grid. */
 export type Family =
@@ -120,6 +121,49 @@ export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "forearm_pose_L", family: "forearm_pose" },
   { role: "forearm_pose_R", family: "forearm_pose" },
 ];
+
+/**
+ * Whether every opaque pixel of `layer` lies on `under`'s, by their
+ * `rowRuns`. A layer measured without them reads as not: clipped to `under`,
+ * a part drawn past it would lose at rest what the artist drew there.
+ */
+function drawnOn(layer: LayerInput, under: LayerInput): boolean {
+  if (layer.rowRuns === undefined || under.rowRuns === undefined) return false;
+  return layer.rowRuns.every((runs, k) => {
+    const on = under.rowRuns![layer.bbox.y + k - under.bbox.y] ?? [];
+    for (let i = 0; i < runs.length; i += 2) {
+      let inside = false;
+      for (let j = 0; j < on.length; j += 2) {
+        if (on[j] <= runs[i] && runs[i + 1] <= on[j + 1]) inside = true;
+      }
+      if (!inside) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * The role a role's part is clipped to, or none: the iris, the pupil and the
+ * highlight to their eye white, the lip set's inside parts to its interior,
+ * and a brow to the face when it is drawn on it (a brow slides farther on the
+ * turn than the face's edge does: past it, it would show over the hair beside
+ * the face). `byRole` holds the set's measured layers; a host that reads the
+ * picture at rest needs only the face and the brows in it.
+ */
+export function clipMaskOf(
+  role: string,
+  byRole: ReadonlyMap<string, LayerInput>,
+): string | undefined {
+  const gaze = /^(?:iris|pupil|highlight)_([LR])$/.exec(role);
+  if (gaze) return `eye_${gaze[1]}`;
+  if (isLipInsideRole(role)) return "mouth_inner";
+  if (role === "brow_L" || role === "brow_R") {
+    const brow = byRole.get(role);
+    const face = byRole.get("face");
+    return brow && face && drawnOn(brow, face) ? "face" : undefined;
+  }
+  return undefined;
+}
 
 export const REQUIRED_ROLES: readonly string[] = ROLE_TABLE.filter(
   (r) => r.required,

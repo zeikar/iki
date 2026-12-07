@@ -41,7 +41,9 @@ export {
 } from "./mouth";
 export {
   LIP_INSIDE_ROLES,
+  ROLE_TABLE,
   SHUT_BY,
+  clipMaskOf,
   isLipInsideRole,
   parseLayerRoles,
   partIdsOfRole,

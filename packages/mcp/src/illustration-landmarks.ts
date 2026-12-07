@@ -316,11 +316,12 @@ function point(path: string, v: unknown, canvas: CanvasSize): Point {
   return [x, y];
 }
 
-function points(
+export function points(
   path: string,
   v: unknown,
   min: number,
   canvas: CanvasSize,
+  list = "a landmark list",
 ): Point[] {
   if (!Array.isArray(v)) {
     return fail(`${path} must be an array of [x, y] points, got ${show(v)}`);
@@ -332,7 +333,7 @@ function points(
   }
   if (v.length > MAX_LANDMARK_POINTS) {
     fail(
-      `${path} has ${v.length} points, over the ${MAX_LANDMARK_POINTS} a landmark list may hold`,
+      `${path} has ${v.length} points, over the ${MAX_LANDMARK_POINTS} ${list} may hold`,
     );
   }
   // By index, so a hole in a sparse array is refused rather than skipped.

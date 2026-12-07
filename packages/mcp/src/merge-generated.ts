@@ -1,7 +1,8 @@
 /**
  * A drawing an image model made of what a picture's cut hides (the body under
  * the hair, the hair behind the head), keyed off the flat backdrop it was
- * drawn on and registered to the cut's layers.
+ * drawn on, registered to the cut's layers, and merged into one of them only
+ * where the layers drawn after it cover it at rest.
  *
  * Frame: canvas px, origin top-left, x right, y down — the frame of the layer
  * PNGs. The drawing is first scaled to the canvas width and top-aligned,
@@ -11,13 +12,40 @@
  * `c + scale * (q - c) + (dx, dy)`.
  */
 
-import { ALPHA_OPAQUE } from "@ikijs/editor";
+import path from "node:path";
+import sharp from "sharp";
 import {
+  ALPHA_OPAQUE,
+  LIP_INSIDE_ROLES,
+  LIP_ROLES,
+  ROLE_TABLE,
+  clipMaskOf,
+  createLayerSetMeasurer,
+  parseLayerRoles,
+  type LayerInput,
+} from "@ikijs/editor";
+import {
+  and,
+  count,
+  polygonMask,
   readPictureOnCanvas,
   type CanvasSize,
   type Mask,
+  type Point,
 } from "./illustration";
-import { AutoRigInputError } from "./limits";
+import { points } from "./illustration-landmarks";
+import {
+  AutoRigInputError,
+  MAX_COLOUR_RADIUS,
+  MAX_LANDMARK_BODY_ONLY,
+  MAX_LAYERS,
+  resolveInputPath,
+  resolveOutputPath,
+  writeFileAtomic,
+} from "./limits";
+import { byte, globalTransfer, localTransfer } from "./merge-colour";
+import { LayerSetDecoder } from "./node-images";
+import type { AutoRigCustomPartInput, AutoRigLayerInput } from "./tools";
 
 /** The flat backdrop colour a drawing was made on. */
 export type ChromaKey = "green" | "magenta";
@@ -47,8 +75,8 @@ export interface Registration {
 export interface RegistrationFit extends Registration {
   /** Care pixels where the drawing's silhouette and `fitTo`'s disagree. */
   mismatch: number;
-  /** The pixels the mismatch is counted over: the care pixels in the rows
-   *  every candidate the search compared reads the drawing in. */
+  /** The pixels the mismatch is counted over: the care pixels every
+   *  candidate the search compared reads the drawing at. */
   care: number;
 }
 
@@ -243,8 +271,17 @@ const sourceAt = (p: number, c: number, s: number, d: number) =>
 
 /** A drawing is cut off by its bottom edge (a bust runs off it), so what lies
  *  past its last row is unknown, not clear: a canvas row reading there is
- *  left out of the match and stays clear in the merge. */
+ *  left out of the match, and the merge leaves the target as it is there. */
 const pastBottom = (v: number, drawingHeight: number) => v > drawingHeight - 1;
+
+// Slack for a pixel centre that reads exactly a drawing's first or last
+// pixel, off it in floating point.
+const ON_EDGE = 1e-9;
+
+/** A read off a drawing's side or top edge is as unknown as one past its
+ *  bottom: the drawing shows nothing there, drawn clear or not. */
+const offDrawing = (u: number, len: number) =>
+  u < -ON_EDGE || u > len - 1 + ON_EDGE;
 
 /** Bilinear read of a one-channel plane, clear outside it. */
 function sample(
@@ -275,9 +312,12 @@ function sample(
 interface PaintRuns {
   /** Row runs `[y, x0, x1)`, flat. */
   runs: number[];
-  /** The last canvas row that reads the drawing; rows past it read past its
-   *  bottom edge. */
+  /** The first and last canvas rows and columns that read the drawing; past
+   *  them a read falls off its edges. */
+  firstRow: number;
   lastRow: number;
+  firstCol: number;
+  lastCol: number;
 }
 
 /**
@@ -294,11 +334,13 @@ function paintRuns(
   margin: number,
 ): PaintRuns {
   const runs: number[] = [];
+  let firstRow = canvas.height + margin;
   let lastRow = -margin - 1;
   for (let y = -margin; y < canvas.height + margin; y++) {
     const v = sourceAt(y, cy, scale, dy);
     if (pastBottom(v, drawing.height)) break;
     lastRow = y;
+    if (v >= -ON_EDGE) firstRow = Math.min(firstRow, y);
     if (v <= -1) continue;
     let start: number | null = null;
     for (let x = -margin; x <= canvas.width + margin; x++) {
@@ -312,22 +354,69 @@ function paintRuns(
       }
     }
   }
-  return { runs, lastRow };
+  let firstCol = canvas.width + margin;
+  let lastCol = -margin - 1;
+  for (let x = -margin; x < canvas.width + margin; x++) {
+    if (offDrawing(sourceAt(x, cx, scale, dx), drawing.width)) continue;
+    firstCol = Math.min(firstCol, x);
+    lastCol = x;
+  }
+  return { runs, firstRow, lastRow, firstCol, lastCol };
+}
+
+/** Canvas pixels `[x0, x1) x [y0, y1)`. */
+interface Window {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/**
+ * The canvas pixels every candidate of a stage reads the drawing at: those
+ * inside the edges of each of its scales' runs under every shift of the
+ * stage, `dx` in `[dxLo, dxHi]` and `dy` in `[dyLo, dyHi]`. Past a drawing's
+ * edges a read is unknown, as the merge holds it, so the candidates are all
+ * scored over the same pixels and none gains by moving an edge off
+ * disagreement (a body running off the canvas's sides and bottom).
+ */
+function commonWindow(
+  { width, height }: CanvasSize,
+  stage: readonly { runs: PaintRuns }[],
+  [dxLo, dxHi]: [number, number],
+  [dyLo, dyHi]: [number, number],
+): Window {
+  const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+  const all = stage.map((s) => s.runs);
+  const x0 = clamp(Math.max(...all.map((r) => r.firstCol)) + dxHi, width);
+  const y0 = clamp(Math.max(...all.map((r) => r.firstRow)) + dyHi, height);
+  return {
+    x0,
+    x1: Math.max(
+      x0,
+      clamp(Math.min(...all.map((r) => r.lastCol)) + dxLo + 1, width),
+    ),
+    y0,
+    y1: Math.max(
+      y0,
+      clamp(Math.min(...all.map((r) => r.lastRow)) + dyLo + 1, height),
+    ),
+  };
 }
 
 /**
  * The mismatch of a drawing's paint against the silhouette over the care
- * pixels is the silhouette's care count, plus one for each painted care pixel
- * off the silhouette, minus one for each on it: per row prefix sums of those
- * ±1 weights score a run in two reads, and per row counts end the match at
- * a row: the candidates a search compares are all scored over the same rows,
- * so none gains by lifting the drawing's bottom edge off disagreement.
+ * pixels of a window is the window's silhouette care count, plus one for each
+ * painted care pixel in it off the silhouette, minus one for each on it: per
+ * row prefix sums of those ±1 weights score a run in two reads, and summed
+ * area tables count a window's pixels in four.
  */
 class MismatchTable {
   private readonly prefix: Int32Array;
-  /** Silhouette care pixels, and care pixels, in the rows above each row. */
-  private readonly baseAbove: Int32Array;
-  private readonly careAbove: Int32Array;
+  /** Silhouette care pixels, and care pixels, in `[0, x) x [0, y)` at
+   *  `y * (width + 1) + x`. */
+  private readonly base: Int32Array;
+  private readonly cared: Int32Array;
 
   constructor(
     private readonly size: CanvasSize,
@@ -335,9 +424,10 @@ class MismatchTable {
     care: Mask,
   ) {
     const { width, height } = size;
-    this.prefix = new Int32Array((width + 1) * height);
-    this.baseAbove = new Int32Array(height + 1);
-    this.careAbove = new Int32Array(height + 1);
+    const stride = width + 1;
+    this.prefix = new Int32Array(stride * height);
+    this.base = new Int32Array(stride * (height + 1));
+    this.cared = new Int32Array(stride * (height + 1));
     for (let y = 0; y < height; y++) {
       let run = 0;
       let base = 0;
@@ -351,42 +441,45 @@ class MismatchTable {
             run--;
           } else run++;
         }
-        this.prefix[y * (width + 1) + x + 1] = run;
+        this.prefix[y * stride + x + 1] = run;
+        const at = (y + 1) * stride + x + 1;
+        this.base[at] = this.base[at - stride] + base;
+        this.cared[at] = this.cared[at - stride] + cared;
       }
-      this.baseAbove[y + 1] = this.baseAbove[y] + base;
-      this.careAbove[y + 1] = this.careAbove[y] + cared;
     }
   }
 
-  /** The canvas rows, from the top, that read the drawing under a shift by
-   *  `dy`. */
-  rowsIn({ lastRow }: PaintRuns, dy: number): number {
-    return Math.max(0, Math.min(this.size.height, lastRow + dy + 1));
+  private count(table: Int32Array, { x0, x1, y0, y1 }: Window): number {
+    const stride = this.size.width + 1;
+    return (
+      table[y1 * stride + x1] -
+      table[y0 * stride + x1] -
+      table[y1 * stride + x0] +
+      table[y0 * stride + x0]
+    );
   }
 
-  /** Silhouette pixels in the match with no paint shifted onto them. */
+  /** Silhouette care pixels on the whole canvas. */
   get silhouette(): number {
-    return this.baseAbove[this.size.height];
+    const { width, height } = this.size;
+    return this.count(this.base, { x0: 0, x1: width, y0: 0, y1: height });
   }
 
-  /** The care pixels in the top `rows` rows. */
-  care(rows: number): number {
-    return this.careAbove[rows];
+  /** The care pixels in `w`. */
+  care(w: Window): number {
+    return this.count(this.cared, w);
   }
 
-  /** The mismatch in the top `rows` rows. */
-  score({ runs }: PaintRuns, dx: number, dy: number, rows: number): number {
-    const { width } = this.size;
-    let m = this.baseAbove[rows];
+  /** The mismatch in `w`. */
+  score({ runs }: PaintRuns, dx: number, dy: number, w: Window): number {
+    const stride = this.size.width + 1;
+    let m = this.count(this.base, w);
     for (let k = 0; k < runs.length; k += 3) {
       const y = runs[k] + dy;
-      if (y < 0 || y >= rows) continue;
-      const a = Math.max(0, runs[k + 1] + dx);
-      const b = Math.min(width, runs[k + 2] + dx);
-      if (a < b) {
-        const row = y * (width + 1);
-        m += this.prefix[row + b] - this.prefix[row + a];
-      }
+      if (y < w.y0 || y >= w.y1) continue;
+      const a = Math.max(w.x0, runs[k + 1] + dx);
+      const b = Math.min(w.x1, runs[k + 2] + dx);
+      if (a < b) m += this.prefix[y * stride + b] - this.prefix[y * stride + a];
     }
     return m;
   }
@@ -464,11 +557,11 @@ export function registerDrawing(
   if (given) {
     validateRegistration(given);
     const runs = paintRuns(alpha, drawing, canvas, centre, given, 0);
-    const rows = full.rowsIn(runs, 0);
+    const w = commonWindow(canvas, [{ runs }], [0, 0], [0, 0]);
     return {
       ...given,
-      mismatch: full.score(runs, 0, 0, rows),
-      care: full.care(rows),
+      mismatch: full.score(runs, 0, 0, w),
+      care: full.care(w),
     };
   }
   if (full.silhouette === 0) {
@@ -497,7 +590,12 @@ export function registerDrawing(
       COARSE_SHIFT,
     ),
   }));
-  const coarseRows = commonRows(coarse, coarseRuns, -COARSE_SHIFT);
+  const coarseWindow = commonWindow(
+    q,
+    coarseRuns,
+    [-COARSE_SHIFT, COARSE_SHIFT],
+    [-COARSE_SHIFT, COARSE_SHIFT],
+  );
   let best: Candidate = { scale: 1, dx: 0, dy: 0, mismatch: Infinity };
   for (const { scale, runs } of coarseRuns) {
     for (let dx = -COARSE_SHIFT; dx <= COARSE_SHIFT; dx++) {
@@ -506,7 +604,7 @@ export function registerDrawing(
           scale,
           dx: dx * COARSE_FACTOR,
           dy: dy * COARSE_FACTOR,
-          mismatch: coarse.score(runs, dx, dy, coarseRows),
+          mismatch: coarse.score(runs, dx, dy, coarseWindow),
         };
         if (better(c, best)) best = c;
       }
@@ -530,7 +628,12 @@ export function registerDrawing(
       ),
     });
   }
-  const fineRows = commonRows(full, fineRuns, around.dy - FINE_SHIFT);
+  const fineWindow = commonWindow(
+    canvas,
+    fineRuns,
+    [around.dx - FINE_SHIFT, around.dx + FINE_SHIFT],
+    [around.dy - FINE_SHIFT, around.dy + FINE_SHIFT],
+  );
   best = { scale: 1, dx: 0, dy: 0, mismatch: Infinity };
   for (const { scale, runs } of fineRuns) {
     for (let dx = around.dx - FINE_SHIFT; dx <= around.dx + FINE_SHIFT; dx++) {
@@ -543,31 +646,21 @@ export function registerDrawing(
           scale,
           dx,
           dy,
-          mismatch: full.score(runs, dx, dy, fineRows),
+          mismatch: full.score(runs, dx, dy, fineWindow),
         };
         if (better(c, best)) best = c;
       }
     }
   }
-  return { ...best, care: full.care(fineRows) };
-}
-
-/** The rows every candidate of a stage reads the drawing in: those of the
- *  one lifting its bottom edge highest, at the stage's least shift down. */
-function commonRows(
-  table: MismatchTable,
-  stage: readonly { runs: PaintRuns }[],
-  leastDy: number,
-): number {
-  return Math.min(...stage.map(({ runs }) => table.rowsIn(runs, leastDy)));
+  return { ...best, care: full.care(fineWindow) };
 }
 
 /** A drawing laid on the layers' canvas. */
 export interface LaidDrawing extends RgbaImage {
-  /** The canvas rows, from the top, that read the drawing. The rows below
-   *  lie past its bottom edge: unknown, not drawn clear, so they hold no
-   *  paint here and a merge must leave the target there as it is. */
-  rows: number;
+  /** The canvas pixels that read the drawing. The others lie past its edges:
+   *  unknown, not drawn clear, so they hold no paint here and a merge must
+   *  leave the target there as it is. */
+  known: Mask;
 }
 
 /**
@@ -590,13 +683,15 @@ export function warpDrawing(
     }
   }
   const out = Buffer.alloc(width * height * 4);
-  let rows = 0;
+  const known = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const v = sourceAt(y, height / 2, scale, dy);
     if (pastBottom(v, drawing.height)) break;
-    rows = y + 1;
+    if (v < -ON_EDGE) continue;
     for (let x = 0; x < width; x++) {
       const u = sourceAt(x, width / 2, scale, dx);
+      if (offDrawing(u, drawing.width)) continue;
+      known[y * width + x] = 1;
       const a = sample(planes[3], drawing, u, v);
       if (a <= 0) continue;
       const i = (y * width + x) * 4;
@@ -609,5 +704,466 @@ export function warpDrawing(
       out[i + 3] = Math.min(255, Math.round(a));
     }
   }
-  return { width, height, rgba: out, rows };
+  return { width, height, rgba: out, known };
+}
+
+/**
+ * The layers whose file is not what the rig draws at rest, each with why:
+ * they never cover a pixel, and the set flattened at rest leaves them out.
+ * Not the measurer's `REST_HIDDEN_ROLES` (`@ikijs/editor`'s
+ * `layer-measure.ts`): that holds only the pose forearms, which it leaves out
+ * of the set's opaque silhouette; the other layers here still count there.
+ */
+export const NOT_DRAWN_AT_REST: ReadonlyMap<string, string> = new Map([
+  ["mouth_open", "faded out at rest"],
+  ["forearm_pose_L", "faded out at rest"],
+  ["forearm_pose_R", "faded out at rest"],
+  ["blush_L", "drawn at the profile's rest opacity, not its file's"],
+  ["blush_R", "drawn at the profile's rest opacity, not its file's"],
+  ...[...LIP_ROLES, ...LIP_INSIDE_ROLES].map((role): [string, string] => [
+    role,
+    "its file is the open mouth: shut, the interior has no height and the lips lie elsewhere",
+  ]),
+]);
+
+const ROLES: ReadonlySet<string> = new Set(ROLE_TABLE.map((r) => r.role));
+
+/** What the draw order reads off a `customParts` entry. */
+export interface DrawnAfter {
+  id: string;
+  after: string;
+}
+
+/**
+ * The set's layer ids back to front, as the rig draws them: the roles in
+ * `ROLE_TABLE`'s order, each custom part right after its `after` role and the
+ * parts placed after that role before it.
+ */
+export function drawOrder(
+  roles: readonly string[],
+  customParts: readonly DrawnAfter[],
+): string[] {
+  const rank = new Map(ROLE_TABLE.map((r, i) => [r.role, i]));
+  const order = [...roles].sort((a, b) => rank.get(a)! - rank.get(b)!);
+  const present = order.join(", ");
+  customParts.forEach(({ id, after }, i) => {
+    if (!roles.includes(after)) {
+      throw new AutoRigInputError(
+        `customParts[${i}].after must be a role of the set, one of ${present}; got ${JSON.stringify(after)}`,
+      );
+    }
+    const group = new Set([
+      after,
+      ...customParts
+        .slice(0, i)
+        .filter((p) => p.after === after)
+        .map((p) => p.id),
+    ]);
+    order.splice(order.map((l) => group.has(l)).lastIndexOf(true) + 1, 0, id);
+  });
+  return order;
+}
+
+/**
+ * The pixels a layer drawn after `target` covers fully (alpha 255), the
+ * layers {@link NOT_DRAWN_AT_REST} left out. A part the rig clips
+ * (`clipMaskOf`, on the role layers as the rig measures them) covers only
+ * where the layer it is clipped to is alpha 255 too: the engine clips to a
+ * mask's pixels at alpha 0.5 or over, and holding to its opaque body leaves
+ * out the soft rim the resampling at rest may not mark.
+ */
+export function coveredMask(
+  size: CanvasSize,
+  layers: readonly CanvasLayer[],
+  order: readonly string[],
+  target: string,
+): Mask {
+  const above = new Set(
+    order
+      .slice(order.indexOf(target) + 1)
+      .filter((id) => !NOT_DRAWN_AT_REST.has(id)),
+  );
+  const byId = new Map(layers.map((l) => [l.id, l.rgba]));
+  const measurer = createLayerSetMeasurer(size);
+  const byRole = new Map<string, LayerInput>();
+  for (const { id, rgba } of layers) {
+    if (!ROLES.has(id)) continue;
+    const measured = measurer.add({ role: id, fileName: id, rgba });
+    if (measured) byRole.set(id, measured);
+  }
+  const n = size.width * size.height;
+  const covered = new Uint8Array(n);
+  for (const { id, rgba } of layers) {
+    if (!above.has(id)) continue;
+    const mask = ROLES.has(id) ? clipMaskOf(id, byRole) : undefined;
+    const clip = mask === undefined ? undefined : byId.get(mask);
+    // Clipped to a layer the set has not, a part draws nothing.
+    if (mask !== undefined && clip === undefined) continue;
+    for (let i = 0; i < n; i++) {
+      if (rgba[i * 4 + 3] === 255 && (!clip || clip[i * 4 + 3] === 255)) {
+        covered[i] = 1;
+      }
+    }
+  }
+  return covered;
+}
+
+/** The union of the `region` polygons, validated as the cut's `bodyOnly`;
+ *  absent, the whole canvas. */
+export function regionMask(size: CanvasSize, region: unknown): Mask {
+  const n = size.width * size.height;
+  if (region === undefined) return new Uint8Array(n).fill(1);
+  if (!Array.isArray(region)) {
+    throw new AutoRigInputError(
+      `region must be an array of polygons, got ${JSON.stringify(region)}`,
+    );
+  }
+  if (region.length === 0) {
+    throw new AutoRigInputError(
+      "region must hold at least one polygon; leave it out to merge under every covered pixel",
+    );
+  }
+  if (region.length > MAX_LANDMARK_BODY_ONLY) {
+    throw new AutoRigInputError(
+      `region has ${region.length} polygons, over the ${MAX_LANDMARK_BODY_ONLY} one merge may take`,
+    );
+  }
+  const m = new Uint8Array(n);
+  for (let k = 0; k < region.length; k++) {
+    const polygon = polygonMask(
+      size,
+      points(`region[${k}]`, region[k], 3, size, "a region polygon"),
+    );
+    for (let i = 0; i < n; i++) if (polygon[i]) m[i] = 1;
+  }
+  return m;
+}
+
+/** The target's own visible paint: opaque and covered by no layer. */
+export function visiblePaint(target: Buffer, covered: Mask): Mask {
+  return covered.map((c, i) => (!c && target[i * 4 + 3] === 255 ? 1 : 0));
+}
+
+/** How the drawing goes into the target. */
+export type MergeMode = "fill" | "over" | "replace";
+const MERGE_MODES: readonly MergeMode[] = ["fill", "over", "replace"];
+
+/** Where the drawing's colour is matched to the target's. */
+export type ColourTransfer = "local" | "global";
+const COLOUR_TRANSFERS: readonly ColourTransfer[] = ["local", "global"];
+
+/** The local transfer's blur radius (sigma, canvas px) when none is given:
+ *  merge_hair.py's. */
+export const DEFAULT_COLOUR_RADIUS = 14;
+
+/**
+ * The target with the drawing merged on the `domain` pixels the drawing is
+ * known on (past its edges it is unknown, so the target stays as it is
+ * there). `fill` repaints only where the target has paint, by as much as the
+ * drawing is opaque, keeping the target's alpha, so the layer never grows;
+ * `over` composites the drawing over the target; `replace` makes the target
+ * the drawing, clearing it where the drawing is clear.
+ */
+export function mergeLayer(
+  target: Buffer,
+  drawing: LaidDrawing,
+  domain: Mask,
+  mode: MergeMode,
+): { rgba: Buffer; painted: number; cleared: number } {
+  const out = Buffer.from(target);
+  const d = drawing.rgba;
+  let painted = 0;
+  let cleared = 0;
+  for (let i = 0; i < domain.length; i++) {
+    if (!domain[i] || !drawing.known[i]) continue;
+    const p = i * 4;
+    const a = d[p + 3];
+    if (mode === "fill") {
+      if (out[p + 3] === 0 || a === 0) continue;
+      // A soft rim or a pixel the key left partly clear blends with the
+      // target's own colour rather than leaving its made-up fill there.
+      const ad = a / 255;
+      for (let c = 0; c < 3; c++) {
+        out[p + c] = byte(d[p + c] * ad + out[p + c] * (1 - ad));
+      }
+    } else if (mode === "replace") {
+      if (a === 0) {
+        if (out[p + 3] !== 0) cleared++;
+        out.fill(0, p, p + 4);
+        continue;
+      }
+      d.copy(out, p, p, p + 4);
+    } else {
+      if (a === 0) continue;
+      const ad = a / 255;
+      const keep = (out[p + 3] / 255) * (1 - ad);
+      const ao = ad + keep;
+      for (let c = 0; c < 3; c++) {
+        out[p + c] = byte((d[p + c] * ad + out[p + c] * keep) / ao);
+      }
+      out[p + 3] = byte(ao * 255);
+    }
+    painted++;
+  }
+  return { rgba: out, painted, cleared };
+}
+
+/** A `customParts` entry as the merge reads it: the rig's own entry, of
+ *  which only `id`, `path` and `after` are read. */
+export type MergeCustomPartInput = Pick<
+  AutoRigCustomPartInput,
+  "id" | "path" | "after"
+>;
+
+export interface MergeGeneratedInput {
+  /** The role layers, as `auto_rig_from_layers` takes them. */
+  layers: AutoRigLayerInput[];
+  customParts?: MergeCustomPartInput[];
+  /** A role of `layers` or a custom part's id: the layer merged into. */
+  target: string;
+  /** The image model's drawing of what the target hides. */
+  generatedPath: string;
+  key: ChromaKey;
+  /** The layers the drawing shows, registered against; `[target]` absent. */
+  fitTo?: string[];
+  /** Skips the search. */
+  registration?: Registration;
+  /** Polygons in canvas px: only covered pixels inside them change. */
+  region?: Point[][];
+  mode?: MergeMode;
+  colour?: ColourTransfer;
+  /** The local transfer's blur radius, canvas px. */
+  colourRadius?: number;
+  /** A `.png` under the working directory; may be the target's own file. */
+  outputPath: string;
+}
+
+export type MergeGeneratedResult =
+  | {
+      ok: true;
+      outputPath: string;
+      target: string;
+      registration: RegistrationFit;
+      mode: MergeMode;
+      colour: ColourTransfer;
+      /** Present under `colour: "local"`. */
+      colourRadius?: number;
+      /** Covered pixels inside the region: those the merge may change. */
+      covered: number;
+      /** Pixels the drawing was written into. */
+      painted: number;
+      /** Painted pixels `replace` cleared where the drawing is clear. */
+      cleared: number;
+    }
+  | { ok: false; error: string };
+
+/**
+ * Read the layer set and its custom parts, each a canvas-sized PNG, as
+ * `auto_rig_from_layers` reads them: the role parse, the size limits and one
+ * canvas for all. Returns them with the set's draw order.
+ */
+async function readLayerSet(
+  layers: unknown,
+  customParts: unknown,
+): Promise<{ canvas: CanvasSize; order: string[]; layers: CanvasLayer[] }> {
+  if (!Array.isArray(layers) || layers.length === 0) {
+    throw new AutoRigInputError("layers must be a non-empty array");
+  }
+  const customs: unknown = customParts ?? [];
+  if (!Array.isArray(customs)) {
+    throw new AutoRigInputError("customParts must be an array");
+  }
+  customs.forEach((entry: unknown, i) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new AutoRigInputError(`customParts[${i}] must be a plain object`);
+    }
+  });
+  const entries = customs as MergeCustomPartInput[];
+  if (layers.length + entries.length > MAX_LAYERS) {
+    throw new AutoRigInputError(
+      `layers: too many layers: ${layers.length + entries.length} > ${MAX_LAYERS}`,
+    );
+  }
+  const files = (layers as AutoRigLayerInput[]).map((layer, i) => {
+    if (typeof layer !== "object" || layer === null || Array.isArray(layer)) {
+      throw new AutoRigInputError(`layers[${i}] must be a plain object`);
+    }
+    const resolved = resolveInputPath(layer.path, `layers[${i}].path`);
+    return { resolved, fileName: layer.fileName ?? path.basename(resolved) };
+  });
+  let roles: string[];
+  try {
+    roles = parseLayerRoles(files.map((f) => f.fileName)).map((p) => p.role);
+  } catch (e) {
+    throw new AutoRigInputError(
+      `layers: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+  // An id names the layer to `target` and `fitTo`, so it may name one only.
+  const ids = new Set(roles);
+  entries.forEach(({ id }, i) => {
+    if (typeof id !== "string" || id === "" || ids.has(id)) {
+      throw new AutoRigInputError(
+        `customParts[${i}].id must be a name no role or earlier part of the set takes, got ${JSON.stringify(id)}`,
+      );
+    }
+    ids.add(id);
+  });
+  const order = drawOrder(roles, entries);
+  const sources = [
+    ...files.map((f, i) => ({
+      id: roles[i],
+      file: f.resolved,
+      at: `layers[${i}]`,
+    })),
+    ...entries.map((e, i) => ({
+      id: e.id,
+      file: resolveInputPath(e.path, `customParts[${i}].path`),
+      at: `customParts[${i}]`,
+    })),
+  ];
+
+  const decoder = new LayerSetDecoder("layers: ");
+  const read: CanvasLayer[] = [];
+  for (const { id, file, at } of sources) {
+    const png = await decoder.decode(file, {
+      dim: `${at}.path ${file}`,
+      size: `${at}.path`,
+    });
+    read.push({ id, rgba: png.rgba });
+  }
+  return { canvas: decoder.canvas!, order, layers: read };
+}
+
+/** `fn`'s refusal with `field` in front of it. */
+function inField<T>(field: string, fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof AutoRigInputError) {
+      throw new AutoRigInputError(`${field}: ${e.message}`);
+    }
+    throw e;
+  }
+}
+
+/**
+ * Merge a generated drawing into one layer of a picture's cut, only on the
+ * pixels a layer drawn after it covers at rest (inside `region`), so the set
+ * flattens to the same picture byte for byte: register the drawing to the
+ * `fitTo` layers, match its colour to the target's visible paint, merge it by
+ * `mode` and write the layer to `outputPath`. A refusal writes nothing.
+ */
+export async function mergeGeneratedLayer(
+  input: MergeGeneratedInput,
+): Promise<MergeGeneratedResult> {
+  try {
+    // First, so a refused target costs no decode.
+    const outPath = inField("outputPath", () =>
+      resolveOutputPath(input.outputPath, ".png"),
+    );
+    validateKey(input.key);
+    const mode = input.mode ?? "fill";
+    if (!MERGE_MODES.includes(mode)) {
+      throw new AutoRigInputError(
+        `mode must be fill, over or replace, not ${JSON.stringify(mode)}`,
+      );
+    }
+    const colour = input.colour ?? "local";
+    if (!COLOUR_TRANSFERS.includes(colour)) {
+      throw new AutoRigInputError(
+        `colour must be local or global, not ${JSON.stringify(colour)}`,
+      );
+    }
+    if (input.colourRadius !== undefined && colour !== "local") {
+      throw new AutoRigInputError(
+        `colourRadius is the local transfer's radius, and colour is ${colour}: drop colourRadius, or use colour local`,
+      );
+    }
+    const radius = input.colourRadius ?? DEFAULT_COLOUR_RADIUS;
+    if (
+      typeof radius !== "number" ||
+      !Number.isFinite(radius) ||
+      radius <= 0 ||
+      radius > MAX_COLOUR_RADIUS
+    ) {
+      throw new AutoRigInputError(
+        `colourRadius must be a number over 0 and at most ${MAX_COLOUR_RADIUS}, not ${radius}`,
+      );
+    }
+    const fitTo: unknown = input.fitTo ?? [input.target];
+    if (!Array.isArray(fitTo)) {
+      throw new AutoRigInputError(
+        "fitTo must be an array of roles and custom part ids",
+      );
+    }
+
+    const { canvas, order, layers } = await readLayerSet(
+      input.layers,
+      input.customParts,
+    );
+    const target = layers.find((l) => l.id === input.target);
+    if (target === undefined) {
+      throw new AutoRigInputError(
+        `target ${JSON.stringify(input.target)} is no layer of the set: name a role of layers or a custom part's id, one of ${order.join(", ")}`,
+      );
+    }
+    const region = regionMask(canvas, input.region);
+    const covered = coveredMask(canvas, layers, order, target.id);
+    const domain = and(covered, region);
+    const reach = count(domain);
+    if (reach === 0) {
+      throw new AutoRigInputError(
+        input.region === undefined
+          ? `target: no layer drawn after ${target.id} is fully opaque over any pixel, so there is nothing to merge`
+          : `region: no layer drawn after ${target.id} is fully opaque over any pixel of it, so there is nothing to merge: draw it over the pixels the layers above cover`,
+      );
+    }
+    const { silhouette, care } = careMasks(canvas, layers, fitTo);
+    const drawing = await readGeneratedDrawing(
+      input.generatedPath,
+      input.key,
+      canvas.width,
+    );
+    const registration = registerDrawing(
+      drawing,
+      canvas,
+      silhouette,
+      care,
+      input.registration,
+    );
+    const laid = warpDrawing(drawing, canvas, registration);
+    if (domain.every((v, i) => !v || !laid.known[i])) {
+      throw new AutoRigInputError(
+        `generatedPath: every covered pixel${input.region === undefined ? "" : " of region"} lies past the drawing's edges as registered, where it is unknown, so there is nothing to merge: draw it out past them, or check the registration`,
+      );
+    }
+    const source = visiblePaint(target.rgba, covered);
+    const rgba =
+      colour === "local"
+        ? localTransfer(laid, target.rgba, source, domain, radius)
+        : globalTransfer(laid, target.rgba, source, domain);
+    const merged = mergeLayer(target.rgba, { ...laid, rgba }, domain, mode);
+    const png = await sharp(merged.rgba, {
+      raw: { width: canvas.width, height: canvas.height, channels: 4 },
+    })
+      .png()
+      .toBuffer();
+    writeFileAtomic(outPath, png);
+    return {
+      ok: true,
+      outputPath: outPath,
+      target: target.id,
+      registration,
+      mode,
+      colour,
+      ...(colour === "local" ? { colourRadius: radius } : {}),
+      covered: reach,
+      painted: merged.painted,
+      cleared: merged.cleared,
+    };
+  } catch (e) {
+    if (e instanceof AutoRigInputError) return { ok: false, error: e.message };
+    throw e;
+  }
 }

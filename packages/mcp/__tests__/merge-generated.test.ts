@@ -1,18 +1,31 @@
 import { afterAll, describe, expect, it } from "vitest";
+import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { parseLayerRoles } from "@ikijs/editor";
 import { readPictureOnCanvas, type CanvasSize } from "../src/illustration";
+import { MAX_LANDMARK_BODY_ONLY, MAX_LANDMARK_POINTS } from "../src/limits";
 import {
   careMasks,
   chromaKey,
+  coveredMask,
+  drawOrder,
+  mergeGeneratedLayer,
+  mergeLayer,
+  NOT_DRAWN_AT_REST,
   readGeneratedDrawing,
+  regionMask,
   registerDrawing,
   warpDrawing,
   type CanvasLayer,
   type ChromaKey,
+  type MergeGeneratedInput,
+  type MergeMode,
   type RgbaImage,
 } from "../src/merge-generated";
-import { removeCutDirs, tmpDir, W } from "./helpers/illustration-cut";
+import { globalTransfer, localTransfer } from "../src/merge-colour";
+import { MAX_COLOUR_RADIUS } from "../src/limits";
+import { outDir, removeCutDirs, tmpDir, W } from "./helpers/illustration-cut";
 import { KEY_GREEN, SKIN, WHITE } from "./helpers/parts";
 
 afterAll(removeCutDirs);
@@ -170,7 +183,8 @@ describe("readGeneratedDrawing", () => {
     expect(drawing.rgba.equals(keyed)).toBe(true);
     // Registered with the canvas's centre at 700, not the drawing's 800.
     const laid = warpDrawing(drawing, canvas, { scale: 1, dx: 0, dy: 0 });
-    expect([laid.height, laid.rows]).toEqual([1400, 1400]);
+    expect(laid.height).toBe(1400);
+    expect(laid.known.every((k) => k === 1)).toBe(true);
     expectLaidTopAligned(laid, keyed);
   });
 
@@ -187,7 +201,9 @@ describe("readGeneratedDrawing", () => {
     expect(drawing.height).toBe(1200);
     const laid = warpDrawing(drawing, canvas, { scale: 1, dx: 0, dy: 0 });
     // The rows past the drawing hold no paint, and are reported unknown.
-    expect([laid.height, laid.rows]).toEqual([1400, 1200]);
+    expect(laid.height).toBe(1400);
+    expect(laid.known.subarray(0, 1200 * W).every((k) => k === 1)).toBe(true);
+    expect(laid.known.subarray(1200 * W).every((k) => k === 0)).toBe(true);
     expectLaidTopAligned(laid, keyed);
   });
 
@@ -288,10 +304,12 @@ describe("registerDrawing", () => {
     expect(Math.abs(fit.scale - 0.98)).toBeLessThanOrEqual(0.005);
     expect(Math.abs(fit.dx - 8)).toBeLessThanOrEqual(1);
     expect(Math.abs(fit.dy + 4)).toBeLessThanOrEqual(1);
-    // Every fine candidate is scored over the rows they all read the drawing
-    // in: at scale 0.97 the drawing's last row lands on canvas row 1378, and
-    // shifted by the least dy, -8, on row 1370.
-    expect(fit.care).toBe(560 * 1371);
+    // Every fine candidate is scored over the pixels they all read the
+    // drawing at: at scale 0.97 its last row lands on canvas row 1378, and
+    // shifted by the least dy, -8, on row 1370; its first row on row 21, by
+    // the most dy, 0, there too; its first column on column 17, by the most
+    // dx, 12, on column 29. The hair covers from column 560.
+    expect(fit.care).toBe((560 - 29) * (1371 - 21));
     // Only pixel rounding along the edges disagrees.
     expect(fit.mismatch).toBeLessThan(200);
   });
@@ -320,6 +338,31 @@ describe("registerDrawing", () => {
       dy: -10,
     });
     expect(fit.mismatch).toBeLessThanOrEqual(truth.mismatch);
+  });
+
+  it("finds a body running off both sides and the bottom, scaled down and shifted", () => {
+    // The cut's body runs to the canvas's sides and bottom, past the edges
+    // of the drawing registered onto it, where the drawing is unknown.
+    const bust = (x: number, y: number) =>
+      ((x - 550) / 220) ** 2 + ((y - 500) / 280) ** 2 < 1 ||
+      y >= 820 ||
+      (x >= 760 && x < 880 && y >= 300 && y < 560);
+    for (const [scale, dx, dy] of [
+      [0.97, 0, 0],
+      [0.98, 6, -5],
+    ]) {
+      const body = layer("body", canvas, landed(bust, scale, dx, dy));
+      const m = careMasks(canvas, [body], ["body"]);
+      const fit = registerDrawing(
+        drawn(canvas, bust),
+        canvas,
+        m.silhouette,
+        m.care,
+      );
+      expect(Math.abs(fit.scale - scale)).toBeLessThanOrEqual(0.005);
+      expect(Math.abs(fit.dx - dx)).toBeLessThanOrEqual(1);
+      expect(Math.abs(fit.dy - dy)).toBeLessThanOrEqual(1);
+    }
   });
 
   it("does not lift a drawing's bottom edge off rows it disagrees in", () => {
@@ -428,5 +471,844 @@ describe("warpDrawing", () => {
     const moved = warpDrawing(drawing, size, { scale: 1, dx: 3, dy: -2 }).rgba;
     expect(pixel(moved, 8 * size.width + 15)).toEqual([200, 100, 50, 255]);
     expect(pixel(moved, 10 * size.width + 12)[3]).toBe(0);
+  });
+
+  it("knows only the canvas pixels that read the drawing, on every side", () => {
+    const size = { width: 40, height: 30 };
+    const drawing = { ...size, rgba: Buffer.alloc(40 * 30 * 4) };
+    const { known } = warpDrawing(drawing, size, { scale: 1, dx: 3, dy: -2 });
+    const at = (x: number, y: number) => known[y * 40 + x];
+    // Shifted right, the first 3 columns read off its left side; shifted
+    // up, the last 2 rows read past its bottom.
+    expect([at(2, 5), at(3, 5), at(39, 5), at(10, 27), at(10, 28)]).toEqual([
+      0, 1, 1, 1, 0,
+    ]);
+    const shrunk = warpDrawing(drawing, size, { scale: 0.9, dx: 0, dy: 0 });
+    // Scaled down about the centre, the drawing's edges come in on all sides.
+    expect([shrunk.known[0], shrunk.known[15 * 40 + 20]]).toEqual([0, 1]);
+    expect(shrunk.known[39]).toBe(0);
+    expect(shrunk.known[29 * 40]).toBe(0);
+  });
+});
+
+type RGBA = [number, number, number, number];
+
+/** A full-canvas RGBA buffer, each pixel from `paint` (clear where null). */
+function paint(
+  size: CanvasSize,
+  at: (x: number, y: number) => RGBA | null,
+): Buffer {
+  const rgba = Buffer.alloc(size.width * size.height * 4);
+  for (let y = 0; y < size.height; y++) {
+    for (let x = 0; x < size.width; x++) {
+      const p = at(x, y);
+      if (p) rgba.set(p, (y * size.width + x) * 4);
+    }
+  }
+  return rgba;
+}
+
+describe("drawOrder", () => {
+  it("orders the roles as ROLE_TABLE does and each custom part right after its role", () => {
+    const roles = parseLayerRoles([
+      "hair_front.png",
+      "highlight_L.png",
+      "face.png",
+      "pupil_L.png",
+      "eye_L.png",
+      "eye_R.png",
+      "mouth.png",
+      "body.png",
+      "hair_back.png",
+      "iris_L.png",
+    ]).map((p) => p.role);
+    const order = drawOrder(roles, [
+      { id: "tail", after: "body" },
+      { id: "bun", after: "hair_back" },
+      { id: "ribbon", after: "body" },
+    ]);
+    expect(order).toEqual([
+      "hair_back",
+      "bun",
+      "body",
+      "tail",
+      "ribbon",
+      "face",
+      "mouth",
+      "eye_L",
+      "eye_R",
+      "iris_L",
+      "pupil_L",
+      "highlight_L",
+      "hair_front",
+    ]);
+  });
+
+  it("refuses a custom part after a role the set does not have", () => {
+    expect(() =>
+      drawOrder(["face", "body"], [{ id: "tail", after: "arm_L" }]),
+    ).toThrow(
+      /^customParts\[0\]\.after must be a role of the set, one of body, face; got "arm_L"/,
+    );
+  });
+});
+
+describe("coveredMask", () => {
+  const size = { width: 6, height: 1 };
+  const at = (id: string, x: number, alpha = 255) =>
+    layer(id, size, (px) => px === x, alpha);
+
+  it("counts only layers drawn after the target, fully opaque, a custom part after body among them", () => {
+    const layers = [
+      layer("hair_back", size, () => true),
+      layer("body", size, () => true),
+      at("tail", 0),
+      at("bun", 1),
+      at("face", 2),
+      at("hair_front", 3, 254),
+    ];
+    const order = drawOrder(
+      ["hair_back", "body", "face", "hair_front"],
+      [
+        { id: "tail", after: "body" },
+        { id: "bun", after: "hair_back" },
+      ],
+    );
+    // bun is drawn after hair_back, under the body; hair_back under it all.
+    expect([...coveredMask(size, layers, order, "body")]).toEqual([
+      1, 0, 1, 0, 0, 0,
+    ]);
+    expect([...coveredMask(size, layers, order, "hair_back")]).toEqual([
+      1, 1, 1, 1, 1, 1,
+    ]);
+  });
+
+  it("leaves out the layers not drawn at rest: mouth_open and the lip set over the face, a pose forearm and the blush", () => {
+    const roles = [
+      "face",
+      "blush_L",
+      "mouth_open",
+      "mouth_inner",
+      "mouth_tongue",
+      "mouth_teeth",
+      "lip_lower",
+      "lip_upper",
+    ];
+    const face = layer("face", { width: 8, height: 1 }, () => true);
+    const above = roles
+      .slice(1)
+      .map((id, k) => layer(id, { width: 8, height: 1 }, (x) => x === k));
+    expect([
+      ...coveredMask(
+        { width: 8, height: 1 },
+        [face, ...above],
+        drawOrder(roles, []),
+        "face",
+      ),
+    ]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect([
+      ...coveredMask(
+        size,
+        [layer("body", size, () => true), at("forearm_pose_L", 0)],
+        drawOrder(["body", "arm_L", "forearm_pose_L"], []),
+        "body",
+      ),
+    ]).toEqual([0, 0, 0, 0, 0, 0]);
+    for (const role of roles.slice(1)) {
+      expect(NOT_DRAWN_AT_REST.get(role)).toBeTruthy();
+    }
+  });
+
+  it("counts a clipped part only where the layer it is clipped to is opaque: an iris past its eye white, a brow drawn on the face", () => {
+    const row = { width: 8, height: 1 };
+    const roles = ["face", "eye_L", "iris_L", "brow_L"];
+    const order = drawOrder(roles, []);
+    const face = layer("face", row, (x) => x < 6);
+    const eye = layer("eye_L", row, (x) => x >= 1 && x < 3);
+    // The iris runs past the eye white at 3; the brow is on the face, at
+    // 4 and 5, its soft end at 5 over face paint at 200.
+    const iris = layer("iris_L", row, (x) => x >= 1 && x < 4);
+    const onFace = layer("brow_L", row, (x) => x === 4 || x === 5);
+    const softFace = layer("face", row, (x) => x < 5);
+    softFace.rgba[5 * 4 + 3] = 200;
+    expect([
+      ...coveredMask(row, [softFace, eye, iris, onFace], order, "face"),
+    ]).toEqual([0, 1, 1, 0, 1, 0, 0, 0]);
+    // A brow running off the face is not clipped: it covers where it is.
+    const offFace = layer("brow_L", row, (x) => x >= 5 && x < 7);
+    expect([
+      ...coveredMask(row, [face, eye, iris, offFace], order, "face"),
+    ]).toEqual([0, 1, 1, 0, 0, 1, 1, 0]);
+  });
+});
+
+describe("regionMask", () => {
+  const size = { width: 10, height: 10 };
+  it("is the union of its polygons, or the whole canvas without one", () => {
+    const m = regionMask(size, [
+      [
+        [0, 0],
+        [2, 0],
+        [2, 2],
+        [0, 2],
+      ],
+      [
+        [5, 5],
+        [9, 5],
+        [9, 9],
+        [5, 9],
+      ],
+    ]);
+    expect(m.reduce((a, b) => a + b, 0)).toBe(9 + 25);
+    expect(m[0]).toBe(1);
+    expect(m[3 * 10 + 3]).toBe(0);
+    expect(regionMask(size, undefined).every((v) => v === 1)).toBe(true);
+  });
+
+  it("refuses a polygon under 3 points, a point off the canvas and too many polygons", () => {
+    const tri = [
+      [0, 0],
+      [2, 0],
+      [0, 2],
+    ];
+    expect(() =>
+      regionMask(size, [
+        tri,
+        [
+          [0, 0],
+          [2, 2],
+        ],
+      ]),
+    ).toThrow(/^region\[1\] must have 3 or more points, got 2/);
+    expect(() => regionMask(size, [[...tri.slice(0, 2), [10, 0]]])).toThrow(
+      /^region\[0\]\[2\] \[10,0\] is outside the 10x10 canvas/,
+    );
+    expect(() =>
+      regionMask(size, Array(MAX_LANDMARK_BODY_ONLY + 1).fill(tri)),
+    ).toThrow(/^region has 17 polygons, over the 16/);
+    expect(() => regionMask(size, [])).toThrow(
+      /^region must hold at least one polygon/,
+    );
+    expect(() =>
+      regionMask(size, [Array(MAX_LANDMARK_POINTS + 1).fill([1, 1])]),
+    ).toThrow(
+      /^region\[0\] has 2001 points, over the 2000 a region polygon may hold/,
+    );
+  });
+});
+
+describe("mergeLayer", () => {
+  const size = { width: 5, height: 2 };
+  const T: RGBA = [200, 150, 100, 255];
+  const D: RGBA = [20, 40, 60, 255];
+  // Row 0: painted, clear, soft paint, painted under a soft drawing, painted
+  // outside the domain. Row 1 lies past the drawing's edges.
+  const target = paint(size, (x, y) =>
+    y === 1 ? T : x === 1 ? null : x === 2 ? [200, 150, 100, 100] : T,
+  );
+  const drawing = {
+    ...size,
+    known: Uint8Array.from([1, 1, 1, 1, 1, 0, 0, 0, 0, 0]),
+    rgba: paint(size, (x, y) =>
+      y === 1 ? null : x === 3 ? [20, 40, 60, 102] : D,
+    ),
+  };
+  const domain = Uint8Array.from([1, 1, 1, 1, 0, 1, 1, 1, 1, 1]);
+  const px = (rgba: Buffer, i: number) => pixel(rgba, i);
+
+  it("fill repaints only the target's paint, by the drawing's opacity, keeping its alpha", () => {
+    const { rgba, painted, cleared } = mergeLayer(
+      target,
+      drawing,
+      domain,
+      "fill",
+    );
+    expect(px(rgba, 0)).toEqual(D);
+    expect(px(rgba, 1)).toEqual([0, 0, 0, 0]);
+    expect(px(rgba, 2)).toEqual([20, 40, 60, 100]);
+    // 0.4 of the drawing's colour over the target's.
+    expect(px(rgba, 3)).toEqual([128, 106, 84, 255]);
+    expect(px(rgba, 4)).toEqual(T);
+    for (let i = 5; i < 10; i++) expect(px(rgba, i)).toEqual(T);
+    expect([painted, cleared]).toEqual([3, 0]);
+    // The layer never grows: its alpha is the target's, byte for byte.
+    for (let i = 0; i < 10; i++)
+      expect(rgba[i * 4 + 3]).toBe(target[i * 4 + 3]);
+  });
+
+  it("fill blends a pixel the key left partly clear with the target's colour, and leaves its made-up fill under a clear one", () => {
+    const one = { width: 2, height: 1 };
+    const soft = paint(one, () => [200, 150, 100, 100]);
+    const keyed = {
+      ...one,
+      known: Uint8Array.from([1, 1]),
+      rgba: paint(one, (x) => (x === 0 ? [20, 40, 60, 51] : null)),
+    };
+    const { rgba, painted } = mergeLayer(
+      soft,
+      keyed,
+      Uint8Array.from([1, 1]),
+      "fill",
+    );
+    // 0.2 of the drawing; the alpha stays the target's.
+    expect(px(rgba, 0)).toEqual([164, 128, 92, 100]);
+    expect(px(rgba, 1)).toEqual([200, 150, 100, 100]);
+    expect(painted).toBe(1);
+  });
+
+  it("over composites the drawing over the target, clear or painted", () => {
+    const { rgba, painted } = mergeLayer(target, drawing, domain, "over");
+    expect(px(rgba, 1)).toEqual(D);
+    expect(px(rgba, 2)).toEqual(D);
+    // 0.4 of the drawing over the opaque target.
+    expect(px(rgba, 3)).toEqual([128, 106, 84, 255]);
+    expect(px(rgba, 4)).toEqual(T);
+    for (let i = 5; i < 10; i++) expect(px(rgba, i)).toEqual(T);
+    expect(painted).toBe(4);
+  });
+
+  it("replace makes the target the drawing, clearing it where the drawing is clear, but not past its edges", () => {
+    const clearAt = {
+      ...drawing,
+      rgba: paint(size, (x, y) => (y === 1 || x <= 1 ? null : D)),
+    };
+    const { rgba, painted, cleared } = mergeLayer(
+      target,
+      clearAt,
+      domain,
+      "replace",
+    );
+    expect(px(rgba, 0)).toEqual([0, 0, 0, 0]);
+    expect(px(rgba, 1)).toEqual([0, 0, 0, 0]);
+    expect(px(rgba, 2)).toEqual(D);
+    expect(px(rgba, 3)).toEqual(D);
+    expect(px(rgba, 4)).toEqual(T);
+    // Unknown past the drawing's edges: kept, and not counted.
+    for (let i = 5; i < 10; i++) expect(px(rgba, i)).toEqual(T);
+    // Pixel 1 was clear already.
+    expect([painted, cleared]).toEqual([2, 1]);
+  });
+});
+
+describe("localTransfer", () => {
+  const size = { width: 120, height: 60 };
+  const T: RGBA = [180, 140, 120, 255];
+  // The right half is covered, and the cut's made-up fill there is green.
+  const covered = Uint8Array.from({ length: 120 * 60 }, (_, i) =>
+    i % 120 >= 60 ? 1 : 0,
+  );
+  const target = paint(size, (x) => (x >= 60 ? [20, 200, 20, 255] : T));
+  const drawing = {
+    ...size,
+    rgba: paint(size, () => [150, 110, 90, 255]),
+  };
+  const source = covered.map((c) => (c ? 0 : 1));
+
+  it("moves a drawing 30 levels darker to the target's visible paint at the seam, fading away from it", () => {
+    const out = localTransfer(drawing, target, source, covered, 14);
+    for (let y = 0; y < 60; y++) {
+      const seam = pixel(out, y * 120 + 60);
+      for (let c = 0; c < 3; c++) {
+        expect(Math.abs(seam[c] - T[c]), `row ${y}`).toBeLessThanOrEqual(3);
+      }
+    }
+    // A radius in, partly moved; four radii in, no source paint is near.
+    const mid = pixel(out, 30 * 120 + 74)[0];
+    expect(mid).toBeGreaterThan(150);
+    expect(mid).toBeLessThan(177);
+    expect(pixel(out, 30 * 120 + 119)).toEqual([150, 110, 90, 255]);
+    // Off the domain, the drawing as it was.
+    expect(pixel(out, 30 * 120 + 10)).toEqual([150, 110, 90, 255]);
+  });
+});
+
+describe("globalTransfer", () => {
+  const size = { width: 120, height: 60 };
+  const colour = (x: number, y: number): RGBA => [
+    40 + ((x * 7 + y * 3) % 180),
+    60 + ((x * 3 + y * 11) % 150),
+    30 + ((x * 13 + y * 5) % 200),
+    255,
+  ];
+  const covered = Uint8Array.from({ length: 120 * 60 }, (_, i) =>
+    i % 120 >= 60 ? 1 : 0,
+  );
+  const source = covered.map((c) => (c ? 0 : 1));
+  const target = paint(size, colour);
+
+  it("undoes an affine colour change applied to the drawing, to within rounding", () => {
+    const drawing = {
+      ...size,
+      rgba: paint(size, (x, y) => {
+        const [r, g, b] = colour(x, y);
+        return [
+          Math.round(0.8 * r + 0.1 * g + 10),
+          Math.round(0.9 * g + 0.05 * b - 5),
+          Math.round(0.05 * r + 0.85 * b + 20),
+          255,
+        ];
+      }),
+    };
+    const out = globalTransfer(drawing, target, source, covered);
+    let worst = 0;
+    for (let i = 0; i < covered.length; i++) {
+      if (!covered[i]) continue;
+      for (let c = 0; c < 3; c++) {
+        worst = Math.max(worst, Math.abs(out[i * 4 + c] - target[i * 4 + c]));
+      }
+    }
+    expect(worst).toBeLessThanOrEqual(2);
+  });
+
+  it("keeps a flat drawing's own shading, moved by the offset, where it is flat with noise under the fit", () => {
+    // The target's visible paint shaded 0..30 over a base; the drawing flat
+    // there, but for a level of keyer noise, with its own highlight and
+    // shadow on the covered side.
+    const shaded = paint(size, (x, y) => {
+      const t = (x * 7 + y * 13) % 31;
+      return [150 + t, 110 + t, 170 + t, 255];
+    });
+    const BASE: RGBA = [120, 80, 140, 255];
+    const flat = {
+      ...size,
+      rgba: paint(size, (x, y): RGBA => {
+        if (x >= 60) {
+          if (y < 20) return [200, 170, 220, 255];
+          if (y >= 40) return [40, 20, 60, 255];
+          return BASE;
+        }
+        const j = ((x * 31 + y * 17) % 3) - 1;
+        const k = ((x * 11 + y * 29) % 3) - 1;
+        return [BASE[0] + j, BASE[1] + k, BASE[2] - j, 255];
+      }),
+    };
+    const out = globalTransfer(flat, shaded, source, covered);
+    const light = pixel(out, 10 * 120 + 90);
+    const base = pixel(out, 30 * 120 + 90);
+    const dark = pixel(out, 50 * 120 + 90);
+    for (let c = 0; c < 3; c++) {
+      expect(light[c]).toBeGreaterThan(base[c]);
+      expect(base[c]).toBeGreaterThan(dark[c]);
+      // The base lands on the target's mean, base + 15.
+      expect(Math.abs(base[c] - [165, 125, 185][c])).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("refuses a drawing that shares no opaque pixel with the target's visible paint", () => {
+    const clearOverSource = {
+      ...size,
+      rgba: paint(size, (x) => (x >= 60 ? [100, 100, 100, 255] : null)),
+    };
+    expect(() =>
+      globalTransfer(clearOverSource, target, source, covered),
+    ).toThrow(/^colour: global fits its colour map .* share no pixel/);
+  });
+});
+
+describe("mergeGeneratedLayer", () => {
+  const size = { width: W, height: 100 };
+  const box =
+    (x0: number, y0: number, x1: number, y1: number, rgba: RGBA) =>
+    (x: number, y: number): RGBA | null =>
+      x >= x0 && x < x1 && y >= y0 && y < y1 ? rgba : null;
+  // The body's shading varies, so a colour map has something to fit to.
+  const bodyColour = (x: number, y: number): RGBA => [
+    60 + ((x * 3 + y * 7) % 120),
+    80 + ((x * 5 + y * 3) % 100),
+    120 + ((x * 2 + y * 11) % 110),
+    255,
+  ];
+  const LAYERS: Record<string, (x: number, y: number) => RGBA | null> = {
+    hair_back: box(300, 0, 800, 90, [...HAIR, 255]),
+    body: (x, y) => (x >= 200 && x < 900 && y >= 60 ? bodyColour(x, y) : null),
+    face: box(450, 10, 650, 75, [...SKIN, 255]),
+    eye_L: box(480, 30, 510, 40, [...WHITE, 255]),
+    eye_R: box(590, 30, 620, 40, [...WHITE, 255]),
+    mouth: box(530, 55, 570, 62, [150, 60, 60, 255]),
+    // Opaque bangs, and a soft lock that covers nothing.
+    hair_front: (x, y) =>
+      y < 25 && x >= 430 && x < 670
+        ? [...HAIR, 255]
+        : x >= 430 && x < 440 && y < 80
+          ? [...HAIR, 200]
+          : null,
+    // Faded out at rest: covers nothing.
+    mouth_open: box(300, 70, 340, 90, [120, 40, 40, 255]),
+  };
+  const CUSTOM: Record<string, (x: number, y: number) => RGBA | null> = {
+    // Over the body, its top under the face.
+    tail: box(440, 65, 520, 95, [...HAIR, 255]),
+    bun: box(310, 5, 330, 30, [...HAIR, 255]),
+  };
+  const ORDER_AFTER = { tail: "body", bun: "hair_back" };
+
+  async function writeRgba(file: string, s: CanvasSize, rgba: Buffer) {
+    await sharp(rgba, { raw: { ...s, channels: 4 } })
+      .png()
+      .toFile(file);
+    return file;
+  }
+
+  async function writeSet(): Promise<{
+    dir: string;
+    base: Pick<MergeGeneratedInput, "layers" | "customParts">;
+  }> {
+    const dir = outDir();
+    fs.mkdirSync(path.join(dir, "custom"));
+    const layers = await Promise.all(
+      Object.entries(LAYERS).map(async ([role, at]) => ({
+        path: await writeRgba(
+          path.join(dir, `${role}.png`),
+          size,
+          paint(size, at),
+        ),
+      })),
+    );
+    const customParts = await Promise.all(
+      Object.entries(CUSTOM).map(async ([id, at]) => ({
+        id,
+        after: ORDER_AFTER[id as keyof typeof ORDER_AFTER],
+        path: await writeRgba(
+          path.join(dir, "custom", `${id}.png`),
+          size,
+          paint(size, at),
+        ),
+      })),
+    );
+    return { dir, base: { layers, customParts } };
+  }
+
+  /** The generated body, 20 levels darker, on a green backdrop. */
+  async function writeGenerated(dir: string): Promise<string> {
+    return writeRgba(
+      path.join(dir, "gen.png"),
+      size,
+      paint(size, (x, y) => {
+        if (x >= 200 && x < 900 && y >= 60) {
+          const [r, g, b] = bodyColour(x, y);
+          return [r - 20, g - 20, b - 20, 255];
+        }
+        return [...KEY_GREEN, 255];
+      }),
+    );
+  }
+
+  const decode = async (file: string) =>
+    (await sharp(file).ensureAlpha().raw().toBuffer()) as Buffer;
+
+  /** The set flattened in draw order, the layers not drawn at rest left out:
+   *  straight-alpha over, rounded once at the end. */
+  function flatten(order: string[], rgba: Map<string, Buffer>): Buffer {
+    const n = size.width * size.height;
+    const acc = new Float64Array(n * 4);
+    for (const id of order) {
+      if (NOT_DRAWN_AT_REST.has(id)) continue;
+      const src = rgba.get(id)!;
+      for (let i = 0; i < n; i++) {
+        const a = src[i * 4 + 3] / 255;
+        if (a === 0) continue;
+        const keep = acc[i * 4 + 3] * (1 - a);
+        const ao = a + keep;
+        for (let c = 0; c < 3; c++) {
+          acc[i * 4 + c] = (src[i * 4 + c] * a + acc[i * 4 + c] * keep) / ao;
+        }
+        acc[i * 4 + 3] = ao;
+      }
+    }
+    return Buffer.from(
+      Array.from(acc, (v, i) => Math.round(i % 4 === 3 ? v * 255 : v)),
+    );
+  }
+
+  const ORDER = drawOrder(
+    [
+      "hair_back",
+      "body",
+      "face",
+      "eye_L",
+      "eye_R",
+      "mouth",
+      "hair_front",
+      "mouth_open",
+    ],
+    [
+      { id: "tail", after: "body" },
+      { id: "bun", after: "hair_back" },
+    ],
+  );
+  const REST = { scale: 1, dx: 0, dy: 0 };
+
+  async function expectInvariant(
+    target: string,
+    extra: Partial<MergeGeneratedInput>,
+  ) {
+    const { dir, base } = await writeSet();
+    const generatedPath = await writeGenerated(dir);
+    const files = new Map<string, string>([
+      ...base.layers.map((l): [string, string] => [
+        path.basename(l.path, ".png"),
+        l.path,
+      ]),
+      ...base.customParts!.map((p): [string, string] => [p.id, p.path]),
+    ]);
+    const before = new Map<string, Buffer>();
+    for (const [id, file] of files) before.set(id, await decode(file));
+    const outputPath = path.join(dir, `${target}-merged.png`);
+    const r = await mergeGeneratedLayer({
+      ...base,
+      target,
+      generatedPath,
+      key: "green",
+      registration: REST,
+      outputPath,
+      ...extra,
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.painted).toBeGreaterThan(0);
+    const after = new Map(before);
+    after.set(target, await decode(outputPath));
+    expect(flatten(ORDER, after).equals(flatten(ORDER, before))).toBe(true);
+    const layers = [...before].map(([id, rgba]) => ({ id, rgba }));
+    const domain = coveredMask(size, layers, ORDER, target).map((c, i) =>
+      c && regionMask(size, extra.region)[i] ? 1 : 0,
+    );
+    const was = before.get(target)!;
+    const now = after.get(target)!;
+    let changed = 0;
+    for (let i = 0; i < domain.length; i++) {
+      const same = was
+        .subarray(i * 4, i * 4 + 4)
+        .equals(now.subarray(i * 4, i * 4 + 4));
+      if (!domain[i]) expect(same, `pixel ${i}`).toBe(true);
+      else if (!same) changed++;
+    }
+    expect(changed).toBeGreaterThan(0);
+    return { r, before, now, domain };
+  }
+
+  for (const mode of ["fill", "over", "replace"] as MergeMode[]) {
+    it(`${mode}: the set flattens to the same picture, and the target changes only under covered pixels`, async () => {
+      const { r } = await expectInvariant("body", { mode });
+      expect(r).toMatchObject({
+        ok: true,
+        target: "body",
+        mode,
+        colour: "local",
+        colourRadius: 14,
+      });
+      // The face (its eyes and mouth inside it), the bangs past it and the
+      // tail below the face; the mouth_open box and the soft lock cover
+      // nothing. Covered pixels need no paint of the target's.
+      expect(r.ok && r.covered).toBe(
+        200 * 65 + (240 - 200) * 25 + 200 * 10 + 80 * 30 - 70 * 10,
+      );
+      expect(r.ok && r.registration).toMatchObject(REST);
+    });
+  }
+
+  it("global colour and a region: only covered pixels inside it change", async () => {
+    const region = [
+      [
+        [200, 60],
+        [500, 60],
+        [500, 99],
+        [200, 99],
+      ],
+    ] as [number, number][][];
+    const { r } = await expectInvariant("body", {
+      mode: "replace",
+      colour: "global",
+      region,
+    });
+    expect(r).toMatchObject({ ok: true, colour: "global" });
+    expect(r.ok && "colourRadius" in r).toBe(false);
+    // The face over the body left of x 501, and the tail there.
+    expect(r.ok && r.covered).toBe(51 * 15 + 61 * 30 - 51 * 10);
+  });
+
+  it("merges into a custom part", async () => {
+    const { r } = await expectInvariant("tail", { mode: "replace" });
+    // The face and the bangs are drawn after the tail.
+    expect(r).toMatchObject({
+      ok: true,
+      target: "tail",
+      covered: 200 * 65 + (240 - 200) * 25 + 200 * 10,
+    });
+  });
+
+  it("writes over the target's own file, the registration searched", async () => {
+    const { dir, base } = await writeSet();
+    const own = path.join(dir, "hair_back.png");
+    const r = await mergeGeneratedLayer({
+      ...base,
+      target: "hair_back",
+      fitTo: ["body"],
+      generatedPath: await writeGenerated(dir),
+      key: "green",
+      mode: "over",
+      outputPath: own,
+    });
+    expect(r).toMatchObject({ ok: true, target: "hair_back" });
+    if (!r.ok) return;
+    expect(r.registration).toMatchObject({ scale: 1, dx: 0, dy: 0 });
+    expect(r.outputPath).toBe(fs.realpathSync(own));
+    expect(r.painted).toBeGreaterThan(0);
+    expect((await decode(own)).equals(paint(size, LAYERS.hair_back))).toBe(
+      false,
+    );
+  });
+
+  describe("refusals", () => {
+    async function refused(
+      extra: Partial<MergeGeneratedInput>,
+      error: RegExp,
+      edit?: (dir: string) => Promise<void>,
+    ) {
+      const { dir, base } = await writeSet();
+      const generatedPath = await writeGenerated(dir);
+      await edit?.(dir);
+      const outputPath = path.join(dir, "out.png");
+      const r = await mergeGeneratedLayer({
+        ...base,
+        target: "body",
+        generatedPath,
+        key: "green",
+        registration: REST,
+        outputPath,
+        ...extra,
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(error);
+      expect(fs.existsSync(outputPath)).toBe(false);
+      expect(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+    }
+
+    it("an unknown target", () =>
+      refused(
+        { target: "tie" },
+        /^target "tie" is no layer of the set: .* one of hair_back, bun, body, tail, face/,
+      ));
+
+    it("a custom part after no role of the set", async () => {
+      const { base } = await writeSet();
+      await refused(
+        {
+          customParts: [{ ...base.customParts![0], after: "arm_L" }],
+        },
+        /^customParts\[0\]\.after must be a role of the set/,
+      );
+    });
+
+    it("layers of different canvas sizes", () =>
+      refused(
+        {},
+        /^layers\[2\]\.path size 1100x90 differs from canvas 1100x100/,
+        async (dir) => {
+          await writeRgba(
+            path.join(dir, "face.png"),
+            { width: W, height: 90 },
+            paint({ width: W, height: 90 }, LAYERS.face),
+          );
+        },
+      ));
+
+    it("a region polygon under 3 points", () =>
+      refused(
+        {
+          region: [
+            [
+              [0, 0],
+              [5, 5],
+            ],
+          ],
+        },
+        /^region\[0\] must have 3 or more points/,
+      ));
+
+    it("an outputPath outside the working directory", async () => {
+      const outside = path.join(tmpDir(), "out.png");
+      const { dir, base } = await writeSet();
+      const r = await mergeGeneratedLayer({
+        ...base,
+        target: "body",
+        generatedPath: await writeGenerated(dir),
+        key: "green",
+        outputPath: outside,
+      });
+      expect(r).toMatchObject({ ok: false });
+      if (!r.ok) {
+        expect(r.error).toMatch(
+          /^outputPath: output path escapes the working directory/,
+        );
+      }
+      expect(fs.existsSync(outside)).toBe(false);
+    });
+
+    it("no covered pixel in the region", () =>
+      refused(
+        {
+          region: [
+            [
+              [950, 0],
+              [1050, 0],
+              [1050, 50],
+            ],
+          ],
+        },
+        /^region: no layer drawn after body is fully opaque over any pixel of it, so there is nothing to merge/,
+      ));
+
+    it("every covered pixel in the region past the drawing's bottom edge", async () => {
+      const { dir } = await writeSet();
+      const short = await writeRgba(
+        path.join(dir, "short.png"),
+        { width: W, height: 50 },
+        paint({ width: W, height: 50 }, () => [...KEY_GREEN, 255]),
+      );
+      await refused(
+        {
+          generatedPath: short,
+          // The tail over the body, below the face: rows 76 to 94.
+          region: [
+            [
+              [440, 76],
+              [519, 76],
+              [519, 94],
+              [440, 94],
+            ],
+          ],
+        },
+        /^generatedPath: every covered pixel of region lies past the drawing's edges as registered/,
+      );
+    });
+
+    it("a layers entry that is no object", async () => {
+      const { base } = await writeSet();
+      await refused(
+        { layers: [...base.layers, null as never] },
+        /^layers\[8\] must be a plain object/,
+      );
+    });
+
+    it("no covered pixel at all", () =>
+      refused(
+        { target: "hair_front" },
+        /^target: no layer drawn after hair_front is fully opaque over any pixel/,
+      ));
+
+    it("colourRadius without the local transfer, or not over 0", async () => {
+      await refused(
+        { colour: "global", colourRadius: 10 },
+        /^colourRadius is the local transfer's radius, and colour is global/,
+      );
+      await refused(
+        { colourRadius: 0 },
+        /^colourRadius must be a number over 0 and at most 256, not 0/,
+      );
+      await refused(
+        { colourRadius: MAX_COLOUR_RADIUS + 1 },
+        /^colourRadius must be a number over 0 and at most 256, not 257/,
+      );
+    });
   });
 });

@@ -15,7 +15,13 @@
 import sharp from "sharp";
 import type { AtlasLayout } from "@ikijs/editor";
 import { detectAlphaBbox as scanAlphaBbox } from "@ikijs/editor";
-import { AutoRigInputError, MAX_INPUT_PIXELS } from "./limits";
+import {
+  AutoRigInputError,
+  MAX_CANVAS_DIM,
+  MAX_INPUT_PIXELS,
+  MAX_LAYER_DIM,
+  MAX_TOTAL_PIXELS,
+} from "./limits";
 
 export interface DecodedPng {
   width: number;
@@ -61,6 +67,52 @@ export async function decodePng(filePath: string): Promise<DecodedPng> {
     if (e instanceof AutoRigInputError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
     throw new AutoRigInputError(`failed to decode PNG ${filePath}: ${msg}`);
+  }
+}
+
+/**
+ * Decodes the PNG layers of one set in turn, refusing a layer over the
+ * limits, a set over MAX_TOTAL_PIXELS, and a layer not on the set's canvas
+ * (the first layer's size). A refusal names the layer by the caller's
+ * `dim` and `size` labels, and the set's own limits after `prefix`. Holds
+ * no decoded layer, so a caller may keep one at a time.
+ */
+export class LayerSetDecoder {
+  canvas: { width: number; height: number } | undefined;
+  private totalPixels = 0;
+
+  constructor(private readonly prefix = "") {}
+
+  async decode(
+    file: string,
+    label: { dim: string; size: string },
+  ): Promise<DecodedPng> {
+    const png = await decodePng(file);
+    const { width, height } = png;
+    if (width > MAX_LAYER_DIM || height > MAX_LAYER_DIM) {
+      throw new AutoRigInputError(
+        `${label.dim} dimension ${width}x${height} exceeds ${MAX_LAYER_DIM}`,
+      );
+    }
+    this.totalPixels += width * height;
+    if (this.totalPixels > MAX_TOTAL_PIXELS) {
+      throw new AutoRigInputError(
+        `${this.prefix}total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
+      );
+    }
+    if (this.canvas === undefined) {
+      if (width > MAX_CANVAS_DIM || height > MAX_CANVAS_DIM) {
+        throw new AutoRigInputError(
+          `${this.prefix}canvas ${width}x${height} exceeds ${MAX_CANVAS_DIM}`,
+        );
+      }
+      this.canvas = { width, height };
+    } else if (width !== this.canvas.width || height !== this.canvas.height) {
+      throw new AutoRigInputError(
+        `${label.size} size ${width}x${height} differs from canvas ${this.canvas.width}x${this.canvas.height}`,
+      );
+    }
+    return png;
   }
 }
 
