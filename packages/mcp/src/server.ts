@@ -1,6 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { PatchReport, RigBakes, RigPatch } from "@ikijs/editor";
+import type {
+  ClosedMouthReport,
+  PatchReport,
+  RigBakes,
+  RigPatch,
+} from "@ikijs/editor";
 import { IkiFormatError, type IkiGenerator } from "@ikijs/format";
 import {
   validateIki,
@@ -11,9 +16,11 @@ import {
   formatRigPlanReport,
   autoRigFromLayers,
   type AutoRigCustomPartInput,
+  type AutoRigInput,
   type CustomPartReport,
   type BakeCheck,
 } from "./tools";
+import type { MouthInkReport } from "./mouth-ink";
 import { composeLayersFromParts } from "./compose";
 import { toolGenerator } from "./generator";
 import { formatFoldReport } from "./fold-report";
@@ -58,6 +65,22 @@ function formatPatchReports(reports: PatchReport[]): string[] {
         : "vertices";
     return `PATCH ${r.index} ${r.target} at ${at}: ${r.moved} of ${r.of} points (${where}), largest move ${r.maxPx} model px`;
   });
+}
+
+/** Canvas px to two decimals, signed. `+ 0` drops a -0. */
+const signedPx = (v: number) => {
+  const r = Math.round(v * 100) / 100 + 0;
+  return `${r >= 0 ? "+" : ""}${r.toFixed(2)}`;
+};
+
+/** The `CLOSEDMOUTH:` line: what `auto_rig_from_layers`' `closedMouth` moved. */
+function formatClosedMouthReport(r: ClosedMouthReport): string {
+  return `CLOSEDMOUTH: span x ${r.span[0]}..${r.span[1]}, ends moved ${signedPx(r.straight[0])} ${signedPx(r.straight[1])} px down (held at every MouthOpen stop), curvature ${r.curvature.toFixed(2)} px (eased out by MouthOpen 0.3)`;
+}
+
+/** The `MOUTHINK:` line: what `closedMouth.inkPath` painted. */
+function formatMouthInkReport(r: MouthInkReport): string {
+  return `MOUTHINK: painted ${r.painted} texels, ${r.covered} of ${r.inkPixels} ink px covered`;
 }
 
 /** One `CUSTOM` line per custom part `auto_rig_from_layers` put in the model. */
@@ -197,7 +220,7 @@ export function createIkiMcpServer(): McpServer {
     "auto_rig_from_layers",
     {
       description:
-        "Auto-rigs role-named PNG layers (face, eye_L/eye_R and either mouth or the lip set (mouth_inner + lip_lower + lip_upper, a mouth that folds open instead of crossfading) required; iris_L/R, brow_L/R, hair_front, body, arm_L/arm_R, forearm_pose_L/forearm_pose_R, hair_side_L/hair_side_R, mouth_tongue/mouth_teeth (only with the lip set: drawn under its lips and clipped to mouth_inner), etc. optional; an arm needs the body, a pose forearm needs its arm, a side lock needs hair_front, and a partial lip set, one mixed with mouth/mouth_open, or mouth_tongue/mouth_teeth without it is refused) into a renderable .iki written to disk. Pass full-canvas PNG file paths; returns the output path + summary (the model is NOT inlined). Filenames map to roles unless `fileName` is given. The result's `folds` is the written rig's fold report, printed after the path the way render_poses prints it, and report-only: a fold never refuses the rig. The `RIGPLAN:` line (the result's `rigPlan`: `effective`, `clamped`, `overriddenBy`) follows the path and precedes the `PATCH` lines. The `PHYSICS` lines follow the fold report (the result's `physics`), one per physics rig output — a spring's, or each chain segment's — reading ok, frozen or unstable with the step and idle amplitudes, or `PHYSICS: no rigs`; report-only too. With side locks and a `nose` (which `turn` needs) the `HAIRSIDE` lines follow the `PHYSICS` lines (the result's `turn.hairSide`), each naming the lock's role, report-only as well. `patches` (see its field) adds displacements to existing keyform stops of the freshly generated rig; each op then prints one line between the path and the fold report — `PATCH <i> <target> at <Param=v …>: <moved> of <of> points (cols a-b, rows c-d), largest move <maxPx> model px`, with `(vertices)` in place of the columns and rows for a mesh part — and the result's `patches` carries the same reports (`index`, `target`, `at`, `moved`, `of`, `cols`/`rows` for a grid, `maxPx`), present whenever `patches` was passed, `[]` included. An op the input schema accepts but the rig refuses comes back as `INVALID: patches[i]…` and nothing is written; an op with a missing field or a field of the wrong type is the SDK's input validation error. `customParts` adds parts the rig has no role for (a twin tail, a hairpin), each from a canvas-sized PNG of its own, as an unrigged mesh on `headDeformer` after its `after` role's parts; it needs @ikijs/mcp 0.34.0, and an older server drops the field and returns no `customParts`. A part can declare `occlusion` (hidden where named roles' paint covers it, by an amount keyed on a parameter; it needs 0.35.0, and an older server refuses the key as `INVALID: customParts[i]…`); its `CUSTOM <id>:` line then ends `, hidden by <id>,<id>… on <parameter> at <value>:<amount> <value>:<amount>…`, and the result's part carries `occlusion` (`by` as the part ids written, `parameter`, `stops`). The result's `customParts` (`parts`: `id`, rest `box`, `mesh`, `order`, atlas `page`) is present whenever the input was passed, `[]` included, and one `CUSTOM <id>: …` line per part follows the `HAIRSIDE` lines. `bakes` (see its field) moves the custom parts with a parameter and needs `customParts`; each part and parameter it moves then prints one `BAKE <part> <param>: <n> vertices, stops <values>, error <px> px` line after the `CUSTOM` lines (the result's `customParts.bakes`: `part`, `param`, `vertices`, `stops`, `errorPx`), the written model having been landed through the engine, and a stop off by 0.1 px or more comes back as `INVALID: BAKE ERROR <part> <param>=<value>: …`, and a part the bake moves at rest as `INVALID: BAKE ERROR <part> at rest: …`, with nothing written (the rig and the engine disagree: report it as a bug in the packages). Whenever `customParts` was passed, the written model is also measured per custom part (the result's `customParts.gate`: `ok`, `limits`, `parts`, `failed`) and the text ends with its lines, `CUSTOM <id> FOLDS|TIE|SLIDE|EXPOSED|RIGID|TIP: …` then `CUSTOM GATE pass` or `CUSTOM GATE FAIL: <part LINE, …>`, always the last line: a part's least triangle area ratio, its tie's displacement against the anchor where the head does not turn and where it does, the hidden art showing, how far a rigid part bends and where its free end lands, each in px and face widths with its worst pose; `TIP` never fails the gate and the other lines do. The model is written either way; from 0.34.0 on `customParts` always carries `gate` (a gate that throws still writes the file and ends the text `CUSTOM GATE FAIL: gate error: <message>`), so a result without `customParts` is from an older server and was never gated. The custom layers are not role layers: they are left out of the head's width and turn measurements, and an empty or wrong-size one, or an entry the rig refuses, comes back as `INVALID: customParts[i]…` with nothing written. A missing field or one of the wrong type (a `tie` that is not two numbers, say) is refused by the schema itself, as the SDK's input validation error. The written model records what made it as `generator`: this server and the auto-rigger, each name@version, and the plugin named in the server's IKI_PLUGIN environment variable, if any; it is no input.",
+        "Auto-rigs role-named PNG layers (face, eye_L/eye_R and either mouth or the lip set (mouth_inner + lip_lower + lip_upper, a mouth that folds open instead of crossfading) required; iris_L/R, brow_L/R, hair_front, body, arm_L/arm_R, forearm_pose_L/forearm_pose_R, hair_side_L/hair_side_R, mouth_tongue/mouth_teeth (only with the lip set: drawn under its lips and clipped to mouth_inner), etc. optional; an arm needs the body, a pose forearm needs its arm, a side lock needs hair_front, and a partial lip set, one mixed with mouth/mouth_open, or mouth_tongue/mouth_teeth without it is refused) into a renderable .iki written to disk. Pass full-canvas PNG file paths; returns the output path + summary (the model is NOT inlined). Filenames map to roles unless `fileName` is given. The result's `folds` is the written rig's fold report, printed after the path the way render_poses prints it, and report-only: a fold never refuses the rig. The `RIGPLAN:` line (the result's `rigPlan`: `effective`, `clamped`, `overriddenBy`) follows the path and precedes the `PATCH` lines. With `closedMouth` (see its field) its `CLOSEDMOUTH:` and `MOUTHINK:` lines come right after the `RIGPLAN:` line. The `PHYSICS` lines follow the fold report (the result's `physics`), one per physics rig output — a spring's, or each chain segment's — reading ok, frozen or unstable with the step and idle amplitudes, or `PHYSICS: no rigs`; report-only too. With side locks and a `nose` (which `turn` needs) the `HAIRSIDE` lines follow the `PHYSICS` lines (the result's `turn.hairSide`), each naming the lock's role, report-only as well. `patches` (see its field) adds displacements to existing keyform stops of the freshly generated rig; each op then prints one line between the path and the fold report — `PATCH <i> <target> at <Param=v …>: <moved> of <of> points (cols a-b, rows c-d), largest move <maxPx> model px`, with `(vertices)` in place of the columns and rows for a mesh part — and the result's `patches` carries the same reports (`index`, `target`, `at`, `moved`, `of`, `cols`/`rows` for a grid, `maxPx`), present whenever `patches` was passed, `[]` included. An op the input schema accepts but the rig refuses comes back as `INVALID: patches[i]…` and nothing is written; an op with a missing field or a field of the wrong type is the SDK's input validation error. `customParts` adds parts the rig has no role for (a twin tail, a hairpin), each from a canvas-sized PNG of its own, as an unrigged mesh on `headDeformer` after its `after` role's parts; it needs @ikijs/mcp 0.34.0, and an older server drops the field and returns no `customParts`. A part can declare `occlusion` (hidden where named roles' paint covers it, by an amount keyed on a parameter; it needs 0.35.0, and an older server refuses the key as `INVALID: customParts[i]…`); its `CUSTOM <id>:` line then ends `, hidden by <id>,<id>… on <parameter> at <value>:<amount> <value>:<amount>…`, and the result's part carries `occlusion` (`by` as the part ids written, `parameter`, `stops`). The result's `customParts` (`parts`: `id`, rest `box`, `mesh`, `order`, atlas `page`) is present whenever the input was passed, `[]` included, and one `CUSTOM <id>: …` line per part follows the `HAIRSIDE` lines. `bakes` (see its field) moves the custom parts with a parameter and needs `customParts`; each part and parameter it moves then prints one `BAKE <part> <param>: <n> vertices, stops <values>, error <px> px` line after the `CUSTOM` lines (the result's `customParts.bakes`: `part`, `param`, `vertices`, `stops`, `errorPx`), the written model having been landed through the engine, and a stop off by 0.1 px or more comes back as `INVALID: BAKE ERROR <part> <param>=<value>: …`, and a part the bake moves at rest as `INVALID: BAKE ERROR <part> at rest: …`, with nothing written (the rig and the engine disagree: report it as a bug in the packages). Whenever `customParts` was passed, the written model is also measured per custom part (the result's `customParts.gate`: `ok`, `limits`, `parts`, `failed`) and the text ends with its lines, `CUSTOM <id> FOLDS|TIE|SLIDE|EXPOSED|RIGID|TIP: …` then `CUSTOM GATE pass` or `CUSTOM GATE FAIL: <part LINE, …>`, always the last line: a part's least triangle area ratio, its tie's displacement against the anchor where the head does not turn and where it does, the hidden art showing, how far a rigid part bends and where its free end lands, each in px and face widths with its worst pose; `TIP` never fails the gate and the other lines do. The model is written either way; from 0.34.0 on `customParts` always carries `gate` (a gate that throws still writes the file and ends the text `CUSTOM GATE FAIL: gate error: <message>`), so a result without `customParts` is from an older server and was never gated. The custom layers are not role layers: they are left out of the head's width and turn measurements, and an empty or wrong-size one, or an entry the rig refuses, comes back as `INVALID: customParts[i]…` with nothing written. A missing field or one of the wrong type (a `tie` that is not two numbers, say) is refused by the schema itself, as the SDK's input validation error. The written model records what made it as `generator`: this server and the auto-rigger, each name@version, and the plugin named in the server's IKI_PLUGIN environment variable, if any; it is no input.",
       inputSchema: {
         layers: z
           .array(
@@ -431,6 +454,16 @@ export function createIkiMcpServer(): McpServer {
           .describe(
             "Displacements ADDED to EXISTING keyform stops of the freshly generated rig, each op `{ target, at, region, by, falloff?, why? }`. They are replayed on every rig of these inputs, over whatever the rig now bakes, so they hold through a layout or `rigPlan` retune; ops on one stop add up, whatever their order. `target` is a feature grid — `eyeWarp_L`, `eyeWarp_R`, `browWarp_L`, `browWarp_R`, `noseWarp`, `mouthWarp`, whose `at` names both `ParamAngleX` and `ParamAngleY`, each -30, 0 or 30, never both 0 — or a mesh part with warps (`face`, `hair_front`, …), whose `at` names exactly one parameter at one of that part's warp keyform values, never the parameter's default nor the stop where the rig shuts the part on purpose (`eye_*` and `lash_lower_*` at their `ParamEye*Open` 0, the lip set and its tongue and teeth at `ParamMouthOpenY` 0), which the fold check exempts, nor a `ParamAngleZ` or `ParamBodyAngleZ` stop (they roll the deformers the part hangs under, so a displacement there is turned off the screen axes). The rest pose is the drawn art and no patch changes it. `bodyWarp` and the matrix deformers are not targets, and a patch adds no stop and changes no parameter range. `region` `{ role, x: [from, to], y: [from, to] }` is a rectangle in fractions of the REST layer box (the opaque crop) of `role`, origin top-left, x right, y DOWN, and may reach past the box: the target's points whose REST position lies inside take the whole of `by`, those within `falloff` of it a smooth share, the rest nothing. `by` `{ dx, dy }` and `falloff` are in face widths (the `face` layer's crop width), on screen axes: +dx toward the viewer's right (a character's `_L` side), +dy DOWN. Between stops the engine blends linearly, so a fix at ParamAngleX -30 shows at half strength at -15 and none at rest. `why` is a note the rig ignores. An op this schema accepts but the rig refuses — an unknown key, target, role or stop, the rest stop or a shut stop, a region running backwards or catching none of the target's points — comes back as `INVALID: patches[i]…`, listing the keys, targets, stops or roles there are, or where the target's points lie in the role's box, and nothing is written; a missing field or one of the wrong type is refused by the schema itself, as the SDK's input validation error.",
           ),
+        closedMouth: z
+          .object({
+            line: z.array(z.array(z.number()).length(2)),
+            inkPath: z.string().optional(),
+          })
+          .passthrough()
+          .optional()
+          .describe(
+            "The picture's drawn closed mouth, for a lip set: `{ line, inkPath? }`, the JSON of `cut_layers_from_illustration`'s `CLOSEDMOUTH {…}` line passed as it is. `line` is the drawn mouth's centre line as `[x, y]` points in canvas px (origin top-left, y down, a pixel's centre at +0.5), x strictly ascending, linear between points. Each lip part's `ParamMouthOpenY` warp then has the stops 0, 0.1, 0.2, 0.3 and 1: shut, the set lies on the line; the line's straight part (the chord through its two ends, where the corners go) is held at every stop, so the corners stay still while it talks, and its curvature eases out by 0.3. `inkPath` is a PNG the size of the layers (the drawn mouth's corner ink): once the rig is built, every texel of `lip_upper`, painted or clear, whose rest landing is a pixel of it over alpha 128 takes that pixel's colour, opaque; the layer files and the rig's meshes and warps are the same as without it. The `CLOSEDMOUTH:` line (the result's `closedMouth`: `span`, `straight`, `curvature`, canvas px, y down) and, with `inkPath`, the `MOUTHINK: painted <n> texels, <c> of <w> ink px covered` line (the result's `mouthInk`: `painted`, `covered`, `inkPixels`) follow the `RIGPLAN:` line. A line the rig refuses (under 2 points, a point off the canvas, x not ascending, no lip set, covering under half the opening's columns, or further from the set's closed line than the set is tall), an unknown key, or an ink that is missing, not the layers' size or without a pixel over alpha 128 comes back as `INVALID: closedMouth…` with nothing written; a point that is not two numbers is the SDK's input validation error. Needs @ikijs/mcp 0.40.0: an older server drops the field, rigs the lip set on its own line and prints no `CLOSEDMOUTH:` line.",
+          ),
       },
     },
     async (args) => {
@@ -455,11 +488,19 @@ export function createIkiMcpServer(): McpServer {
           // Each stop's `.length(2)` makes it a pair, which its inferred
           // `number[]` cannot say.
           bakes: args.bakes as RigBakes | undefined,
+          // Each point's `.length(2)` makes it a pair, likewise.
+          closedMouth: args.closedMouth as AutoRigInput["closedMouth"],
         });
         const text = r.ok
           ? [
               r.path,
               formatRigPlanReport(r.rigPlan),
+              ...(r.closedMouth === undefined
+                ? []
+                : [formatClosedMouthReport(r.closedMouth)]),
+              ...(r.mouthInk === undefined
+                ? []
+                : [formatMouthInkReport(r.mouthInk)]),
               ...formatPatchReports(r.patches ?? []),
               ...formatFoldReport(r.folds, r.canvas),
               ...formatPhysicsReport(r.physics),

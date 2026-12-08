@@ -700,9 +700,11 @@ export function checkClosedMouth(
 }
 
 /** A lip's `[dx, dy]` at MouthOpen 0 at a canvas pixel `(col, row)` as the
- *  mesh renders it, for the composer's closed preview: read at the pixel's
- *  centre off the STORED offsets (the numbers the `.iki` carries, rounded as
- *  `localWarp` rounds them) of the `columnMesh` triangle containing it — the
+ *  mesh renders it, for the composer's closed preview and for landing the
+ *  drawn mouth's corner ink on `lip_upper` (@ikijs/mcp's
+ *  `closedMouth.inkPath`): read at the pixel's centre off the STORED
+ *  offsets (the numbers the `.iki` carries, rounded as `localWarp` rounds
+ *  them) of the `columnMesh` triangle containing it — the
  *  cell by knot and row, its triangle by the cell's top-left–bottom-right
  *  diagonal, the three vertices weighted barycentrically. The thin and the
  *  taper move a column's rows by different amounts and the renderer is

@@ -665,6 +665,84 @@ describe("MCP server integration", () => {
     expect(fs.existsSync(outPath)).toBe(false);
   });
 
+  it("auto_rig_from_layers lists closedMouth in its schema and prints the CLOSEDMOUTH and MOUTHINK lines right after the RIGPLAN line", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const rigTool = tools.find((t) => t.name === "auto_rig_from_layers")!;
+    expect(Object.keys(rigTool.inputSchema.properties!)).toContain(
+      "closedMouth",
+    );
+
+    const dir = tmpDir();
+    const layers = [
+      ...(await writeRequiredLayers(dir)).slice(0, 3),
+      await writeLayer(dir, "lip_upper.png", { x: 40, y: 56, w: 20, h: 3 }),
+      await writeLayer(dir, "mouth_inner.png", { x: 40, y: 59, w: 20, h: 8 }),
+      await writeLayer(dir, "lip_lower.png", { x: 40, y: 67, w: 20, h: 3 }),
+    ].map((p) => ({ path: p }));
+    // An opaque dark block on each corner, where lip_upper lands at rest.
+    const ink = Buffer.alloc(100 * 100 * 4);
+    for (let y = 59; y <= 62; y++) {
+      for (const x of [40, 41, 42, 57, 58, 59])
+        Buffer.from([20, 10, 30, 255]).copy(ink, (y * 100 + x) * 4);
+    }
+    const inkPath = path.join(dir, "mouth_ink.png");
+    await sharp(ink, { raw: { width: 100, height: 100, channels: 4 } })
+      .png()
+      .toFile(inkPath);
+    const line = [
+      [40, 61],
+      [50, 63],
+      [60, 61],
+    ];
+    const outPath = path.join(dir, "model.iki");
+
+    const result = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: outPath,
+        closedMouth: { line, inkPath },
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const sc = result.structuredContent as {
+      ok: boolean;
+      closedMouth: { span: number[] };
+      mouthInk: { painted: number; covered: number; inkPixels: number };
+    };
+    expect(sc.ok).toBe(true);
+    const [first, plan, closed, inked, ...tail] = (
+      result.content as { type: string; text: string }[]
+    )[0].text.split("\n");
+    expect(first).toBe(outPath);
+    expect(plan).toMatch(/^RIGPLAN: /);
+    expect(closed).toMatch(
+      /^CLOSEDMOUTH: span x 40\.5\.\.59\.5, ends moved \+3\.15 \+3\.15 px down \(held at every MouthOpen stop\), curvature 0\.55 px \(eased out by MouthOpen 0\.3\)$/,
+    );
+    expect(inked).toBe(
+      `MOUTHINK: painted ${sc.mouthInk.painted} texels, ${sc.mouthInk.covered} of 24 ink px covered`,
+    );
+    expect(sc.mouthInk.painted).toBeGreaterThan(0);
+    expect(tail[0]).toMatch(/^FOLDS?[ :]/);
+
+    // An unknown key crosses the schema and the tool refuses it.
+    fs.rmSync(outPath);
+    const refused = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: outPath,
+        closedMouth: { line, inkpath: inkPath },
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect((refused.content as { type: string; text: string }[])[0].text).toBe(
+      "INVALID: closedMouth.inkpath is not one of line, inkPath",
+    );
+    expect(fs.existsSync(outPath)).toBe(false);
+  });
+
   it("auto_rig_from_layers accepts quantizeColors through the tool schema", async () => {
     pair = await createPair();
     const dir = tmpDir();

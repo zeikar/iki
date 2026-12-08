@@ -467,7 +467,7 @@ that works.
     { "path": "iki-char/layers/hair_back.png" },
     { "path": "iki-char/layers/body.png" },
     { "path": "iki-char/layers/face.png" },
-    // … every role PNG the cut listed, nothing under custom/ and no preview*.png
+    // … every role PNG the cut listed, nothing under custom/ or drawn/, no preview*.png
     { "path": "iki-char/layers/hair_front.png" },
   ],
   "outputPath": "iki-char/character.iki",
@@ -484,6 +484,17 @@ that works.
       "after": "hair_back",
     },
   ],
+  // only with a lip set cut with "keepDrawnLine": true (Step 7): the JSON of
+  // the cut's CLOSEDMOUTH line, as it is
+  "closedMouth": {
+    "line": [
+      [506, 641.5],
+      [510, 642.8],
+      // …
+      [602, 640.1],
+    ],
+    "inkPath": "iki-char/layers/drawn/mouth_ink.png",
+  },
 }
 ```
 
@@ -492,9 +503,21 @@ Pass exactly the role layers the latest cut listed, the side locks
 no layer, and passing a stale file is refused or wrong. Leave
 `rigPlan`, `turnTargets` and `patches` out.
 
+`closedMouth` is optional: pass it only with a lip set, copied from the
+cut's `CLOSEDMOUTH {…}` line. The lip set then shuts on the drawn mouth's
+line, its corners held still while it talks, and the drawn corners' ink is
+painted on the upper lip. It needs `@ikijs/mcp` 0.40.0 or later. An older
+server drops the key without a word and rigs the generated line: a result with
+no `CLOSEDMOUTH:` line is that. Tell the user the mouth at rest is the
+generated line, not theirs.
+
 **What the text result shows**, in order: the `.iki` path; the `RIGPLAN:`
-line; the fold report (`FOLD …` lines or `FOLDS: none over N poses`, then
-`FOLDS expected: …`); the `PHYSICS` lines; with side locks and a nose, the
+line; with `closedMouth`, the `CLOSEDMOUTH:` line (how far the corners moved
+onto the drawn line, held at every opening, and the curve eased out by
+`ParamMouthOpenY` 0.3) and, with its `inkPath`, the `MOUTHINK: painted <n>
+texels, <c> of <w> ink px covered` line (how much of the drawn corners' ink
+the upper lip carries); the fold report (`FOLD …` lines or `FOLDS: none
+over N poses`, then `FOLDS expected: …`); the `PHYSICS` lines; with side locks and a nose, the
 `HAIRSIDE` lines; with custom parts, the `CUSTOM`, `BAKE` and gate lines.
 `HAIRSIDE cover <role>` says how far the lock's outer edge lies outside the
 head's edge at the turn and at rest (negative: the turn bares cheek the lock
@@ -512,6 +535,13 @@ structured result. What tells you the turn is cut down or the head mis-measured:
   art left the far eye too little room and the turn was cut down. Report it.
   With no `nose` layer no turn is fitted at all;
 - after Step 9, the `SWEEP turn` lines and `turn/sheet.png`.
+
+**`MOUTHINK`** is report-only. A low covered share (`<c>` well under `<w>`;
+mint's prototype covered 75 of 85) means some of the drawn ink lies where
+`lip_upper` does not land at rest: the line or the ink is off the drawn mouth.
+Look at the closed mouth in Step 9's close-up; if a corner lacks its ink,
+check the cut's `MOUTHLINE` residual and the mouth landmarks, re-cut, and
+rig again; if it still falls short, report the share to the user.
 
 **`FOLD` lines** are report-only and never refuse the rig. `FOLDS expected:`
 lists the closures the rig draws on purpose (an eye or the mouth shut): not

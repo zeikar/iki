@@ -30,6 +30,9 @@ import {
   type RigPatch,
 } from "@ikijs/editor";
 import { TURN } from "../../editor/src/auto-rig/profile";
+import { landParts } from "@ikijs/engine";
+import { locate, toCanvas } from "../src/probe";
+import { paintInk } from "../src/mouth-ink";
 
 // Minimal valid model used across several tests.
 function validModel() {
@@ -864,6 +867,386 @@ describe("autoRigFromLayers", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/mixed|cannot be mixed/);
+  });
+
+  describe("closedMouth", () => {
+    /** The fixture's line: 1.5–3.5 px under its closed line (canvas y
+     *  58–60 over the opening), so its keyform at 0 moves lip_upper down. */
+    const LINE: [number, number][] = [
+      [40, 61],
+      [50, 63],
+      [60, 61],
+    ];
+    const INK_RGB = [20, 10, 30] as const;
+    const LIP_IDS = [
+      "mouth_inner",
+      "mouth_tongue",
+      "mouth_teeth",
+      "lip_lower",
+      "lip_upper",
+    ];
+
+    /** A canvas-sized ink: an opaque dark block at each corner of the
+     *  fixture's opening, where lip_upper lands at rest, and a pixel at
+     *  alpha 128, which is not ink. */
+    async function writeInk(
+      dir: string,
+      dims: { w: number; h: number } = { w: CANVAS, h: CANVAS },
+    ): Promise<string> {
+      const rgba = Buffer.alloc(dims.w * dims.h * 4);
+      const set = (x: number, y: number, a: number) => {
+        const o = (y * dims.w + x) * 4;
+        rgba[o] = INK_RGB[0];
+        rgba[o + 1] = INK_RGB[1];
+        rgba[o + 2] = INK_RGB[2];
+        rgba[o + 3] = a;
+      };
+      if (dims.w === CANVAS) {
+        for (let y = 59; y <= 62; y++) {
+          for (const x of [40, 41, 42, 57, 58, 59]) set(x, y, 255);
+        }
+        set(50, 61, 128);
+      }
+      const file = path.join(dir, "mouth_ink.png");
+      await sharp(rgba, { raw: { width: dims.w, height: dims.h, channels: 4 } })
+        .png()
+        .toFile(file);
+      return file;
+    }
+
+    type Rigged = Extract<
+      Awaited<ReturnType<typeof autoRigFromLayers>>,
+      { ok: true }
+    >;
+    async function rig(
+      dir: string,
+      name: string,
+      extra: Partial<Parameters<typeof autoRigFromLayers>[0]>,
+    ): Promise<{ result: Rigged; model: IkiModel; outPath: string }> {
+      const outPath = path.join(dir, name);
+      const result = await autoRigFromLayers({
+        layers: (await writeLipLayers(dir)).map((p) => ({ path: p })),
+        outputPath: outPath,
+        ...extra,
+      });
+      if (!result.ok) throw new Error(`expected ok, got: ${result.error}`);
+      const model = parseIkiModel(JSON.parse(fs.readFileSync(outPath, "utf8")));
+      return { result, model, outPath };
+    }
+
+    it("refuses a bad line with its path and writes nothing", async () => {
+      const dir = tmpDir();
+      const layers = (await writeLipLayers(dir)).map((p) => ({ path: p }));
+      const outPath = path.join(dir, "model.iki");
+      for (const [closedMouth, message] of [
+        [
+          { line: [[40, 61]] },
+          /^closedMouth\.line must be an array of at least 2/,
+        ],
+        [
+          {
+            line: [
+              [50, 61],
+              [40, 61],
+            ],
+          },
+          /^closedMouth\.line\[1\]\[0\] 40 must be greater than/,
+        ],
+        ["line", /^closedMouth must be a plain object/],
+        [
+          { line: LINE, ink: "x.png" },
+          /^closedMouth\.ink is not one of line, inkPath/,
+        ],
+        [
+          { line: LINE, inkPath: path.join(dir, "missing.png") },
+          /^closedMouth\.inkPath file not found/,
+        ],
+      ] as const) {
+        const result = await autoRigFromLayers({
+          layers,
+          outputPath: outPath,
+          closedMouth: closedMouth as never,
+        });
+        expect(result.ok, JSON.stringify(closedMouth)).toBe(false);
+        if (result.ok) continue;
+        expect(result.error).toMatch(message);
+        expect(fs.existsSync(outPath)).toBe(false);
+      }
+    });
+
+    it("refuses an ink that is not the layers' canvas size, writing nothing", async () => {
+      const dir = tmpDir();
+      const outPath = path.join(dir, "model.iki");
+      const result = await autoRigFromLayers({
+        layers: (await writeLipLayers(dir)).map((p) => ({ path: p })),
+        outputPath: outPath,
+        closedMouth: {
+          line: LINE,
+          inkPath: await writeInk(dir, { w: 50, h: 100 }),
+        },
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toBe(
+        "closedMouth.inkPath size 50x100 differs from canvas 100x100",
+      );
+      expect(fs.existsSync(outPath)).toBe(false);
+    });
+
+    it("refuses an ink with no pixel over alpha 128, writing nothing", async () => {
+      const dir = tmpDir();
+      const outPath = path.join(dir, "model.iki");
+      // Its one pixel is at alpha 128: not ink.
+      const rgba = Buffer.alloc(CANVAS * CANVAS * 4);
+      Buffer.from([20, 10, 30, 128]).copy(rgba, (60 * CANVAS + 41) * 4);
+      const inkPath = path.join(dir, "mouth_ink.png");
+      await sharp(rgba, { raw: { width: CANVAS, height: CANVAS, channels: 4 } })
+        .png()
+        .toFile(inkPath);
+      const result = await autoRigFromLayers({
+        layers: (await writeLipLayers(dir)).map((p) => ({ path: p })),
+        outputPath: outPath,
+        closedMouth: { line: LINE, inkPath },
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toBe(
+        `closedMouth.inkPath ${inkPath} has no pixel over alpha 128`,
+      );
+      expect(fs.existsSync(outPath)).toBe(false);
+    });
+
+    it("shuts the lip set on the line: five MouthOpen stops on every lip part, and the editor's report", async () => {
+      const dir = tmpDir();
+      const { result, outPath } = await rig(dir, "model.iki", {
+        closedMouth: { line: LINE },
+      });
+      const described = describeIkiAt(outPath);
+      if (!described.ok) throw new Error(described.error);
+      for (const id of LIP_IDS) {
+        const part = described.summary.parts.find((p) => p.id === id)!;
+        expect(
+          part.warps?.find((w) => w.parameter === "ParamMouthOpenY")?.stops,
+          id,
+        ).toEqual([0, 0.1, 0.2, 0.3, 1]);
+      }
+      // The line lies below the closed line at both ends: both move down.
+      expect(result.closedMouth!.straight[0]).toBeGreaterThan(0);
+      expect(result.closedMouth!.straight[1]).toBeGreaterThan(0);
+      expect(result.closedMouth!.span).toEqual([40.5, 59.5]);
+      expect(result).not.toHaveProperty("mouthInk");
+    });
+
+    it("leaves a rig without closedMouth as it was: two MouthOpen stops, lip_upper's texels its layer's", async () => {
+      const dir = tmpDir();
+      const { result, model } = await rig(dir, "model.iki", {});
+      expect(result).not.toHaveProperty("closedMouth");
+      expect(result).not.toHaveProperty("mouthInk");
+      const part = model.parts.find((p) => p.id === "lip_upper")!;
+      expect(
+        part
+          .warps!.find((w) => w.parameter === "ParamMouthOpenY")!
+          .keyforms.map((k) => k.value),
+      ).toEqual([0, 1]);
+    });
+
+    it("paints the ink on lip_upper's texels that land on it at rest, as the engine lands them, and changes nothing else", async () => {
+      const dir = tmpDir();
+      const inkPath = await writeInk(dir);
+      const plain = await rig(dir, "plain.iki", {
+        closedMouth: { line: LINE },
+      });
+      const inked = await rig(dir, "inked.iki", {
+        closedMouth: { line: LINE, inkPath },
+      });
+
+      // The ink touches pixels only: every mesh, warp and deformer, and the
+      // uvs, are the same model's.
+      const shape = (m: IkiModel) => ({ ...m, textures: [] });
+      expect(shape(inked.model)).toEqual(shape(plain.model));
+
+      // Each texel of lip_upper's crop landed through the engine (its rest
+      // vertices against its unwarped mesh, which lays the crop on the
+      // canvas), independently of mouthRestShift.
+      const part = inked.model.parts.find((p) => p.id === "lip_upper")!;
+      const mesh = part.mesh!;
+      const { x: tx, y: ty } = part.transform;
+      const flat = new Float64Array(mesh.vertices.length);
+      for (let i = 0; i < mesh.vertices.length; i += 2) {
+        flat[i] = CANVAS / 2 + tx + mesh.vertices[i] * part.width;
+        flat[i + 1] = CANVAS / 2 - ty - mesh.vertices[i + 1] * part.height;
+      }
+      const rest = toCanvas(
+        inked.model,
+        landParts(inked.model, {}, ["lip_upper"]).get("lip_upper")!,
+      );
+      // A point of one vertex set carried to the other by its triangle.
+      const carry = (
+        from: Float64Array,
+        to: Float64Array,
+        x: number,
+        y: number,
+      ): [number, number] | null => {
+        for (let t = 0; t < mesh.indices.length; t += 3) {
+          const tri = mesh.indices.slice(t, t + 3) as [number, number, number];
+          const w = locate(from, tri, x, y);
+          if (w === null) continue;
+          return [0, 1].map((c) =>
+            tri.reduce((s, v, k) => s + w[k] * to[v * 2 + c], 0),
+          ) as [number, number];
+        }
+        return null;
+      };
+
+      const raw = async (m: IkiModel) =>
+        (await sharp(pngOf(m.textures[0])).ensureAlpha().raw().toBuffer({
+          resolveWithObject: true,
+        })) as { data: Buffer; info: sharp.OutputInfo };
+      const before = await raw(plain.model);
+      const after = await raw(inked.model);
+      const pageW = after.info.width;
+      // The crop's top-left on the page: its uv rect less the inset.
+      const u0 = Math.min(...mesh.uvs.filter((_, i) => i % 2 === 0));
+      const v0 = Math.min(...mesh.uvs.filter((_, i) => i % 2 === 1));
+      const px0 = Math.round(u0 * pageW - UV_INSET_PX);
+      const py0 = Math.round(v0 * after.info.height - UV_INSET_PX);
+
+      const ink = await sharp(inkPath).raw().toBuffer();
+      const bbox = { x: 39, y: 55, w: 22, h: 5 };
+      let painted = 0;
+      let checked = 0;
+      const crop = new Set<number>();
+      for (let j = 0; j < bbox.h; j++) {
+        for (let i = 0; i < bbox.w; i++) {
+          const [lx, ly] = carry(
+            flat,
+            rest,
+            bbox.x + i + 0.5,
+            bbox.y + j + 0.5,
+          )!;
+          // Too near a pixel's edge for float32 to say which it lands in.
+          const edge = (v: number) => Math.abs(v - Math.round(v)) < 1e-3;
+          const o = ((py0 + j) * pageW + px0 + i) * 4;
+          crop.add(o);
+          if (edge(lx) || edge(ly)) continue;
+          checked++;
+          const k = (Math.floor(ly) * CANVAS + Math.floor(lx)) * 4;
+          if (ink[k + 3] > 128) {
+            painted++;
+            expect([...after.data.subarray(o, o + 4)]).toEqual([
+              ...INK_RGB,
+              255,
+            ]);
+          } else {
+            expect([...after.data.subarray(o, o + 4)]).toEqual([
+              ...before.data.subarray(o, o + 4),
+            ]);
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(bbox.w * bbox.h * 0.9);
+      expect(painted).toBeGreaterThan(0);
+      // Clear texels too: the layer's paint stops at row 58, the landing
+      // reaches the ink's last rows only from the box's bottom row.
+      expect(inked.result.mouthInk!.painted).toBe(painted);
+      expect(inked.result.mouthInk!.inkPixels).toBe(24);
+      expect(inked.result.mouthInk!.covered).toBeGreaterThan(0);
+      expect(inked.result.mouthInk!.covered).toBeLessThanOrEqual(24);
+
+      // The rest render of the corners: an ink pixel's centre, carried back
+      // through the rest mesh to the texel drawn there, holds the ink's
+      // colour, where the same rig without the ink draws the layer's.
+      const drawn = { left: 0, right: 0 };
+      for (let y = 59; y <= 62; y++) {
+        for (const x of [40, 41, 42, 57, 58, 59]) {
+          const at = carry(rest, flat, x + 0.5, y + 0.5);
+          if (at === null) continue;
+          const o =
+            ((py0 + Math.floor(at[1]) - bbox.y) * pageW +
+              px0 +
+              Math.floor(at[0]) -
+              bbox.x) *
+            4;
+          const texel = [...after.data.subarray(o, o + 4)];
+          if (texel.join() !== [...INK_RGB, 255].join()) continue;
+          expect([...before.data.subarray(o, o + 4)]).not.toEqual(texel);
+          drawn[x < 50 ? "left" : "right"]++;
+        }
+      }
+      expect(drawn.left).toBeGreaterThanOrEqual(6);
+      expect(drawn.right).toBeGreaterThanOrEqual(6);
+
+      // Outside lip_upper's crop (and the gutter its edges extrude into) the
+      // page is the same.
+      const gutter = (o: number) => {
+        const p = o / 4;
+        const x = (p % pageW) - px0;
+        const y = Math.floor(p / pageW) - py0;
+        return (
+          x >= 0 &&
+          y >= 0 &&
+          x <= bbox.w + ATLAS_PADDING &&
+          y <= bbox.h + ATLAS_PADDING
+        );
+      };
+      for (let o = 0; o < after.data.length; o += 4) {
+        if (crop.has(o) || gutter(o)) continue;
+        expect(after.data.readUInt32BE(o)).toBe(before.data.readUInt32BE(o));
+      }
+    });
+
+    it("under quantizeColors paints only the lossless lip page: the quantized page keeps its bytes", async () => {
+      const dir = tmpDir();
+      const inkPath = await writeInk(dir);
+      const plain = await rig(dir, "plain.iki", {
+        quantizeColors: 16,
+        closedMouth: { line: LINE },
+      });
+      const inked = await rig(dir, "inked.iki", {
+        quantizeColors: 16,
+        closedMouth: { line: LINE, inkPath },
+      });
+      expect(inked.model.textures[0].source).toBe(
+        plain.model.textures[0].source,
+      );
+      expect(inked.model.textures[1].source).not.toBe(
+        plain.model.textures[1].source,
+      );
+      expect(inked.result.mouthInk!.painted).toBeGreaterThan(0);
+    });
+
+    it("lands a texel at its pixel centre moved by the model shift, +y up, on the ink pixel holding the point", () => {
+      // A 2 x 2 crop at canvas (10, 20) on a 16 x 32 canvas. Moved by
+      // (0.51, -0.51) model px, texel (10, 20)'s centre (10.5, 20.5) lands at
+      // (11.01, 21.01): ink pixel (11, 21). Landing its corner instead reads
+      // (10, 21) on x and (11, 20) on y; adding dy in canvas y reads (11, 19).
+      const ink = Buffer.alloc(16 * 32 * 4);
+      const put = (x: number, y: number, rgba: number[]) =>
+        Buffer.from(rgba).copy(ink, (y * 16 + x) * 4);
+      put(11, 21, [20, 10, 30, 255]);
+      // Where texel (11, 20) lands: alpha 128 is not ink.
+      put(12, 21, [20, 10, 30, 128]);
+      // Ink nothing lands on.
+      put(0, 0, [1, 2, 3, 255]);
+      put(10, 21, [9, 9, 9, 255]);
+      put(11, 20, [9, 9, 9, 255]);
+      put(11, 19, [9, 9, 9, 255]);
+      // Texel (10, 20) is clear, texel (11, 21) painted.
+      const crop = Buffer.alloc(2 * 2 * 4);
+      Buffer.from([200, 120, 60, 255]).copy(crop, 3 * 4);
+      const report = paintInk(
+        { rgba: crop, x: 10, y: 20, w: 2, h: 2 },
+        { rgba: ink, width: 16, height: 32 },
+        () => [0.51, -0.51],
+      );
+      expect([...crop]).toEqual([
+        ...[20, 10, 30, 255],
+        ...[0, 0, 0, 0],
+        ...[0, 0, 0, 0],
+        ...[200, 120, 60, 255],
+      ]);
+      expect(report).toEqual({ painted: 1, covered: 1, inkPixels: 5 });
+    });
   });
 
   it("returns { ok:false } for a body whose hips lie above the chin, naming the layer", async () => {

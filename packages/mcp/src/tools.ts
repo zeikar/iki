@@ -23,6 +23,7 @@ import {
   parseLayerRoles,
   partIdsOfRole,
   BakeError,
+  ClosedMouthError,
   CustomPartError,
   LayerGeometryError,
   PatchError,
@@ -35,6 +36,7 @@ import {
   type AtlasAssignment,
   type AtlasLayout,
   type BakeReport,
+  type ClosedMouthReport,
   type CustomPart,
   type RigBakes,
   type PatchReport,
@@ -57,6 +59,7 @@ import {
   type CustomGateReport,
 } from "./custom-gate";
 import { checkModelFolds } from "./fold-report";
+import { inkPixelCount, paintMouthInk, type MouthInkReport } from "./mouth-ink";
 import { paintRuns, type PaintRuns } from "./probe";
 import { BUST_SIZE, bustPadY } from "./render-poses";
 import {
@@ -519,6 +522,12 @@ export interface AutoRigInput {
    *  landed through the engine and refused (`BAKE ERROR`, nothing written) when
    *  a stop is off by 0.1 px or more. */
   bakes?: RigBakes;
+  /** The picture's drawn closed mouth, for a lip set: `line` is @ikijs/editor's
+   *  `ClosedMouth.line` (the lip set shuts on it), and `inkPath` an optional
+   *  PNG the size of the layers whose pixels over alpha 128 are painted,
+   *  opaque, on `lip_upper`'s texels that land on them at rest, once the rig
+   *  is built (see ./mouth-ink). */
+  closedMouth?: { line: [number, number][]; inkPath?: string };
 }
 
 /** One `customParts` entry: a `CustomPart` whose `layer` is read off `path`
@@ -624,6 +633,11 @@ export type AutoRigResult =
         bakes?: BakeCheck[];
         gate: CustomGateReport;
       };
+      /** What `input.closedMouth` moved (@ikijs/editor's report, canvas px,
+       *  y down) — present whenever `closedMouth` was passed. */
+      closedMouth?: ClosedMouthReport;
+      /** What `closedMouth.inkPath` painted — present whenever it was passed. */
+      mouthInk?: MouthInkReport;
     }
   | { ok: false; error: string };
 
@@ -804,6 +818,25 @@ export async function autoRigFromLayers(
         );
       }
     }
+    // Its keys are checked here: the generator is handed `line` alone, so it
+    // would name a misspelt key against `line` only.
+    const closedMouth: unknown = input.closedMouth;
+    if (closedMouth !== undefined) {
+      if (
+        typeof closedMouth !== "object" ||
+        closedMouth === null ||
+        Array.isArray(closedMouth)
+      ) {
+        throw new AutoRigInputError("closedMouth must be a plain object");
+      }
+      for (const key of Object.keys(closedMouth)) {
+        if (key !== "line" && key !== "inkPath") {
+          throw new AutoRigInputError(
+            `closedMouth.${key} is not one of line, inkPath`,
+          );
+        }
+      }
+    }
 
     // Resolve paths + role-map up front (input boundary; no decode needed).
     // parseLayerRoles throws on unknown/duplicate/missing-required roles.
@@ -814,6 +847,10 @@ export async function autoRigFromLayers(
     const customPaths = customEntries.map((entry, i) =>
       resolveInputPath(entry.path, `customParts[${i}].path`),
     );
+    const inkPath =
+      input.closedMouth?.inkPath === undefined
+        ? undefined
+        : resolveInputPath(input.closedMouth.inkPath, "closedMouth.inkPath");
     const rolePairs = expectInput("role parsing", () =>
       parseLayerRoles(resolvedLayers.map((r) => r.fileName)),
     );
@@ -904,6 +941,20 @@ export async function autoRigFromLayers(
         height: bbox.h,
       });
     }
+    // Decoded before the rig so a wrong-size or empty ink is refused before
+    // any rigging; painted after it, on the crop (see ./mouth-ink).
+    const ink =
+      inkPath === undefined
+        ? undefined
+        : await decoder.decode(inkPath, {
+            dim: `closedMouth.inkPath ${inkPath}`,
+            size: "closedMouth.inkPath",
+          });
+    if (ink !== undefined && inkPixelCount(ink.rgba) === 0) {
+      throw new AutoRigInputError(
+        `closedMouth.inkPath ${inkPath} has no pixel over alpha 128`,
+      );
+    }
     // `layers` is non-empty (checked above), so the loop created the measurer.
     const measurement = measurer!.finish();
     const { headHalfWidth, headHalfWidthApplied, turnOptions } = measurement;
@@ -926,11 +977,13 @@ export async function autoRigFromLayers(
     // plan, which reads the caller's `rigPlan`, throws RigPlanError; and
     // art geometry the rig cannot build on (a body's hips with no room under
     // its pivots, an arm too short for its pivots, a lip set whose
-    // mouth_inner has no opaque pixel) throws LayerGeometryError.
+    // mouth_inner has no opaque pixel) throws LayerGeometryError. The custom
+    // parts, the bakes and `closedMouth.line` are caller input too.
     let turn: TurnSolveReport | undefined;
     let patches: PatchReport[] | undefined;
     let rigPlan: RigPlanReport | undefined;
     let bakeReports: BakeReport[] | undefined;
+    let closedMouthReport: ClosedMouthReport | undefined;
     let model: IkiModel;
     try {
       // The caller's fields cross as passed (a headHalfWidth was refused
@@ -979,6 +1032,14 @@ export async function autoRigFromLayers(
                   bakeReports = reports;
                 },
               }),
+          ...(input.closedMouth === undefined
+            ? {}
+            : {
+                closedMouth: { line: input.closedMouth.line },
+                onClosedMouthApplied: (report: ClosedMouthReport) => {
+                  closedMouthReport = report;
+                },
+              }),
         },
       );
     } catch (e) {
@@ -989,7 +1050,8 @@ export async function autoRigFromLayers(
           e instanceof PatchError ||
           e instanceof RigPlanError ||
           e instanceof CustomPartError ||
-          e instanceof BakeError
+          e instanceof BakeError ||
+          e instanceof ClosedMouthError
         )
       ) {
         throw e;
@@ -997,6 +1059,21 @@ export async function autoRigFromLayers(
       throw new AutoRigInputError(e.message);
     }
     const doc = new EditorDocument(model);
+
+    // After the rig, so its geometry was read off the unpainted layer.
+    let mouthInk: MouthInkReport | undefined;
+    if (ink !== undefined) {
+      const at = crops.findIndex((c) => c.id === "lip_upper");
+      const painted = await paintMouthInk(
+        crops[at],
+        measurement.layers.find((l) => l.role === "lip_upper")!.bbox,
+        ink,
+        new Map(measurement.layers.map((l) => [l.role, l])),
+        { line: input.closedMouth!.line },
+      );
+      crops[at] = painted.crop;
+      mouthInk = painted.report;
+    }
 
     // Under quantizeColors the nose and the lip set are page 1, lossless (see
     // LOSSLESS_PAGE_ROLES), and page 0 every other crop; otherwise one page.
@@ -1167,6 +1244,10 @@ export async function autoRigFromLayers(
               gate: gate!,
             },
           }),
+      ...(closedMouthReport === undefined
+        ? {}
+        : { closedMouth: closedMouthReport }),
+      ...(mouthInk === undefined ? {} : { mouthInk }),
     };
   } catch (err) {
     if (err instanceof AutoRigInputError)
