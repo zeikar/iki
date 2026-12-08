@@ -134,8 +134,11 @@ moves: `my-character.png`"_ — as in the capture below. Its
 `iki-import-illustration` skill finds where the eyes, mouth and hair are on the picture (`view_illustration_grid`), cuts it into layers in place and
 fills in what each layer hides (`cut_layers_from_illustration`), then rigs
 them as above. The model keeps the picture's own pixels, so at rest it is your
-picture; a closed mouth is stretched open to talk, and a generated mouth talks
-more cleanly (the skill asks before drawing one).
+picture. What the picture hides (the hair behind the shoulders, the clothes
+under the hair) can be drawn by an image model and merged in only where other
+layers cover it, so the rest pose stays your picture. A closed mouth is
+stretched open to talk, and a generated mouth talks more cleanly, resting on
+the drawn mouth's own line (the skill asks before drawing anything).
 
 <p align="center">
   <img src="./.github/assets/import-picture.png" width="260" alt="A finished front-facing picture of a twin-tailed girl." />
