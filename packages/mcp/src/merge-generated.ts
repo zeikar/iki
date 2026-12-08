@@ -122,10 +122,11 @@ export const SEARCH_SCALES: readonly [number, number] = [
   ),
 ];
 export const SEARCH_SHIFT = COARSE_SHIFT * COARSE_FACTOR + FINE_SHIFT;
-// A mismatch over this share of the care pixels is warned. Provisional: no
-// real registration has been measured yet; it is to become the largest
-// mismatch share the real pictures' registrations reach.
-export const MAX_MISMATCH_SHARE = 0.1;
+// A mismatch over this share of the care pixels is warned: 1.5 times the
+// largest share the six registrations of the real rebuilds reached (twin's
+// hair 1.6% and body 0.2%, mint's body 3.48% and hair 1.5%, Stella's hair
+// 1.2% and body 0.4%). Provisional: six registrations of three pictures.
+export const MAX_MISMATCH_SHARE = 0.052;
 
 function keyStrength(r: number, g: number, b: number, key: ChromaKey): number {
   return key === "green" ? g - Math.max(r, b) : Math.min(r, b) - g;
@@ -237,12 +238,16 @@ export async function readGeneratedDrawing(
 
 /**
  * The silhouette to match — the union of the `fitTo` layers' paint — and the
- * pixels the match counts on: where no layer outside `fitTo` has paint, since
- * what another layer covers was never drawn and the cut made it up.
+ * pixels the match counts on: where no layer outside `fitTo` drawn after the
+ * lowest `fitTo` layer in `order` has paint, since what such a layer hides
+ * was never drawn and the cut made it up. A layer drawn under them all hides
+ * nothing: where it shows, the drawing is clear, and that is evidence. Nor
+ * does a layer {@link NOT_DRAWN_AT_REST}, absent from the picture at rest.
  */
 export function careMasks(
   size: CanvasSize,
   layers: readonly CanvasLayer[],
+  order: readonly string[],
   fitTo: readonly string[],
 ): { silhouette: Mask; care: Mask } {
   fitTo.forEach((id, k) => {
@@ -252,11 +257,20 @@ export function careMasks(
       );
     }
   });
+  // Never -1: each fitTo id is a layer of the set (checked above), and `order`
+  // holds every layer's id.
+  const lowest = Math.min(...fitTo.map((id) => order.indexOf(id)));
+  const hiding = new Set(
+    order
+      .slice(lowest + 1)
+      .filter((id) => !fitTo.includes(id) && !NOT_DRAWN_AT_REST.has(id)),
+  );
   const n = size.width * size.height;
   const silhouette = new Uint8Array(n);
   const care = new Uint8Array(n).fill(1);
   for (const { id, rgba } of layers) {
     const fit = fitTo.includes(id);
+    if (!fit && !hiding.has(id)) continue;
     for (let i = 0; i < n; i++) {
       if (rgba[i * 4 + 3] >= ALPHA_OPAQUE) {
         if (fit) silhouette[i] = 1;
@@ -1151,7 +1165,7 @@ export async function mergeGeneratedLayer(
           : `region: no layer drawn after ${target.id} is fully opaque over any pixel of it, so there is nothing to merge: draw it over the pixels the layers above cover`,
       );
     }
-    const { silhouette, care } = careMasks(canvas, layers, fitTo);
+    const { silhouette, care } = careMasks(canvas, layers, order, fitTo);
     const drawing = await readGeneratedDrawing(
       input.generatedPath,
       input.key,

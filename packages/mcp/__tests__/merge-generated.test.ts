@@ -255,14 +255,84 @@ describe("careMasks", () => {
       layer("hair_front", size, (x) => x === 1 || x === 2, 128),
       layer("face", size, (x) => x === 3, 127),
     ];
-    const { silhouette, care } = careMasks(size, layers, ["body", "hair_back"]);
+    const { silhouette, care } = careMasks(
+      size,
+      layers,
+      ["hair_back", "body", "face", "hair_front"],
+      ["body", "hair_back"],
+    );
     expect([...silhouette]).toEqual([1, 1, 0, 0]);
     expect([...care]).toEqual([1, 0, 0, 1]);
   });
 
+  it("counts the pixels a layer under the fitTo layers or one not drawn at rest paints", () => {
+    const layers = [
+      layer("hair_back", size, (x) => x === 0),
+      layer("body", size, (x) => x === 1),
+      layer("mouth_open", size, (x) => x === 2),
+      layer("face", size, (x) => x === 3),
+    ];
+    const { silhouette, care } = careMasks(
+      size,
+      layers,
+      ["hair_back", "body", "face", "mouth_open"],
+      ["body"],
+    );
+    expect([...silhouette]).toEqual([0, 1, 0, 0]);
+    expect([...care]).toEqual([1, 1, 1, 0]);
+  });
+
+  it("hides only behind layers drawn after the lowest fitTo layer, in the rig's draw order", () => {
+    // Twin's hair: tail_R right after hair_back, then the body and the face,
+    // then hair_front. fitTo names hair_front first, but its lowest layer is
+    // tail_R: the body and the face between hide, hair_back under does not.
+    const wide = { width: 6, height: 1 };
+    const hair = [
+      layer("hair_back", wide, (x) => x === 0),
+      layer("tail_R", wide, (x) => x === 1),
+      layer("body", wide, (x) => x === 2),
+      layer("face", wide, (x) => x === 3),
+      layer("hair_front", wide, (x) => x === 4),
+    ];
+    const twin = careMasks(
+      wide,
+      hair,
+      drawOrder(
+        ["hair_back", "body", "face", "hair_front"],
+        [{ id: "tail_R", after: "hair_back" }],
+      ),
+      ["hair_front", "tail_R"],
+    );
+    expect([...twin.silhouette]).toEqual([0, 1, 0, 0, 1, 0]);
+    expect([...twin.care]).toEqual([1, 1, 0, 0, 1, 1]);
+    // Mint's body: a part after the body hides it, hair_back under does not.
+    const parts = [
+      layer("hair_back", size, (x) => x === 0),
+      layer("body", size, (x) => x === 1),
+      layer("tips_R", size, (x) => x === 2),
+      layer("face", size, (x) => x === 3),
+    ];
+    const mint = careMasks(
+      size,
+      parts,
+      drawOrder(
+        ["hair_back", "body", "face"],
+        [{ id: "tips_R", after: "body" }],
+      ),
+      ["body"],
+    );
+    expect([...mint.silhouette]).toEqual([0, 1, 0, 0]);
+    expect([...mint.care]).toEqual([1, 1, 0, 0]);
+  });
+
   it("refuses a fitTo id that is no layer of the set", () => {
     expect(() =>
-      careMasks(size, [layer("body", size, () => true)], ["body", "tail"]),
+      careMasks(
+        size,
+        [layer("body", size, () => true)],
+        ["body"],
+        ["body", "tail"],
+      ),
     ).toThrow(/^fitTo\[1\] "tail" is no layer of the set/);
   });
 });
@@ -299,7 +369,12 @@ describe("registerDrawing", () => {
   const target = layer("body", canvas, (x, y) =>
     x < 560 ? truth(x, y) : y >= 200 && y < 1300 && x < 1000,
   );
-  const { silhouette, care } = careMasks(canvas, [target, hair], ["body"]);
+  const { silhouette, care } = careMasks(
+    canvas,
+    [target, hair],
+    ["body", "hair_front"],
+    ["body"],
+  );
 
   it("finds a scale and shift within 0.005 and 1 px, counting only uncovered pixels", () => {
     const fit = registerDrawing(drawing, canvas, silhouette, care);
@@ -324,7 +399,7 @@ describe("registerDrawing", () => {
       (x >= 760 && x < 880 && y >= 300 && y < 560);
     const short = drawn({ width: W, height: 1360 }, bust);
     const body = layer("body", canvas, landed(bust, 0.97, 0, -10));
-    const all = careMasks(canvas, [body], ["body"]);
+    const all = careMasks(canvas, [body], ["body"], ["body"]);
     const fit = registerDrawing(short, canvas, all.silhouette, all.care);
     expect(Math.abs(fit.scale - 0.97)).toBeLessThanOrEqual(0.005);
     expect(Math.abs(fit.dx)).toBeLessThanOrEqual(1);
@@ -354,7 +429,7 @@ describe("registerDrawing", () => {
       [0.98, 6, -5],
     ]) {
       const body = layer("body", canvas, landed(bust, scale, dx, dy));
-      const m = careMasks(canvas, [body], ["body"]);
+      const m = careMasks(canvas, [body], ["body"], ["body"]);
       const fit = registerDrawing(
         drawn(canvas, bust),
         canvas,
@@ -376,8 +451,9 @@ describe("registerDrawing", () => {
       canvas,
       [
         layer("body", canvas, (x, y) => y >= 700 && (x < 540 || x >= 560)),
-        layer("hair_back", canvas, (_, y) => y < 1300),
+        layer("hair_front", canvas, (_, y) => y < 1300),
       ],
+      ["body", "hair_front"],
       ["body"],
     );
     const fit = registerDrawing(
@@ -400,6 +476,7 @@ describe("registerDrawing", () => {
         layer("body", canvas, disc(300)),
         layer("hair_front", canvas, (x, y) => !disc(200)(x, y)),
       ],
+      ["body", "hair_front"],
       ["body"],
     );
     const fit = registerDrawing(
@@ -415,6 +492,7 @@ describe("registerDrawing", () => {
     const masks = careMasks(
       canvas,
       [target, layer("hair_front", canvas, () => true)],
+      ["body", "hair_front"],
       ["body"],
     );
     expect(() =>
@@ -454,6 +532,7 @@ describe("registerDrawing", () => {
       canvas,
       [{ id: "body", rgba: warped.rgba }],
       ["body"],
+      ["body"],
     );
     const fit = registerDrawing(drawing, canvas, masks.silhouette, masks.care);
     expect([fit.scale, fit.dx, fit.dy, fit.searched]).toEqual([
@@ -465,11 +544,31 @@ describe("registerDrawing", () => {
     expect(fit.mismatch).toBeLessThanOrEqual(10);
   });
 
+  it("finds a body over hair_back exactly, its outline running along the hair", () => {
+    // The hair is drawn under the body over the whole canvas: where it shows,
+    // the drawing of the body is clear, so the body's whole outline counts.
+    const reg = { scale: 1.02, dx: -6, dy: 5 };
+    const warped = warpDrawing(drawing, canvas, reg);
+    const masks = careMasks(
+      canvas,
+      [
+        layer("hair_back", canvas, () => true),
+        { id: "body", rgba: warped.rgba },
+      ],
+      ["hair_back", "body"],
+      ["body"],
+    );
+    const fit = registerDrawing(drawing, canvas, masks.silhouette, masks.care);
+    expect([fit.scale, fit.dx, fit.dy]).toEqual([1.02, -6, 5]);
+    expect(fit.mismatch).toBeLessThanOrEqual(10);
+  });
+
   it("stops on the edge of its range when the drawing is shifted past it", () => {
     const warped = warpDrawing(drawing, canvas, { scale: 1, dx: 40, dy: 0 });
     const masks = careMasks(
       canvas,
       [{ id: "body", rgba: warped.rgba }],
+      ["body"],
       ["body"],
     );
     const fit = registerDrawing(drawing, canvas, masks.silhouette, masks.care);
@@ -533,7 +632,7 @@ describe("formatMergeReport", () => {
     const lines = formatMergeReport(merged({ mismatch: 6000 })).split("\n");
     expect(lines).toHaveLength(4);
     expect(lines[3]).toMatch(
-      /^WARN registration: mismatch 12\.5% of the care pixels, over 10\.0%: .* or pass registration$/,
+      /^WARN registration: mismatch 12\.5% of the care pixels, over 5\.2%: .* or pass registration$/,
     );
     expect(
       formatMergeReport(merged({ mismatch: 6000, searched: false })),
