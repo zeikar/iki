@@ -11,9 +11,9 @@ export const TRIM_THRESHOLD = 12;
 /** Of a part's kept pixels, the share under which a faint detached set is a stray speck. */
 export const STRAY_SPECK_FRACTION = 0.01;
 
-/** Luma (0..255) of the RGBA pixel at byte offset `i`. */
-export function luma(rgba: Buffer, i: number): number {
-  return 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+/** Luma (0..255) of the RGB(A) pixel at offset `i`. */
+export function luma(data: ArrayLike<number>, i: number): number {
+  return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
 }
 
 /**

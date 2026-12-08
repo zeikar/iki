@@ -6,6 +6,7 @@
 
 import type { CanvasSize, Mask } from "./illustration";
 import { AutoRigInputError } from "./limits";
+import { solveAugmented } from "./linear-solve";
 import type { RgbaImage } from "./merge-generated";
 
 /** The radii of three box blurs that together come near a Gaussian of
@@ -175,20 +176,8 @@ export function globalTransfer(
     m[c][c] += RIDGE * n;
     m[c][4 + c] += RIDGE * n;
   }
-  // Gauss-Jordan with partial pivoting; the ridge keeps A positive definite.
-  for (let col = 0; col < 4; col++) {
-    let pivot = col;
-    for (let r = col + 1; r < 4; r++) {
-      if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
-    }
-    [m[col], m[pivot]] = [m[pivot], m[col]];
-    for (let r = 0; r < 4; r++) {
-      if (r === col) continue;
-      const f = m[r][col] / m[col][col];
-      for (let k = col; k < 7; k++) m[r][k] -= f * m[col][k];
-    }
-  }
-  const x = m.map((row, j) => row.slice(4).map((b) => b / m[j][j]));
+  // The ridge keeps A positive definite.
+  const x = solveAugmented(m, 4);
   const out = Buffer.from(drawing.rgba);
   for (let i = 0; i < domain.length; i++) {
     if (!domain[i] || out[i * 4 + 3] === 0) continue;

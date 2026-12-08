@@ -341,9 +341,14 @@ a point off the canvas, `cornerL` not left of `cornerR`, a swapped eye pair):
 the message names the field; fix it and call again. A refusal writes nothing.
 
 The text result lists the written files (role layers, then `custom/<id>.png`
-per custom part, then `preview-labels.png` and `preview-landmarks.png`), then
-one line per check, `CHECK <id>: pass|WARN|FAIL <value> (limit <limit>) <hint>`,
-then the `MEASURE:` lines, and last `CUT pass` or `CUT FAIL: <failed check ids>`.
+per custom part, then `drawn/mouth_ink.png` with `keepDrawnLine` (Step 7),
+then `preview-labels.png` and `preview-landmarks.png`), then one line per
+check, `CHECK <id>: pass|WARN|FAIL <value> (limit <limit>) <hint>`, then the
+`MEASURE:` lines, then with `keepDrawnLine` two more: `MOUTHLINE: <n> dark
+columns x <a>..<b>, fit residual mean <r> px` (the drawn mouth's line: the
+columns it was fitted to and how far the fit lies from them on average; the
+`mouthLine` check warns over 1 px) and `CLOSEDMOUTH {"line":[…],"inkPath":"…"}` (Step 8's
+`closedMouth`), and last `CUT pass` or `CUT FAIL: <failed check ids>`.
 
 Every round, do all three:
 
@@ -411,16 +416,19 @@ Two routes:
 - **Generate a lip set.** Draw `mouth_keyed.png` (an open mouth, its inside
   flat `#00FF00`) and `mouth_interior.png` (the cavity, teeth and tongue alone)
   and pass both to the cut, which places the set on the drawn corners: the
-  mouth then folds open like the eyelid and lip-syncs cleanly. The cost: the
-  closed mouth at rest becomes the generated line, not the drawn one, and the
-  drawing **sends the user's picture to the image service** and may be billed.
+  mouth then folds open like the eyelid and lip-syncs cleanly. With
+  `keepDrawnLine` the closed mouth at rest is the generated line laid on the
+  drawn one's curve, carrying the drawn corners' ink, its corners held still
+  while it talks. The cost: the drawing **sends the user's picture to the
+  image service** and may be billed.
 
 **Ask the user before generating**, in plain words, for example: "Your picture
 has a closed mouth, so there is no open mouth for talking. I can have an image
 model draw one to match your picture: that sends your picture to the image
-service and may cost money, and the mouth at rest becomes the drawn-in line
-instead of yours. Or I keep your mouth and stretch it open, which is free but
-looks blurry when talking. Which do you prefer?" When the character is meant
+service and may cost money. Shut, its line is laid on your mouth's curve and
+takes your mouth's corners, and the corners stay still while it talks. Or I
+keep your mouth and stretch it open, which is free but looks blurry when
+talking. Which do you prefer?" When the character is meant
 to talk — a VTuber, a host app that lip-syncs it, a talking demo — recommend
 the lip set in that question: the stretched mouth is what everyone watching
 sees on every line. If they decline or do not answer, keep the drawn mouth. (Asking at the start lets the images draw while
@@ -448,6 +456,7 @@ Copy the picked variants to `iki-char/parts/mouth_keyed.png` and
 ```jsonc
   "mouthKeyed": "iki-char/parts/mouth_keyed.png",
   "mouthInterior": "iki-char/parts/mouth_interior.png",
+  "keepDrawnLine": true,
 ```
 
 added to Step 5's call. The cut writes `mouth_inner`, `lip_lower`, `lip_upper`
@@ -457,6 +466,18 @@ of `mouth`, scaled so the set's corners land on `mouth.cornerL` and
 refuses comes back as `INVALID: …` naming the file: regenerate that one. Corners
 too close for the set's outline to close are refused naming the least distance
 that works.
+
+`keepDrawnLine` also measures the drawn mouth's line and writes its corners'
+ink as `drawn/mouth_ink.png`, and the cut prints the `MOUTHLINE` and
+`CLOSEDMOUTH` lines (Step 5): pass the `CLOSEDMOUTH` line's JSON as Step 8's
+`closedMouth`, as it is. It needs `@ikijs/mcp` 0.40.0 or later. An older
+server drops the key without a word: a cut with no `MOUTHLINE` and
+`CLOSEDMOUTH` lines is that, so leave `closedMouth` out of Step 8 too, and
+tell the user the mouth at rest is the generated line, not theirs. Use the
+key only on a mouth drawn shut. A drawn mouth too pale to fit a line to, or
+open wider than a stroke (over 10 px), is refused as
+`INVALID: keepDrawnLine: …`: re-cut without the key, leave `closedMouth`
+out, and tell the user the same.
 
 ### Step 8 — Rig
 
@@ -657,6 +678,10 @@ so render close-ups too: `poses` (which replaces the standard set) with a
     { "name": "eyes-shut", "values": { "ParamEyeLOpen": 0, "ParamEyeROpen": 0 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } },
     { "name": "brows-up", "values": { "ParamBrowLY": 1, "ParamBrowRY": 1 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } },
     { "name": "mouth-open", "values": { "ParamMouthOpenY": 1 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } },
+    // with closedMouth, the line handing over to the open mouth:
+    { "name": "mouth-0.1", "values": { "ParamMouthOpenY": 0.1 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } },
+    { "name": "mouth-0.2", "values": { "ParamMouthOpenY": 0.2 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } },
+    { "name": "mouth-0.3", "values": { "ParamMouthOpenY": 0.3 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } },
     { "name": "gaze", "values": { "ParamEyeBallX": 1, "ParamEyeBallY": 1 }, "crop": { "x": 330, "y": 150, "w": 440, "h": 560 } }
   ]
 }
@@ -670,7 +695,10 @@ far side the part of the ear the lock covered at rest filled in without the
 ear's drawn lines (a known limit: report it, no landmark fixes it); **eyes shut**, the lid folded down onto a line that curves down at its middle, with no white, iris
 colour or lash left above or below it; **brows up**, the brow moved whole,
 with no trace of it left on the skin or in the hair where it was; **mouth
-open**, the mouth opening without a smear round it; **gaze**, the iris moving
+open**, the mouth opening without a smear round it; with `closedMouth`,
+**rest and mouth 0.1 to 0.3**, the shut line on the drawn mouth's curve with
+its corners' ink, the curve easing into the open mouth by 0.3 and the corners
+not moving; **gaze**, the iris moving
 inside the white with no ring of its old edge and no white showing at its
 old place. Crop tighter (an eye, the chin) on anything that looks off.
 
@@ -684,6 +712,9 @@ old place. Crop tighter (an eye, the chin) on anything that looks off.
 - The three or four landmarks you are least sure of (a soft-edged brow, an iris
   half under the lash, a tail's knot), with the coordinates, so they know where
   to look.
+- With `closedMouth`, the cut's `MOUTHLINE` residual and the rig's `MOUTHINK`
+  cover (`<c> of <w>` ink px), saying whether the mouth at rest follows their
+  drawn line and corners.
 - What still warns (the `WARN` lines left, any hint you chose not to follow and
   why, a clamped `turn.amount`, a `FOLD` line, the `HAIRSIDE` lines, an
   `EXPOSED` gate line) and what
@@ -1034,6 +1065,7 @@ A limit of `none` means the check only reports.
 | `brow.L`, `brow.R`            | warn                                                                                             | brow px found in the band                                                                                                                                                                         | 1                       | the line is off the brow: put it along the brow's middle, tail first                                                                                                                                                                                                                                                                                                                                                           |
 | `browBand.L`, `browBand.R`    | warn                                                                                             | the share of the brow's ink left on the face past its band                                                                                                                                        | 0.05                    | as the hint says (move the line's points over the x span it names, widen the band, or extend an end); a hair outline or a crease along the brow can warn falsely: zoom first                                                                                                                                                                                                                                                   |
 | `mouth`                       | fail                                                                                             | px of drawn mouth in `mouth.box`                                                                                                                                                                  | 1                       | move the box onto the drawn mouth; a picture with no mouth drawn needs a lip set                                                                                                                                                                                                                                                                                                                                               |
+| `mouthLine`                   | warn (only with `keepDrawnLine`)                                                                 | the drawn mouth's line: its fit's mean distance from the columns it was read off, px                                                                                                              | 1                       | paint besides the line (a mark, a shade) read as it: view the mouth at zoom 6, check `mouth.cornerL`/`cornerR` sit on the line's ends, tighten `mouth.box` round the line                                                                                                                                                                                                                                                      |
 | `fills.face.features`         | warn                                                                                             | the skin under the features, filled by construction                                                                                                                                               | none                    | —                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `fills.face.forehead`         | warn                                                                                             | the share of the skin under the bangs made up over 40 px from any skin                                                                                                                            | 0.25                    | pull `skull` in to the head's outline; add a `skinSeeds` point on forehead skin between strands                                                                                                                                                                                                                                                                                                                                |
 | `fills.face.sideHair`         | warn                                                                                             | the share of the skin under the side locks made up over 40 px from any skin                                                                                                                       | 0.25                    | a `skinSeeds` point on the cheek and on the ear beside each lock; `skull` off the ears                                                                                                                                                                                                                                                                                                                                         |

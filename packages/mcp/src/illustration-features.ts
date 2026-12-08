@@ -1959,6 +1959,8 @@ export interface FeatureCut {
   skin: Float32Array;
   /** `skin`'s sources. */
   skinSources: Mask;
+  /** The drawn mouth's pixels, with a lip set too. */
+  mouth: Mask;
   checks: CutCheck[];
 }
 
@@ -2030,6 +2032,7 @@ export function cutFeatures(ctx: CutContext, lipSet = false): FeatureCut {
     holes,
     skin: fillFrom(pic, sources),
     skinSources: sources,
+    mouth,
     checks,
   };
 }

@@ -17,7 +17,9 @@
  *
  * The drawn mouth is a closed line. Given a generated lip set (the
  * composer's keyed open mouth and interior), the composer cuts it and it is
- * placed on the drawn mouth's corners in place of that line.
+ * placed on the drawn mouth's corners in place of that line; with
+ * `keepDrawnLine` that line is measured and its corners' ink written, for
+ * the rig to shut the set on.
  *
  * Frame: canvas px, origin top-left, x right, y down, CANVAS wide; every
  * layer is a canvas-sized PNG with the paint where the picture has it.
@@ -99,9 +101,11 @@ import {
   resolveOutputDir,
   writeFileAtomic,
 } from "./limits";
+import { solveAugmented } from "./linear-solve";
 import { formatLipFacts, measureDir } from "./measure";
 import { VISIBLE_MIN_PX } from "./measure-hair-side";
 import type { LipFacts } from "./measure-lips";
+import { luma } from "./trim";
 
 export interface CutLayersFromIllustrationInput {
   /** The finished picture (PNG, JPEG or WebP), resolved against cwd. */
@@ -118,6 +122,10 @@ export interface CutLayersFromIllustrationInput {
   /** The lip set's cavity, teeth and tongue (the composer's
    *  `mouth_interior.png`); see `mouthKeyed`. */
   mouthInterior?: string;
+  /** With the lip set: measure the drawn mouth's line and write its corner
+   *  ink as `drawn/mouth_ink.png`, for `auto_rig_from_layers`'
+   *  `closedMouth`. */
+  keepDrawnLine?: boolean;
 }
 
 export interface CutLayer {
@@ -150,6 +158,17 @@ export interface CutCustomPart {
   after: "hair_back" | "body";
 }
 
+/** The drawn mouth's line as `keepDrawnLine` measured it. */
+export interface CutMouthLine {
+  /** Columns whose darkest paint is under LINE_LUMA: what the line is
+   *  fitted to. */
+  columns: number;
+  /** The first and last of them, pixel columns. */
+  span: [number, number];
+  /** The fit's mean distance from the columns' centres, px. */
+  residual: number;
+}
+
 export type CutLayersFromIllustrationResult =
   | {
       ok: true;
@@ -157,6 +176,11 @@ export type CutLayersFromIllustrationResult =
       canvas: CanvasSize;
       layers: CutLayer[];
       customParts: CutCustomPart[];
+      /** With `keepDrawnLine`. */
+      mouthLine?: CutMouthLine;
+      /** With `keepDrawnLine`: `auto_rig_from_layers`' `closedMouth`, as
+       *  it is. */
+      closedMouth?: { line: Point[]; inkPath: string };
       previews: { labels: string; landmarks: string };
       checks: CutCheck[];
       measure: CutMeasure;
@@ -865,6 +889,214 @@ async function lipSetLayers(
   return out;
 }
 
+// ---- the drawn mouth's line, for the lip set ----
+
+/** Paint darker than this luma can be the drawn mouth's line. Provisional,
+ *  read off one picture (mint), whose line fades mid-mouth to its pale lip
+ *  shade (luma about 216), no line. */
+const LINE_LUMA = 200;
+/** A column's line is one run of rows darker than LINE_LUMA no taller than
+ *  this, px: a stroke with its soft edge. A taller run is no line (an open
+ *  mouth's cavity running on from lip to lip), and its column is left out.
+ *  Provisional: mint's line runs about 4 rows, the test bust's bold one 9,
+ *  an open mouth's cavity well past 10. */
+const LINE_STROKE = 10;
+/** Within the run, the paint within this much luma of its darkest: the
+ *  stroke's core, not its soft edge. */
+const LINE_BAND = 25;
+/** The line is fitted from at least this share of the drawn mouth's
+ *  columns: fewer is a pale or open mouth, with no closed line to keep.
+ *  Provisional. */
+const LINE_SHARE = 0.5;
+/** A quartic: a 1 to 2 px antialiased line's column centres wobble by half
+ *  a pixel, and where the line fades the gap is bridged smoothly. */
+const LINE_DEGREE = 4;
+/** The line's points lie this many px apart, both its ends among them. */
+const LINE_STEP = 4;
+/** `mouthLine` warns over this mean fit residual, px: mint's line fits to
+ *  0.31, a clean test line to under 0.2. Provisional. */
+const LINE_RESIDUAL = 1;
+/** The corner ink is the line's paint darker than this luma. Provisional,
+ *  mint's. */
+const INK_LUMA = 190;
+/** ... within this share of its dark span (the columns holding such paint)
+ *  of either end. Provisional: mint's corner ticks, 16 px of a 96 px span. */
+const INK_REACH = 1 / 6;
+
+/** Whether pixel `i` holds the drawn mouth's paint: over alpha 128, as the
+ *  rig reads a layer. */
+const drawnPaint = (pic: Illustration, mouth: Mask, i: number) =>
+  mouth[i] === 1 && Math.round(pic.alpha[i] * 255) > 128;
+
+/** The least-squares polynomial of `degree` through `pts`, x centred and
+ *  scaled so the normal equations stay well conditioned. */
+function polyFit(pts: Point[], degree: number): (x: number) => number {
+  const n = degree + 1;
+  const mid = pts.reduce((s, [x]) => s + x, 0) / pts.length;
+  const scale = Math.max(1, ...pts.map(([x]) => Math.abs(x - mid)));
+  const powers = (x: number) =>
+    Array.from({ length: n }, (_, k) => ((x - mid) / scale) ** k);
+  const a = Array.from({ length: n }, () => new Array<number>(n + 1).fill(0));
+  for (const [x, y] of pts) {
+    const v = powers(x);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) a[i][j] += v[i] * v[j];
+      a[i][n] += v[i] * y;
+    }
+  }
+  const co = solveAugmented(a, n).map(([c]) => c);
+  return (x) => powers(x).reduce((s, v, k) => s + co[k] * v, 0);
+}
+
+/** The drawn mouth's line as measured, with the rows it was read off. */
+interface DrawnLine {
+  line: Point[];
+  measured: CutMouthLine;
+  /** Per line column, the first and last row of its run. */
+  runs: Map<number, [number, number]>;
+}
+
+/**
+ * The drawn closed mouth's centre line, in continuous canvas px (a pixel's
+ * centre at +0.5), as `closedMouth.line` takes it. Per column of the drawn
+ * mouth, its runs of rows darker than LINE_LUMA; the one nearest the chord
+ * between `landmarks.mouth`'s corners is the line's (a second mark in the
+ * box, a shade, is passed over), and counts if no taller than LINE_STROKE;
+ * its centre is the mean row of its paint within LINE_BAND of its darkest.
+ * A quartic fitted to those centres, sampled every LINE_STEP px from the
+ * first line column's centre to the last's.
+ */
+function drawnMouthLine(ctx: CutContext, mouth: Mask): DrawnLine {
+  const { pic, lm } = ctx;
+  const { width } = pic;
+  const leave =
+    "Leave keepDrawnLine out (the lip set then shuts on its own line)";
+  const box = maskBox(pic, mouth);
+  if (!box) {
+    throw new AutoRigInputError(
+      `keepDrawnLine: nothing is drawn in landmarks.mouth.box, so there is no drawn line to keep. ${leave}`,
+    );
+  }
+  const [lx, ly] = lm.mouth.cornerL;
+  const [rx, ry] = lm.mouth.cornerR;
+  const chord = (x: number) =>
+    ly + 0.5 + ((ry - ly) * (x - lx - 0.5)) / (rx - lx);
+  const centres: Point[] = [];
+  const runs = new Map<number, [number, number]>();
+  let drawnColumns = 0;
+  for (let x = box[0]; x <= box[2]; x++) {
+    const dark = (y: number) => {
+      const i = y * width + x;
+      return drawnPaint(pic, mouth, i) && luma(pic.rgb, i * 3) < LINE_LUMA;
+    };
+    let drawn = false;
+    let best: [number, number] | null = null;
+    let bestOff = Infinity;
+    const target = chord(x + 0.5);
+    for (let y = box[1]; y <= box[3]; y++) {
+      if (drawnPaint(pic, mouth, y * width + x)) drawn = true;
+      if (!dark(y) || (y > box[1] && dark(y - 1))) continue;
+      let end = y;
+      while (end < box[3] && dark(end + 1)) end++;
+      // Distance from the chord to the run's rows, 0 when it crosses them.
+      const off = Math.max(0, y - target, target - (end + 1));
+      if (off < bestOff) {
+        best = [y, end];
+        bestOff = off;
+      }
+    }
+    if (drawn) drawnColumns++;
+    if (!best || best[1] - best[0] + 1 > LINE_STROKE) continue;
+    const rows: [number, number][] = [];
+    for (let y = best[0]; y <= best[1]; y++) {
+      rows.push([y + 0.5, luma(pic.rgb, (y * width + x) * 3)]);
+    }
+    const darkest = Math.min(...rows.map(([, l]) => l));
+    const core = rows.filter(([, l]) => l <= darkest + LINE_BAND);
+    centres.push([x + 0.5, core.reduce((s, [y]) => s + y, 0) / core.length]);
+    runs.set(x, best);
+  }
+  const least = Math.max(LINE_DEGREE + 1, Math.ceil(LINE_SHARE * drawnColumns));
+  if (centres.length < least) {
+    throw new AutoRigInputError(
+      `keepDrawnLine: ${centres.length} of the drawn mouth's ${drawnColumns} columns in landmarks.mouth.box hold a line (a run of paint darker than luma ${LINE_LUMA}, at most ${LINE_STROKE} px tall, nearest the corners' chord), under the ${least} it is fitted from: a pale or open drawn mouth has no closed line to keep. ${leave}`,
+    );
+  }
+  const fit = polyFit(centres, LINE_DEGREE);
+  const first = centres[0][0];
+  const last = centres[centres.length - 1][0];
+  const line: Point[] = [];
+  for (let x = first; x < last; x += LINE_STEP) line.push([x, fmt(fit(x), 2)]);
+  line.push([last, fmt(fit(last), 2)]);
+  const residual =
+    centres.reduce((s, [x, y]) => s + Math.abs(fit(x) - y), 0) / centres.length;
+  return {
+    line,
+    measured: {
+      columns: centres.length,
+      span: [first - 0.5, last - 0.5],
+      residual: fmt(residual, 2),
+    },
+    runs,
+  };
+}
+
+/**
+ * The drawn mouth's corner ink as a canvas-sized layer: the picture's
+ * pixels in the line's runs darker than INK_LUMA, within INK_REACH of the
+ * span of such paint of either end, opaque. A drawn line puts its weight at
+ * the corners, where the viewer reads its slant; the generated line has it
+ * in the middle.
+ */
+function drawnMouthInk(pic: Illustration, runs: DrawnLine["runs"]): LayerPaint {
+  const { width } = pic;
+  const ink: number[] = [];
+  for (const [x, [top, bottom]] of runs) {
+    for (let y = top; y <= bottom; y++) {
+      const i = y * width + x;
+      if (luma(pic.rgb, i * 3) < INK_LUMA) ink.push(i);
+    }
+  }
+  if (ink.length === 0) {
+    throw new AutoRigInputError(
+      `keepDrawnLine: the drawn mouth's line has no paint darker than luma ${INK_LUMA} for its corners' ink. Leave keepDrawnLine out (the lip set then shuts on its own line)`,
+    );
+  }
+  const xs = ink.map((i) => i % width);
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  const reach = (hi - lo) * INK_REACH;
+  const alpha = new Float32Array(pic.width * pic.height);
+  for (const i of ink) {
+    const x = i % width;
+    if (x <= lo + reach || x >= hi - reach) alpha[i] = 1;
+  }
+  return { rgb: pic.rgb, alpha };
+}
+
+/** How closely the quartic follows the drawn line: a loose fit is paint
+ *  besides the line in the box, or a line no quartic follows, and the rig
+ *  would shut the set on a curve the picture does not draw. */
+function mouthLineCheck(m: CutMouthLine): CutCheck {
+  const base = {
+    id: "mouthLine",
+    level: "warn" as const,
+    value: m.residual,
+    limit: LINE_RESIDUAL,
+  };
+  return m.residual <= LINE_RESIDUAL
+    ? {
+        ...base,
+        pass: true,
+        hint: `the drawn mouth's line, ${m.columns} columns over x ${m.span[0]}..${m.span[1]}, lies within ${m.residual} px of its fit on average`,
+      }
+    : {
+        ...base,
+        pass: false,
+        hint: `the drawn mouth's line lies ${m.residual} px from its fit on average over x ${m.span[0]}..${m.span[1]}: paint besides the line (a mark, a shade) is read as it, or the line bends more than a quartic follows. View the mouth at zoom 6; check landmarks.mouth.cornerL/cornerR sit on the line's ends, and tighten landmarks.mouth.box round the line`,
+      };
+}
+
 // ---- checks ----
 
 /** Each written layer in draw order: the roles by ORDER, each custom part
@@ -1557,6 +1789,11 @@ export async function cutLayersFromIllustration(
           : "mouthKeyed needs mouthInterior: the drawn interior is fitted into the keyed opening; give both, or neither to keep the drawn mouth",
       );
     }
+    if (input.keepDrawnLine && input.mouthKeyed === undefined) {
+      throw new AutoRigInputError(
+        "keepDrawnLine needs the lip set: give mouthKeyed and mouthInterior, or leave keepDrawnLine out to keep the drawn mouth as it is",
+      );
+    }
     const source = await readPictureOnCanvas(input.imagePath);
     const lm = validateLandmarks(input.landmarks, source);
     // Keyed before the cut, so a key that fails costs no cut.
@@ -1597,10 +1834,18 @@ export async function cutLayersFromIllustration(
     const lipLayers = lips
       ? await lipSetLayers(ctx, lips)
       : new Map<string, LayerPaint>();
+    const drawnLine = input.keepDrawnLine
+      ? drawnMouthLine(ctx, built.features.mouth)
+      : undefined;
+    const drawn = drawnLine && {
+      ...drawnLine,
+      ink: drawnMouthInk(pic, drawnLine.runs),
+    };
     const checks: CutCheck[] = [
       stackCheck(ctx, stackOrder(built)),
       seedsCheck(ctx),
       ...built.features.checks,
+      ...(drawn ? [mouthLineCheck(drawn.measured)] : []),
       ...built.fills.map((f) => fillCheck(pic, f)),
       frontHairWidthCheck(ctx, built),
       ...(["L", "R"] as const)
@@ -1634,7 +1879,27 @@ export async function cutLayersFromIllustration(
       labels: await rgbPng(labelsPreview(ctx, built)),
       landmarks: await rgbPng(landmarksPreview(ctx)),
     };
+    const inkData = drawn && (await png(drawn.ink));
 
+    // An existing `drawn` is confined before anything is written or made: a
+    // symlink out of the output dir would carry the ink's write, or a stale
+    // ink's removal, with it. A missing one is made only after every other
+    // refusal, so a refusal leaves nothing new.
+    const drawnPath = path.join(outDir, "drawn");
+    const drawnStat = fs.statSync(drawnPath, { throwIfNoEntry: false });
+    if (inkData && drawnStat && !drawnStat.isDirectory()) {
+      throw new AutoRigInputError(
+        `keepDrawnLine writes drawn/mouth_ink.png, but ${drawnPath} is not a directory: move it out of outputDir`,
+      );
+    }
+    let drawnDir = drawnStat?.isDirectory()
+      ? confineToWorkingDirectory(
+          outDir,
+          drawnPath,
+          "drawn mouth dir",
+          drawnPath,
+        )
+      : undefined;
     let customDir = path.join(outDir, "custom");
     if (partFiles.length > 0) {
       try {
@@ -1653,10 +1918,26 @@ export async function cutLayersFromIllustration(
         customDir,
       );
     }
+    if (inkData && !drawnDir) {
+      try {
+        fs.mkdirSync(drawnPath);
+      } catch (e) {
+        throw new AutoRigInputError(
+          `write: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+      drawnDir = confineToWorkingDirectory(
+        outDir,
+        drawnPath,
+        "drawn mouth dir",
+        drawnPath,
+      );
+    }
     const labelsPath = path.join(outDir, "preview-labels.png");
     const landmarksPath = path.join(outDir, "preview-landmarks.png");
     let layers: CutLayer[];
     let customParts: CutCustomPart[];
+    const inkPath = drawnDir && path.join(drawnDir, "mouth_ink.png");
     try {
       layers = roleFiles.map(({ role, layer, data }) => {
         const file = path.join(outDir, `${role}.png`);
@@ -1668,6 +1949,7 @@ export async function cutLayersFromIllustration(
         writeFileAtomic(file, data);
         return { id, path: file, tie, after, ...coverage(pic, paint) };
       });
+      if (inkData) writeFileAtomic(inkPath!, inkData);
       writeFileAtomic(labelsPath, previews.labels);
       writeFileAtomic(landmarksPath, previews.landmarks);
     } catch (e) {
@@ -1689,6 +1971,9 @@ export async function cutLayersFromIllustration(
       if (roleFiles.some((f) => f.role === role)) continue;
       fs.rmSync(path.join(outDir, `${role}.png`), { force: true });
     }
+    // Likewise an earlier cut's ink: left behind, it reads as this cut's,
+    // though this cut kept no drawn line.
+    if (!inkData && inkPath) fs.rmSync(inkPath, { force: true });
 
     let measure: CutMeasure;
     try {
@@ -1712,6 +1997,10 @@ export async function cutLayersFromIllustration(
       canvas: { width: pic.width, height: pic.height },
       layers,
       customParts,
+      ...(drawn && {
+        mouthLine: drawn.measured,
+        closedMouth: { line: drawn.line, inkPath: inkPath! },
+      }),
       previews: { labels: labelsPath, landmarks: landmarksPath },
       checks,
       measure,
@@ -1738,8 +2027,9 @@ function coverage(
 /**
  * A cut as the tool's text: the written files one per line, a `CHECK` line
  * per check (`WARN` a warn-level check that did not pass, `FAIL` a
- * fail-level one), the `MEASURE:` lines, and last `CUT pass` or `CUT FAIL:`
- * with the failed fail-level checks.
+ * fail-level one), the `MEASURE:` lines, with `keepDrawnLine` the
+ * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, and last `CUT pass` or
+ * `CUT FAIL:` with the failed fail-level checks.
  */
 export function formatCutReport(
   r: Extract<CutLayersFromIllustrationResult, { ok: true }>,
@@ -1764,10 +2054,17 @@ export function formatCutReport(
   return [
     ...r.layers.map((l) => l.path),
     ...r.customParts.map((p) => p.path),
+    ...(r.closedMouth ? [r.closedMouth.inkPath] : []),
     r.previews.labels,
     r.previews.landmarks,
     ...checks,
     ...measure,
+    ...(r.mouthLine && r.closedMouth
+      ? [
+          `MOUTHLINE: ${r.mouthLine.columns} dark columns x ${r.mouthLine.span[0]}..${r.mouthLine.span[1]}, fit residual mean ${r.mouthLine.residual} px`,
+          `CLOSEDMOUTH ${JSON.stringify(r.closedMouth)}`,
+        ]
+      : []),
     failed.length === 0 ? "CUT pass" : `CUT FAIL: ${failed.join(", ")}`,
   ].join("\n");
 }

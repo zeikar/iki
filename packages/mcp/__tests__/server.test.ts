@@ -1163,7 +1163,7 @@ describe("MCP server integration", () => {
     expect(bad.text).toMatch(/^INVALID: failed to read picture .*corrupt\.png/);
   });
 
-  it("cut_layers_from_illustration is registered, cuts with a lip set and prints files, CHECK, MEASURE and CUT lines, and refuses bad landmarks as INVALID: landmarks.<path>", async () => {
+  it("cut_layers_from_illustration is registered, cuts with a lip set and keepDrawnLine and prints files, CHECK, MEASURE, MOUTHLINE, CLOSEDMOUTH and CUT lines, whose closedMouth auto_rig_from_layers takes as it is, and refuses bad landmarks as INVALID: landmarks.<path>", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();
     expect(tools.map((t) => t.name)).toContain("cut_layers_from_illustration");
@@ -1189,6 +1189,7 @@ describe("MCP server integration", () => {
           landmarks,
           mouthKeyed: path.join(dir, "mouth_keyed.png"),
           mouthInterior: path.join(dir, "mouth_interior.png"),
+          keepDrawnLine: true,
         },
       },
       undefined,
@@ -1206,6 +1207,7 @@ describe("MCP server integration", () => {
     const real = fs.realpathSync(outputDir);
     expect(lines).toContain(path.join(real, "lip_upper.png"));
     expect(lines).toContain(path.join(real, "custom", "tail_R.png"));
+    expect(lines).toContain(path.join(real, "drawn", "mouth_ink.png"));
     expect(lines).toContain(path.join(real, "preview-labels.png"));
     expect(lines).not.toContain(path.join(real, "mouth.png"));
     expect(fs.existsSync(path.join(real, "lip_upper.png"))).toBe(true);
@@ -1221,7 +1223,8 @@ describe("MCP server integration", () => {
     expect(
       lines.some((l) => /^MEASURE: lips: opening \d+ px wide/.test(l)),
     ).toBe(true);
-    // The files, then the checks, then the measure, then the verdict.
+    // The files, then the checks, then the measure, then the drawn line,
+    // then the verdict.
     const firstCheck = lines.findIndex((l) => l.startsWith("CHECK "));
     const firstMeasure = lines.findIndex((l) => l.startsWith("MEASURE: "));
     expect(lines.slice(0, firstCheck).every((l) => l.startsWith(real))).toBe(
@@ -1233,9 +1236,38 @@ describe("MCP server integration", () => {
         .every((l) => l.startsWith("CHECK ")),
     ).toBe(true);
     expect(
-      lines.slice(firstMeasure, -1).every((l) => l.startsWith("MEASURE: ")),
+      lines.slice(firstMeasure, -3).every((l) => l.startsWith("MEASURE: ")),
     ).toBe(true);
+    expect(lines.at(-3)).toMatch(
+      /^MOUTHLINE: \d+ dark columns x \d+\.\.\d+, fit residual mean [\d.]+ px$/,
+    );
+    expect(lines.at(-2)).toMatch(/^CLOSEDMOUTH \{"line":\[\[/);
     expect(lines.at(-1)).toBe("CUT pass");
+
+    // The CLOSEDMOUTH line's JSON, as it is, rigs the cut's role layers.
+    const closedMouth = JSON.parse(lines.at(-2)!.slice("CLOSEDMOUTH ".length));
+    const cutLayers = (
+      result.structuredContent as { layers: { path: string }[] }
+    ).layers;
+    const rigged = await pair.client.callTool(
+      {
+        name: "auto_rig_from_layers",
+        arguments: {
+          layers: cutLayers.map((l) => ({ path: l.path })),
+          outputPath: path.join(dir, "model.iki"),
+          closedMouth,
+        },
+      },
+      undefined,
+      { timeout: CUT_REQUEST_TIMEOUT },
+    );
+    expect(rigged.isError).toBeFalsy();
+    const rigLines = (
+      rigged.content as { type: string; text: string }[]
+    )[0].text.split("\n");
+    expect(rigLines[0]).toBe(path.join(dir, "model.iki"));
+    expect(rigLines[2]).toMatch(/^CLOSEDMOUTH: span x /);
+    expect(rigLines[3]).toMatch(/^MOUTHINK: painted [1-9]\d* texels, /);
 
     // Past the schema to the tool's own check, unknown keys and all.
     const bad = characterLandmarks();
