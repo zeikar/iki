@@ -947,6 +947,11 @@ from the result's `registration` or the text's
 `MERGE <target>: registration scale <s> shift (<dx>, <dy>), …` line), so they
 land in one place. Each call prints that line and
 `MERGE <target>: mode <mode>, covered <n> px, painted <n> px, cleared <n> px, …`.
+From `@ikijs/mcp` 0.40.1 a searched registration's line ends
+`matched on paint (correlation <z>)`, the drawing laid where its shading
+agrees with the picture's, or `matched on outline`, where the picture shows
+too little of that paint or it is flat; 0.40.0 matches outlines only and
+prints neither.
 `painted 0` means nothing changed: check `region` and `mode`. A
 `WARN registration: …` line means the drawing is framed differently from the
 picture: redraw it (ask first) rather than merge it. A refusal
@@ -977,8 +982,9 @@ put the `roll` sheet and the close-ups that showed each defect beside their
   `quantizeColors: 256` (the model must load on a page) unless the shift shows
   (a band on the skin, a colour visibly off); then rig without it and tell the
   user the model is bigger.
-- **A seam in motion.** The registration search matches outlines; on a
-  redrawn body it can sit a few px off. If a merged region shows a doubled or
+- **A seam in motion.** A registration `matched on outline` (every one on
+  0.40.0) can sit a few px off on a redrawn body, whose outline is never
+  quite the picture's. If a merged region shows a doubled or
   stepped line where the drawing meets the picture's paint, overlay the
   drawing on the picture at the reported registration (first scaled to the
   canvas width and set at its top, as the tool does, then scaled by `scale`

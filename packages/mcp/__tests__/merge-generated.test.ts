@@ -13,6 +13,8 @@ import {
   formatMergeReport,
   mergeGeneratedLayer,
   mergeLayer,
+  MIN_PAINT_CORRELATION,
+  MIN_PAINT_SHARE,
   ownOcclusion,
   NOT_DRAWN_AT_REST,
   readGeneratedDrawing,
@@ -265,6 +267,25 @@ describe("careMasks", () => {
     );
     expect([...silhouette]).toEqual([1, 1, 0, 0]);
     expect([...care]).toEqual([1, 0, 0, 1]);
+  });
+
+  it("returns the luma of the topmost fitTo paint, whatever order the layers come in", () => {
+    const grey = (id: string, x: number, v: number): CanvasLayer => {
+      const l = layer(id, size, (px) => px === x || px === 2);
+      for (let i = 0; i < size.width; i++) l.rgba.fill(v, i * 4, i * 4 + 3);
+      return l;
+    };
+    // hair_front is drawn after hair_back: its paint is the one that shows
+    // where both paint (x 2).
+    const { silhouette, care, paint } = careMasks(
+      size,
+      [grey("hair_front", 1, 200), grey("hair_back", 0, 50)],
+      ["hair_back", "hair_front"],
+      ["hair_back", "hair_front"],
+    );
+    expect([...silhouette]).toEqual([1, 1, 1, 0]);
+    expect([...care]).toEqual([1, 1, 1, 1]);
+    expect([...paint].map(Math.round)).toEqual([50, 200, 200, 0]);
   });
 
   it("counts the pixels a layer under the fitTo layers or one not drawn at rest paints", () => {
@@ -597,6 +618,169 @@ describe("registerDrawing", () => {
   });
 });
 
+describe("registerDrawing on paint", () => {
+  const canvas: CanvasSize = { width: W, height: 1400 };
+  const c = [canvas.width / 2, canvas.height / 2];
+  const truth = { scale: 1.01, dx: 5, dy: -7 };
+  /** Shading with no period a wrong scale or shift could fit. */
+  const tone = (x: number, y: number) =>
+    128 +
+    70 * Math.sin(x / 37 + y / 61) * Math.cos(y / 23 - x / 90) +
+    30 * Math.sin((x * y) / 40000);
+  const grey = (
+    size: CanvasSize,
+    on: (x: number, y: number) => boolean,
+    value: (x: number, y: number) => number,
+  ): Buffer => {
+    const rgba = Buffer.alloc(size.width * size.height * 4);
+    for (let y = 0; y < size.height; y++) {
+      for (let x = 0; x < size.width; x++) {
+        if (!on(x, y)) continue;
+        const i = (y * size.width + x) * 4;
+        rgba.fill(Math.round(value(x, y)), i, i + 3);
+        rgba[i + 3] = 255;
+      }
+    }
+    return rgba;
+  };
+  // The picture's body, and a redraw of it: the same shading where the truth
+  // lands it, in a wider silhouette with a longer hem.
+  const body = (x: number, y: number) =>
+    x >= 300 && x < 800 && y >= 500 && y < 1200;
+  const redrawn = (x: number, y: number) =>
+    x >= 262 && x < 860 && y >= 470 && y < 1260;
+  const land = (q: number, k: 0 | 1) =>
+    c[k] + truth.scale * (q + 0.5 - c[k]) + (k ? truth.dy : truth.dx) - 0.5;
+  const drawing: RgbaImage = {
+    ...canvas,
+    rgba: grey(canvas, redrawn, (x, y) => tone(land(x, 0), land(y, 1))),
+  };
+  const layers: CanvasLayer[] = [
+    { id: "body", rgba: grey(canvas, body, tone) },
+  ];
+  const { silhouette, care, paint } = careMasks(
+    canvas,
+    layers,
+    ["body"],
+    ["body"],
+  );
+
+  it("lands a redrawn body on its paint where the outline leads off it", () => {
+    const outline = registerDrawing(drawing, canvas, silhouette, care);
+    expect(outline.matched).toBe("outline");
+    expect([outline.scale, outline.dx, outline.dy]).not.toEqual([1.01, 5, -7]);
+
+    const fit = registerDrawing(
+      drawing,
+      canvas,
+      silhouette,
+      care,
+      undefined,
+      paint,
+    );
+    expect([fit.scale, fit.dx, fit.dy, fit.searched, fit.matched]).toEqual([
+      1.01,
+      5,
+      -7,
+      true,
+      "paint",
+    ]);
+    expect(fit.correlation).toBeGreaterThan(0.95);
+    // The silhouettes still disagree there, and the fit says by how much.
+    expect(fit.mismatch).toBeGreaterThan(outline.mismatch);
+  });
+
+  it("leaves flat paint to the outline", () => {
+    const flat = new Float32Array(paint.length).fill(128);
+    const fit = registerDrawing(
+      drawing,
+      canvas,
+      silhouette,
+      care,
+      undefined,
+      flat,
+    );
+    const outline = registerDrawing(drawing, canvas, silhouette, care);
+    expect(fit).toEqual(outline);
+  });
+
+  it("leaves paint that correlates under MIN_PAINT_CORRELATION to the outline", () => {
+    // The picture's shading under three times its spread of noise: the
+    // drawing still correlates best where it lies, at about 0.3.
+    const noise = (i: number) =>
+      (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1;
+    const noisy = paint.map((v, i) => v + 480 * (noise(i) - 0.5));
+    const fit = registerDrawing(
+      drawing,
+      canvas,
+      silhouette,
+      care,
+      undefined,
+      noisy,
+    );
+    expect(fit).toEqual(registerDrawing(drawing, canvas, silhouette, care));
+    // With an eighth of that noise it is the paint's again.
+    const clearer = paint.map((v, i) => v + 60 * (noise(i) - 0.5));
+    const on = registerDrawing(
+      drawing,
+      canvas,
+      silhouette,
+      care,
+      undefined,
+      clearer,
+    );
+    expect([on.scale, on.dx, on.dy, on.matched]).toEqual([
+      1.01,
+      5,
+      -7,
+      "paint",
+    ]);
+    expect(on.correlation).toBeGreaterThan(MIN_PAINT_CORRELATION);
+    expect(on.correlation).toBeLessThan(0.99);
+  });
+
+  it("leaves paint under MIN_PAINT_SHARE of the canvas to the outline", () => {
+    // 100 x 150 px of the body shows: under 1% of the canvas.
+    const cover = layer(
+      "hair_front",
+      canvas,
+      (x, y) => body(x, y) && !(x < 400 && y < 650),
+    );
+    const masks = careMasks(
+      canvas,
+      [...layers, cover],
+      ["body", "hair_front"],
+      ["body"],
+    );
+    expect(15000 / (canvas.width * canvas.height)).toBeLessThan(
+      MIN_PAINT_SHARE,
+    );
+    const fit = registerDrawing(
+      drawing,
+      canvas,
+      masks.silhouette,
+      masks.care,
+      undefined,
+      masks.paint,
+    );
+    expect(fit.matched).toBe("outline");
+  });
+
+  it("only scores a given registration, with no match to name", () => {
+    const fit = registerDrawing(
+      drawing,
+      canvas,
+      silhouette,
+      care,
+      { scale: 1, dx: 0, dy: 0 },
+      paint,
+    );
+    expect(fit.searched).toBe(false);
+    expect(fit.matched).toBeUndefined();
+    expect(fit.correlation).toBeUndefined();
+  });
+});
+
 describe("formatMergeReport", () => {
   const merged = (
     registration: Partial<
@@ -623,6 +807,17 @@ describe("formatMergeReport", () => {
     painted: 4200,
     cleared: 0,
     ...extra,
+  });
+
+  it("names what a searched registration was matched on", () => {
+    const line = (r: Parameters<typeof merged>[0]) =>
+      formatMergeReport(merged(r)).split("\n")[1];
+    expect(line({ matched: "paint", correlation: 0.964 })).toBe(
+      "MERGE body: registration scale 0.98 shift (8, -4), mismatch 120 of 48000 px (0.3%), matched on paint (correlation 0.96)",
+    );
+    expect(line({ matched: "outline" })).toBe(
+      "MERGE body: registration scale 0.98 shift (8, -4), mismatch 120 of 48000 px (0.3%), matched on outline",
+    );
   });
 
   it("prints the path, the registration and what the merge changed", () => {
@@ -902,9 +1097,9 @@ describe("coveredMask", () => {
     expect([...coveredMask(row, layers, order, "body")]).toEqual(
       rows(Array(12).fill(1)),
     );
-    expect([
-      ...coveredMask(row, layers, order, "body", new Map(), undefined, true),
-    ]).toEqual(rows(seam));
+    const inset = new Uint8Array(36);
+    coveredMask(row, layers, order, "body", new Map(), undefined, inset);
+    expect([...inset]).toEqual(rows(seam));
   });
 
   it("counts a clipped part only where the layer it is clipped to is opaque: an iris past its eye white, a brow drawn on the face", () => {
@@ -1376,15 +1571,11 @@ describe("mergeGeneratedLayer", () => {
     after.set(target, await decode(outputPath));
     expect(flatten(ORDER, after).equals(flatten(ORDER, before))).toBe(true);
     const layers = [...before].map(([id, rgba]) => ({ id, rgba }));
-    const domain = coveredMask(
-      size,
-      layers,
-      ORDER,
-      target,
-      new Map(),
-      undefined,
-      true,
-    ).map((c, i) => (c && regionMask(size, extra.region)[i] ? 1 : 0));
+    const inset = new Uint8Array(size.width * size.height);
+    coveredMask(size, layers, ORDER, target, new Map(), undefined, inset);
+    const domain = inset.map((c, i) =>
+      c && regionMask(size, extra.region)[i] ? 1 : 0,
+    );
     const was = before.get(target)!;
     const now = after.get(target)!;
     let changed = 0;
@@ -1748,6 +1939,26 @@ describe("mergeGeneratedLayer", () => {
           ],
         },
         /^region: no layer drawn after body is fully opaque over any pixel of it, so there is nothing to merge/,
+      ));
+
+    it("a cover only two pixels wide: nothing is left once one pixel is kept off its edges", () =>
+      refused(
+        { target: "mouth" },
+        /^target: no covered interior is left once one pixel is kept off each covering layer's edge/,
+        async (dir) => {
+          // Every layer drawn after the mouth, thinned to a strand.
+          for (const [role, x] of [
+            ["hair_front", 430],
+            ["eye_L", 480],
+            ["eye_R", 590],
+          ] as const) {
+            await writeRgba(
+              path.join(dir, `${role}.png`),
+              size,
+              paint(size, box(x, 30, x + 2, 40, [...HAIR, 255])),
+            );
+          }
+        },
       ));
 
     it("every covered pixel in the region past the drawing's bottom edge", async () => {

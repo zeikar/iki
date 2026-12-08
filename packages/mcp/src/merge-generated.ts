@@ -48,6 +48,7 @@ import {
 import { byte, globalTransfer, localTransfer } from "./merge-colour";
 import { LayerSetDecoder } from "./node-images";
 import type { AutoRigCustomPartInput, AutoRigLayerInput } from "./tools";
+import { luma } from "./trim";
 
 /** The flat backdrop colour a drawing was made on. */
 export type ChromaKey = "green" | "magenta";
@@ -82,6 +83,13 @@ export interface RegistrationFit extends Registration {
   care: number;
   /** False for a given registration, only scored. */
   searched: boolean;
+  /** What a searched registration was matched on: the `fitTo` paint the
+   *  picture shows, or the `fitTo` silhouette where that paint says too
+   *  little. Absent for a given registration. */
+  matched?: "paint" | "outline";
+  /** Under `matched: "paint"`: the correlation of the drawing's luma with the
+   *  picture's over that paint, 1 the same shading. */
+  correlation?: number;
 }
 
 // The soft key ramp (iki-char/hybrid/mint/key.py): a pixel whose key strength
@@ -129,6 +137,32 @@ export const SEARCH_SHIFT = COARSE_SHIFT * COARSE_FACTOR + FINE_SHIFT;
 // hair 1.6% and body 0.2%, mint's body 3.48% and hair 1.5%, Stella's hair
 // 1.2% and body 0.4%). Provisional: six registrations of three pictures.
 export const MAX_MISMATCH_SHARE = 0.052;
+// The paint match. The silhouette of a redrawn body is not the picture's (a
+// shoulder a little wider, a sleeve ending elsewhere), and matching outlines
+// took the six registrations of the real rebuilds up to 8 px and 0.5% off
+// where the drawings' paint lies: on mint's body to scale 0.995, shift
+// (0, -8), on Stella's to 1.005, (0, -5). The luma of the drawing against the
+// picture's, over the fitTo paint the picture shows, peaks within 0.005 and
+// 1 px of no change on all six (correlation 0.59 on mint's hair, the lowest,
+// to 0.99 on twin's body), so that decides where it says enough. Provisional, as the
+// mismatch limit is: six registrations of three pictures.
+/** The paint decides only when the picture shows at least this share of the
+ *  canvas as fitTo paint. */
+export const MIN_PAINT_SHARE = 0.01;
+/** And only when its best correlation reaches this: under it the paint is
+ *  flat, or not the picture's, and the outline decides as before. */
+export const MIN_PAINT_CORRELATION = 0.5;
+/** A read of the drawing counts as paint at this alpha share or over, off its
+ *  keyed edge. */
+const PAINT_OPAQUE = 0.98;
+/** A candidate must read at least this share of the samples the stage's
+ *  fullest candidate reads, so none gains by sliding the drawing off them. */
+const PAINT_OVERLAP = 0.9;
+/** Each stage reads about this many samples at most, on a regular grid: the
+ *  fine stage of full-resolution pixels, the coarse of quarter-resolution
+ *  blocks, against four times the candidates. */
+const MAX_PAINT_SAMPLES = 60_000;
+const MAX_COARSE_PAINT_SAMPLES = MAX_PAINT_SAMPLES / 4;
 
 function keyStrength(r: number, g: number, b: number, key: ChromaKey): number {
   return key === "green" ? g - Math.max(r, b) : Math.min(r, b) - g;
@@ -248,13 +282,17 @@ export async function readGeneratedDrawing(
  * `order`. A layer drawn under them all hides nothing: where it shows, the
  * drawing is clear, and that is evidence. Nor does a layer
  * {@link NOT_DRAWN_AT_REST}, absent from the picture at rest.
+ *
+ * `paint` is the luma of the topmost `fitTo` paint at each silhouette pixel:
+ * on the silhouette's care pixels, the picture's own, which
+ * {@link registerDrawing} matches the drawing's against.
  */
 export function careMasks(
   size: CanvasSize,
   layers: readonly CanvasLayer[],
   order: readonly string[],
   fitTo: readonly string[],
-): { silhouette: Mask; care: Mask } {
+): { silhouette: Mask; care: Mask; paint: Float32Array } {
   fitTo.forEach((id, k) => {
     if (!layers.some((l) => l.id === id)) {
       throw new AutoRigInputError(
@@ -268,29 +306,27 @@ export function careMasks(
   const n = size.width * size.height;
   const silhouette = new Uint8Array(n);
   const care = new Uint8Array(n).fill(1);
-  // Per pixel, the draw-order index of the topmost opaque fitTo paint (the
-  // lowest fitTo layer where none paints): a layer past it hides the pixel.
-  const top = new Int32Array(n).fill(lowest);
-  for (const { id, rgba } of layers) {
-    if (!fitTo.includes(id)) continue;
-    const at = order.indexOf(id);
-    for (let i = 0; i < n; i++) {
-      if (rgba[i * 4 + 3] >= ALPHA_OPAQUE) {
-        silhouette[i] = 1;
-        if (at > top[i]) top[i] = at;
-      }
-    }
-  }
-  for (const { id, rgba } of layers) {
-    const at = order.indexOf(id);
-    if (fitTo.includes(id) || at <= lowest || NOT_DRAWN_AT_REST.has(id)) {
+  const paint = new Float32Array(n);
+  // Back to front, so each pixel ends as its topmost paint leaves it: fitTo
+  // paint shows again over what hid the pixel under it.
+  const backToFront = [...layers].sort(
+    (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+  );
+  for (const { id, rgba } of backToFront) {
+    const fit = fitTo.includes(id);
+    if (!fit && (order.indexOf(id) <= lowest || NOT_DRAWN_AT_REST.has(id))) {
       continue;
     }
     for (let i = 0; i < n; i++) {
-      if (at > top[i] && rgba[i * 4 + 3] >= ALPHA_OPAQUE) care[i] = 0;
+      if (rgba[i * 4 + 3] < ALPHA_OPAQUE) continue;
+      if (fit) {
+        silhouette[i] = 1;
+        care[i] = 1;
+        paint[i] = luma(rgba, i * 4);
+      } else care[i] = 0;
     }
   }
-  return { silhouette, care };
+  return { silhouette, care, paint };
 }
 
 function validateRegistration({ scale, dx, dy }: Registration): void {
@@ -575,16 +611,215 @@ interface Candidate extends Registration {
  *  change, a fine scale step weighing as a pixel. */
 function better(a: Candidate, b: Candidate): boolean {
   if (a.mismatch !== b.mismatch) return a.mismatch < b.mismatch;
-  const far = (r: Registration) =>
-    Math.abs(r.scale - 1) / FINE_SCALE_STEP + Math.abs(r.dx) + Math.abs(r.dy);
-  return far(a) < far(b);
+  return farFromNone(a) < farFromNone(b);
+}
+
+/** The pixels a paint match reads: `[x, y]` pairs, flat, and the picture's
+ *  luma at each. */
+interface PaintSamples {
+  at: number[];
+  luma: number[];
+}
+
+/** A drawing's luma, premultiplied by its alpha share so a bilinear read
+ *  weighs paint only, and that share (0 to 1). */
+interface PaintPlanes extends CanvasSize {
+  luma: Float32Array;
+  alpha: Float32Array;
 }
 
 /**
- * Register the drawing (keyed, at the canvas width) to the silhouette on the
- * layers' `canvas`: the scale about the canvas centre and the shift that
- * leave the fewest care pixels in disagreement, searched coarse then fine. A
- * `given` registration is validated and only scored.
+ * The correlation of the drawing's luma with the picture's over the samples
+ * that read the drawing's paint under a registration (zero-mean, normalised,
+ * so a drawing lighter or flatter than the picture still matches), and how
+ * many samples that is. -1 when either side is flat there.
+ */
+function correlation(
+  { at, luma: pic }: PaintSamples,
+  planes: PaintPlanes,
+  [cx, cy]: [number, number],
+  { scale, dx, dy }: Registration,
+): { z: number; n: number } {
+  let n = 0;
+  let sa = 0;
+  let sb = 0;
+  let saa = 0;
+  let sbb = 0;
+  let sab = 0;
+  for (let k = 0; k < pic.length; k++) {
+    const u = sourceAt(at[k * 2], cx, scale, dx);
+    if (offDrawing(u, planes.width)) continue;
+    const v = sourceAt(at[k * 2 + 1], cy, scale, dy);
+    if (v < -ON_EDGE || pastBottom(v, planes.height)) continue;
+    const alpha = sample(planes.alpha, planes, u, v);
+    if (alpha < PAINT_OPAQUE) continue;
+    const a = pic[k];
+    const b = sample(planes.luma, planes, u, v) / alpha;
+    n++;
+    sa += a;
+    sb += b;
+    saa += a * a;
+    sbb += b * b;
+    sab += a * b;
+  }
+  if (n < 2) return { z: -1, n };
+  const va = saa - (sa * sa) / n;
+  const vb = sbb - (sb * sb) / n;
+  // A luma step of under a hundredth over the samples is flat.
+  const flat = n * 1e-4;
+  return {
+    z: va > flat && vb > flat ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : -1,
+    n,
+  };
+}
+
+interface PaintCandidate extends Registration {
+  z: number;
+  n: number;
+}
+
+const farFromNone = (r: Registration) =>
+  Math.abs(r.scale - 1) / FINE_SCALE_STEP + Math.abs(r.dx) + Math.abs(r.dy);
+
+/** The best correlated of a stage's candidates that read enough of the
+ *  samples; a tie goes to the registration nearer no change. */
+function bestCorrelated(
+  samples: PaintSamples,
+  planes: PaintPlanes,
+  centre: [number, number],
+  scales: readonly number[],
+  [dxLo, dxHi]: [number, number],
+  [dyLo, dyHi]: [number, number],
+): PaintCandidate | null {
+  const all: PaintCandidate[] = [];
+  for (const scale of scales) {
+    for (let dx = dxLo; dx <= dxHi; dx++) {
+      for (let dy = dyLo; dy <= dyHi; dy++) {
+        const r = { scale, dx, dy };
+        all.push({ ...r, ...correlation(samples, planes, centre, r) });
+      }
+    }
+  }
+  const enough = PAINT_OVERLAP * Math.max(...all.map((c) => c.n));
+  let best: PaintCandidate | null = null;
+  for (const c of all) {
+    if (c.n < enough || c.z < 0) continue;
+    if (
+      best === null ||
+      c.z > best.z ||
+      (c.z === best.z && farFromNone(c) < farFromNone(best))
+    ) {
+      best = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * Register the drawing on the paint the picture shows: the registration
+ * whose luma correlates best with `paint` over `region`, searched as the
+ * outline is (coarse at quarter resolution on block means, then fine at full
+ * resolution round the coarse best). Null
+ * when the region is under {@link MIN_PAINT_SHARE} of the canvas or the best
+ * correlation under {@link MIN_PAINT_CORRELATION}.
+ */
+function registerOnPaint(
+  drawing: RgbaImage,
+  canvas: CanvasSize,
+  region: Mask,
+  paint: Float32Array,
+): PaintCandidate | null {
+  const shown = count(region);
+  if (shown < MIN_PAINT_SHARE * canvas.width * canvas.height) return null;
+
+  const n = drawing.width * drawing.height;
+  const planes: PaintPlanes = {
+    width: drawing.width,
+    height: drawing.height,
+    luma: new Float32Array(n),
+    alpha: new Float32Array(n),
+  };
+  for (let i = 0; i < n; i++) {
+    const a = drawing.rgba[i * 4 + 3] / 255;
+    planes.alpha[i] = a;
+    planes.luma[i] = luma(drawing.rgba, i * 4) * a;
+  }
+  const centre: [number, number] = [canvas.width / 2, canvas.height / 2];
+
+  const q = shrink(canvas);
+  const qShare = shrinkPlane(region, canvas, q);
+  const qPaint = shrinkPlane(
+    paint.map((v, i) => (region[i] ? v : 0)),
+    canvas,
+    q,
+  );
+  const coarseSamples: PaintSamples = { at: [], luma: [] };
+  const strideFor = (n: number, most: number) =>
+    Math.max(1, Math.ceil(Math.sqrt(n / most)));
+  const qStride = strideFor(
+    shown / COARSE_FACTOR ** 2,
+    MAX_COARSE_PAINT_SAMPLES,
+  );
+  for (let y = 0; y < q.height; y += qStride) {
+    for (let x = 0; x < q.width; x += qStride) {
+      const share = qShare[y * q.width + x];
+      if (share < 0.5) continue;
+      coarseSamples.at.push(x, y);
+      coarseSamples.luma.push(qPaint[y * q.width + x] / share);
+    }
+  }
+  const qDrawing = shrink(drawing);
+  const coarse = bestCorrelated(
+    coarseSamples,
+    {
+      ...qDrawing,
+      luma: shrinkPlane(planes.luma, drawing, qDrawing),
+      alpha: shrinkPlane(planes.alpha, drawing, qDrawing),
+    },
+    [centre[0] / COARSE_FACTOR, centre[1] / COARSE_FACTOR],
+    COARSE_SCALES,
+    [-COARSE_SHIFT, COARSE_SHIFT],
+    [-COARSE_SHIFT, COARSE_SHIFT],
+  );
+  if (coarse === null) return null;
+
+  const stride = strideFor(shown, MAX_PAINT_SAMPLES);
+  const samples: PaintSamples = { at: [], luma: [] };
+  for (let y = 0; y < canvas.height; y += stride) {
+    for (let x = 0; x < canvas.width; x += stride) {
+      const i = y * canvas.width + x;
+      if (!region[i]) continue;
+      samples.at.push(x, y);
+      samples.luma.push(paint[i]);
+    }
+  }
+  const within = (v: number): [number, number] => [
+    v - FINE_SHIFT,
+    v + FINE_SHIFT,
+  ];
+  const scales: number[] = [];
+  for (let k = -FINE_SCALE_STEPS; k <= FINE_SCALE_STEPS; k++) {
+    scales.push(roundScale(coarse.scale + k * FINE_SCALE_STEP));
+  }
+  const best = bestCorrelated(
+    samples,
+    planes,
+    centre,
+    scales,
+    within(coarse.dx * COARSE_FACTOR),
+    within(coarse.dy * COARSE_FACTOR),
+  );
+  return best !== null && best.z >= MIN_PAINT_CORRELATION ? best : null;
+}
+
+/**
+ * Register the drawing (keyed, at the canvas width) to the `fitTo` layers on
+ * the layers' `canvas`: a scale about the canvas centre and a shift. With
+ * `paint` (the luma {@link careMasks} returns), on the paint the picture
+ * shows, where it says enough ({@link registerOnPaint}); else on the
+ * silhouette, the registration that leaves the fewest care pixels in
+ * disagreement, searched coarse then fine. Either way the fit carries the
+ * silhouette's mismatch. A `given` registration is validated and only scored.
  */
 export function registerDrawing(
   drawing: RgbaImage,
@@ -592,6 +827,7 @@ export function registerDrawing(
   silhouette: Mask,
   care: Mask,
   given?: Registration,
+  paint?: Float32Array,
 ): RegistrationFit {
   const n = drawing.width * drawing.height;
   const alpha = new Uint8Array(n);
@@ -599,21 +835,36 @@ export function registerDrawing(
   const full = new MismatchTable(canvas, silhouette, care);
   const centre: [number, number] = [canvas.width / 2, canvas.height / 2];
 
+  /** One registration's silhouette mismatch, over the pixels it reads. */
+  const scored = (r: Registration) => {
+    const runs = paintRuns(alpha, drawing, canvas, centre, r, 0);
+    const w = commonWindow(canvas, [{ runs }], [0, 0], [0, 0]);
+    return { mismatch: full.score(runs, 0, 0, w), care: full.care(w) };
+  };
   if (given) {
     validateRegistration(given);
-    const runs = paintRuns(alpha, drawing, canvas, centre, given, 0);
-    const w = commonWindow(canvas, [{ runs }], [0, 0], [0, 0]);
-    return {
-      ...given,
-      mismatch: full.score(runs, 0, 0, w),
-      care: full.care(w),
-      searched: false,
-    };
+    return { ...given, ...scored(given), searched: false };
   }
   if (full.silhouette === 0) {
     throw new AutoRigInputError(
       "fitTo: no paint of the fitTo layers is left uncovered by the other layers, so there is nothing to register the drawing against: name the layers the drawing shows in fitTo, or pass registration",
     );
+  }
+
+  if (paint !== undefined) {
+    const on = registerOnPaint(drawing, canvas, and(silhouette, care), paint);
+    if (on !== null) {
+      const { scale, dx, dy, z } = on;
+      return {
+        scale,
+        dx,
+        dy,
+        ...scored({ scale, dx, dy }),
+        searched: true,
+        matched: "paint",
+        correlation: z,
+      };
+    }
   }
 
   const q = shrink(canvas);
@@ -698,7 +949,12 @@ export function registerDrawing(
       }
     }
   }
-  return { ...best, care: full.care(fineWindow), searched: true };
+  return {
+    ...best,
+    care: full.care(fineWindow),
+    searched: true,
+    matched: "outline",
+  };
 }
 
 /** A drawing laid on the layers' canvas. */
@@ -826,8 +1082,8 @@ export function drawOrder(
  * Those pixels are marked in `uncertain` (when given), where the target's
  * paint may or may not show: the colour transfer must not sample it either.
  *
- * With `eachShrunk`, every covering layer's own mask is shrunk by one pixel
- * before they are joined (`erode`: off the canvas counts as covered, as
+ * With `inset` (a mask the caller made), it is filled with the union of every
+ * covering layer's own mask shrunk by one pixel (`erode`: off the canvas counts as covered, as
  * nothing is sampled there). The renderer samples a layer's texture with
  * linear filtering, so at a cover's edge texels a rest-pose sample blends in
  * what lies past them: the target, or another cover that begins there and
@@ -843,7 +1099,7 @@ export function coveredMask(
   target: string,
   occludedBy: ReadonlyMap<string, readonly string[]> = new Map(),
   uncertain?: Mask,
-  eachShrunk = false,
+  inset?: Mask,
 ): Mask {
   const above = new Set(
     order
@@ -851,10 +1107,14 @@ export function coveredMask(
       .filter((id) => !NOT_DRAWN_AT_REST.has(id)),
   );
   const byId = new Map(layers.map((l) => [l.id, l.rgba]));
+  // `clipMaskOf` reads only the face and the brows, and only a brow drawn
+  // after the target is clipped to the face.
+  const brows = ["brow_L", "brow_R"].filter((id) => above.has(id));
+  const measure = brows.length > 0 ? new Set(["face", ...brows]) : new Set();
   const measurer = createLayerSetMeasurer(size);
   const byRole = new Map<string, LayerInput>();
   for (const { id, rgba } of layers) {
-    if (!ROLES.has(id)) continue;
+    if (!measure.has(id)) continue;
     const measured = measurer.add({ role: id, fileName: id, rgba });
     if (measured) byRole.set(id, measured);
   }
@@ -879,8 +1139,11 @@ export function coveredMask(
         own[i] = 1;
       }
     }
-    const kept = eachShrunk ? erode(size, own, 1) : own;
-    for (let i = 0; i < n; i++) if (kept[i]) covered[i] = 1;
+    for (let i = 0; i < n; i++) if (own[i]) covered[i] = 1;
+    if (inset) {
+      const kept = erode(size, own, 1);
+      for (let i = 0; i < n; i++) if (kept[i]) inset[i] = 1;
+    }
   }
   return covered;
 }
@@ -1269,6 +1532,7 @@ export async function mergeGeneratedLayer(
       }
     }
     const uncertain = new Uint8Array(canvas.width * canvas.height);
+    const inset = new Uint8Array(canvas.width * canvas.height);
     const covered = coveredMask(
       canvas,
       layers,
@@ -1276,6 +1540,7 @@ export async function mergeGeneratedLayer(
       target.id,
       occludedBy,
       uncertain,
+      inset,
     );
     // The target's own occlusion may hide its paint at rest: no colour sample.
     ownOcclusion(target, layers, occludedBy.get(target.id) ?? []).forEach(
@@ -1283,27 +1548,22 @@ export async function mergeGeneratedLayer(
         if (m) uncertain[i] = 1;
       },
     );
-    const domain = and(
-      coveredMask(
-        canvas,
-        layers,
-        order,
-        target.id,
-        occludedBy,
-        undefined,
-        true,
-      ),
-      region,
-    );
+    const domain = and(inset, region);
     const reach = count(domain);
     if (reach === 0) {
+      const field = input.region === undefined ? "target" : "region";
+      if (count(and(covered, region)) > 0) {
+        throw new AutoRigInputError(
+          `${field}: no covered interior is left once one pixel is kept off each covering layer's edge, so there is nothing to merge: the layers above cover it only in strands 2 px wide or less${input.region === undefined ? "" : ", or region reaches only their edges"}, where a merge would show`,
+        );
+      }
       throw new AutoRigInputError(
         input.region === undefined
           ? `target: no layer drawn after ${target.id} is fully opaque over any pixel, so there is nothing to merge`
           : `region: no layer drawn after ${target.id} is fully opaque over any pixel of it, so there is nothing to merge: draw it over the pixels the layers above cover`,
       );
     }
-    const { silhouette, care } = careMasks(canvas, layers, order, fitTo);
+    const { silhouette, care, paint } = careMasks(canvas, layers, order, fitTo);
     const drawing = await readGeneratedDrawing(
       input.generatedPath,
       input.key,
@@ -1315,6 +1575,7 @@ export async function mergeGeneratedLayer(
       silhouette,
       care,
       input.registration,
+      paint,
     );
     const laid = warpDrawing(drawing, canvas, registration);
     if (domain.every((v, i) => !v || !laid.known[i])) {
@@ -1368,14 +1629,21 @@ const shareOf = (n: number, of: number) => `${((n / of) * 100).toFixed(1)}%`;
 export function formatMergeReport(
   r: Extract<MergeGeneratedResult, { ok: true }>,
 ): string {
-  const { scale, dx, dy, mismatch, care, searched } = r.registration;
+  const { scale, dx, dy, mismatch, care, searched, matched, correlation } =
+    r.registration;
+  const on =
+    matched === "paint"
+      ? `, matched on paint (correlation ${correlation!.toFixed(2)})`
+      : matched === "outline"
+        ? ", matched on outline"
+        : "";
   const colour =
     r.colourRadius === undefined
       ? r.colour
       : `${r.colour} radius ${r.colourRadius}`;
   const lines = [
     r.outputPath,
-    `MERGE ${r.target}: registration scale ${scale} shift (${dx}, ${dy}), mismatch ${mismatch} of ${care} px (${care > 0 ? shareOf(mismatch, care) : "none"})`,
+    `MERGE ${r.target}: registration scale ${scale} shift (${dx}, ${dy}), mismatch ${mismatch} of ${care} px (${care > 0 ? shareOf(mismatch, care) : "none"})${on}`,
     `MERGE ${r.target}: mode ${r.mode}, covered ${r.covered} px, painted ${r.painted} px, cleared ${r.cleared} px, colour ${colour}`,
   ];
   if (care > 0 && mismatch / care > MAX_MISMATCH_SHARE) {

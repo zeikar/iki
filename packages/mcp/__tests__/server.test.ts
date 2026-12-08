@@ -1391,7 +1391,7 @@ describe("MCP server integration", () => {
     expect(lines).toHaveLength(3);
     expect(lines[0]).toBe(fs.realpathSync(outputPath));
     expect(lines[1]).toMatch(
-      /^MERGE body: registration scale [\d.]+ shift \(-?\d+, -?\d+\), mismatch \d+ of \d+ px \(\d+\.\d%\)$/,
+      /^MERGE body: registration scale [\d.]+ shift \(-?\d+, -?\d+\), mismatch \d+ of \d+ px \(\d+\.\d%\), matched on outline$/,
     );
     expect(lines[2]).toBe(
       "MERGE body: mode fill, covered 18774 px, painted 7152 px, cleared 0 px, colour local radius 14",
