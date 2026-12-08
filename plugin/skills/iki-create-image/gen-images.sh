@@ -21,7 +21,8 @@
 # exist); a path relative to the project, an absolute one, or one with a `..`
 # segment is refused before any job: it would resolve under the work dir to a
 # folder that is not there (or outside it), and the image would be paid for,
-# then lost to a failed copy.
+# then lost to a failed copy. So is one whose folder is a link leading outside
+# the work dir, and one that names a folder or a link.
 #
 # Per-job transcripts go in <work_dir>/.gen-logs/ under the job's output path
 # (`variants/face-b.png` ->
@@ -63,13 +64,15 @@ fi
 work_dir=$1; shift
 [ -d "$work_dir" ] || die "work_dir not found: $work_dir"
 work_dir=$(cd "$work_dir" && pwd)
+# Where a link in an output's folder leads is judged against this one.
+phys_work=$(cd -P "$work_dir" && pwd -P)
 
 log_dir="$work_dir/.gen-logs"
 mkdir -p "$log_dir"
 
 codex_preflight
 
-prompts=() outputs=()
+prompts=() outputs=() dests=()
 for item in "$@"; do
   case "$item" in *"::"*) ;; *) die "item missing '::' separator: $item" ;; esac
   prompt=${item%%::*}
@@ -78,12 +81,26 @@ for item in "$@"; do
   case "$output" in
     /*) die "output must be under the work dir, not absolute: $output (work dir: $work_dir)" ;;
     ..|../*|*/../*|*/..) die "output must stay inside the work dir, no '..' segment: $output resolves to $work_dir/$output (work dir: $work_dir)" ;;
+    */) die "output must name a file, not a folder: $output" ;;
   esac
   [ -d "$(dirname "$work_dir/$output")" ] ||
     die "output folder does not exist: $output resolves to $work_dir/$output — outputs are relative to the work dir ($work_dir), not the project"
-  for seen in ${outputs[@]+"${outputs[@]}"}; do
-    [ "$seen" = "$output" ] && die "duplicate output filename: $output"
+  [ ! -d "$work_dir/$output" ] || die "output is an existing folder, not a file: $output"
+  [ ! -L "$work_dir/$output" ] || die "output is a link, which the collected image would replace or write through: $output"
+  # The folder as it really is: a link in it may lead out of the work dir.
+  parent=$(cd -P "$(dirname "$work_dir/$output")" && pwd -P) ||
+    die "output folder cannot be entered: $output"
+  case "$parent" in
+    "$phys_work"|"$phys_work"/*) ;;
+    *) die "output folder leads outside the work dir through a link: $output resolves to $parent (work dir: $phys_work)" ;;
+  esac
+  # Compared without case: on a case-insensitive filesystem two names that
+  # differ only in case are one file and one log, and the jobs overwrite each other.
+  dest=$(printf '%s' "$parent/$(basename "$output")" | tr '[:upper:]' '[:lower:]')
+  for seen in ${dests[@]+"${dests[@]}"}; do
+    [ "$seen" = "$dest" ] && die "duplicate output filename: $output"
   done
+  dests+=("$dest")
   prompts+=("$prompt")
   outputs+=("$output")
 done

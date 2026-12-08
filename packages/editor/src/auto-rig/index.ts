@@ -37,6 +37,7 @@ export {
   mouthFold,
   mouthOpening,
   mouthRestShift,
+  mouthRestLanding,
   LIP_ROLES,
   type LipRole,
   type Opening,

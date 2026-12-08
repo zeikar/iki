@@ -9,7 +9,7 @@
 
 import sharp from "sharp";
 import {
-  mouthRestShift,
+  mouthRestLanding,
   type ClosedMouth,
   type LayerInput,
 } from "@ikijs/editor";
@@ -80,7 +80,7 @@ export function paintInk(
 
 /**
  * `lip_upper`'s crop with the ink painted on, landed by the rig's own field
- * at MouthOpen 0 (`mouthRestShift` with the `closedMouth` the rig was built
+ * at MouthOpen 0 (`mouthRestLanding` with the `closedMouth` the rig was built
  * with), the frame `closedLips` previews it in. `byRole` must be the layers
  * as the rig measured them, and `bbox` `lip_upper`'s crop box.
  */
@@ -91,7 +91,7 @@ export async function paintMouthInk(
   byRole: Map<string, LayerInput>,
   closedMouth: ClosedMouth,
 ): Promise<{ crop: AtlasCrop; report: MouthInkReport }> {
-  const field = mouthRestShift(byRole, closedMouth);
+  const field = mouthRestLanding(byRole, closedMouth);
   const rgba = await sharp(crop.buffer).ensureAlpha().raw().toBuffer();
   const report = paintInk({ rgba, ...bbox }, ink, (col, row) =>
     field("lip_upper", col, row),

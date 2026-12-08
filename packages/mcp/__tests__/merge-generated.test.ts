@@ -13,10 +13,12 @@ import {
   formatMergeReport,
   mergeGeneratedLayer,
   mergeLayer,
+  ownOcclusion,
   NOT_DRAWN_AT_REST,
   readGeneratedDrawing,
   regionMask,
   registerDrawing,
+  visiblePaint,
   warpDrawing,
   type CanvasLayer,
   type ChromaKey,
@@ -323,6 +325,25 @@ describe("careMasks", () => {
     );
     expect([...mint.silhouette]).toEqual([0, 1, 0, 0]);
     expect([...mint.care]).toEqual([1, 1, 0, 0]);
+  });
+
+  it("counts fitTo paint that shows over a layer between the fitTo layers: bangs over the face", () => {
+    // fitTo hair_back + hair_front, the face drawn between them: at 1 the
+    // bangs lie over the face and show, at 2 the face hides where no fitTo
+    // layer paints.
+    const layers = [
+      layer("hair_back", size, (x) => x === 0 || x === 1),
+      layer("face", size, (x) => x === 1 || x === 2),
+      layer("hair_front", size, (x) => x === 1 || x === 3),
+    ];
+    const { silhouette, care } = careMasks(
+      size,
+      layers,
+      ["hair_back", "face", "hair_front"],
+      ["hair_back", "hair_front"],
+    );
+    expect([...silhouette]).toEqual([1, 1, 0, 1]);
+    expect([...care]).toEqual([1, 1, 0, 1]);
   });
 
   it("refuses a fitTo id that is no layer of the set", () => {
@@ -833,6 +854,59 @@ describe("coveredMask", () => {
     }
   });
 
+  it("does not count a custom part where its occlusion's roles have paint: the rig may hide it at rest", () => {
+    // The face paints at 1 at alpha 200: over the occlusion's half-strength
+    // cover, short of covering the body itself.
+    const layers = [
+      layer("body", size, () => true),
+      layer("tail", size, (x) => x < 3),
+      at("face", 1, 200),
+    ];
+    const order = drawOrder(["body", "face"], [{ id: "tail", after: "body" }]);
+    expect([...coveredMask(size, layers, order, "body")]).toEqual([
+      1, 1, 1, 0, 0, 0,
+    ]);
+    const uncertain = new Uint8Array(6);
+    const covered = coveredMask(
+      size,
+      layers,
+      order,
+      "body",
+      new Map([["tail", ["face"]]]),
+      uncertain,
+    );
+    expect([...covered]).toEqual([1, 0, 1, 0, 0, 0]);
+    // The excluded pixel is uncertain, so it is no colour sample either.
+    expect([...uncertain]).toEqual([0, 1, 0, 0, 0, 0]);
+    const body = layers[0].rgba;
+    expect([
+      ...visiblePaint(
+        body,
+        covered.map((c, i) => c | uncertain[i]),
+      ),
+    ]).toEqual([0, 0, 0, 1, 1, 1]);
+  });
+
+  it("with eachShrunk, shrinks every covering layer by one pixel on its own: the seam between two covers is left out", () => {
+    const row = { width: 12, height: 3 };
+    const layers = [
+      layer("body", row, () => true),
+      layer("face", row, (x) => x < 6),
+      layer("tail", row, (x) => x >= 6),
+    ];
+    const order = drawOrder(["body", "face"], [{ id: "tail", after: "face" }]);
+    // The union is the whole canvas, which shrinking it would leave whole;
+    // each cover loses its inner edge columns (the canvas edge is no edge).
+    const rows = (cols: number[]) => [0, 1, 2].flatMap(() => cols);
+    const seam = [1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1];
+    expect([...coveredMask(row, layers, order, "body")]).toEqual(
+      rows(Array(12).fill(1)),
+    );
+    expect([
+      ...coveredMask(row, layers, order, "body", new Map(), undefined, true),
+    ]).toEqual(rows(seam));
+  });
+
   it("counts a clipped part only where the layer it is clipped to is opaque: an iris past its eye white, a brow drawn on the face", () => {
     const row = { width: 8, height: 1 };
     const roles = ["face", "eye_L", "iris_L", "brow_L"];
@@ -853,6 +927,25 @@ describe("coveredMask", () => {
     expect([
       ...coveredMask(row, [face, eye, iris, offFace], order, "face"),
     ]).toEqual([0, 1, 1, 0, 0, 1, 1, 0]);
+  });
+});
+
+describe("ownOcclusion", () => {
+  it("marks the target's opaque pixels under its occlusion's roles, which are no colour sample", () => {
+    const size = { width: 6, height: 1 };
+    const tail = layer("tail", size, (x) => x < 4);
+    const face = layer("face", size, (x) => x === 1 || x === 4);
+    const soft = layer("face", size, (x) => x === 2, 100);
+    expect([...ownOcclusion(tail, [tail, face], ["face"])]).toEqual([
+      0, 1, 0, 0, 0, 0,
+    ]);
+    // Under the half-strength cover threshold: not hidden.
+    expect([...ownOcclusion(tail, [tail, soft], ["face"])]).toEqual([
+      0, 0, 0, 0, 0, 0,
+    ]);
+    expect([...ownOcclusion(tail, [tail, face], [])]).toEqual([
+      0, 0, 0, 0, 0, 0,
+    ]);
   });
 });
 
@@ -1283,9 +1376,15 @@ describe("mergeGeneratedLayer", () => {
     after.set(target, await decode(outputPath));
     expect(flatten(ORDER, after).equals(flatten(ORDER, before))).toBe(true);
     const layers = [...before].map(([id, rgba]) => ({ id, rgba }));
-    const domain = coveredMask(size, layers, ORDER, target).map((c, i) =>
-      c && regionMask(size, extra.region)[i] ? 1 : 0,
-    );
+    const domain = coveredMask(
+      size,
+      layers,
+      ORDER,
+      target,
+      new Map(),
+      undefined,
+      true,
+    ).map((c, i) => (c && regionMask(size, extra.region)[i] ? 1 : 0));
     const was = before.get(target)!;
     const now = after.get(target)!;
     let changed = 0;
@@ -1313,9 +1412,10 @@ describe("mergeGeneratedLayer", () => {
       // The face (its eyes and mouth inside it), the bangs past it and the
       // tail below the face; the mouth_open box and the soft lock cover
       // nothing. Covered pixels need no paint of the target's.
-      expect(r.ok && r.covered).toBe(
-        200 * 65 + (240 - 200) * 25 + 200 * 10 + 80 * 30 - 70 * 10,
-      );
+      // Shrunk by the one pixel the renderer's linear filtering blends in:
+      // 448 fewer than the covers' own union, 200 * 65 + (240 - 200) * 25 +
+      // 200 * 10 + 80 * 30 - 70 * 10.
+      expect(r.ok && r.covered).toBe(17252);
       expect(r.ok && r.registration).toMatchObject(REST);
     });
   }
@@ -1337,7 +1437,7 @@ describe("mergeGeneratedLayer", () => {
     expect(r).toMatchObject({ ok: true, colour: "global" });
     expect(r.ok && "colourRadius" in r).toBe(false);
     // The face over the body left of x 501, and the tail there.
-    expect(r.ok && r.covered).toBe(51 * 15 + 61 * 30 - 51 * 10);
+    expect(r.ok && r.covered).toBe(1980); // 2085 before the one-pixel shrink
   });
 
   it("merges into a custom part", async () => {
@@ -1346,7 +1446,7 @@ describe("mergeGeneratedLayer", () => {
     expect(r).toMatchObject({
       ok: true,
       target: "tail",
-      covered: 200 * 65 + (240 - 200) * 25 + 200 * 10,
+      covered: 15612,
     });
   });
 
@@ -1370,6 +1470,113 @@ describe("mergeGeneratedLayer", () => {
     expect((await decode(own)).equals(paint(size, LAYERS.hair_back))).toBe(
       false,
     );
+  });
+
+  it("leaves the target's pixels under a cover's outermost opaque ring as they are", async () => {
+    const { dir, base } = await writeSet();
+    // A cover over the body with a translucent rim round its opaque texels.
+    const rim = (x: number, y: number): RGBA | null =>
+      x >= 700 && x < 800 && y >= 78 && y < 95
+        ? [...HAIR, x === 700 || y === 78 ? 100 : 255]
+        : null;
+    const coverFile = await writeRgba(
+      path.join(dir, "custom", "cap.png"),
+      size,
+      paint(size, rim),
+    );
+    const outputPath = path.join(dir, "merged.png");
+    const r = await mergeGeneratedLayer({
+      ...base,
+      customParts: [
+        ...base.customParts!,
+        { id: "cap", after: "face", path: coverFile },
+      ],
+      target: "body",
+      generatedPath: await writeGenerated(dir),
+      key: "green",
+      registration: REST,
+      mode: "replace",
+      region: [
+        [
+          [690, 70],
+          [810, 70],
+          [810, 99],
+          [690, 99],
+        ],
+      ],
+      outputPath,
+    });
+    if (!r.ok) throw new Error(r.error);
+    const [was, now] = [
+      await decode(path.join(dir, "body.png")),
+      await decode(outputPath),
+    ];
+    const same = (x: number, y: number) => {
+      const i = y * size.width + x;
+      return was
+        .subarray(i * 4, i * 4 + 4)
+        .equals(now.subarray(i * 4, i * 4 + 4));
+    };
+    // The cover's opaque ring (701..799 x 79..94) is left alone; the pixel
+    // inside it is merged.
+    for (let x = 701; x < 800; x++) {
+      expect(same(x, 79)).toBe(true);
+      expect(same(x, 94)).toBe(true);
+    }
+    for (let y = 79; y < 95; y++) {
+      expect(same(701, y)).toBe(true);
+      expect(same(799, y)).toBe(true);
+    }
+    expect(same(750, 86)).toBe(false);
+  });
+
+  it("leaves the target as it is under the seam between two abutting covers", async () => {
+    const { dir, base } = await writeSet();
+    const cap = (id: string, x0: number, x1: number) =>
+      writeRgba(
+        path.join(dir, "custom", `${id}.png`),
+        size,
+        paint(size, (x, y) =>
+          x >= x0 && x < x1 && y >= 78 && y < 95 ? [...HAIR, 255] : null,
+        ),
+      );
+    const outputPath = path.join(dir, "merged.png");
+    const r = await mergeGeneratedLayer({
+      ...base,
+      customParts: [
+        ...base.customParts!,
+        { id: "capA", after: "face", path: await cap("capA", 700, 750) },
+        { id: "capB", after: "face", path: await cap("capB", 750, 800) },
+      ],
+      target: "body",
+      generatedPath: await writeGenerated(dir),
+      key: "green",
+      registration: REST,
+      mode: "replace",
+      region: [
+        [
+          [690, 70],
+          [810, 70],
+          [810, 99],
+          [690, 99],
+        ],
+      ],
+      outputPath,
+    });
+    if (!r.ok) throw new Error(r.error);
+    const [was, now] = [
+      await decode(path.join(dir, "body.png")),
+      await decode(outputPath),
+    ];
+    const same = (x: number, y: number) => {
+      const i = y * size.width + x;
+      return was
+        .subarray(i * 4, i * 4 + 4)
+        .equals(now.subarray(i * 4, i * 4 + 4));
+    };
+    for (const x of [749, 750]) expect(same(x, 86)).toBe(true);
+    expect(same(725, 86)).toBe(false);
+    expect(same(775, 86)).toBe(false);
   });
 
   describe("refusals", () => {
@@ -1396,6 +1603,52 @@ describe("mergeGeneratedLayer", () => {
       expect(fs.existsSync(outputPath)).toBe(false);
       expect(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
     }
+
+    it("an outputPath that is another layer's file, or a link to it", async () => {
+      const { dir, base } = await writeSet();
+      const generatedPath = await writeGenerated(dir);
+      const cover = path.join(dir, "hair_front.png");
+      const before = fs.readFileSync(cover);
+      const link = path.join(dir, "link.png");
+      fs.symlinkSync(cover, link);
+      for (const outputPath of [cover, link]) {
+        const r = await mergeGeneratedLayer({
+          ...base,
+          target: "body",
+          generatedPath,
+          key: "green",
+          registration: REST,
+          outputPath,
+        });
+        expect(r.ok).toBe(false);
+        if (!r.ok) {
+          expect(r.error).toMatch(
+            /^outputPath: .* is the file of layer hair_front/,
+          );
+        }
+        expect(fs.readFileSync(cover).equals(before)).toBe(true);
+      }
+    });
+
+    it("an outputPath that is another layer's file under a different case", async () => {
+      const { dir, base } = await writeSet();
+      const cover = path.join(dir, "hair_front.png");
+      const alias = path.join(dir, "HAIR_FRONT.png");
+      // Skip cleanly where the filesystem tells the two names apart.
+      if (!fs.existsSync(alias)) return;
+      const before = fs.readFileSync(cover);
+      const r = await mergeGeneratedLayer({
+        ...base,
+        target: "body",
+        generatedPath: await writeGenerated(dir),
+        key: "green",
+        registration: REST,
+        outputPath: alias,
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(/is the file of layer hair_front/);
+      expect(fs.readFileSync(cover).equals(before)).toBe(true);
+    });
 
     it("an unknown target", () =>
       refused(

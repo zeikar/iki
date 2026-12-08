@@ -700,9 +700,8 @@ export function checkClosedMouth(
 }
 
 /** A lip's `[dx, dy]` at MouthOpen 0 at a canvas pixel `(col, row)` as the
- *  mesh renders it, for the composer's closed preview and for landing the
- *  drawn mouth's corner ink on `lip_upper` (@ikijs/mcp's
- *  `closedMouth.inkPath`): read at the pixel's centre off the STORED
+ *  mesh renders it, for landing the drawn mouth's corner ink on `lip_upper`
+ *  (@ikijs/mcp's `closedMouth.inkPath`): read at the pixel's centre off the STORED
  *  offsets (the numbers the `.iki` carries, rounded as `localWarp` rounds
  *  them) of the `columnMesh` triangle containing it — the
  *  cell by knot and row, its triangle by the cell's top-left–bottom-right
@@ -715,7 +714,7 @@ export function checkClosedMouth(
  *  clamps differently, and the knot grid starts at the union's edge. With
  *  `closedMouth` (checked by the caller) it reads that rig's keyform at 0,
  *  the drawn line's shift in it. */
-export function mouthRestShift(
+export function mouthRestLanding(
   byRole: Map<string, LayerInput>,
   closedMouth?: ClosedMouth,
 ): (
@@ -767,6 +766,21 @@ export function mouthRestShift(
     const lerp = (c: number) => tl[c] + s * (a[c] - tl[c]) + t * (br[c] - a[c]);
     return [lerp(0), lerp(1)];
   };
+}
+
+/** A lip's dy at MouthOpen 0 at a canvas pixel `(col, row)` as the mesh
+ *  renders it, for the composer's closed preview: the second of
+ *  {@link mouthRestLanding}'s pair, for a rig built without `closedMouth`.
+ *  `undefined` for a pixel centre outside the part's box. */
+export function mouthRestShift(
+  byRole: Map<string, LayerInput>,
+): (
+  role: "lip_upper" | "lip_lower",
+  col: number,
+  row: number,
+) => number | undefined {
+  const landing = mouthRestLanding(byRole);
+  return (role, col, row) => landing(role, col, row)?.[1];
 }
 
 /** The knots (model x) shared by the parts over the three's union: its edges,

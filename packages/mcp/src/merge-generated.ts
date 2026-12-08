@@ -12,6 +12,7 @@
  * `c + scale * (q - c) + (dx, dy)`.
  */
 
+import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import {
@@ -27,6 +28,7 @@ import {
 import {
   and,
   count,
+  erode,
   polygonMask,
   readPictureOnCanvas,
   type CanvasSize,
@@ -238,11 +240,14 @@ export async function readGeneratedDrawing(
 
 /**
  * The silhouette to match — the union of the `fitTo` layers' paint — and the
- * pixels the match counts on: where no layer outside `fitTo` drawn after the
- * lowest `fitTo` layer in `order` has paint, since what such a layer hides
- * was never drawn and the cut made it up. A layer drawn under them all hides
- * nothing: where it shows, the drawing is clear, and that is evidence. Nor
- * does a layer {@link NOT_DRAWN_AT_REST}, absent from the picture at rest.
+ * pixels the match counts on: where no layer outside `fitTo` hides the
+ * drawing's paint, since what such a layer hides was never drawn and the cut
+ * made it up. A layer hides a pixel when it is drawn after the topmost `fitTo`
+ * layer painting there, so `fitTo` paint that shows (the bangs over the face)
+ * counts; where no `fitTo` layer paints, after the lowest `fitTo` layer in
+ * `order`. A layer drawn under them all hides nothing: where it shows, the
+ * drawing is clear, and that is evidence. Nor does a layer
+ * {@link NOT_DRAWN_AT_REST}, absent from the picture at rest.
  */
 export function careMasks(
   size: CanvasSize,
@@ -260,22 +265,29 @@ export function careMasks(
   // Never -1: each fitTo id is a layer of the set (checked above), and `order`
   // holds every layer's id.
   const lowest = Math.min(...fitTo.map((id) => order.indexOf(id)));
-  const hiding = new Set(
-    order
-      .slice(lowest + 1)
-      .filter((id) => !fitTo.includes(id) && !NOT_DRAWN_AT_REST.has(id)),
-  );
   const n = size.width * size.height;
   const silhouette = new Uint8Array(n);
   const care = new Uint8Array(n).fill(1);
+  // Per pixel, the draw-order index of the topmost opaque fitTo paint (the
+  // lowest fitTo layer where none paints): a layer past it hides the pixel.
+  const top = new Int32Array(n).fill(lowest);
   for (const { id, rgba } of layers) {
-    const fit = fitTo.includes(id);
-    if (!fit && !hiding.has(id)) continue;
+    if (!fitTo.includes(id)) continue;
+    const at = order.indexOf(id);
     for (let i = 0; i < n; i++) {
       if (rgba[i * 4 + 3] >= ALPHA_OPAQUE) {
-        if (fit) silhouette[i] = 1;
-        else care[i] = 0;
+        silhouette[i] = 1;
+        if (at > top[i]) top[i] = at;
       }
+    }
+  }
+  for (const { id, rgba } of layers) {
+    const at = order.indexOf(id);
+    if (fitTo.includes(id) || at <= lowest || NOT_DRAWN_AT_REST.has(id)) {
+      continue;
+    }
+    for (let i = 0; i < n; i++) {
+      if (at > top[i] && rgba[i * 4 + 3] >= ALPHA_OPAQUE) care[i] = 0;
     }
   }
   return { silhouette, care };
@@ -805,12 +817,33 @@ export function drawOrder(
  * where the layer it is clipped to is alpha 255 too: the engine clips to a
  * mask's pixels at alpha 0.5 or over, and holding to its opaque body leaves
  * out the soft rim the resampling at rest may not mark.
+ *
+ * `occludedBy` maps a custom part to the roles its `occlusion` hides it under.
+ * The merge cannot tell whether the amount is over 0 at the keyed parameter's
+ * default, so the part is not counted wherever one of those roles has paint:
+ * counting a part the rig hides at rest would let the merge repaint pixels
+ * the picture shows, and the set would no longer flatten to the same picture.
+ * Those pixels are marked in `uncertain` (when given), where the target's
+ * paint may or may not show: the colour transfer must not sample it either.
+ *
+ * With `eachShrunk`, every covering layer's own mask is shrunk by one pixel
+ * before they are joined (`erode`: off the canvas counts as covered, as
+ * nothing is sampled there). The renderer samples a layer's texture with
+ * linear filtering, so at a cover's edge texels a rest-pose sample blends in
+ * what lies past them: the target, or another cover that begins there and
+ * gives each only about half its alpha. Editing the target right up to such
+ * an edge would show a seam although the flattened pixels are byte for byte
+ * the same; the union's own edge is not enough, the seam between two covers
+ * lies inside it.
  */
 export function coveredMask(
   size: CanvasSize,
   layers: readonly CanvasLayer[],
   order: readonly string[],
   target: string,
+  occludedBy: ReadonlyMap<string, readonly string[]> = new Map(),
+  uncertain?: Mask,
+  eachShrunk = false,
 ): Mask {
   const above = new Set(
     order
@@ -833,13 +866,49 @@ export function coveredMask(
     const clip = mask === undefined ? undefined : byId.get(mask);
     // Clipped to a layer the set has not, a part draws nothing.
     if (mask !== undefined && clip === undefined) continue;
+    const hiders = (occludedBy.get(id) ?? [])
+      .map((role) => byId.get(role))
+      .filter((l): l is Buffer => l !== undefined);
+    const own = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
-      if (rgba[i * 4 + 3] === 255 && (!clip || clip[i * 4 + 3] === 255)) {
-        covered[i] = 1;
+      if (rgba[i * 4 + 3] !== 255 || (clip && clip[i * 4 + 3] !== 255))
+        continue;
+      if (hiders.some((h) => h[i * 4 + 3] >= ALPHA_OPAQUE)) {
+        if (uncertain) uncertain[i] = 1;
+      } else {
+        own[i] = 1;
       }
     }
+    const kept = eachShrunk ? erode(size, own, 1) : own;
+    for (let i = 0; i < n; i++) if (kept[i]) covered[i] = 1;
   }
   return covered;
+}
+
+/**
+ * The target's opaque pixels where a role of its own `occlusion.by` has paint
+ * (alpha 128 or over): the rig may hide the target there at rest, so the paint
+ * is not known to show.
+ */
+export function ownOcclusion(
+  target: CanvasLayer,
+  layers: readonly CanvasLayer[],
+  by: readonly string[],
+): Mask {
+  const hiders = by
+    .map((role) => layers.find((l) => l.id === role)?.rgba)
+    .filter((l): l is Buffer => l !== undefined);
+  const n = target.rgba.length / 4;
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (
+      target.rgba[i * 4 + 3] === 255 &&
+      hiders.some((h) => h[i * 4 + 3] >= ALPHA_OPAQUE)
+    ) {
+      out[i] = 1;
+    }
+  }
+  return out;
 }
 
 /** The union of the `region` polygons, validated as the cut's `bodyOnly`;
@@ -943,11 +1012,11 @@ export function mergeLayer(
 }
 
 /** A `customParts` entry as the merge reads it: the rig's own entry, of
- *  which only `id`, `path` and `after` are read. */
+ *  which only `id`, `path`, `after` and the roles of `occlusion.by` are read. */
 export type MergeCustomPartInput = Pick<
   AutoRigCustomPartInput,
   "id" | "path" | "after"
->;
+> & { occlusion?: { by: string[] } };
 
 export interface MergeGeneratedInput {
   /** The role layers, as `auto_rig_from_layers` takes them. */
@@ -999,7 +1068,12 @@ export type MergeGeneratedResult =
 async function readLayerSet(
   layers: unknown,
   customParts: unknown,
-): Promise<{ canvas: CanvasSize; order: string[]; layers: CanvasLayer[] }> {
+): Promise<{
+  canvas: CanvasSize;
+  order: string[];
+  layers: CanvasLayer[];
+  files: { id: string; file: string }[];
+}> {
   if (!Array.isArray(layers) || layers.length === 0) {
     throw new AutoRigInputError("layers must be a non-empty array");
   }
@@ -1078,7 +1152,25 @@ async function readLayerSet(
     });
     read.push({ id, rgba: png.rgba });
   }
-  return { canvas: decoder.canvas!, order, layers: read };
+  return {
+    canvas: decoder.canvas!,
+    order,
+    layers: read,
+    files: sources.map(({ id, file }) => ({ id, file })),
+  };
+}
+
+/** Whether two paths name one file. An existing pair is compared by
+ *  filesystem identity (device and inode), which sees through links and
+ *  through a case-insensitive filesystem's aliases; a path that does not exist
+ *  cannot alias an existing file, so the resolved strings decide. */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const [x, y] = [fs.statSync(a), fs.statSync(b)];
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch {
+    return path.resolve(a) === path.resolve(b);
+  }
 }
 
 /** `fn`'s refusal with `field` in front of it. */
@@ -1144,7 +1236,7 @@ export async function mergeGeneratedLayer(
       );
     }
 
-    const { canvas, order, layers } = await readLayerSet(
+    const { canvas, order, layers, files } = await readLayerSet(
       input.layers,
       input.customParts,
     );
@@ -1154,9 +1246,55 @@ export async function mergeGeneratedLayer(
         `target ${JSON.stringify(input.target)} is no layer of the set: name a role of layers or a custom part's id, one of ${order.join(", ")}`,
       );
     }
+    // The write replaces the file: one of the set's other layers (its covering
+    // layers, say) must not be the file it replaces. `outPath` is already
+    // resolved through its directory's real path.
+    const clash = files.find(
+      ({ id, file }) => id !== target.id && sameFile(file, outPath),
+    );
+    if (clash !== undefined) {
+      throw new AutoRigInputError(
+        `outputPath: ${outPath} is the file of layer ${clash.id}: write the merge to the target's own file or to a file of its own`,
+      );
+    }
     const region = regionMask(canvas, input.region);
-    const covered = coveredMask(canvas, layers, order, target.id);
-    const domain = and(covered, region);
+    const occludedBy = new Map<string, readonly string[]>();
+    for (const e of (input.customParts ?? []) as MergeCustomPartInput[]) {
+      const by: unknown = e.occlusion?.by;
+      if (Array.isArray(by)) {
+        occludedBy.set(
+          e.id,
+          by.filter((r): r is string => typeof r === "string"),
+        );
+      }
+    }
+    const uncertain = new Uint8Array(canvas.width * canvas.height);
+    const covered = coveredMask(
+      canvas,
+      layers,
+      order,
+      target.id,
+      occludedBy,
+      uncertain,
+    );
+    // The target's own occlusion may hide its paint at rest: no colour sample.
+    ownOcclusion(target, layers, occludedBy.get(target.id) ?? []).forEach(
+      (m, i) => {
+        if (m) uncertain[i] = 1;
+      },
+    );
+    const domain = and(
+      coveredMask(
+        canvas,
+        layers,
+        order,
+        target.id,
+        occludedBy,
+        undefined,
+        true,
+      ),
+      region,
+    );
     const reach = count(domain);
     if (reach === 0) {
       throw new AutoRigInputError(
@@ -1184,7 +1322,12 @@ export async function mergeGeneratedLayer(
         `generatedPath: every covered pixel${input.region === undefined ? "" : " of region"} lies past the drawing's edges as registered, where it is unknown, so there is nothing to merge: draw it out past them, or check the registration`,
       );
     }
-    const source = visiblePaint(target.rgba, covered);
+    // Where a part the rig may hide at rest was left out of the cover, the
+    // target's paint may be hidden fill: no sample for the colour transfer.
+    const source = visiblePaint(
+      target.rgba,
+      covered.map((c, i) => c | uncertain[i]),
+    );
     const rgba =
       colour === "local"
         ? localTransfer(laid, target.rgba, source, domain, radius)

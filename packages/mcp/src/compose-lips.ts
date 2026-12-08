@@ -974,7 +974,7 @@ export async function restShiftOf(
  * would turn the smooth arc into a staircase the rig never draws),
  * premultiplied so an edge neither darkens nor lightens, and is transparent
  * when no pair brackets it. A constant field is a plain sub-pixel shift. The
- * flick's sideways pull is not previewed: a column takes the field's dy alone.
+ * flick's sideways pull is not previewed: the field is a column's dy alone.
  * `left` and `top` are the
  * frame's column and row on the canvas; +y is up and rows go down the image,
  * so a row lands at -dy. The interior is left out: shut, it has no height.
@@ -996,8 +996,8 @@ export async function closedLips(
       // [source row, its landed centre], in row order.
       const landed: [number, number][] = [];
       for (let row = 0; row < h; row++) {
-        const d = shift(role, left + x, top + row);
-        if (d !== undefined) landed.push([row, row + 0.5 - d[1]]);
+        const dy = shift(role, left + x, top + row);
+        if (dy !== undefined) landed.push([row, row + 0.5 - dy]);
       }
       // The rows just past the box (transparent), a landed step beyond its
       // edge rows: the edge rows blend into nothing over their outer half,

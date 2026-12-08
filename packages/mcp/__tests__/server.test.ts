@@ -1381,8 +1381,9 @@ describe("MCP server integration", () => {
       mode: "fill",
       colour: "local",
       // Every pixel the face covers; fill paints the body's rows 50 to 74.
-      covered: 300 * 65,
-      painted: 300 * 25,
+      // The face shrunk by a pixel all round: 298 x 63.
+      covered: 298 * 63,
+      painted: 298 * 24,
     });
     const [text] = result.content as { type: string; text: string }[];
     const lines = text.text.split("\n");
@@ -1393,7 +1394,7 @@ describe("MCP server integration", () => {
       /^MERGE body: registration scale [\d.]+ shift \(-?\d+, -?\d+\), mismatch \d+ of \d+ px \(\d+\.\d%\)$/,
     );
     expect(lines[2]).toBe(
-      "MERGE body: mode fill, covered 19500 px, painted 7500 px, cleared 0 px, colour local radius 14",
+      "MERGE body: mode fill, covered 18774 px, painted 7152 px, cleared 0 px, colour local radius 14",
     );
 
     const refused = await pair.client.callTool({

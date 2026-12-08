@@ -97,6 +97,7 @@ export {
   mouthFold,
   mouthOpening,
   mouthRestShift,
+  mouthRestLanding,
   parseLayerRoles,
   partIdsOfRole,
   rigidResidual,

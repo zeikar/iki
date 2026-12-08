@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,6 +87,50 @@ describe("gen-images.sh outputs", () => {
     expect(r.stderr).toContain("../x.png");
     expect(r.stderr).toContain(`${work}/../x.png`);
     expect(r.stderr).toContain(work);
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("refuses an output whose sub-folder is a link leading out of the work dir", () => {
+    const outside = join(root, "outside");
+    mkdirSync(outside);
+    symlinkSync(outside, join(work, "linked"));
+    const r = run("linked/a.png");
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("linked/a.png");
+    expect(existsSync(marker)).toBe(false);
+    expect(existsSync(join(outside, "a.png"))).toBe(false);
+  });
+
+  it("refuses an output that is a folder, or ends with a slash", () => {
+    mkdirSync(join(work, "variants"));
+    for (const output of ["variants", "variants/"]) {
+      const r = run(output);
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain("variants");
+      expect(existsSync(marker)).toBe(false);
+    }
+  });
+
+  it("refuses two outputs that are one file through a link", () => {
+    mkdirSync(join(work, "variants"));
+    symlinkSync(join(work, "variants"), join(work, "same"));
+    const r = spawnSync(
+      "bash",
+      [script, work, "p::variants/a.png", "p::same/a.png"],
+      { env, encoding: "utf8" },
+    );
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("duplicate output filename: same/a.png");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("refuses two outputs that differ only in case, one file on a case-insensitive filesystem", () => {
+    const r = spawnSync("bash", [script, work, "p::face.png", "p::FACE.png"], {
+      env,
+      encoding: "utf8",
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("duplicate output filename: FACE.png");
     expect(existsSync(marker)).toBe(false);
   });
 

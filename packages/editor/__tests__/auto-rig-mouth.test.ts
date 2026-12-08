@@ -39,6 +39,7 @@ import {
   mouthMesh,
   mouthOpening,
   mouthRestShift,
+  mouthRestLanding,
   teethLift,
 } from "../src/auto-rig/mouth";
 import {
@@ -752,12 +753,13 @@ describe("mouth.ts: knots and meshes", () => {
     }
   });
 
-  it("mouthRestShift is the warp's field at the pixel centres", () => {
+  it("mouthRestLanding is the warp's field at the pixel centres, and mouthRestShift its dy", () => {
     // The bust's own lip set: the rendered field, through the render oracle.
     const { layers, options } = character({ lips: true });
     const model = generateIkiFromLayerSet(layers, CANVAS, options);
     const set = mapOf(layers);
-    const shift = mouthRestShift(set);
+    const shift = mouthRestLanding(set);
+    const scalar = mouthRestShift(set);
     for (const role of ["lip_upper", "lip_lower"] as const) {
       const box = boxOfLayer(set.get(role)!);
       const land = oracle.landerFor(model, role);
@@ -774,6 +776,7 @@ describe("mouth.ts: knots and meshes", () => {
           // of the part (7e-4 px across this box), the cell is cut on the
           // knots themselves. The x carries the flick's pull.
           const [dx, dy] = shift(role, c, row)!;
+          expect(scalar(role, c, row)).toBe(dy);
           const at = land(x, y);
           expect(dx).toBeCloseTo(at.x - x, 2);
           expect(dy).toBeCloseTo(at.y - y, 2);
@@ -1654,7 +1657,7 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     }
   });
 
-  it("reads mouthRestShift off the shifted keyform at 0", () => {
+  it("reads mouthRestLanding off the shifted keyform at 0", () => {
     const { layers, options } = character({ lips: true });
     const bust = mapOf(layers);
     // A straight line only: the field is then linear in x between the end
@@ -1665,8 +1668,8 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
       ...options,
       closedMouth,
     });
-    const plain = mouthRestShift(bust);
-    const shift = mouthRestShift(bust, closedMouth);
+    const plain = mouthRestLanding(bust);
+    const shift = mouthRestLanding(bust, closedMouth);
     for (const role of ["lip_upper", "lip_lower"] as const) {
       const box = boxOfLayer(bust.get(role)!);
       const land = oracle.landerFor(model, role);
