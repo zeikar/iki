@@ -76,6 +76,7 @@ export {
 } from "./factories";
 export {
   BakeError,
+  ClosedMouthError,
   CustomPartError,
   DEFAULT_TURN_TARGETS,
   LayerGeometryError,
@@ -103,6 +104,8 @@ export {
   type ArmGeometry,
   type BakeReport,
   type BakeTarget,
+  type ClosedMouth,
+  type ClosedMouthReport,
   type CustomPart,
   type ForearmPoseGeometry,
   type HairSideRoom,

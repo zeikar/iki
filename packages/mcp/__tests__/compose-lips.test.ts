@@ -810,7 +810,7 @@ describe("splitLipSet and closedLips", () => {
     const box = byRole.get("lip_upper")!.bbox;
     const last = box.y + box.h - 1;
     expect(box.y + box.h).toBeLessThan(H - 5);
-    expect(last + 0.5 - shift("lip_upper", c, last)!).toBeGreaterThan(
+    expect(last + 0.5 - shift("lip_upper", c, last)![1]).toBeGreaterThan(
       box.y + box.h,
     );
     expect(coverage(upper, c) / coverage(buffers.upper, c)).toBeCloseTo(
@@ -837,7 +837,7 @@ describe("splitLipSet and closedLips", () => {
       a >= 128 ? [y] : [],
     );
     const [first, end] = [ink[0], ink[ink.length - 1]];
-    const landed = (y: number) => y + 0.5 - shift("lip_upper", hook, y)!;
+    const landed = (y: number) => y + 0.5 - shift("lip_upper", hook, y)![1];
     expect((landed(end) - landed(first)) / (end - first)).toBeCloseTo(
       FLICK_SQUASH * UPPER_THIN,
       3,
@@ -1037,8 +1037,12 @@ describe("closedLips: a sub-pixel shift", () => {
     // The upper lip's dy is a column-dependent, non-integer rise, constant
     // down each column; like `mouthRestShift` the field ends with the box,
     // here the line's own two rows, so its edge rows must still blend out.
-    const field = (_role: string, x: number, row: number) =>
-      row >= row0 && row <= row0 + 1 ? 8 + step * x : undefined;
+    const field = (
+      _role: string,
+      x: number,
+      row: number,
+    ): [number, number] | undefined =>
+      row >= row0 && row <= row0 + 1 ? [0, 8 + step * x] : undefined;
     const { upper } = await closedLips(png, png, field, 0, 0);
     const out = (
       await sharp(upper)
@@ -1230,7 +1234,7 @@ describe("composeLayersFromParts: the lip set", () => {
       // The line's last row, centred half a pixel above its bottom edge.
       const row = near - 1;
       expect(
-        Math.abs(last - Math.round(row - shift("lip_upper", col, row)!)),
+        Math.abs(last - Math.round(row - shift("lip_upper", col, row)![1])),
       ).toBeLessThanOrEqual(1);
     }
     // Inside the frame: the fixture's eye whites antialias into the ground

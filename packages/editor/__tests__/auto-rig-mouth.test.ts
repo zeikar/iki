@@ -19,6 +19,7 @@ import {
 } from "../src/auto-rig/layout";
 import { mouthForm, mouthFrameOf, mouthWiden } from "../src/auto-rig/drivers";
 import {
+  CLOSED_MOUTH_EASE,
   CLOSED_SAG_MAX,
   END_TAPER,
   END_TAPER_FROM,
@@ -29,6 +30,7 @@ import {
   UPPER_SHARE,
   UPPER_THIN,
   buildMouthRig,
+  closedMouthShift,
   columnOfKnot,
   mouthAnchor,
   mouthFold,
@@ -39,7 +41,13 @@ import {
   mouthRestShift,
   teethLift,
 } from "../src/auto-rig/mouth";
-import { LayerGeometryError, type LayerInput } from "../src/auto-rig/types";
+import {
+  ClosedMouthError,
+  LayerGeometryError,
+  type ClosedMouthReport,
+  type LayerInput,
+} from "../src/auto-rig/types";
+import { LIP_INSIDE_ROLES } from "../src/auto-rig/roles";
 import { AMPLITUDE } from "../src/auto-rig/profile";
 import { CANVAS, character } from "./helpers/character";
 import * as oracle from "./helpers/render-oracle";
@@ -764,8 +772,11 @@ describe("mouth.ts: knots and meshes", () => {
           inside++;
           // Within the mesh's own rounding: its vertices are stored to 1e-5
           // of the part (7e-4 px across this box), the cell is cut on the
-          // knots themselves.
-          expect(shift(role, c, row)).toBeCloseTo(land(x, y).y - y, 2);
+          // knots themselves. The x carries the flick's pull.
+          const [dx, dy] = shift(role, c, row)!;
+          const at = land(x, y);
+          expect(dx).toBeCloseTo(at.x - x, 2);
+          expect(dy).toBeCloseTo(at.y - y, 2);
         }
       }
       expect(inside).toBe(bw(box) * bh(box));
@@ -777,7 +788,8 @@ describe("mouth.ts: knots and meshes", () => {
     const c = opening.at(centre);
     expect(
       Math.abs(
-        shift("lip_upper", centre - 0.5, 500 - c.Tu - 0.5)! - (c.seam - c.Tu),
+        shift("lip_upper", centre - 0.5, 500 - c.Tu - 0.5)![1] -
+          (c.seam - c.Tu),
       ),
     ).toBeLessThan(1e-3);
 
@@ -794,13 +806,16 @@ describe("mouth.ts: knots and meshes", () => {
           const { Tu, Bl } = opening.at(col);
           const y = role === "lip_upper" ? Tu + 0.5 : Bl - 0.5;
           return Math.abs(
-            shift(role, col, 500 - y - 0.5)! - fold(col, y, 0)[1],
+            shift(role, col, 500 - y - 0.5)![1] - fold(col, y, 0)[1],
           );
         }),
       );
     };
     expect(gapOf("lip_lower")).toBeGreaterThan(1);
     expect(gapOf("lip_upper")).toBeLessThan(1);
+    // The flick's pull is in the x: a hook's pixel moves toward the corner.
+    expect(shift("lip_upper", 466, 591)![0]).toBeGreaterThan(0.5);
+    expect(shift("lip_upper", 533, 591)![0]).toBeLessThan(-0.5);
   });
 
   it("meshes each part on the knots inside its box", () => {
@@ -1452,5 +1467,398 @@ describe("refusals", () => {
         "mouth_teeth.png",
       ]),
     ).toHaveLength(8);
+  });
+});
+
+describe("closedMouth: the lip set shut on a drawn line", () => {
+  const ROLES = [...LIP_ROLES, ...LIP_INSIDE_ROLES];
+  const set = lips({ inside: true });
+  const op = mouthOpening(set);
+  /** The closed line's smooth centre at a column, model y, rebuilt off the
+   *  seam: the parabola is the seam less the column's offset from its
+   *  smoothed bottom (`Tu` averaged over 3 columns each side), and the centre
+   *  is half the thinned stroke above it. */
+  const centreOf = (x: number) => {
+    const near = COLS.filter((c) => Math.abs(c - x) <= 3);
+    const smooth = near.reduce((s, c) => s + op.at(c).Tu, 0) / near.length;
+    const c = op.at(x);
+    return c.seam - c.Tu + smooth + (UPPER_THIN * op.w) / 2;
+  };
+  /** A drawn line `down(x)` canvas px below the closed centre, a point at
+   *  the centre of every column of `from..to`. */
+  const lineOf = (
+    down: (x: number) => number,
+    from = op.x0,
+    to = op.x1,
+  ): [number, number][] =>
+    Array.from({ length: to - from + 1 }, (_, i) => [
+      from + i + 0.5,
+      500 - centreOf(from + i) + down(from + i),
+    ]);
+  /** A tilt and a bump: 4 px down at the left end to 0.7 px up at the
+   *  right, and 2 px more down at the centre. */
+  const down = (x: number) =>
+    4 - 0.08 * (x - op.x0) + 2 * Math.sin((Math.PI * (x - op.x0)) / 59);
+  /** The shift (canvas px, down) split off `down` itself over `lo..hi`. */
+  const split = (col: number, lo = op.x0, hi = op.x1) => {
+    const x = Math.min(hi, Math.max(lo, col));
+    const straight = down(lo) + ((down(hi) - down(lo)) * (x - lo)) / (hi - lo);
+    return { straight, curve: down(x) - straight };
+  };
+  /** Each vertex's column and rest y on a role's mesh, and its warp. */
+  const warpOf = (
+    role: (typeof ROLES)[number],
+    cm?: { line: [number, number][] },
+  ) => {
+    const rig = buildMouthRig(set, cm);
+    const box = boxOfLayer(set.get(role)!);
+    const { mesh, xs } = mouthMesh(box, rig.knots);
+    return {
+      box,
+      warp: mouthFoldWarp(role, mesh, xs, box, rig.opening, rig.shift),
+      at: meshPoints(mesh, box).map(
+        ([, y], i) => [columnOfKnot(xs[i % xs.length], op), y] as const,
+      ),
+    };
+  };
+
+  it("keeps the corners still over MouthOpen 0-0.3 and eases the curvature out by 0.3", () => {
+    expect(CLOSED_MOUTH_EASE).toEqual([
+      [0, 1],
+      [0.1, 0.45],
+      [0.2, 0.12],
+      [0.3, 0],
+      [1, 0],
+    ]);
+  });
+
+  it("splits the drawn line less the closed centre into its chord and its curvature, past the span the nearest end's", () => {
+    const [lo, hi] = [475, 525];
+    const shift = closedMouthShift(op, lineOf(down, lo, hi), 1000);
+    for (let col = op.x0 - 4; col <= op.x1 + 4; col++) {
+      const e = split(col, lo, hi);
+      // Model y is up: a line drawn lower shifts by a negative dy.
+      expect(shift.straight(col)).toBeCloseTo(-e.straight, 9);
+      expect(shift.curve(col)).toBeCloseTo(-e.curve, 9);
+    }
+    expect(shift.curve(lo)).toBeCloseTo(0, 9);
+    expect(shift.curve(hi)).toBeCloseTo(0, 9);
+    const r = shift.report;
+    expect(r.span).toEqual([lo + 0.5, hi + 0.5]);
+    expect(r.straight[0]).toBeCloseTo(down(lo), 9);
+    expect(r.straight[1]).toBeCloseTo(down(hi), 9);
+    expect(r.curvature).toBeCloseTo(
+      Math.max(
+        ...COLS.filter((c) => c >= lo && c <= hi).map((c) =>
+          Math.abs(split(c, lo, hi).curve),
+        ),
+      ),
+      9,
+    );
+    // A line wider than the opening is read over the opening.
+    const wide = closedMouthShift(
+      op,
+      [
+        [400, 600],
+        [600, 600],
+      ],
+      1000,
+    );
+    expect(wide.report.span).toEqual([op.x0 + 0.5, op.x1 + 0.5]);
+  });
+
+  it("reads the line at a column's centre, x + 0.5", () => {
+    // Two points, a px down per px across: read half a pixel off, every
+    // column would be half a pixel off.
+    const y0 = 590;
+    const shift = closedMouthShift(
+      op,
+      [
+        [op.x0 + 0.5, y0],
+        [op.x1 + 0.5, y0 + (op.x1 - op.x0)],
+      ],
+      1000,
+    );
+    for (const c of COLS) {
+      expect(shift.straight(c) + shift.curve(c)).toBeCloseTo(
+        500 - (y0 + (c - op.x0)) - centreOf(c),
+        9,
+      );
+    }
+  });
+
+  it("leaves stops 0 and 1 as they are for a line laid on the closed centre", () => {
+    const line = lineOf(() => 0);
+    for (const role of ROLES) {
+      const without = warpOf(role).warp;
+      const withLine = warpOf(role, { line }).warp;
+      expect(without.keyforms.map((k) => k.value)).toEqual([0, 1]);
+      for (const [j, v] of [
+        [0, 0],
+        [1, 1],
+      ]) {
+        const k = withLine.keyforms.find((f) => f.value === v)!;
+        k.offsets.forEach((o, i) =>
+          expect(Math.abs(o - without.keyforms[j].offsets[i])).toBeLessThan(
+            1e-6,
+          ),
+        );
+      }
+    }
+  });
+
+  it("adds the straight part at every stop and the stop's share of the curvature, the flick taking the nearest end's", () => {
+    const line = lineOf(down);
+    for (const role of ROLES) {
+      const fold = mouthFold(role, op);
+      const { box, warp, at } = warpOf(role, { line });
+      expect(warp.parameter).toBe(P.MouthOpen);
+      expect(warp.keyforms.map((k) => k.value)).toEqual([0, 0.1, 0.2, 0.3, 1]);
+      warp.keyforms.forEach((k, s) => {
+        const share = CLOSED_MOUTH_EASE[s][1];
+        at.forEach(([col, y], i) => {
+          const e = split(col);
+          const [dx, dy] = fold(col, y, k.value);
+          expect(k.offsets[2 * i] * bw(box)).toBeCloseTo(dx, 2);
+          expect(k.offsets[2 * i + 1] * bh(box)).toBeCloseTo(
+            dy - e.straight - share * e.curve,
+            2,
+          );
+          // Past the opening (the hooks, the line's flick): the end's shift.
+          if (col < op.x0 || col > op.x1)
+            expect(k.offsets[2 * i + 1] * bh(box)).toBeCloseTo(
+              dy - down(col < op.x0 ? op.x0 : op.x1),
+              2,
+            );
+        });
+      });
+    }
+  });
+
+  it("holds the corners: at the line's end columns the added shift is the same at every stop", () => {
+    const line = lineOf(down);
+    for (const role of ROLES) {
+      const fold = mouthFold(role, op);
+      const { box, warp, at } = warpOf(role, { line });
+      let ends = 0;
+      at.forEach(([col, y], i) => {
+        if (col !== op.x0 && col !== op.x1) return;
+        ends++;
+        const added = warp.keyforms.map(
+          (k) => k.offsets[2 * i + 1] * bh(box) - fold(col, y, k.value)[1],
+        );
+        for (const a of added) expect(a).toBeCloseTo(added[0], 2);
+        expect(added[0]).toBeCloseTo(-down(col), 2);
+      });
+      expect(ends).toBeGreaterThan(0);
+    }
+  });
+
+  it("reads mouthRestShift off the shifted keyform at 0", () => {
+    const { layers, options } = character({ lips: true });
+    const bust = mapOf(layers);
+    // A straight line only: the field is then linear in x between the end
+    // columns, which the mesh reproduces exactly.
+    const tilt = (x: number) => 3 + 0.05 * (x - op.x0);
+    const closedMouth = { line: lineOf(tilt) };
+    const model = generateIkiFromLayerSet(layers, CANVAS, {
+      ...options,
+      closedMouth,
+    });
+    const plain = mouthRestShift(bust);
+    const shift = mouthRestShift(bust, closedMouth);
+    for (const role of ["lip_upper", "lip_lower"] as const) {
+      const box = boxOfLayer(bust.get(role)!);
+      const land = oracle.landerFor(model, role);
+      let checked = 0;
+      for (let c = 455; c < 545; c++) {
+        for (let row = 585; row < 625; row++) {
+          const [x, y] = [c + 0.5 - 500, 500 - row - 0.5];
+          if (x < box.x0 || x > box.x1 || y < box.y0 || y > box.y1) continue;
+          const [dx, dy] = shift(role, c, row)!;
+          const to = land(x, y);
+          expect(dx).toBeCloseTo(to.x - x, 2);
+          expect(dy).toBeCloseTo(to.y - y, 2);
+          // The pixel centre between two knots of the line's span: the
+          // shift there is the line's, read at the centre.
+          if (c >= op.x0 && c < op.x1) {
+            checked++;
+            const [px, py] = plain(role, c, row)!;
+            expect(dx).toBeCloseTo(px, 9);
+            expect(dy - py).toBeCloseTo(-tilt(c + 0.5), 2);
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+    }
+  });
+
+  it("changes only the five lip parts' MouthOpen warps on the bust, and the mouth grid as far as they reach, and reports the shift", () => {
+    const { layers, options } = character({ lips: "inside" });
+    const reports: ClosedMouthReport[] = [];
+    const rig = (line?: [number, number][]) =>
+      generateIkiFromLayerSet(layers, CANVAS, {
+        ...options,
+        ...(line !== undefined ? { closedMouth: { line } } : {}),
+        onClosedMouthApplied: (r) => reports.push(r),
+      });
+    const line = lineOf(down);
+    const shifted = rig(line);
+    const plain = rig();
+    // Once, for the model with the line.
+    expect(reports).toEqual([
+      closedMouthShift(mouthOpening(mapOf(layers)), line, 1000).report,
+    ]);
+    expect(reports[0].straight[0]).toBeCloseTo(4, 9);
+    expect(reports[0].curvature).toBeGreaterThan(1.5);
+    const strip = (m: typeof plain, grid = false) => ({
+      ...m,
+      parts: m.parts.map((p) =>
+        (ROLES as readonly string[]).includes(p.id)
+          ? { ...p, warps: p.warps!.filter((w) => w.parameter !== P.MouthOpen) }
+          : p,
+      ),
+      deformers: grid
+        ? m.deformers!.filter((d) => d.id !== "mouthWarp")
+        : m.deformers,
+    });
+    // A line on the closed centre moves nothing past the lips' boxes.
+    expect(strip(rig(lineOf(() => 0)))).toEqual(strip(plain));
+    // This one holds the open mouth's left end 4 px down, past the union's
+    // bottom: the grid's lattice grows to cover it (the parts' reach), or
+    // the engine would clamp the lips there.
+    expect(strip(shifted, true)).toEqual(strip(plain, true));
+    expect(strip(shifted)).not.toEqual(strip(plain));
+    for (const role of ROLES) {
+      const fold = (m: typeof plain) =>
+        m.parts
+          .find((p) => p.id === role)!
+          .warps!.find((w) => w.parameter === P.MouthOpen)!;
+      expect(fold(shifted).keyforms.map((k) => k.value)).toEqual([
+        0, 0.1, 0.2, 0.3, 1,
+      ]);
+      expect(fold(plain).keyforms.map((k) => k.value)).toEqual([0, 1]);
+    }
+  });
+
+  describe("refusals", () => {
+    const { layers, options } = character({ lips: true });
+    const gen = (closedMouth: unknown, l = layers) =>
+      generateIkiFromLayerSet(l, CANVAS, {
+        ...options,
+        closedMouth: closedMouth as { line: [number, number][] },
+      });
+    const refuses = (closedMouth: unknown, re: RegExp, l = layers) => {
+      expect(() => gen(closedMouth, l)).toThrow(ClosedMouthError);
+      expect(() => gen(closedMouth, l)).toThrow(re);
+    };
+    const ok: [number, number][] = [
+      [470, 600],
+      [529, 600],
+    ];
+
+    it("refuses a malformed closedMouth, each message starting with its field's path", () => {
+      refuses(5, /^closedMouth must be a plain object/);
+      refuses([ok], /^closedMouth must be a plain object/);
+      refuses({ line: ok, ink: "x" }, /^closedMouth\.ink is not one of line/);
+      refuses({}, /^closedMouth\.line must be an array of at least 2/);
+      refuses(
+        { line: [[480, 600]] },
+        /^closedMouth\.line must be an array of at least 2/,
+      );
+      refuses(
+        { line: [ok[0], [490]] },
+        /^closedMouth\.line\[1\] must be \[x, y\]/,
+      );
+      refuses(
+        { line: [ok[0], [490, NaN]] },
+        /^closedMouth\.line\[1\] must be \[x, y\]/,
+      );
+      refuses(
+        { line: [ok[0], [490, "600"]] },
+        /^closedMouth\.line\[1\] must be \[x, y\]/,
+      );
+      refuses(
+        { line: [ok[0], [1001, 600]] },
+        /^closedMouth\.line\[1\] \[1001, 600\] is off the 1000 x 1000 canvas/,
+      );
+      refuses(
+        { line: [[-1, 600], ok[1]] },
+        /^closedMouth\.line\[0\] .* is off/,
+      );
+      refuses(
+        { line: [ok[0], [470, 601]] },
+        /^closedMouth\.line\[1\]\[0\] 470 must be greater than closedMouth\.line\[0\]\[0\] 470/,
+      );
+    });
+
+    it("refuses a closedMouth without the lip set", () => {
+      refuses(
+        { line: ok },
+        /^closedMouth needs the lip set mouth_inner, lip_lower, lip_upper/,
+        character().layers,
+      );
+    });
+
+    it("refuses a line over less than half of the opening's columns", () => {
+      // The opening is 470..529: 60 columns.
+      refuses(
+        {
+          line: [
+            [470, 600],
+            [499, 600],
+          ],
+        },
+        /^closedMouth\.line spans canvas x 470\.\.499, over the centres of 29 of the opening's 60 columns \(470\.\.529\)/,
+      );
+      refuses(
+        {
+          line: [
+            [300, 600],
+            [469.5, 600],
+          ],
+        },
+        /over the centres of 0 of the opening's 60/,
+      );
+      expect(() =>
+        gen({
+          line: [
+            [469.5, 600],
+            [499.5, 600],
+          ],
+        }),
+      ).not.toThrow();
+      expect(() => gen({ line: ok })).not.toThrow();
+    });
+
+    it("refuses a line further from the closed line than the lip set is tall", () => {
+      const bust = mapOf(layers);
+      const tall = bh(
+        unionBoxes(LIP_ROLES.map((r) => boxOfLayer(bust.get(r)!))),
+      );
+      expect(() => gen({ line: lineOf(() => tall - 1) })).not.toThrow();
+      expect(() => gen({ line: lineOf(() => -(tall - 1)) })).not.toThrow();
+      refuses(
+        { line: lineOf(() => tall + 1) },
+        new RegExp(
+          `^closedMouth\\.line lies ${tall + 1}\\.0 px from the lip set's closed line at canvas x 470\\.5, more than the set's ${tall} px height`,
+        ),
+      );
+      // A bump in the middle alone is enough.
+      refuses(
+        { line: lineOf((x) => (x === 500 ? -(tall + 1) : 0)) },
+        /^closedMouth\.line lies .* at canvas x 500\.5/,
+      );
+      // Given y up.
+      refuses(
+        {
+          line: lineOf(() => 0).map(([x, y]): [number, number] => [
+            x,
+            1000 - y,
+          ]),
+        },
+        /^closedMouth\.line lies/,
+      );
+    });
   });
 });

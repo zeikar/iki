@@ -94,6 +94,14 @@
  * reads the knot itself, by vertex index, and maps every knot through one rule
  * (`columnOfKnot`).
  *
+ * A lip set generated over a picture's drawn mouth shuts onto the drawn line
+ * (`closedMouth`): every part's column is shifted, on top of the fold, by the
+ * drawn line minus the closed line's smooth centre (`closedCentre`: the
+ * parabola plus half the thinned stroke, never the per-column reads, for the
+ * staircase reason above). The shift's straight part, the chord through its
+ * two ends, is where the corners go, and is held at every key; only its
+ * curvature eases out as the mouth opens (`CLOSED_MOUTH_EASE`).
+ *
  * The anchor (`mouthAnchor`) is where the head's frame and the turn read the
  * mouth's resting place (the chin lead, the chin estimate, the solve). A
  * single closed mouth is its box centre (its box the union with `mouth_open`);
@@ -109,6 +117,7 @@ import {
 import { localWarp, mouthFrameOf, type MouthFrame } from "./drivers";
 import {
   bh,
+  bw,
   boxOfLayer,
   cellsFor,
   columnMesh,
@@ -119,7 +128,14 @@ import {
   columnRuns,
 } from "./layout";
 import { LIP_ROLES, type LipInsideRole, type LipRole } from "./roles";
-import { LayerGeometryError, type LayerInput } from "./types";
+import { checkedKeys } from "./solve";
+import {
+  ClosedMouthError,
+  LayerGeometryError,
+  type ClosedMouth,
+  type ClosedMouthReport,
+  type LayerInput,
+} from "./types";
 
 export { LIP_ROLES, type LipRole };
 
@@ -154,6 +170,19 @@ export const FLICK_PULL = 0.5;
 /** The drawn flick's height share at the closed key. The spike's on bob:
  *  0.25. */
 export const FLICK_SQUASH = 0.25;
+/** A lip set shut on a drawn line (`closedMouth`): its MouthOpen stops, each
+ *  with the share of the shift's curvature it keeps; the straight part is
+ *  kept whole at every stop. The corners must not move over MouthOpen 0–0.3,
+ *  the lip-sync range: easing the whole shift bobbed one corner 5 px per
+ *  syllable on mint (2026-12), the mouth rocking against the face. The
+ *  shares are the prototype's the user picked (mint's "D2"). */
+export const CLOSED_MOUTH_EASE: readonly (readonly [number, number])[] = [
+  [0, 1],
+  [0.1, 0.45],
+  [0.2, 0.12],
+  [0.3, 0],
+  [1, 0],
+];
 /** Column (and row) pitch of the lip meshes, px. */
 export const MOUTH_KNOT_PX = 4;
 
@@ -198,6 +227,11 @@ export interface Opening {
   w: number;
   /** A column's values; outside `x0..x1`, or in a gap, the nearest one's. */
   at(col: number): OpeningColumn;
+  /** The closed line's smooth centre at canvas column `col` (fractional
+   *  between columns), model y: the parabola the seam is built on plus half the thinned stroke
+   *  (the taper squashes about the centre row, so it does not move it).
+   *  Outside `x0..x1`, the nearest end's. */
+  closedCentre(col: number): number;
   /** The upper line at a column of `lip_upper`, model y: inside the opening
    *  the run the contract reads (`Tu`, `lineTop`) and the closed taper's
    *  squash; past it (the drawn flick) the column's own ink span and
@@ -339,6 +373,22 @@ export function mouthOpening(byRole: Map<string, LayerInput>): Opening {
     centre,
     canvasW: inner.canvasW,
     w,
+    closedCentre(col) {
+      // One stroke for every column, the centre's: a column's own (an
+      // integer-row read) would step the centre by half a row wherever it
+      // changes, the staircase the smoothed bottom avoids. The closed line is
+      // squashed about its centre row, so only that height enters, thinned:
+      // a column drawn a row thicker or thinner than the centre puts its own
+      // centre 0.35 px off this one.
+      const t =
+        x1 > x0 ? (Math.min(x1, Math.max(x0, col)) - x0) / (x1 - x0) : 0;
+      return (
+        smooth[0] +
+        (smooth[n - 1] - smooth[0]) * t -
+        sag * 4 * t * (1 - t) +
+        (UPPER_THIN * w) / 2
+      );
+    },
     at(col) {
       const b = base(col);
       const s = squash(clamp(col));
@@ -481,23 +531,177 @@ export function columnOfKnot(knot: number, opening: Opening): number {
 
 /** The MouthOpen fold as a warp on a part's mesh. `xs` are the model-x knots
  *  the mesh was cut on (`mouthMesh`); a vertex's knot is read by its index,
- *  never from its rounded position. */
+ *  never from its rounded position. With `shift` (`closedMouth`), every
+ *  vertex of a column is moved, on top of the fold, by the shift's straight
+ *  part at every stop of `CLOSED_MOUTH_EASE` and by the stop's share of its
+ *  curvature; without it the warp has the two stops 0 and 1. */
 export function mouthFoldWarp(
   role: LipRole | LipInsideRole,
   mesh: IkiMesh,
   xs: number[],
   box: Box,
   opening: Opening,
+  shift?: MouthShift,
 ): IkiWarp {
   const fold = mouthFold(role, opening);
-  return localWarp(P.MouthOpen, mesh, box, [0, 1], (p, v, i) =>
-    fold(columnOfKnot(xs[i % xs.length], opening), p[1], v),
+  if (shift === undefined) {
+    return localWarp(P.MouthOpen, mesh, box, [0, 1], (p, v, i) =>
+      fold(columnOfKnot(xs[i % xs.length], opening), p[1], v),
+    );
+  }
+  const share = new Map(CLOSED_MOUTH_EASE);
+  return localWarp(
+    P.MouthOpen,
+    mesh,
+    box,
+    CLOSED_MOUTH_EASE.map(([v]) => v),
+    (p, v, i) => {
+      const col = columnOfKnot(xs[i % xs.length], opening);
+      const [dx, dy] = fold(col, p[1], v);
+      return [dx, dy + shift.straight(col) + share.get(v)! * shift.curve(col)];
+    },
   );
 }
 
-/** A lip's dy at MouthOpen 0 at a canvas pixel `(col, row)` as the mesh
- *  renders it, for the composer's closed preview: read at the pixel's centre
- *  off the STORED offsets (the numbers the `.iki` carries, rounded as
+/** The `closedMouth` shift of a column, model y (+y up): the drawn line minus
+ *  the closed line's smooth centre, split into its straight part (the chord
+ *  through its values at the two ends of the line's span inside the
+ *  opening) and its curvature (the rest). Past the span a column takes the
+ *  nearest end's, so the curvature there is 0. */
+export interface MouthShift {
+  straight(col: number): number;
+  curve(col: number): number;
+  report: ClosedMouthReport;
+}
+
+/** The shift of `line` (a `ClosedMouth` line, continuous canvas px) against
+ *  `opening`'s closed line: a column `c` reads the line at its centre,
+ *  `c + 0.5`, and the closed centre at `c`, the column the fold samples
+ *  there. */
+export function closedMouthShift(
+  opening: Opening,
+  line: readonly (readonly [number, number])[],
+  canvasH: number,
+): MouthShift {
+  // The span in column indices: the columns whose centres the line reaches.
+  const lo = Math.max(opening.x0, line[0][0] - 0.5);
+  const hi = Math.min(opening.x1, line[line.length - 1][0] - 0.5);
+  const clamp = (col: number) => Math.min(hi, Math.max(lo, col));
+  const lineAt = (x: number) => {
+    let k = 1;
+    while (k < line.length - 1 && line[k][0] < x) k++;
+    const [[xa, ya], [xb, yb]] = [line[k - 1], line[k]];
+    return canvasH / 2 - (ya + ((x - xa) / (xb - xa)) * (yb - ya));
+  };
+  const shift = (col: number) => {
+    const c = clamp(col);
+    return lineAt(c + 0.5) - opening.closedCentre(c);
+  };
+  const [left, right] = [shift(lo), shift(hi)];
+  const straight = (col: number) =>
+    hi > lo ? left + ((right - left) * (clamp(col) - lo)) / (hi - lo) : left;
+  const curve = (col: number) => shift(col) - straight(col);
+  let curvature = 0;
+  for (let c = Math.ceil(lo); c <= hi; c++)
+    curvature = Math.max(curvature, Math.abs(curve(c)));
+  return {
+    straight,
+    curve,
+    // Canvas px, y down.
+    report: {
+      span: [lo + 0.5, hi + 0.5],
+      straight: [-left, -right],
+      curvature,
+    },
+  };
+}
+
+/** `closedMouth` checked against the layers and the canvas: a plain object
+ *  with only `line`, of at least 2 points on the canvas, x strictly
+ *  ascending, over a lip set, reaching the centres of at least half of the
+ *  opening's columns (fewer would shut the rest on one end's shift), and
+ *  nowhere further from the closed line than the lip set is tall. */
+export function checkClosedMouth(
+  v: unknown,
+  byRole: Map<string, LayerInput>,
+  canvas: { width: number; height: number },
+): ClosedMouth {
+  checkedKeys("closedMouth", v, ["line"], ClosedMouthError);
+  const line = (v as { line?: unknown }).line;
+  if (!Array.isArray(line) || line.length < 2) {
+    throw new ClosedMouthError(
+      `closedMouth.line must be an array of at least 2 [x, y] points, got ${JSON.stringify(line)}`,
+    );
+  }
+  line.forEach((p: unknown, i) => {
+    const at = `closedMouth.line[${i}]`;
+    if (
+      !Array.isArray(p) ||
+      p.length !== 2 ||
+      !p.every((n) => typeof n === "number" && Number.isFinite(n))
+    ) {
+      throw new ClosedMouthError(
+        `${at} must be [x, y], two finite numbers, got ${JSON.stringify(p)}`,
+      );
+    }
+    const [x, y] = p as number[];
+    if (x < 0 || x > canvas.width || y < 0 || y > canvas.height) {
+      throw new ClosedMouthError(
+        `${at} [${x}, ${y}] is off the ${canvas.width} x ${canvas.height} canvas`,
+      );
+    }
+    if (i > 0 && x <= line[i - 1][0]) {
+      throw new ClosedMouthError(
+        `${at}[0] ${x} must be greater than closedMouth.line[${i - 1}][0] ${line[i - 1][0]}: x is strictly ascending`,
+      );
+    }
+  });
+  if (!isLipSet(byRole)) {
+    throw new ClosedMouthError(
+      `closedMouth needs the lip set ${LIP_ROLES.join(", ")}: the lip set shuts on the drawn line`,
+    );
+  }
+  const opening = mouthOpening(byRole);
+  const { x0, x1 } = opening;
+  const first = line[0][0] as number;
+  const last = line[line.length - 1][0] as number;
+  const covered = Math.max(
+    0,
+    Math.floor(Math.min(x1, last - 0.5)) -
+      Math.ceil(Math.max(x0, first - 0.5)) +
+      1,
+  );
+  const n = x1 - x0 + 1;
+  if (covered < n / 2) {
+    throw new ClosedMouthError(
+      `closedMouth.line spans canvas x ${first}..${last}, over the centres of ${covered} of the opening's ${n} columns (${x0}..${x1}): it must cover at least half of them`,
+    );
+  }
+  // A line read off another feature, or given y up, would move the lips any
+  // distance. The drawn mouth is where the lip set was placed, so its line
+  // lies within the set's own height of the closed line: mint's straight
+  // part is 5 px at most, its opening alone 27 px tall.
+  const checked = line as [number, number][];
+  const shift = closedMouthShift(
+    opening,
+    checked,
+    byRole.get("lip_upper")!.canvasH,
+  );
+  const tall = bh(unionBoxes(LIP_ROLES.map((r) => boxOfLayer(byRole.get(r)!))));
+  for (let c = x0; c <= x1; c++) {
+    const d = Math.abs(shift.straight(c) + shift.curve(c));
+    if (d > tall) {
+      throw new ClosedMouthError(
+        `closedMouth.line lies ${d.toFixed(1)} px from the lip set's closed line at canvas x ${c + 0.5}, more than the set's ${tall} px height: is it the mouth's line, in canvas px with y down?`,
+      );
+    }
+  }
+  return { line: checked };
+}
+
+/** A lip's `[dx, dy]` at MouthOpen 0 at a canvas pixel `(col, row)` as the
+ *  mesh renders it, for the composer's closed preview: read at the pixel's
+ *  centre off the STORED offsets (the numbers the `.iki` carries, rounded as
  *  `localWarp` rounds them) of the `columnMesh` triangle containing it — the
  *  cell by knot and row, its triangle by the cell's top-left–bottom-right
  *  diagonal, the three vertices weighted barycentrically. The thin and the
@@ -506,34 +710,40 @@ export function mouthFoldWarp(
  *  for the column. `undefined` for a pixel centre outside the part's box (the
  *  mesh's domain), which has no field. `byRole` must be the layers as the rig
  *  measures them (the canvas-sized ones): a box measured on a smaller frame
- *  clamps differently, and the knot grid starts at the union's edge. */
+ *  clamps differently, and the knot grid starts at the union's edge. With
+ *  `closedMouth` (checked by the caller) it reads that rig's keyform at 0,
+ *  the drawn line's shift in it. */
 export function mouthRestShift(
   byRole: Map<string, LayerInput>,
+  closedMouth?: ClosedMouth,
 ): (
   role: "lip_upper" | "lip_lower",
   col: number,
   row: number,
-) => number | undefined {
-  const rig = buildMouthRig(byRole);
+) => [number, number] | undefined {
+  const rig = buildMouthRig(byRole, closedMouth);
   const fields = new Map<
     string,
-    { box: Box; xs: number[]; rows: number; dy: number[] }
+    { box: Box; xs: number[]; rows: number; d: [number, number][] }
   >();
   for (const role of ["lip_upper", "lip_lower"] as const) {
     const box = boxOfLayer(byRole.get(role)!);
     const { mesh, xs } = mouthMesh(box, rig.knots);
-    const warp = mouthFoldWarp(role, mesh, xs, box, rig.opening);
+    const warp = mouthFoldWarp(role, mesh, xs, box, rig.opening, rig.shift);
     const offsets = warp.keyforms[0].offsets;
     fields.set(role, {
       box,
       xs,
       rows: offsets.length / 2 / xs.length - 1,
-      dy: offsets.filter((_, i) => i % 2 === 1).map((o) => o * bh(box)),
+      d: Array.from({ length: offsets.length / 2 }, (_, i) => [
+        offsets[2 * i] * bw(box),
+        offsets[2 * i + 1] * bh(box),
+      ]),
     });
   }
   const { canvasW, canvasH } = byRole.get("lip_upper")!;
   return (role, col, row) => {
-    const { box, xs, rows, dy } = fields.get(role)!;
+    const { box, xs, rows, d } = fields.get(role)!;
     const x = col + 0.5 - canvasW / 2;
     const y = canvasH / 2 - (row + 0.5);
     if (x < box.x0 || x > box.x1 || y < box.y0 || y > box.y1) return undefined;
@@ -545,17 +755,15 @@ export function mouthRestShift(
     const r = Math.min(rows - 1, Math.floor(down));
     const fx = (x - xs[k - 1]) / (xs[k] - xs[k - 1]);
     const fy = down - r;
-    const at = (i: number, j: number) => dy[i * xs.length + j];
+    const at = (i: number, j: number) => d[i * xs.length + j];
     const tl = at(r, k - 1);
     const br = at(r + 1, k);
     // The diagonal runs TL→BR, so the lower-left triangle [BL, BR, TL] is
     // the one with fx <= fy.
-    if (fx <= fy) {
-      const bl = at(r + 1, k - 1);
-      return tl + fy * (bl - tl) + fx * (br - bl);
-    }
-    const tr = at(r, k);
-    return tl + fx * (tr - tl) + fy * (br - tr);
+    const [a, s, t] =
+      fx <= fy ? [at(r + 1, k - 1), fy, fx] : [at(r, k), fx, fy];
+    const lerp = (c: number) => tl[c] + s * (a[c] - tl[c]) + t * (br[c] - a[c]);
+    return [lerp(0), lerp(1)];
   };
 }
 
@@ -621,9 +829,14 @@ export interface MouthRig {
   frame: MouthFrame;
   knots: number[];
   union: Box;
+  /** The drawn line's shift (`closedMouth`), when one is given. */
+  shift?: MouthShift;
 }
 
-export function buildMouthRig(byRole: Map<string, LayerInput>): MouthRig {
+export function buildMouthRig(
+  byRole: Map<string, LayerInput>,
+  closedMouth?: ClosedMouth,
+): MouthRig {
   const opening = mouthOpening(byRole);
   const union = unionBoxes(LIP_ROLES.map((r) => boxOfLayer(byRole.get(r)!)));
   return {
@@ -631,6 +844,15 @@ export function buildMouthRig(byRole: Map<string, LayerInput>): MouthRig {
     frame: mouthFrameOf(union),
     knots: mouthKnots(union, opening),
     union,
+    ...(closedMouth !== undefined
+      ? {
+          shift: closedMouthShift(
+            opening,
+            closedMouth.line,
+            byRole.get("lip_upper")!.canvasH,
+          ),
+        }
+      : {}),
   };
 }
 

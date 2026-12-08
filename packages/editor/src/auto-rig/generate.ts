@@ -97,6 +97,7 @@ import {
 } from "./roles";
 import {
   buildMouthRig,
+  checkClosedMouth,
   isLipSet,
   mouthFoldWarp,
   mouthMesh,
@@ -251,6 +252,11 @@ export function generateIkiFromLayerSet(
     sideIrises(byRole),
     has("hair_front") ? box("hair_front") : undefined,
   );
+  // Checked before any rigging, as `customParts` is.
+  const closedMouth =
+    options.closedMouth === undefined
+      ? undefined
+      : checkClosedMouth(options.closedMouth, byRole, canvas);
   if (options.style !== undefined) {
     throw new RigPlanError(styleRemovedMessage("options.style"));
   }
@@ -341,7 +347,11 @@ export function generateIkiFromLayerSet(
     : undefined;
 
   // --- parts, with the warps and bindings that are not the turn's ---
-  const lips = isLipSet(byRole) ? buildMouthRig(byRole) : undefined;
+  // The anchor (`mouthAnchor`) reads the unshifted seam: the drawn line moves
+  // the lips' closed key, not where the head's frame finds the mouth.
+  const lips = isLipSet(byRole)
+    ? buildMouthRig(byRole, closedMouth)
+    : undefined;
   const parts: IkiPart[] = [];
   const reach = new Map<string, Reach>();
   let regionOf: Region[] = [];
@@ -522,6 +532,8 @@ export function generateIkiFromLayerSet(
   const valid = parseIkiModel(model);
   if (reports !== undefined) options.onPatchesApplied?.(reports);
   if (bakeReports !== undefined) options.onBakesApplied?.(bakeReports);
+  if (lips?.shift !== undefined)
+    options.onClosedMouthApplied?.(lips.shift.report);
   options.onRigPlanResolved?.(
     rigPlanReport(options.rigPlan ?? {}, plan, targets, fit),
   );
@@ -838,7 +850,7 @@ function buildPart(
     case "lip_upper":
       // Every travel is a warp, so `extra` stays 0 and `motionReach` sees it.
       warps.push(
-        mouthFoldWarp(spec.role, mesh!, knotXs!, b, lips!.opening),
+        mouthFoldWarp(spec.role, mesh!, knotXs!, b, lips!.opening, lips!.shift),
         mouthForm(
           mesh!,
           b,

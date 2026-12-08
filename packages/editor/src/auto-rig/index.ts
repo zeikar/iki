@@ -1,5 +1,6 @@
 export {
   BakeError,
+  ClosedMouthError,
   CustomPartError,
   DEFAULT_TURN_TARGETS,
   LayerGeometryError,
@@ -7,6 +8,8 @@ export {
   TurnTargetError,
   type BakeReport,
   type BakeTarget,
+  type ClosedMouth,
+  type ClosedMouthReport,
   type CustomPart,
   type HairSideRoom,
   type IrisStrand,

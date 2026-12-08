@@ -275,6 +275,41 @@ export class PatchError extends Error {
 }
 
 /**
+ * A picture's drawn closed mouth, for a lip set generated over it: the lip
+ * set shuts onto the drawn line instead of its own closed line.
+ */
+export interface ClosedMouth {
+  /** The drawn closed mouth's centre line in continuous canvas coordinates
+   *  (origin top-left, y down; a pixel's centre is at +0.5 on both axes), x
+   *  strictly ascending, linear between points. Column `c` reads it at
+   *  `c + 0.5`. */
+  line: [number, number][];
+}
+
+/** What `closedMouth` moved, canvas px (y down). */
+export interface ClosedMouthReport {
+  /** Canvas x of the centres of the end columns the shift is read over:
+   *  the line's span inside the opening. Past them a column takes the
+   *  nearest end's shift. */
+  span: [number, number];
+  /** The shift's straight part at the span's two ends: where the corners go,
+   *  held at every MouthOpen keyform. */
+  straight: [number, number];
+  /** The largest curvature (the shift off its straight part), absolute, at
+   *  a column of the span: eased out by MouthOpen 0.3. */
+  curvature: number;
+}
+
+/** A `closedMouth` input that is malformed or misses the lip set. Its message
+ *  starts with the field's path (`closedMouth.line[3]`). */
+export class ClosedMouthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClosedMouthError";
+  }
+}
+
+/**
  * A part the auto-rigger has no role for (a hairpin, a twin tail): drawn from
  * its own canvas-sized layer, hung on the head with plain warps.
  */
@@ -437,6 +472,13 @@ export interface GenerateOptions {
   /** What each of `patches` moved, in order — called only when `patches` is
    *  given, and only for a model that validates. */
   onPatchesApplied?: (report: PatchReport[]) => void;
+  /** The picture's drawn closed mouth (`ClosedMouth`), for a lip set: the
+   *  set's MouthOpen warps shut onto its line. A refused input throws
+   *  `ClosedMouthError` and rigs nothing. */
+  closedMouth?: ClosedMouth;
+  /** What `closedMouth` moved — called only when it is given, and only for a
+   *  model that validates. */
+  onClosedMouthApplied?: (report: ClosedMouthReport) => void;
   headEdges?: HeadEdges;
   strandEdges?: { left?: IrisStrand; right?: IrisStrand };
 }

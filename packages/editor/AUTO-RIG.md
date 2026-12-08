@@ -978,7 +978,28 @@ above under the head's roll is the same effect).
   so it stays under the line, and their bottom edge none, so it stays as
   straight as drawn; the band is taller toward the corners. A frown bends
   them whole. The mouth's anchor for the head's frame and the turn is the
-  seam at the opening's centre. The path is chosen by the layers present:
+  seam at the opening's centre.
+  Given `options.closedMouth` (`{ line }`, a picture's drawn closed mouth's
+  centre line in continuous canvas coordinates, y down, a pixel's centre at
+  +0.5, x strictly ascending; a column reads it at its centre), the set shuts onto the
+  drawn line: every part's column is shifted, on top of the fold, by the
+  line minus the closed line's smooth centre (the parabola plus half the
+  thinned stroke, not the per-column reads, for the smoothed bottom's
+  reason), a column past the line's span inside the opening taking its
+  nearest end's. The shift's straight part, the chord through its two ends,
+  is where the corners go and is added at every key, the open one included;
+  its curvature is added by 1, 0.45, 0.12, 0 and 0 at MouthOpen 0, 0.1, 0.2,
+  0.3 and 1 (`CLOSED_MOUTH_EASE`). So the corners hold still over 0–0.3, the
+  lip-sync range (easing the whole shift bobbed one of mint's corners 5 px
+  per syllable), and the drawn curve hands over to the fold's by 0.3. The
+  warp then has those five stops, otherwise its two, byte for byte as
+  without the option; the grid's lattice covers where the shift takes the
+  parts, and the anchor reads the unshifted seam. A malformed line, one
+  without the lip set, one over less than half the opening's columns or one
+  further from the closed line anywhere than the set is tall (a line off
+  another feature, or given y up) throws `ClosedMouthError` (`closedMouth…`, nothing rigged);
+  `options.onClosedMouthApplied` gets the span read, the straight part at
+  each end and the largest curvature, in canvas px. The path is chosen by the layers present:
   `mouth_open` crossfades, `mouth` alone stretches, the lip set folds; a
   partial set, one mixed with `mouth` or `mouth_open`, or an inside part
   without the set is refused.
