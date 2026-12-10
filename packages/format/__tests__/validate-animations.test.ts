@@ -6,7 +6,7 @@ import {
   StandardParameter,
 } from "@ikijs/format";
 
-/** The ids the procedural idle keeps under a declared Idle group. */
+/** The ids the procedural idle keeps under any loop. */
 const IDLE_PROCEDURAL = [
   StandardParameter.EyeOpenLeft,
   StandardParameter.EyeOpenRight,
@@ -207,9 +207,9 @@ function rejectsMotions(motions: unknown, message: string) {
 }
 
 describe("motions — accepted", () => {
-  it("round-trips several groups including Idle", () => {
+  it("round-trips several groups", () => {
     const motions = {
-      Idle: [
+      Wave: [
         clip({
           fadeIn: 0.5,
           fadeOut: 0.5,
@@ -328,19 +328,16 @@ describe("motions — rejected", () => {
       'motions["Nod"][0].description must contain a non-whitespace character',
     );
   });
-  it.each(IDLE_PROCEDURAL)("Idle curve on %s", (parameter) => {
+  it("Idle group, which belongs to loops", () => {
     rejectsMotions(
-      {
-        Idle: [
-          clip({
-            curves: [
-              { parameter: "ParamA", keys: [[0, 0]] },
-              { parameter, keys: [[0, 1]] },
-            ],
-          }),
-        ],
-      },
-      `motions["Idle"][0].curves[1].parameter "${parameter}" stays procedural: an Idle clip may not animate blink, breath or the ambient sway`,
+      { Idle: [clip()] },
+      'motions["Idle"] is the loop a model starts on: declare it under loops["Idle"]',
+    );
+  });
+  it("Idle group with an otherwise invalid clip still gets the migration message", () => {
+    rejectsMotions(
+      { Idle: [clip({ duration: 0 })] },
+      'motions["Idle"] is the loop a model starts on: declare it under loops["Idle"]',
     );
   });
   it("zero duration", () => {
@@ -447,5 +444,169 @@ describe("motions — rejected", () => {
       key([[2.1, 0]]),
       'motions["A"][0].curves[0].keys[0][0] must be within [0, duration]',
     );
+  });
+});
+
+function loopModel(loops: unknown, motions?: unknown) {
+  const m: Record<string, unknown> = { ...model(), loops };
+  if (motions !== undefined) m.motions = motions;
+  return m;
+}
+
+function rejectsLoops(loops: unknown, message: string) {
+  let error: unknown;
+  try {
+    parseIkiModel(loopModel(loops));
+  } catch (e) {
+    error = e;
+  }
+  expect(error).toBeInstanceOf(IkiFormatError);
+  expect((error as Error).message).toBe(message);
+}
+
+function curveOn(parameter: string) {
+  return { parameter, keys: [[0, 0]] };
+}
+
+describe("loops — accepted", () => {
+  it("round-trips two groups, one of them Idle", () => {
+    const loops = {
+      Idle: [
+        clip({
+          fadeIn: 0.5,
+          fadeOut: 0.5,
+          curves: [
+            {
+              parameter: "ParamA",
+              keys: [
+                [0, 0],
+                [1, 1],
+                [2, 0],
+              ],
+            },
+            { parameter: "ParamMouthOpenY", keys: [[2, 0.3]] },
+          ],
+        }),
+      ],
+      Thinking: [clip(), clip({ description: "again", duration: 1 })],
+    };
+    expect(parseIkiModel(loopModel(loops)).loops).toEqual(loops);
+  });
+
+  it("adds no loops key when absent", () => {
+    expect("loops" in parseIkiModel(model())).toBe(false);
+  });
+
+  it("accepts the same group name in loops and motions", () => {
+    const parsed = parseIkiModel(
+      loopModel({ Nod: [clip()] }, { Nod: [clip()] }),
+    );
+    expect(Object.keys(parsed.loops!)).toEqual(["Nod"]);
+    expect(Object.keys(parsed.motions!)).toEqual(["Nod"]);
+  });
+
+  it("accepts clips keying the same parameters in another curve order", () => {
+    const loops = {
+      Thinking: [
+        clip({
+          curves: [curveOn("ParamA"), curveOn("ParamMouthOpenY")],
+        }),
+        clip({
+          curves: [curveOn("ParamMouthOpenY"), curveOn("ParamA")],
+        }),
+      ],
+    };
+    expect(parseIkiModel(loopModel(loops)).loops).toEqual(loops);
+  });
+
+  it("keeps a __proto__ loop as an own key", () => {
+    const raw = JSON.parse(
+      `{"__proto__": [${JSON.stringify(clip())}]}`,
+    ) as unknown;
+    const loops = parseIkiModel(loopModel(raw)).loops!;
+    expect(Object.keys(loops)).toEqual(["__proto__"]);
+    expect(Object.getPrototypeOf(loops)).toBe(Object.prototype);
+  });
+
+  it("accepts a motions group whose clips animate different parameters", () => {
+    const motions = {
+      Nod: [clip(), clip({ curves: [curveOn("ParamMouthOpenY")] })],
+    };
+    expect(parseIkiModel(motionModel(motions)).motions).toEqual(motions);
+  });
+});
+
+describe("loops — rejected", () => {
+  it("array instead of object", () => {
+    rejectsLoops([], "loops must be an object");
+  });
+  it("empty group name", () => {
+    rejectsLoops({ "": [clip()] }, 'loops[""] group name must be non-empty');
+  });
+  it("empty group array", () => {
+    rejectsLoops(
+      { Thinking: [] },
+      'loops["Thinking"] must be a non-empty array',
+    );
+  });
+  it("a bad clip inside a loop", () => {
+    rejectsLoops(
+      { Thinking: [clip({ duration: 0 })] },
+      'loops["Thinking"][0].duration must be > 0',
+    );
+  });
+  it("a clip missing a parameter the first animates", () => {
+    rejectsLoops(
+      {
+        Thinking: [
+          clip({ curves: [curveOn("ParamA"), curveOn("ParamMouthOpenY")] }),
+          clip({ curves: [curveOn("ParamA")] }),
+        ],
+      },
+      'loops["Thinking"][1] does not animate "ParamMouthOpenY", which the group\'s first clip animates: every clip of a loop animates the same parameters, so key it at a constant (one key) in the clips that lack it',
+    );
+  });
+  it("a clip animating a parameter the first does not", () => {
+    rejectsLoops(
+      {
+        Thinking: [
+          clip(),
+          clip({ curves: [curveOn("ParamA"), curveOn("ParamMouthOpenY")] }),
+        ],
+      },
+      'loops["Thinking"][1] animates "ParamMouthOpenY", which the group\'s first clip does not: every clip of a loop animates the same parameters, so key it at a constant (one key) in the clips that lack it',
+    );
+  });
+  it("compares each clip to the first: the third lacks a parameter", () => {
+    const both = clip({
+      curves: [curveOn("ParamA"), curveOn("ParamMouthOpenY")],
+    });
+    rejectsLoops(
+      { Thinking: [both, both, clip({ curves: [curveOn("ParamA")] })] },
+      'loops["Thinking"][2] does not animate "ParamMouthOpenY", which the group\'s first clip animates: every clip of a loop animates the same parameters, so key it at a constant (one key) in the clips that lack it',
+    );
+  });
+  it("reports a set mismatch in an earlier group before a bad clip in a later one", () => {
+    rejectsLoops(
+      {
+        A: [clip(), clip({ curves: [curveOn("ParamMouthOpenY")] })],
+        B: [clip({ duration: 0 })],
+      },
+      'loops["A"][1] does not animate "ParamA", which the group\'s first clip animates: every clip of a loop animates the same parameters, so key it at a constant (one key) in the clips that lack it',
+    );
+  });
+  describe.each(["Idle", "Thinking"])("loop named %s", (name) => {
+    it.each(IDLE_PROCEDURAL)("curve on %s", (parameter) => {
+      rejectsLoops(
+        {
+          [name]: [clip({ curves: [curveOn("ParamA"), curveOn(parameter)] })],
+        },
+        `loops["${name}"][0].curves[1].parameter "${parameter}" stays procedural: a loop clip may not animate blink, breath or the ambient sway`,
+      );
+    });
+  });
+  it.each(IDLE_PROCEDURAL)("accepts a motions curve on %s", (parameter) => {
+    const motions = { Wink: [clip({ curves: [curveOn(parameter)] })] };
+    expect(parseIkiModel(motionModel(motions)).motions).toEqual(motions);
   });
 });

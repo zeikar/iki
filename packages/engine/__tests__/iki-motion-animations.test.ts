@@ -7,7 +7,7 @@ import type {
   IkiPhysics,
   IkiPhysicsChain,
 } from "@ikijs/format";
-import { IDLE_MOTION_GROUP, StandardParameter } from "@ikijs/format";
+import { DEFAULT_LOOP, StandardParameter } from "@ikijs/format";
 import { IdleMotion, IkiMotion, ParameterStore } from "@ikijs/engine";
 import { MAX_DT_MS } from "../src/frame-clock";
 import { smoothstep } from "../src/math";
@@ -136,16 +136,17 @@ function model(overrides: Partial<IkiModel> = {}): IkiModel {
   };
 }
 
-/** An Idle group on AngleX, a one-shot "Nod" on AngleY, SMILE, a rig, a chain. */
+/** An Idle loop on AngleX, one-shots "Nod" on AngleY and "Shake" on AngleY, SMILE, a rig, a chain. */
 function animatedModel(): IkiModel {
   return model({
     deformers: [HEAD_DEFORMER],
     physics: [RIG],
     physicsChains: [CHAIN],
     expressions: [SMILE],
+    loops: { [DEFAULT_LOOP]: [clip(StandardParameter.AngleX, 10)] },
     motions: {
-      [IDLE_MOTION_GROUP]: [clip(StandardParameter.AngleX, 10)],
       Nod: [clip(StandardParameter.AngleY, 5)],
+      Shake: [clip(StandardParameter.AngleY, -5)],
     },
   });
 }
@@ -169,10 +170,8 @@ function timedModel(): IkiModel {
         { fadeIn: 1 },
       ),
     ],
-    motions: {
-      [IDLE_MOTION_GROUP]: [ramp(StandardParameter.AngleX, 0, 20, 2)],
-      Look: [ramp(StandardParameter.AngleY, 3, 13, 1)],
-    },
+    loops: { [DEFAULT_LOOP]: [ramp(StandardParameter.AngleX, 0, 20, 2)] },
+    motions: { Look: [ramp(StandardParameter.AngleY, 3, 13, 1)] },
   });
 }
 
@@ -314,8 +313,8 @@ describe("IkiMotion frame order", () => {
     const { store, step } = harness(
       model({
         physics: [RIG],
-        motions: {
-          [IDLE_MOTION_GROUP]: [clip(StandardParameter.AngleX, 20)],
+        loops: {
+          [DEFAULT_LOOP]: [clip(StandardParameter.AngleX, 20)],
         },
       }),
     );
@@ -492,8 +491,8 @@ describe("IkiMotion Idle replacement", () => {
   it("with an Idle group, AngleX is the clip's sample and no procedural head or gaze is written", () => {
     const { step } = harness(
       model({
-        motions: {
-          [IDLE_MOTION_GROUP]: [ramp(StandardParameter.AngleX, 0, 20, 2)],
+        loops: {
+          [DEFAULT_LOOP]: [ramp(StandardParameter.AngleX, 0, 20, 2)],
         },
       }),
     );
@@ -571,11 +570,8 @@ describe("IkiMotion activeMotion", () => {
     const { motion } = harness(animatedModel());
     motion.playMotion("Nod", 0);
     expect(motion.activeMotion()).toEqual({ group: "Nod", index: 0 });
-    motion.playMotion(IDLE_MOTION_GROUP, 0);
-    expect(motion.activeMotion()).toEqual({
-      group: IDLE_MOTION_GROUP,
-      index: 0,
-    });
+    motion.playMotion("Shake", 0);
+    expect(motion.activeMotion()).toEqual({ group: "Shake", index: 0 });
   });
 
   it("a rejected playMotion leaves it as it was", () => {

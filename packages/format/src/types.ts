@@ -493,8 +493,19 @@ export interface IkiModel {
   expressions?: IkiExpression[];
   /**
    * Optional motion clips keyed by non-empty group name, each a non-empty list.
-   * The `IDLE_MOTION_GROUP` group loops and may not animate blink or
-   * breath; all others play one-shot.
+   * Every group plays one-shot; a group named `DEFAULT_LOOP` is refused (it
+   * belongs in `loops`).
    */
   motions?: Record<string, IkiMotionClip[]>;
+  /**
+   * Optional looping clip groups keyed by non-empty group name, each a
+   * non-empty list; one is active at a time. The active loop takes from the
+   * procedural idle the head and gaze parameters it animates
+   * (`AngleX/Y/Z`, `EyeballX/Y`) and leaves it the others. Every clip of a
+   * loop animates the same parameters, because the loop, not the clip
+   * playing, decides what it takes from the idle; a clip that would leave one
+   * alone keys it at a constant. A loop may not animate blink, breath or the
+   * ambient sway.
+   */
+  loops?: Record<string, IkiMotionClip[]>;
 }

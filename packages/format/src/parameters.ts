@@ -54,7 +54,7 @@ export const StandardParameter = {
   Breath: "ParamBreath",
   /** Ambient sway (-1 .. 1): a slow zero-mean drift the idle writes for physics
    *  rigs to follow (the auto-rig's hair in idle). Not a wind: no bias. Stays
-   *  procedural under a declared Idle group, as Breath does. */
+   *  procedural under a loop, as Breath does. */
   AmbientSway: "ParamAmbientSway",
   /** Left brow vertical raise/lower (-1 down .. 1 up). */
   BrowLeftY: "ParamBrowLY",

@@ -29,7 +29,11 @@ import {
   type IkiWarpDeformer,
 } from "./types";
 import { physicsInputs } from "./physics";
-import { parseExpressions, parseMotions } from "./validate-animations";
+import {
+  parseExpressions,
+  parseLoops,
+  parseMotions,
+} from "./validate-animations";
 import { IkiFormatError, isObject, num, str } from "./validate-primitives";
 
 const TRANSFORM_CHANNELS: ReadonlySet<IkiTransformChannel> = new Set([
@@ -1546,12 +1550,15 @@ export function parseIkiModel(input: unknown): IkiModel {
   }
 
   // Added only when declared, so a model without them gains no key.
-  const animations: Pick<IkiModel, "expressions" | "motions"> = {};
+  const animations: Pick<IkiModel, "expressions" | "motions" | "loops"> = {};
   if (input.expressions !== undefined) {
     animations.expressions = parseExpressions(input.expressions, declaredIds);
   }
   if (input.motions !== undefined) {
     animations.motions = parseMotions(input.motions, declaredIds);
+  }
+  if (input.loops !== undefined) {
+    animations.loops = parseLoops(input.loops, declaredIds);
   }
 
   return {

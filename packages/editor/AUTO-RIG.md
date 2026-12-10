@@ -1125,8 +1125,8 @@ model with a pose forearm adds `Wave` (below the table).
   the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce (0.1 s
   in) peak sooner still. The Wave fades in and out over its switch's 0.15 s
   ramp, and its switch curve is `linear`, so the crossfade lasts exactly the
-  ramp. No other curve sets an interpolation, so each is `smooth`. There is no
-  `Idle` group, so the procedural idle stays whole.
+  ramp. No other curve sets an interpolation, so each is `smooth`. There are
+  no loops, so the procedural idle stays whole.
 - **How the values were picked.** By eye, on Bob (with his blush) and the
   long-haired character, in 2026-10: soft, medium and strong candidates
   (0.7, 1 and 1.3 times a starting set of our own) for the expressions, the

@@ -369,7 +369,7 @@ const STANDARD_PARAMETER_INFO: StandardParameterInfo[] = [
   {
     id: StandardParameter.AmbientSway,
     description:
-      "Ambient sway (-1 .. 1): a slow zero-mean drift the idle writes for physics rigs to follow (the auto-rig's hair in idle). Not a wind: no bias. Stays procedural under a declared Idle group, as Breath does.",
+      "Ambient sway (-1 .. 1): a slow zero-mean drift the idle writes for physics rigs to follow (the auto-rig's hair in idle). Not a wind: no bias. Stays procedural under a loop, as Breath does.",
   },
   {
     id: StandardParameter.BrowLeftY,

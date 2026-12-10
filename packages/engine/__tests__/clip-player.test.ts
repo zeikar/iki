@@ -54,8 +54,9 @@ function clip(
 function makeStage(
   motions: Record<string, IkiMotionClip[]> | undefined,
   params: IkiParameter[],
+  loops?: Record<string, IkiMotionClip[]>,
 ) {
-  const player = new ClipPlayer(motions, params);
+  const player = new ClipPlayer(motions, loops, params);
   const byId = new Map(params.map((p) => [p.id, p]));
   const clampTo = (id: string, v: number) => {
     const p = byId.get(id)!;
@@ -76,6 +77,14 @@ function makeStage(
     return frame;
   };
   return { player, step, run, displayed };
+}
+
+/** {@link makeStage} for a model that declares only loops. */
+function loopStage(
+  loops: Record<string, IkiMotionClip[]>,
+  params: IkiParameter[],
+) {
+  return makeStage(undefined, params, loops);
 }
 
 // --- fadeWeights -------------------------------------------------------------
@@ -176,12 +185,12 @@ describe("ClipPlayer surface", () => {
   it("reports the Idle loop and every curve parameter once, in insertion order", () => {
     const player = new ClipPlayer(
       {
-        Idle: [clip({ X: [[0, 1]], Y: [[0, 1]] }, { duration: 1 })],
         Nod: [
           clip({ Y: [[0, 1]], Z: [[0, 1]] }, { duration: 1 }),
           clip({ X: [[0, 1]], W: [[0, 1]] }, { duration: 1 }),
         ],
       },
+      { Idle: [clip({ X: [[0, 1]], Y: [[0, 1]] }, { duration: 1 })] },
       params,
     );
     expect(player.hasIdleLoop).toBe(true);
@@ -189,12 +198,13 @@ describe("ClipPlayer surface", () => {
 
     const noIdle = new ClipPlayer(
       { Nod: [clip({ Z: [[0, 1]] }, { duration: 1 })] },
+      undefined,
       params,
     );
     expect(noIdle.hasIdleLoop).toBe(false);
     expect(noIdle.parameterIds).toEqual(["Z"]);
 
-    const none = new ClipPlayer(undefined, params);
+    const none = new ClipPlayer(undefined, undefined, params);
     expect(none.hasIdleLoop).toBe(false);
     expect(none.parameterIds).toEqual([]);
   });
@@ -686,7 +696,7 @@ describe("ClipPlayer.apply", () => {
 
   it("loops a two-clip Idle group clip 0 -> clip 1 -> clip 0, at full weight", () => {
     // The fades would start each clip at 0; the loop ignores them.
-    const { step } = makeStage(
+    const { step } = loopStage(
       {
         Idle: [
           clip({ X: [[0, 1]] }, { duration: 1, fadeIn: 0.5, fadeOut: 0.5 }),
@@ -701,7 +711,7 @@ describe("ClipPlayer.apply", () => {
   });
 
   it("lands every 100 ms update in the right one of two 30 ms Idle clips", () => {
-    const { step } = makeStage(
+    const { step } = loopStage(
       {
         Idle: [
           clip({ X: [[0, 1]] }, { duration: 0.03 }),
@@ -727,7 +737,7 @@ describe("ClipPlayer.apply", () => {
   it("samples the analytic phase of 1 µs Idle clips under 100 ms updates", () => {
     // 100 ms is 50 000 whole loops. The walk is capped at one pass, so without
     // the modulo the loop would land in the wrong clip at the wrong phase.
-    const { step } = makeStage(
+    const { step } = loopStage(
       {
         Idle: [
           clip(
@@ -766,6 +776,15 @@ describe("ClipPlayer.apply", () => {
   it("hands a one-shot over the Idle layer back to the loop after it ends", () => {
     const { player, step, run } = makeStage(
       {
+        Wave: [
+          clip(
+            { X: [[0, 9]] },
+            { duration: 0.5, fadeIn: 0.125, fadeOut: 0.125 },
+          ),
+        ],
+      },
+      [param("X")],
+      {
         Idle: [
           clip(
             {
@@ -777,14 +796,7 @@ describe("ClipPlayer.apply", () => {
             { duration: 1, interpolation: "linear" },
           ),
         ],
-        Wave: [
-          clip(
-            { X: [[0, 9]] },
-            { duration: 0.5, fadeIn: 0.125, fadeOut: 0.125 },
-          ),
-        ],
       },
-      [param("X")],
     );
     const idleX = (loopT: number) => 4 * (loopT % 1);
     step(0);
@@ -807,47 +819,25 @@ describe("ClipPlayer.apply", () => {
     }
   });
 
-  it("plays the Idle group one-shot over its own running loop", () => {
-    // The one-shot keeps its fades; the loop under it ignores them.
-    const { player, step, run } = makeStage(
-      {
-        Idle: [
-          clip(
-            {
-              X: [
-                [0, 0],
-                [1, 4],
-              ],
-            },
-            { duration: 1, fadeIn: 0.25, fadeOut: 0.25 },
-          ),
-        ],
-      },
+  it("does not play a loop's clips one-shot", () => {
+    const { player } = loopStage(
+      { Idle: [clip({ X: [[0, 1]] }, { duration: 1 })] },
       [param("X")],
     );
-    // The curve is smooth (absent interpolation): an eased 0 -> 4 each pass.
-    const curveX = (t: number) => 4 * smoothstep(t);
-    const loopX = (loopT: number) => curveX(loopT % 1);
-    step(0);
-    expect(run(8, 1 / 16).get("X")).toBeCloseTo(loopX(0.5), 12);
-
-    expect(player.play("Idle", 0)).toBe(true);
-    for (let k = 1; k < 16; k++) {
-      const t = k / 16;
-      const w = smoothstep(t / 0.25) * smoothstep((1 - t) / 0.25);
-      const base = loopX(0.5 + t);
-      expect(step(1 / 16).get("X")).toBeCloseTo(
-        base + (curveX(t) - base) * w,
-        12,
-      );
-    }
-    expect(step(1 / 16).get("X")).toBeCloseTo(loopX(1.5), 12); // the end frame
-    expect(step(1 / 16).get("X")).toBeCloseTo(loopX(1.5625), 12); // the loop alone again
+    expect(player.play("Idle", 0)).toBe(false);
+    expect(player.active()).toBeNull();
   });
 
   it("eases an id only the replaced clip held toward the Idle loop's moving base", () => {
     const dt = 1 / 64;
     const { player, step, run, displayed } = makeStage(
+      {
+        Old: [clip({ Y: [[0, 10]] }, { duration: 4, ...CUT })],
+        New: [
+          clip({ X: [[0, 3]] }, { duration: 2, fadeIn: 0.5, fadeOut: 0.5 }),
+        ],
+      },
+      [param("X", -20, 20), param("Y", -20, 20)],
       {
         // Y climbs 4/s under everything.
         Idle: [
@@ -861,12 +851,7 @@ describe("ClipPlayer.apply", () => {
             { duration: 2, interpolation: "linear" },
           ),
         ],
-        Old: [clip({ Y: [[0, 10]] }, { duration: 4, ...CUT })],
-        New: [
-          clip({ X: [[0, 3]] }, { duration: 2, fadeIn: 0.5, fadeOut: 0.5 }),
-        ],
       },
-      [param("X", -20, 20), param("Y", -20, 20)],
     );
     const loopY = (loopT: number) => 4 * loopT; // loopT stays below 2
     step(0);

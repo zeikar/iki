@@ -187,7 +187,7 @@ export function defaultExpressions(
  * AngleX, AngleY and AngleZ are always declared; the body's are not, and
  * `defaultMotions` filters them out. AngleY −30
  * looks down and +30 up, so a nod dips negative; AngleZ + tilts the top of
- * the head toward the viewer's right. No `Idle` group, so the procedural idle
+ * the head toward the viewer's right. No loops, so the procedural idle
  * stays whole.
  */
 const MOTIONS: Record<string, IkiMotionClip[]> = {

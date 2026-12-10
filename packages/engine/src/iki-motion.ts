@@ -8,7 +8,7 @@ import { clamp } from "./math";
 import { ParameterStore } from "./parameter-store";
 import { PhysicsMotion } from "./physics-motion";
 
-/** IdleMotion's head and gaze: what a declared Idle group replaces. */
+/** IdleMotion's head and gaze: what a declared Idle loop replaces. */
 const HEAD_AND_GAZE: ReadonlySet<string> = new Set([
   StandardParameter.AngleX,
   StandardParameter.AngleY,
@@ -24,7 +24,7 @@ const HEAD_AND_GAZE: ReadonlySet<string> = new Set([
 const GAZE_SETTLED = 1e-3;
 
 /**
- * The host gaze under a declared Idle group, where idle's own eyes are
+ * The host gaze under a declared Idle loop, where idle's own eyes are
  * dropped. A spring per axis, as stiff as the idle eyes'. While the host
  * holds a target the spring carries the eyes' value, starting from base (the
  * Idle loop's EyeballX/Y, else rest), and chases the target, so the eyes stay
@@ -125,7 +125,7 @@ class HostGaze {
  * replaced clip or expression held, once the one replacing it finishes its
  * fade-in. A parameter nothing else writes therefore rests at its default.
  *
- * Idle replacement: when the model declares an `Idle` motion group, its clips
+ * Idle replacement: when the model declares an `Idle` loop, its clips
  * loop in place of the procedural head and gaze — IdleMotion's AngleX/Y/Z
  * and EyeballX/Y writes are dropped, and with the head its breath pitch and
  * its follow of the gaze. A head or gaze parameter the Idle clips don't
@@ -134,7 +134,7 @@ class HostGaze {
  * but not the head. Blink (EyeOpen L/R), Breath and the ambient sway stay
  * procedural: the format rejects an Idle curve on them. The brows' blink dip
  * stays too, as part of the blink; an Idle curve on a brow is written over
- * it. Without an `Idle` group the procedural idle runs whole.
+ * it. Without an `Idle` loop the procedural idle runs whole.
  *
  * The host schedules; this class has no timers, rAF, DOM, or Date.now.
  *
@@ -145,9 +145,9 @@ class HostGaze {
 export class IkiMotion {
   /**
    * Everything {@link update} may write, deduplicated, in this order: idle ids
-   * (without head and gaze when the model declares an `Idle` group, with
+   * (without head and gaze when the model declares an `Idle` loop, with
    * EyeballX/Y then listed after them for {@link setGazeTarget}), the curve
-   * parameters of every motion group, expression parameters, rig outputs,
+   * parameters of every loop and motion group, expression parameters, rig outputs,
    * then chain-segment outputs. May name ids the model lacks (idle writes the
    * standard ids regardless, and the player silently drops writes to unknown
    * ids) — intersect with the model's parameters if you mirror into your own
@@ -160,7 +160,7 @@ export class IkiMotion {
   private readonly expressions: ExpressionPlayer;
   private readonly physics: PhysicsMotion;
   private readonly chains: HairChainMotion;
-  /** The host gaze's own eye stage; only under a declared Idle group. */
+  /** The host gaze's own eye stage; only under a declared Idle loop. */
   private readonly hostGaze: HostGaze | undefined;
   /** Resting value per id; 0 for an undeclared id. */
   private readonly rest: (id: string) => number;
@@ -184,7 +184,7 @@ export class IkiMotion {
     const restPose = new ParameterStore(model.parameters);
     this.sink = sink;
     this.rest = (id) => restPose.get(id);
-    this.clips = new ClipPlayer(model.motions, model.parameters);
+    this.clips = new ClipPlayer(model.motions, model.loops, model.parameters);
     this.expressions = new ExpressionPlayer(
       model.expressions,
       model.parameters,
@@ -242,8 +242,8 @@ export class IkiMotion {
    * Start clip `index` of motion group `group` at once. A running one-shot
    * stops, and the new clip fades in from the old one's last pose. Returns
    * false, and changes nothing, for a group the model does not declare or an
-   * index that is not an integer in range. Any group plays one-shot, `Idle`
-   * included; there is no queue.
+   * index that is not an integer in range. Any motion group plays one-shot;
+   * a loop's clips are not played one-shot, and there is no queue.
    */
   playMotion(group: string, index: number): boolean {
     return this.clips.play(group, index);
@@ -266,11 +266,11 @@ export class IkiMotion {
    * {@link clearGazeTarget}. Each value is clamped to [-1, 1]; a pair with a
    * non-finite value is ignored and changes nothing.
    *
-   * Without an `Idle` motion group the idle gaze holds it: the eyes go there
+   * Without an `Idle` loop the idle gaze holds it: the eyes go there
    * and the head follows on the turn and nod, as
    * {@link IdleMotion.setGazeTarget} describes.
    *
-   * Under a declared `Idle` group the eyes go there on springs as stiff as
+   * Under a declared `Idle` loop the eyes go there on springs as stiff as
    * the idle eyes', and the head stays the Idle clips'. While a target is
    * set it wins over any EyeballX/Y the Idle clips animate; a one-shot or an
    * expression still composes over it, as over any base. With no target the
@@ -285,7 +285,7 @@ export class IkiMotion {
 
   /**
    * Drop the host gaze target; the idle's own gaze resumes. Under a declared
-   * `Idle` group the eyes spring back to what the Idle clips write, else to
+   * `Idle` loop the eyes spring back to what the Idle clips write, else to
    * their resting values, and are left there: nothing of the target stays in
    * the store.
    */
@@ -301,7 +301,7 @@ export class IkiMotion {
    * 1. Idle writes blink, the declared brows' blink dip, breath, the ambient
    *    sway (and head and gaze, unless replaced) into this update's frame.
    * 2. The clip stage writes the `Idle` loop, then, under a declared `Idle`
-   *    group, the host gaze's eyes ({@link setGazeTarget}), then the one-shot
+   *    loop, the host gaze's eyes ({@link setGazeTarget}), then the one-shot
    *    over both.
    * 3. The expression stage writes the active expression, fading in from the
    *    pose it replaced, or a stop fading back to base.
@@ -317,7 +317,7 @@ export class IkiMotion {
    * itself) AFTER update(); the last write wins. That is how lip-sync beats
    * an expression that opens the mouth, and how a host's brow beats idle's
    * blink dip. A host pointer goes through {@link setGazeTarget} instead, so
-   * the head follows it (the eyes alone under an `Idle` group).
+   * the head follows it (the eyes alone under an `Idle` loop).
    *
    * The clips and expressions advance by `clamp(now − prev, 0, MAX_DT_MS)`,
    * 0 on the first update. A non-finite `nowMs` is a dropped frame: idle and
