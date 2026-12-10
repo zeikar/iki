@@ -15,7 +15,9 @@ Drawn full body (opt-in), a character raises and bends its arms and turns its
 body too, and with a pose forearm waves. It also declares motions (Nod,
 Shake, Tilt, Flinch, Bounce, Droop) and, with a pose forearm, a Wave, and up to
 eight default expressions (smile, laugh, angry, sad, surprised, shy, nervous,
-relieved; shy needs the cheek blush), each with a description a host picks by.
+relieved; shy needs the cheek blush), each with a description a host picks by. Rigged by `@ikijs/mcp` 0.41.0 or
+later, it also declares two loops, Listening and Thinking, which a host switches
+to with `IkiMotion.setLoop` over the procedural idle.
 
 ## What's in it
 
