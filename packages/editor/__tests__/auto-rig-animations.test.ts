@@ -283,7 +283,7 @@ describe("the auto-rig's default loops", () => {
       expect(clips).toHaveLength(1);
       expect(clips[0].description!.trim()).not.toBe("");
     }
-    expect(params(loops.Listening[0])).toEqual([P.AngleZ]);
+    expect(params(loops.Listening[0])).toEqual([P.AngleY, P.AngleZ]);
     expect(params(loops.Thinking[0])).toEqual([
       P.AngleX,
       P.AngleY,
@@ -331,6 +331,9 @@ describe("the auto-rig's default loops", () => {
     const tilt = curveOf("Listening", P.AngleZ).keys.map(([, v]) => v);
     expect(tilt.every((v) => v !== 0)).toBe(true);
     expect(new Set(tilt.map(Math.sign)).size).toBe(1);
+    const nod = curveOf("Listening", P.AngleY).keys.map(([, v]) => v);
+    expect(Math.min(...nod)).toBeLessThan(0);
+    expect(Math.min(...nod)).toBeGreaterThanOrEqual(-10);
     const values = (parameter: string) =>
       curveOf("Thinking", parameter).keys.map(([, v]) => v);
     for (const v of [...values(P.EyeballY), ...values(P.AngleY)])
