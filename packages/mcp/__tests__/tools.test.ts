@@ -195,6 +195,7 @@ describe("describeIki", () => {
 
     expect(summary.expressions).toEqual([]);
     expect(summary.motions).toEqual({});
+    expect(summary.loops).toEqual({});
   });
 
   it("summarises expressions and motion clips by description, in order", () => {
@@ -231,6 +232,32 @@ describe("describeIki", () => {
     expect(result.summary.motions).toEqual({
       Wave: ["A small wave.", "A big wave."],
     });
+  });
+
+  it("summarises loops by clip count, the first clip's description and the parameters it animates, in order", () => {
+    const curve = { parameter: "ParamA", keys: [[0, 0]] };
+    const result = describeIki({
+      ...validModel(),
+      loops: {
+        Idle: [{ description: "Still.", duration: 4, curves: [curve] }],
+        Thinking: [
+          { description: "Looking up.", duration: 6, curves: [curve] },
+          { description: "Looking aside.", duration: 8, curves: [curve] },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.summary.loops).toEqual({
+      Idle: { clips: 1, description: "Still.", parameters: ["ParamA"] },
+      Thinking: {
+        clips: 2,
+        description: "Looking up.",
+        parameters: ["ParamA"],
+      },
+    });
+    expect(Object.keys(result.summary.loops)).toEqual(["Idle", "Thinking"]);
   });
 
   it("summarises a model with a 2D-warp deformer", () => {
@@ -1035,6 +1062,20 @@ describe("autoRigFromLayers", () => {
       expect(result.closedMouth!.straight[1]).toBeGreaterThan(0);
       expect(result.closedMouth!.span).toEqual([40.5, 59.5]);
       expect(result).not.toHaveProperty("mouthInk");
+    });
+
+    it("lists the default loops of a rig the server wrote", async () => {
+      const dir = tmpDir();
+      const { outPath } = await rig(dir, "model.iki", {});
+      const described = describeIkiAt(outPath);
+      if (!described.ok) throw new Error(described.error);
+      for (const name of ["Listening", "Thinking"]) {
+        const loop = described.summary.loops[name];
+        expect(loop, name).toBeDefined();
+        expect(loop.clips).toBe(1);
+        expect(loop.description.trim()).not.toBe("");
+        expect(loop.parameters.length).toBeGreaterThan(0);
+      }
     });
 
     it("leaves a rig without closedMouth as it was: two MouthOpen stops, lip_upper's texels its layer's", async () => {

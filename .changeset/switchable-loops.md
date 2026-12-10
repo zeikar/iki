@@ -14,4 +14,4 @@ Breaking, with no `IKI_FORMAT_VERSION` bump before 1.0: a model with `motions["I
 
 Behavior change for a declared `Idle`: it used to still all five head and gaze parameters (`AngleX/Y/Z`, `EyeballX/Y`), whether it keyed them or not. Now the procedural drift and gaze continue on the ones it does not animate, and the head follows a gaze target on the axes it leaves. A model that wants one still keys it at a constant. `drivenParameterIds` always lists the head and gaze parameters.
 
-`@ikijs/mcp`: a model with `loops` validates and renders. `describe_iki` does not list loops yet.
+`@ikijs/mcp`: a model with `loops` validates and renders.
