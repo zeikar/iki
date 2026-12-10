@@ -1,6 +1,6 @@
 import {
   DEFAULT_FADE_SECONDS,
-  IDLE_MOTION_GROUP,
+  DEFAULT_LOOP,
   type IkiMotionClip,
   type IkiMotionCurve,
   type IkiParameter,
@@ -119,7 +119,7 @@ interface Slot {
  * inside that frame, so this is not exported from the package entry.
  *
  * Two layers, written in this order on every {@link apply}:
- * - the Idle loop, when the model declares {@link IDLE_MOTION_GROUP}: its clips
+ * - the Idle loop, when the model declares {@link DEFAULT_LOOP}: its clips
  *   back-to-back at full weight, wrapping from the last to the first;
  * - the one-shot slot over it, started by {@link play}. A clip blends between
  *   the frame's base value and its own curves with its fade-in and fade-out;
@@ -129,11 +129,15 @@ interface Slot {
  * Date.now.
  */
 export class ClipPlayer {
-  /** True when the model declares the {@link IDLE_MOTION_GROUP} group. */
+  /** True when the model declares the {@link DEFAULT_LOOP} loop. */
   readonly hasIdleLoop: boolean;
-  /** Every curve parameter across all groups, deduplicated, insertion-ordered. */
+  /**
+   * Every curve parameter across all loops, then all motion groups,
+   * deduplicated, insertion-ordered.
+   */
   readonly parameterIds: readonly string[];
   private readonly motions: Record<string, IkiMotionClip[]>;
+  private readonly loops: Record<string, IkiMotionClip[]>;
   private readonly params: Map<string, IkiParameter>;
   /** Key slopes of every `"smooth"` curve; a linear curve has no entry. */
   private readonly slopes: Map<IkiMotionCurve, readonly number[]>;
@@ -148,18 +152,21 @@ export class ClipPlayer {
 
   constructor(
     motions: Record<string, IkiMotionClip[]> | undefined,
+    loops: Record<string, IkiMotionClip[]> | undefined,
     parameters: IkiParameter[],
   ) {
     this.motions = motions ?? {};
+    this.loops = loops ?? {};
     this.params = new Map(parameters.map((p) => [p.id, p]));
     // Own-property checks throughout: a group named after an Object.prototype
     // member ("toString") is not declared.
-    this.hasIdleLoop = Object.hasOwn(this.motions, IDLE_MOTION_GROUP);
-    this.idleClips = this.hasIdleLoop ? this.motions[IDLE_MOTION_GROUP] : [];
+    this.hasIdleLoop = Object.hasOwn(this.loops, DEFAULT_LOOP);
+    this.idleClips = this.hasIdleLoop ? this.loops[DEFAULT_LOOP] : [];
     this.idleLength = this.idleClips.reduce((sum, c) => sum + c.duration, 0);
-    const curves = Object.values(this.motions).flatMap((clips) =>
-      clips.flatMap((c) => c.curves),
-    );
+    const curves = [
+      ...Object.values(this.loops),
+      ...Object.values(this.motions),
+    ].flatMap((clips) => clips.flatMap((c) => c.curves));
     this.parameterIds = [...new Set(curves.map((curve) => curve.parameter))];
     // Worked out once here, so a frame only evaluates the cubic.
     this.slopes = new Map(
@@ -172,8 +179,8 @@ export class ClipPlayer {
   /**
    * Start clip `index` of `group` at once, replacing any running one-shot.
    * Returns false, and changes nothing, for a group the model does not declare
-   * or an index that is not an integer in range. Any group plays one-shot,
-   * Idle included.
+   * or an index that is not an integer in range; a loop's clips are not played
+   * one-shot.
    */
   play(group: string, index: number): boolean {
     if (!Object.hasOwn(this.motions, group)) return false;

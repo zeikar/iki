@@ -6,7 +6,7 @@ import type {
   IkiPhysics,
   IkiPhysicsChain,
 } from "@ikijs/format";
-import { IDLE_MOTION_GROUP, StandardParameter } from "@ikijs/format";
+import { DEFAULT_LOOP, StandardParameter } from "@ikijs/format";
 import { IdleMotion, IkiMotion } from "@ikijs/engine";
 
 // --- Test harness (makeSink copied from physics-motion.test.ts) --------------
@@ -281,8 +281,8 @@ describe("IkiMotion", () => {
       ): IkiModel {
         return model({
           parameters,
-          motions: {
-            [IDLE_MOTION_GROUP]: [
+          loops: {
+            [DEFAULT_LOOP]: [
               {
                 description: "hold the turn",
                 duration: 1,
@@ -301,6 +301,8 @@ describe("IkiMotion", () => {
                 ],
               },
             ],
+          },
+          motions: {
             Look: [
               {
                 description: "look aside",
@@ -447,8 +449,8 @@ describe("IkiMotion", () => {
         });
         const { motion, run } = hosted(
           model({
-            motions: {
-              [IDLE_MOTION_GROUP]: [look(0.5), look(-0.5)],
+            loops: {
+              [DEFAULT_LOOP]: [look(0.5), look(-0.5)],
             },
           }),
         );

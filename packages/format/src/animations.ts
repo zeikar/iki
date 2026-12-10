@@ -2,19 +2,19 @@
 // grouped keyframed clips a host plays. Referenced by `IkiModel` in types.ts.
 
 /**
- * The motion group that loops. Its clips replace the procedural head sway and
- * gaze; blink and breath stay procedural, so its curves may not animate
- * `EyeOpenLeft`, `EyeOpenRight` or `Breath`. Every other group plays one-shot.
- * A `"smooth"` curve comes to rest at its first and last key, so for a
- * seamless loop start and end it at a turning point (where the motion
- * naturally slows), or mark it `"linear"`.
+ * The loop a model starts on. Like any loop it takes from the procedural idle
+ * only the head and gaze parameters it animates (`AngleX/Y/Z`, `EyeballX/Y`);
+ * to still one it keys it at a constant. A `"smooth"` curve comes to rest at
+ * its first and last key, so for a seamless loop start and end it at a turning
+ * point (where the motion naturally slows), or mark it `"linear"`.
  */
-export const IDLE_MOTION_GROUP = "Idle";
+export const DEFAULT_LOOP = "Idle";
 
 /**
  * Seconds an absent `fadeIn` or `fadeOut` stands for: on an
- * {@link IkiExpression} as is, on an {@link IkiMotionClip} capped at half the
- * clip's `duration`, so two absent fades never overlap. An explicit `0` is
+ * {@link IkiExpression} as is, on a one-shot {@link IkiMotionClip} capped at
+ * half the clip's `duration`, so two absent fades never overlap; on the clips
+ * of a loop, which time a switch, not capped. An explicit `0` is
  * instant. A player reads absence through this one constant, so every host
  * fades a model the same way.
  */
@@ -86,7 +86,7 @@ export interface IkiMotionCurve {
   interpolation?: IkiMotionInterpolation;
 }
 
-/** One clip in a motion group; a host addresses it as (group, index). */
+/** One clip in a motion or loop group; a host addresses it as (group, index). */
 export interface IkiMotionClip {
   /** Contains a non-whitespace character. The semantic layer a host's picker
    *  (e.g. an LLM) chooses by. */
@@ -96,12 +96,17 @@ export interface IkiMotionClip {
   /** Seconds, `>= 0` and `<= duration`; `0` is instant. Absent means
    *  {@link DEFAULT_FADE_SECONDS}, capped at `duration / 2`. Starts from the
    *  current pose: the base, or the replaced clip's last output when this
-   *  play replaces a running clip. */
+   *  play replaces a running clip. In a loop it is ignored at the seams
+   *  between clips; the loop's first clip's `fadeIn` times a switch into the
+   *  loop, and an absent one is {@link DEFAULT_FADE_SECONDS} without the cap. */
   fadeIn?: number;
   /** Seconds, `>= 0` and `<= duration`; `0` is instant. Absent means
    *  {@link DEFAULT_FADE_SECONDS}, capped at `duration / 2`. May overlap
    *  `fadeIn` (`fadeIn + fadeOut > duration` is valid); the clip then peaks
-   *  below full weight. */
+   *  below full weight. In a loop it is ignored at the seams between clips;
+   *  the loop's first clip's `fadeOut` times a switch from the loop to the
+   *  procedural Idle, and an absent one is {@link DEFAULT_FADE_SECONDS}
+   *  without the cap. */
   fadeOut?: number;
   /** Non-empty. */
   curves: IkiMotionCurve[];

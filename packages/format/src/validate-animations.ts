@@ -2,7 +2,7 @@
 // Kept apart from validate.ts: they share only the declared-parameter set.
 import { StandardParameter } from "./parameters";
 import {
-  IDLE_MOTION_GROUP,
+  DEFAULT_LOOP,
   type IkiExpression,
   type IkiExpressionBlend,
   type IkiExpressionParameter,
@@ -20,9 +20,9 @@ const EXPRESSION_BLENDS: ReadonlySet<string> = new Set([
 
 const INTERPOLATIONS: ReadonlySet<string> = new Set(["linear", "smooth"]);
 
-// A declared Idle group replaces only the procedural head sway and gaze, and
-// its loop is written after the procedural idle: an Idle curve on these would
-// overwrite the blink, breath or ambient sway on every frame.
+// A loop takes over only the head and gaze parameters it animates and is
+// written after the procedural idle, so a loop curve on these would overwrite
+// the blink, breath or ambient sway on every frame.
 const IDLE_PROCEDURAL: ReadonlySet<string> = new Set([
   StandardParameter.EyeOpenLeft,
   StandardParameter.EyeOpenRight,
@@ -170,7 +170,7 @@ function parseMotionClip(
   value: unknown,
   path: string,
   declaredIds: ReadonlySet<string>,
-  idle: boolean,
+  loop: boolean,
 ): IkiMotionClip {
   if (!isObject(value)) {
     throw new IkiFormatError(`${path} must be an object`);
@@ -208,9 +208,9 @@ function parseMotionClip(
         `${at}.parameter "${parameter}" is not a declared parameter`,
       );
     }
-    if (idle && IDLE_PROCEDURAL.has(parameter)) {
+    if (loop && IDLE_PROCEDURAL.has(parameter)) {
       throw new IkiFormatError(
-        `${at}.parameter "${parameter}" stays procedural: an Idle clip may not animate blink, breath or the ambient sway`,
+        `${at}.parameter "${parameter}" stays procedural: a loop clip may not animate blink, breath or the ambient sway`,
       );
     }
     if (seen.has(parameter)) {
@@ -239,18 +239,53 @@ function parseMotionClip(
   return clip;
 }
 
-/** Parse the model's `motions` record (group name -> clips). */
-export function parseMotions(
+const SAME_SET_FIX =
+  "every clip of a loop animates the same parameters, so key it at a constant (one key) in the clips that lack it";
+
+// A loop's clips all animate the first clip's parameters.
+function checkSameSet(clips: IkiMotionClip[], at: string): void {
+  const first = new Set(clips[0].curves.map((c) => c.parameter));
+  for (let i = 1; i < clips.length; i++) {
+    const own = new Set(clips[i].curves.map((c) => c.parameter));
+    for (const id of first) {
+      if (!own.has(id)) {
+        throw new IkiFormatError(
+          `${at}[${i}] does not animate "${id}", which the group's first clip animates: ${SAME_SET_FIX}`,
+        );
+      }
+    }
+    for (const id of own) {
+      if (!first.has(id)) {
+        throw new IkiFormatError(
+          `${at}[${i}] animates "${id}", which the group's first clip does not: ${SAME_SET_FIX}`,
+        );
+      }
+    }
+  }
+}
+
+// One record of clip groups, shared by `motions` and `loops`; `field` names it
+// in error paths. Only loops take the procedural ban and the same-set rule.
+function parseClipGroups(
   value: unknown,
   declaredIds: ReadonlySet<string>,
+  field: "motions" | "loops",
 ): Record<string, IkiMotionClip[]> {
   if (!isObject(value)) {
-    throw new IkiFormatError("motions must be an object");
+    throw new IkiFormatError(`${field} must be an object`);
+  }
+  const loop = field === "loops";
+  // Before any clip parses, so an old model's Idle gets the migration message
+  // whatever else is wrong with it.
+  if (!loop && Object.hasOwn(value, DEFAULT_LOOP)) {
+    throw new IkiFormatError(
+      `motions[${JSON.stringify(DEFAULT_LOOP)}] is the loop a model starts on: declare it under loops[${JSON.stringify(DEFAULT_LOOP)}]`,
+    );
   }
   // fromEntries defines own keys, so a group named "__proto__" is kept.
   return Object.fromEntries(
     Object.keys(value).map((group) => {
-      const at = `motions[${JSON.stringify(group)}]`;
+      const at = `${field}[${JSON.stringify(group)}]`;
       if (group === "") {
         throw new IkiFormatError(`${at} group name must be non-empty`);
       }
@@ -258,13 +293,30 @@ export function parseMotions(
       if (!Array.isArray(clips) || clips.length === 0) {
         throw new IkiFormatError(`${at} must be a non-empty array`);
       }
-      const idle = group === IDLE_MOTION_GROUP;
-      return [
-        group,
-        clips.map((c, i) =>
-          parseMotionClip(c, `${at}[${i}]`, declaredIds, idle),
-        ),
-      ];
+      const parsed = clips.map((c, i) =>
+        parseMotionClip(c, `${at}[${i}]`, declaredIds, loop),
+      );
+      if (loop) checkSameSet(parsed, at);
+      return [group, parsed];
     }),
   );
+}
+
+/** Parse the model's `motions` record (group name -> clips). */
+export function parseMotions(
+  value: unknown,
+  declaredIds: ReadonlySet<string>,
+): Record<string, IkiMotionClip[]> {
+  return parseClipGroups(value, declaredIds, "motions");
+}
+
+/**
+ * Parse the model's `loops` record (group name -> clips). Every clip of a
+ * group animates the same parameters as the group's first clip.
+ */
+export function parseLoops(
+  value: unknown,
+  declaredIds: ReadonlySet<string>,
+): Record<string, IkiMotionClip[]> {
+  return parseClipGroups(value, declaredIds, "loops");
 }

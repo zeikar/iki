@@ -101,12 +101,19 @@ clip. A fade left out, on an expression or a clip, lasts `DEFAULT_FADE_SECONDS`
 (on a clip, at most half its duration, so two left out never overlap); `0` is
 instant. An expression's `fadeIn` also times a replace, from the replaced
 expression's current output; its `fadeOut` applies only when it is stopped,
-back to the base. The `Idle` group
-(`IDLE_MOTION_GROUP`) loops; blink, breath and the ambient sway stay procedural
-under it, so its curves may not animate `EyeOpen` L/R, `Breath` or
-`AmbientSway`. Every other group plays once and may animate them. For a
-seamless `Idle` loop, start and end a smooth curve at a turning point (where
-the motion naturally slows), or mark it `linear`.
+back to the base. `loops` is a third map
+of the same clip shape; one loop is active at a time and `Idle`
+(`DEFAULT_LOOP`) is the one a model starts on. A loop takes over the head and
+gaze parameters it animates (`AngleX/Y/Z`, `EyeballX/Y`) and the procedural
+idle keeps the others, so a loop keys one at a constant to still it. Every
+clip of a loop animates the same parameters, so a multi-clip `Idle` whose
+clips keyed different ones is refused even under `loops`; the fix is a
+one-key constant curve in the clips that lacked the parameter. No loop may
+animate `EyeOpen` L/R, `Breath` or `AmbientSway`, which stay procedural. A
+loop's first clip's fades time a switch, without the half-clip cap. Every
+`motions` group plays once and may animate those parameters; `motions` may not
+hold an `Idle` group. For a seamless loop, start and end a smooth curve at a
+turning point (where the motion naturally slows), or mark it `linear`.
 
 ### Side convention
 

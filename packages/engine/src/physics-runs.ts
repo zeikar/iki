@@ -172,7 +172,7 @@ export function stepRun(
 /**
  * The idle run: every rig and chain together behind the procedural
  * `IdleMotion` on a seeded rng, stepped idle → physics → chains each frame as
- * `IkiMotion` orders them. A declared `Idle` group is not played.
+ * `IkiMotion` orders them. A declared loop is not played.
  */
 export function idleRun(model: IkiModel): Map<string, Reading> {
   const store = new ParameterStore(model.parameters);

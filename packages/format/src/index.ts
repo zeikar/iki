@@ -1,6 +1,6 @@
 export {
   DEFAULT_FADE_SECONDS,
-  IDLE_MOTION_GROUP,
+  DEFAULT_LOOP,
   type IkiExpression,
   type IkiExpressionBlend,
   type IkiExpressionParameter,
