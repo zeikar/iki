@@ -30,6 +30,24 @@ each constant is what it is.
 | `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters               |
 | `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                          |
 
+## Working on the rig
+
+- Defaults are our own values, picked by eye and blind A/B on our own
+  characters. Never take values, names or fixtures from third-party sample
+  models.
+- Per-character judgement (where a part sits, what to cut) belongs to the
+  agent, through the pipeline's inputs (layout, `rigPlan`, `patches`,
+  `customParts`, the cut's landmarks) and measured reports. When an input
+  could carry such a decision, don't hard-code it as a pixel heuristic with
+  constants tuned on a few characters.
+- Before recommending a look change, render the candidates on every `corpus/`
+  character on one sheet and judge turns as motion (`render_poses` sweeps),
+  not stills. Offer the user a few clearly different variants: a ±30 %
+  strength sweep of a subtle motion reads alike, a change of shape does not.
+  A character that looks off under a rule that suits the rest may have
+  outlier art.
+- Change this note in the same commit as the behaviour it describes.
+
 ## The model: the default rig
 
 The rig follows a 2D head rig's usual rules. A turn is parallax, not a
@@ -1351,6 +1369,11 @@ Keys are `[t s, value]`.
   onto it, the white and the lashes bending toward the arch with the smile.
   Only the shut eye smiles: an open eye is the same at any EyeSmile, so
   `smile` has no happy open eye (that would take a keyform of the open eye).
+- Mid-smile the shut eye shows a grey line, and a laugh's last frame before
+  shut thickens (the smiling lash at (1 − open)^6). Tried and dropped: a lower
+  exponent shows a lid crease drawn apart from the lash twice (bob, mint), and
+  overlapping the two shares needs an opacity binding past 1. A fix would be
+  geometric: the smiling lash following the drawn lash's keyforms until late.
 - `surprised` cannot widen the eyes: EyeOpen rests at its max.
 - `shy`'s downward gaze barely shows on our characters: the iris travels only
   0.1 of its width up or down at full gaze, and `shy` asks for 0.65 of that.

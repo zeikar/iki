@@ -28,6 +28,11 @@ to go through `import.meta.env.BASE_URL` rather than an absolute `/path`. To
 check that locally, serve `dist/` from under an `/iki/` prefix — opening
 `dist/index.html` straight off the filesystem will not catch a base-path bug.
 
+Pages serves with `max-age=600`: a fresh deploy can show the old files for
+about ten minutes, so check with a cache-busting query. GitHub has no API for
+the repo's social preview: after changing `site/og.png`, upload it by hand
+(Settings → General → Social preview).
+
 ## Before you open a PR
 
 ```bash

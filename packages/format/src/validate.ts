@@ -923,6 +923,9 @@ function parseOcclusion(
   return { by, parameter, stops };
 }
 
+// Rebuilt field by field: a new IkiPart field must be copied here, or the
+// parsed model silently drops it (which is also how an older engine loads a
+// newer model without the field).
 function parsePart(
   value: unknown,
   path: string,

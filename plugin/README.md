@@ -97,14 +97,32 @@ The Codex manifest and repo marketplace follow the
 ## Versioning
 
 `.mcp.json` pins the server to a compatible `@ikijs/mcp` range. The skills
-document that server's tool schema and role table, so the pin moves with them —
-when a tool schema or the role set changes, the skill text and the pin change
-together.
+document that server's tool schema and role table, so when a tool schema or the
+role set changes, the skill text changes in the same commit as the package. The
+pin moves in a later commit, once npm serves the new release: the Release
+workflow publishes only when its "chore: release packages" PR merges, and a pin
+ahead of npm leaves the server unable to start.
 
 Keep the versions in `.claude-plugin/plugin.json` and
 `.codex-plugin/plugin.json` in sync when updating the shared plugin, and
 `IKI_PLUGIN` in `.mcp.json` with them: the server writes that label (`iki@` and
 the version) into each model it rigs, as `generator.plugin`, beside its own
 version and the rigger's (`@ikijs/mcp` 0.39.0 on).
+
+## Developing the plugin
+
+- `plugin.json`'s `repository` must be a string; the validator rejects the
+  object form. From the repo root, check the plugin with
+  `claude plugin validate plugin` and the marketplace with
+  `claude plugin validate .`.
+- The repo root's `.claude/settings.json` registers the marketplace with
+  `"path": "."`, resolved against the project root.
+  `claude plugin marketplace add` writes an absolute path; edit it back.
+- A running Claude Code session keeps the skills, agents and MCP server it
+  started with. After changing `plugin/` or its pin, reconnect the server with
+  Claude Code's `/mcp`; the skill and agent text refreshes in a new session, so
+  until then have sub-agents read the files on disk.
+- When a critic misses a defect, give it a better view (a crop, a sweep) before
+  adding a rule for that defect to its prompt.
 
 MIT © [Zeikar](https://github.com/zeikar)

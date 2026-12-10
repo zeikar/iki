@@ -116,6 +116,8 @@ async () => {
 
 (Check the exact required fields against `packages/format/src/types.ts` / `validate.ts` — the validator is the source of truth, and a wrong shape will throw in `load`.)
 
+To load a `.iki` from disk instead, fetch it, parse the JSON and pass the object: `await window.__iki.load(await (await fetch(url + "?t=" + Date.now())).json())`. Inside the repo, `url` is `"/@fs" + absolutePath` (vite serves the workspace root). vite refuses files outside it: copy those into `examples/playground/public/` first (`hero-candidate.iki` is gitignored for this) and use `"/<name>.iki"`.
+
 ### Step 4 — Screenshot (save under `.playwright-mcp/`)
 
 Always save under `.playwright-mcp/` — the Playwright MCP scratch dir — never the repo root. A single `rm -rf .playwright-mcp/` at the end then leaves the working tree clean with no `.gitignore` entry:

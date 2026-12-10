@@ -10,6 +10,7 @@ Read [README.md](./README.md) first for what Iki is, the package map, and the ro
 - Validate external/model input in `@ikijs/format` and throw `IkiFormatError` with a path-qualified message. Never let unchecked data reach the renderer, and do not fail silently.
 - Generator inputs — `rigPlan`, `turnTargets`, `patches` — are not part of the `.iki` contract; `@ikijs/editor` validates them and throws its own path-qualified errors (`RigPlanError`, `TurnTargetError`, `PatchError`).
 - Match the surrounding style. Keep changes surgical — every changed line should trace to the request.
+- Auto-rig changes (`packages/editor/src/auto-rig`): read the "Working on the rig" section of `packages/editor/AUTO-RIG.md` and the section you touch, and update it in the same commit. Changes there or in `packages/mcp/src` run `pnpm corpus:check` (`CONTRIBUTING.md`).
 
 ## README translations
 
@@ -25,13 +26,16 @@ Read [README.md](./README.md) first for what Iki is, the package map, and the ro
 ## Claude Code and Codex plugin
 
 - `plugin/` is shared by Claude Code and Codex — the character-generation skills, their two agent role files, and `.mcp.json`. Claude Code uses `plugin/.claude-plugin/plugin.json`, the root `.claude-plugin/marketplace.json`, and `.claude/settings.json`. Codex uses `plugin/.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, and `.codex/config.toml`. Keep shared skills and MCP configuration in `plugin/`; do not duplicate them per host. `.claude/` keeps only what is meaningless outside a checkout (`iki-visual-test`, also readable from Codex).
-- Those skills document the auto-rig contract: the role table, the `compose_layers_from_parts`, `measure_layers` and `auto_rig_from_layers` schemas, the `render_poses` sweeps (its `sweep` and `sweeps` inputs and their presets, the files they write and the `SWEEP` lines), the parameter ids, and the rig-plan field catalog (`RIG_PLAN_FIELDS`, `describe_rig_plan`), the `@ikijs/mcp` range pinned in `.mcp.json`. Change one of those in `packages/` and update `plugin/` in the SAME commit — that co-location is why the plugin lives here instead of its own repo.
+- Those skills document the auto-rig contract: the role table, the `compose_layers_from_parts`, `measure_layers` and `auto_rig_from_layers` schemas, the `render_poses` sweeps (its `sweep` and `sweeps` inputs and their presets, the files they write and the `SWEEP` lines), the parameter ids, and the rig-plan field catalog (`RIG_PLAN_FIELDS`, `describe_rig_plan`). Change one of those in `packages/` and update `plugin/` in the SAME commit — that co-location is why the plugin lives here instead of its own repo.
 - Bump both plugin manifests' `version` together by hand, and `IKI_PLUGIN` in `plugin/.mcp.json` with them (the tool server writes it into each model's `generator.plugin`; a test holds the three equal). Keep their identity metadata aligned. The plugin is not an npm package, so it takes no changeset.
+- Raise the `@ikijs/mcp` range in `plugin/.mcp.json` in a later commit, once npm serves the release (the registry lags minutes). More plugin gotchas: `plugin/README.md`.
 
 ## Validation
 
 - Run `pnpm verify` (build + typecheck + format:check) for repo-wide validation.
 - Never read the full output of long build commands — check the exit code, or `tail` the summary.
+- Run tests from the root (packages have no `test` script). When adding a slow test, also run `pnpm test:coverage`: CI's coverage run can time it out.
+- A push to `main` runs CI, Pages and Release (which opens the release PR while a changeset is pending, else runs `pnpm release`); watch all three to the end. Pages caching: `CONTRIBUTING.md`.
 
 ## Versioning (packages)
 
