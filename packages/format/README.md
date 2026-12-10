@@ -96,8 +96,8 @@ blends with `add` (the default), `multiply` or `overwrite`. Times are in
 seconds. A clip curve's `[t, value]` keys are strictly increasing and inside
 `[0, duration]`, and its `interpolation` is `smooth` (the default: a monotone
 cubic that never overshoots its keys and eases out of the first and into the
-last) or `linear`. A clip's `fadeIn` and `fadeOut` are each no longer than the
-clip. A fade left out, on an expression or a clip, lasts `DEFAULT_FADE_SECONDS`
+last) or `linear`. A one-shot clip's `fadeIn` and `fadeOut` are each no longer than the
+clip; a loop's are bounded only by `>= 0`. A fade left out, on an expression or a clip, lasts `DEFAULT_FADE_SECONDS`
 (on a clip, at most half its duration, so two left out never overlap); `0` is
 instant. An expression's `fadeIn` also times a replace, from the replaced
 expression's current output; its `fadeOut` applies only when it is stopped,

@@ -1054,6 +1054,26 @@ describe("ClipPlayer loops", () => {
     }
   });
 
+  it("times a switch by a first-clip fadeIn longer than the clip, while the loop wraps under it", () => {
+    const { player, step, displayed } = loopStage(
+      {
+        Old: [clip({ X: [[0, 0]] }, { duration: 1 })],
+        New: [clip({ X: [[0, 8]] }, { duration: 0.25, fadeIn: 1 })],
+      },
+      [param("X", -8, 8)],
+    );
+    player.setLoop("Old");
+    step(0);
+    player.setLoop("New");
+    step(0);
+    for (let k = 1; k <= 32; k++) step(DT); // t = 0.5, two wraps in
+    expect(displayed.get("X")).toBeCloseTo(8 * smoothstep(0.5), 12);
+    expect(player.loopEasing("X")).toBe(true);
+    for (let k = 33; k <= 65; k++) step(DT);
+    expect(displayed.get("X")).toBeCloseTo(8, 12);
+    expect(player.loopEasing("X")).toBe(false);
+  });
+
   describe("loop to loop", () => {
     const loops = () => ({
       Old: [
