@@ -271,7 +271,7 @@ wired per model. From there:
 - `motion.setLoop("Thinking")` switches the loop it idles in (an auto-rigged
   model has `Listening` and `Thinking`; `"Idle"` is always there). While
   `Thinking`, call `motion.clearGazeTarget()`: a held gaze target keeps the
-  eyes, and the loop's look up and aside does not play.
+  eyes, so the loop cannot turn them up and aside.
 - `motion.setGazeTarget(x, y)` holds the eyes on a point, each from -1 to 1,
   and the head follows them.
 - `player.setView` frames a full-body model
