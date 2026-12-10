@@ -4,6 +4,7 @@ import {
   type IkiMotionClip,
   type IkiMotionInterpolation,
   type IkiParameter,
+  StandardParameter,
 } from "@ikijs/format";
 import { ClipPlayer, fadeWeights } from "../src/clip-player";
 import { smoothstep } from "../src/math";
@@ -882,5 +883,683 @@ describe("ClipPlayer.apply", () => {
       expect(Math.abs(y - prev)).toBeLessThanOrEqual(bound);
       prev = y;
     }
+  });
+});
+
+// --- Loops: switching, ownership, fades --------------------------------------
+
+const { AngleX, AngleY, AngleZ, EyeballX, EyeballY } = StandardParameter;
+const HEAD = [AngleX, AngleY, AngleZ, EyeballX, EyeballY];
+
+/**
+ * {@link makeStage} for loops, seeding the frame as IkiMotion will: before
+ * each apply, an IdleMotion-like value for each head or gaze id the player
+ * says the active loop does not own (moving 1/8 per apply), nothing for an
+ * owned one. `idle(id, n)` is that value on apply `n`, counting from 0.
+ */
+function headStage(
+  loops: Record<string, IkiMotionClip[]>,
+  extraIds: string[] = [],
+) {
+  const stage = loopStage(
+    loops,
+    [...HEAD, ...extraIds].map((id) => param(id)),
+  );
+  let n = 0;
+  const idle = (id: string, at: number) => 2 * (HEAD.indexOf(id) + 1) + at / 8;
+  const tick = (dtS: number, upstream: Record<string, number> = {}) => {
+    const seed = { ...upstream };
+    for (const id of HEAD) {
+      if (!stage.player.loopOwns(id)) seed[id] = idle(id, n);
+    }
+    n++;
+    return stage.step(dtS, seed);
+  };
+  return { ...stage, tick, idle };
+}
+
+const DT = 1 / 64;
+
+describe("ClipPlayer loops", () => {
+  const params = ["X", "Y", AngleX].map((id) => param(id));
+  const Thinking = (fades = {}) => [
+    clip({ [AngleX]: [[0, 10]] }, { duration: 1, ...fades }),
+  ];
+
+  it("starts on Idle, with and without a declared Idle loop", () => {
+    const bare = new ClipPlayer(undefined, undefined, params);
+    expect(bare.activeLoop()).toBe("Idle");
+    const declared = new ClipPlayer(
+      undefined,
+      { Idle: [clip({ X: [[0, 1]] }, { duration: 1 })] },
+      params,
+    );
+    expect(declared.activeLoop()).toBe("Idle");
+  });
+
+  it("refuses an undeclared name and changes nothing", () => {
+    const player = new ClipPlayer(undefined, { Thinking: Thinking() }, params);
+    expect(player.setLoop("Thinking")).toBe(true);
+    expect(player.setLoop("Nope")).toBe(false);
+    expect(player.setLoop("toString")).toBe(false);
+    expect(player.activeLoop()).toBe("Thinking");
+    expect(player.loopOwns(AngleX)).toBe(true);
+  });
+
+  it("accepts Idle without a declared Idle loop, back from another loop", () => {
+    const player = new ClipPlayer(undefined, { Thinking: Thinking() }, params);
+    expect(player.setLoop("Idle")).toBe(true);
+    expect(player.setLoop("Thinking")).toBe(true);
+    expect(player.setLoop("Idle")).toBe(true);
+    expect(player.activeLoop()).toBe("Idle");
+  });
+
+  it("reports a request at once, before any apply", () => {
+    const player = new ClipPlayer(undefined, { Thinking: Thinking() }, params);
+    player.setLoop("Thinking");
+    expect(player.activeLoop()).toBe("Thinking");
+  });
+
+  it("starts a loop requested before the first apply at full weight", () => {
+    const { player, step } = loopStage(
+      {
+        Thinking: Thinking(),
+      },
+      params,
+    );
+    player.setLoop("Thinking");
+    expect(step(0).get(AngleX)).toBe(10);
+    expect(player.loopEasing(AngleX)).toBe(false);
+  });
+
+  it("owns the head and gaze ids of the active loop's curve set, from the request", () => {
+    const { player, tick } = headStage(
+      {
+        Look: [
+          clip(
+            { [AngleX]: [[0, 1]], [EyeballY]: [[0, 1]], Brow: [[0, 1]] },
+            { duration: 1 },
+          ),
+        ],
+      },
+      ["Brow"],
+    );
+    for (const id of [...HEAD, "Brow", "Unknown"]) {
+      expect(player.loopOwns(id)).toBe(false); // the procedural Idle owns none
+    }
+    tick(0);
+    player.setLoop("Look");
+    // Before the apply that resolves the switch.
+    expect(HEAD.filter((id) => player.loopOwns(id))).toEqual([
+      AngleX,
+      EyeballY,
+    ]);
+    expect(player.loopOwns("Brow")).toBe(false); // outside the five
+    player.setLoop("Idle");
+    expect(HEAD.some((id) => player.loopOwns(id))).toBe(false);
+  });
+
+  it("applies only the last of several requests made between two applies", () => {
+    // A ramp, so the clip clock carrying on shows in every write.
+    const loops = () => ({
+      A: [
+        clip(
+          {
+            X: [
+              [0, 0],
+              [2, 8],
+            ],
+          },
+          { duration: 2, fadeIn: 0.5 },
+        ),
+      ],
+      B: [clip({ X: [[0, -4]] }, { duration: 1, fadeIn: 0.5 })],
+    });
+    const asked = loopStage(loops(), [param("X")]);
+    const twin = loopStage(loops(), [param("X")]);
+    for (const stage of [asked, twin]) {
+      stage.player.setLoop("A");
+      stage.step(0);
+      for (let k = 0; k < 40; k++) stage.step(DT);
+    }
+    // A -> B -> A before an apply: no switch, so the clock and pose carry on.
+    asked.player.setLoop("B");
+    asked.player.setLoop("A");
+    for (let k = 0; k < 40; k++) {
+      expect(asked.step(DT).get("X")).toBe(twin.step(DT).get("X"));
+      expect(asked.player.loopEasing("X")).toBe(false);
+    }
+  });
+
+  describe("loop to loop", () => {
+    const loops = () => ({
+      Old: [
+        clip(
+          {
+            X: [
+              [0, 0],
+              [2, 8],
+            ],
+            Y: [[0, 6]],
+          },
+          { duration: 2, fadeIn: 0.5, fadeOut: 0.5 },
+        ),
+      ],
+      New: [
+        clip(
+          {
+            X: [
+              [0, -8],
+              [2, 0],
+            ],
+          },
+          { duration: 2, fadeIn: 0.5, fadeOut: 0.5 },
+        ),
+      ],
+    });
+
+    it("writes the old pose first, steps within the slope and fade bound, then the new sample; an old-only id eases to base, is written once, then never", () => {
+      const { player, step, displayed } = loopStage(loops(), [
+        param("X", -8, 8),
+        param("Y", -8, 8),
+      ]);
+      // The eased two-key curve's steepest slope, 1.5 × 8/2 s, plus the
+      // 16-wide span over the 0.5 s fade at smoothstep's steepest.
+      const bound = DT * (1.5 * 4 + (1.5 * 16) / 0.5) + 1e-9;
+      player.setLoop("Old");
+      step(0);
+      for (let k = 0; k < 64; k++) step(DT); // Old at t = 1: X = 4, Y = 6
+      const before = { X: displayed.get("X")!, Y: displayed.get("Y")! };
+      expect(before.X).toBeCloseTo(4, 12);
+
+      player.setLoop("New");
+      const first = step(0);
+      expect(first.get("X")).toBe(before.X);
+      expect(first.get("Y")).toBe(before.Y);
+      let prevX = before.X;
+      let yWrites = 0;
+      for (let k = 1; k <= 120; k++) {
+        // Short of New's own wrap at t = 2.
+        const frame = step(DT);
+        const t = k * DT;
+        const x = frame.get("X")!;
+        expect(Math.abs(x - prevX)).toBeLessThanOrEqual(bound);
+        prevX = x;
+        if (t < 0.5) {
+          expect(frame.get("Y")).toBeCloseTo(6 * (1 - smoothstep(t / 0.5)), 12);
+        }
+        if (frame.has("Y")) yWrites++;
+        if (t >= 0.5) {
+          expect(x).toBeCloseTo(-8 + 8 * smoothstep(t / 2), 12); // New's sample
+        }
+      }
+      expect(yWrites).toBe(32); // k = 1..32: the last one at base
+      expect(step(DT).has("Y")).toBe(false);
+      expect(displayed.get("Y")).toBe(0);
+    });
+  });
+
+  describe("a switch back to a landed hand-back", () => {
+    it("starts AngleX from the hand-back's last write, every step bounded", () => {
+      const { player, tick } = headStage({
+        Thinking: Thinking({ fadeOut: 0.25 }),
+        Wiggle: [clip({ [AngleX]: [[0, -10]] }, { duration: 1, fadeIn: 0.5 })],
+      });
+      player.setLoop("Thinking");
+      tick(0);
+      for (let k = 0; k < 8; k++) tick(DT);
+      player.setLoop("Idle");
+      tick(0);
+      let landing = tick(DT);
+      for (let k = 1; k < 16; k++) landing = tick(DT); // t = 0.25: lands
+      expect(player.loopEasing(AngleX)).toBe(false);
+      const lastWrite = landing.get(AngleX)!;
+
+      player.setLoop("Wiggle");
+      const bound = DT * ((1.5 * 20) / 0.5) + 1e-9;
+      let prev = lastWrite;
+      expect(tick(0).get(AngleX)).toBe(lastWrite);
+      for (let k = 1; k <= 40; k++) {
+        const x = tick(DT).get(AngleX)!;
+        expect(Math.abs(x - prev)).toBeLessThanOrEqual(bound);
+        prev = x;
+      }
+      expect(prev).toBe(-10);
+    });
+  });
+
+  describe("timing", () => {
+    const A = clip({ X: [[0, 0]] }, { duration: 1, ...CUT });
+
+    it("runs an absent fadeIn for DEFAULT_FADE_SECONDS while a 0.1 s loop wraps under it", () => {
+      const { player, step } = loopStage(
+        {
+          A: [A],
+          // A ramp 0 -> 10 per pass, so the wrap shows in every value.
+          B: [
+            clip(
+              {
+                X: [
+                  [0, 0],
+                  [0.1, 10],
+                ],
+              },
+              { duration: 0.1, interpolation: "linear" },
+            ),
+          ],
+        },
+        [param("X")],
+      );
+      player.setLoop("A");
+      step(0);
+      player.setLoop("B");
+      expect(step(0).get("X")).toBe(0);
+      // No step lands on a multiple of 0.1 s, where rounding picks a side.
+      const dt = 0.0345;
+      for (let k = 1; dt * k < DEFAULT_FADE_SECONDS + 3 * dt; k++) {
+        const t = dt * k;
+        const sample = 100 * (t % 0.1); // the wrapped clip time, 0 -> 10
+        const w = smoothstep(t / DEFAULT_FADE_SECONDS);
+        expect(step(dt).get("X")).toBeCloseTo(sample * w, 7); // frozen X is 0
+        expect(player.loopEasing("X")).toBe(t < DEFAULT_FADE_SECONDS);
+      }
+    });
+
+    it("times a switch back to a declared Idle by Idle's own fadeIn, not the leaving loop's fadeOut", () => {
+      const { player, step } = loopStage(
+        {
+          Idle: [clip({ X: [[0, 3]] }, { duration: 1, fadeIn: 0.5 })],
+          Thinking: [
+            clip(
+              { X: [[0, 9]] },
+              { duration: 1, fadeIn: 0.125, fadeOut: 0.25 },
+            ),
+          ],
+        },
+        [param("X")],
+      );
+      player.setLoop("Thinking");
+      step(0);
+      player.setLoop("Idle");
+      expect(step(0).get("X")).toBe(9);
+      for (let k = 1; k < 32; k++) {
+        expect(step(DT).get("X")).toBeCloseTo(
+          9 - 6 * smoothstep((k * DT) / 0.5),
+          12,
+        );
+        expect(player.loopEasing("X")).toBe(true);
+      }
+      expect(step(DT).get("X")).toBe(3); // t = 0.5: lands
+      expect(player.loopEasing("X")).toBe(false);
+    });
+
+    it("lands the fade and wraps the loop in one large step", () => {
+      const { player, step } = loopStage(
+        {
+          A: [clip({ X: [[0, 3]], Y: [[0, 6]] }, { duration: 1, ...CUT })],
+          B: [
+            clip(
+              {
+                X: [
+                  [0, 0],
+                  [0.1, 10],
+                ],
+              },
+              { duration: 0.1, fadeIn: 0.25, interpolation: "linear" },
+            ),
+          ],
+        },
+        [param("X"), param("Y", -100, 100, 1)],
+      );
+      player.setLoop("A");
+      step(0);
+      player.setLoop("B");
+      step(0);
+      expect(player.loopEasing("Y")).toBe(true);
+      const frame = step(1.03); // past the 0.25 s fade and ten passes of B
+      expect(frame.get("Y")).toBe(1); // base, written once
+      expect(frame.get("X")).toBeCloseTo(3, 6); // 1.03 mod 0.1 = 0.03 s in
+      expect(player.loopEasing("X")).toBe(false);
+      expect(player.loopEasing("Y")).toBe(false);
+      expect(step(DT).has("Y")).toBe(false);
+    });
+
+    it("cuts to the entering loop on the next apply for a zero fadeIn", () => {
+      const { player, step } = loopStage(
+        {
+          A: [clip({ X: [[0, 3]], Y: [[0, 6]] }, { duration: 1, ...CUT })],
+          B: [clip({ X: [[0, 10]] }, { duration: 1, ...CUT })],
+        },
+        [param("X"), param("Y", -100, 100, 1)],
+      );
+      player.setLoop("A");
+      step(0);
+      player.setLoop("B");
+      const frame = step(0);
+      expect(frame.get("X")).toBe(10);
+      expect(frame.get("Y")).toBe(1); // the old-only id lands on the same apply
+      expect(player.loopEasing("X")).toBe(false);
+      expect(step(DT).has("Y")).toBe(false);
+    });
+
+    it("continues a mid-fade switch from the blended pose, without a jump", () => {
+      const { player, step, displayed } = loopStage(
+        {
+          A: [clip({ X: [[0, 8]], Y: [[0, 4]] }, { duration: 1, ...CUT })],
+          B: [clip({ X: [[0, -8]] }, { duration: 1, fadeIn: 0.5 })],
+          C: [clip({ Y: [[0, 9]] }, { duration: 1, fadeIn: 0.5 })],
+        },
+        [param("X"), param("Y")],
+      );
+      player.setLoop("A");
+      step(0);
+      player.setLoop("B");
+      step(0);
+      for (let k = 0; k < 8; k++) step(DT); // t = 0.125, mid-fade
+      const mid = { X: displayed.get("X")!, Y: displayed.get("Y")! };
+      expect(mid.X).toBeCloseTo(8 - 16 * smoothstep(0.25), 12);
+      expect(mid.Y).toBeCloseTo(4 * (1 - smoothstep(0.25)), 12);
+
+      player.setLoop("C");
+      const frame = step(0);
+      expect(frame.get("X")).toBe(mid.X); // handed back from where it was
+      expect(frame.get("Y")).toBe(mid.Y);
+      // Every later step stays inside the fade bound until C's fade lands.
+      const bound = DT * ((1.5 * 10) / 0.5) + 1e-9;
+      let prev = { X: mid.X, Y: mid.Y };
+      for (let k = 1; k <= 40; k++) {
+        step(DT);
+        const now = { X: displayed.get("X")!, Y: displayed.get("Y")! };
+        expect(Math.abs(now.X - prev.X)).toBeLessThanOrEqual(bound);
+        expect(Math.abs(now.Y - prev.Y)).toBeLessThanOrEqual(bound);
+        prev = now;
+      }
+      expect(prev).toEqual({ X: 0, Y: 9 });
+    });
+
+    it("restarts a re-entered loop at clip 0, t = 0", () => {
+      const { player, step } = loopStage(
+        {
+          A: [
+            clip(
+              {
+                X: [
+                  [0, 0],
+                  [1, 4],
+                ],
+              },
+              { duration: 1, ...CUT, interpolation: "linear" },
+            ),
+            clip({ X: [[0, 7]] }, { duration: 1, ...CUT }),
+          ],
+          B: [clip({ X: [[0, 9]] }, { duration: 1, ...CUT })],
+        },
+        [param("X")],
+      );
+      player.setLoop("A");
+      step(0);
+      expect(step(1.25).get("X")).toBe(7); // in clip 1, 0.25 s in
+      player.setLoop("B");
+      expect(step(0).get("X")).toBe(9);
+      player.setLoop("A");
+      expect(step(0).get("X")).toBe(0); // clip 0, t = 0
+      expect(step(0.5).get("X")).toBe(2);
+      expect(step(0.5).get("X")).toBe(7); // on into clip 1
+    });
+  });
+
+  it("freezes an out-of-range sample as written, not clamped", () => {
+    const { player, step } = loopStage(
+      {
+        A: [clip({ X: [[0, 20]] }, { duration: 1 })],
+        B: [clip({ X: [[0, -5]] }, { duration: 1, fadeIn: 0.5 })],
+      },
+      [param("X", -8, 8)],
+    );
+    player.setLoop("A");
+    step(0);
+    const before = step(DT).get("X");
+    expect(before).toBe(20);
+    player.setLoop("B");
+    expect(step(0).get("X")).toBe(20);
+  });
+
+  describe("head and gaze", () => {
+    it("entering from the procedural Idle, a keyed head id starts on the idle value of the apply before and reaches the curve; unkeyed ones are never written", () => {
+      const { player, tick, idle } = headStage({
+        Look: [clip({ [AngleX]: [[0, 10]] }, { duration: 1, fadeIn: 0.5 })],
+      });
+      for (let k = 0; k < 6; k++) {
+        // Before the switch the stage writes nothing: every id is the seed.
+        const frame = tick(DT);
+        for (const id of HEAD) expect(frame.get(id)).toBe(idle(id, k));
+      }
+      const noted = idle(AngleX, 5);
+      player.setLoop("Look");
+      let n = 6;
+      const bound = DT * ((1.5 * 10) / 0.5) + 1e-9;
+      let prev = noted;
+      for (let k = 0; k <= 48; k++) {
+        const frame = tick(k === 0 ? 0 : DT);
+        const x = frame.get(AngleX)!;
+        if (k === 0) expect(x).toBe(noted);
+        expect(Math.abs(x - prev)).toBeLessThanOrEqual(bound);
+        prev = x;
+        for (const id of HEAD.filter((h) => h !== AngleX)) {
+          expect(frame.get(id)).toBe(idle(id, n));
+        }
+        n++;
+      }
+      expect(prev).toBe(10);
+    });
+
+    it("hands a keyed head id back to the idle value of each apply over the leaving loop's fadeOut, then writes nothing", () => {
+      const { player, step, tick, idle } = headStage({
+        Thinking: Thinking({ fadeIn: 0.5, fadeOut: 0.25 }),
+      });
+      player.setLoop("Thinking");
+      tick(0);
+      for (let k = 0; k < 4; k++) tick(DT);
+      expect(player.loopOwns(AngleX)).toBe(true);
+      player.setLoop("Idle");
+      let n = 5;
+      for (let k = 0; k <= 16; k++) {
+        const x = tick(k === 0 ? 0 : DT).get(AngleX)!;
+        const t = k * DT;
+        const w = smoothstep(t / 0.25);
+        expect(x).toBeCloseTo(10 + (idle(AngleX, n) - 10) * w, 12);
+        n++;
+      }
+      expect(player.loopEasing(AngleX)).toBe(false);
+      // Unseeded, the frame shows what the stage itself writes: nothing.
+      expect(step(DT).has(AngleX)).toBe(false);
+      expect(step(DT).size).toBe(0);
+    });
+
+    it("on a switch between two head loops, the dropped id goes to the idle and the new id from the noted idle value", () => {
+      const { player, tick, idle } = headStage({
+        KeyX: [clip({ [AngleX]: [[0, 10]] }, { duration: 1 })],
+        KeyZ: [clip({ [AngleZ]: [[0, 5]] }, { duration: 1, fadeIn: 0.5 })],
+      });
+      player.setLoop("KeyX");
+      tick(0);
+      for (let k = 0; k < 4; k++) tick(DT); // applies 0..4
+      player.setLoop("KeyZ");
+      let n = 5;
+      const notedZ = idle(AngleZ, 4);
+      for (let k = 0; k <= 32; k++) {
+        const frame = tick(k === 0 ? 0 : DT);
+        const w = smoothstep((k * DT) / 0.5);
+        expect(frame.get(AngleX)).toBeCloseTo(
+          10 + (idle(AngleX, n) - 10) * w,
+          12,
+        );
+        expect(frame.get(AngleZ)).toBeCloseTo(notedZ + (5 - notedZ) * w, 12);
+        n++;
+      }
+      expect(tick(DT).get(AngleX)).toBe(idle(AngleX, n));
+    });
+  });
+
+  describe("easing", () => {
+    it("reports the frozen ids from the freezing apply until the fade lands, not before or after", () => {
+      const { player, step } = loopStage(
+        {
+          A: [clip({ X: [[0, 1]], Y: [[0, 1]] }, { duration: 1 })],
+          B: [clip({ X: [[0, 2]] }, { duration: 1, fadeIn: 0.5 })],
+        },
+        [param("X"), param("Y")],
+      );
+      player.setLoop("A");
+      step(0);
+      expect(player.loopEasing("X")).toBe(false);
+      player.setLoop("B");
+      expect(player.loopEasing("X")).toBe(false); // not frozen yet
+      step(0); // the freezing apply itself
+      expect(player.loopEasing("X")).toBe(true);
+      expect(player.loopEasing("Y")).toBe(true);
+      for (let k = 1; k < 32; k++) {
+        step(DT);
+        expect(player.loopEasing("X")).toBe(true);
+        expect(player.loopEasing("Y")).toBe(true);
+      }
+      step(DT); // t = 0.5: lands
+      expect(player.loopEasing("X")).toBe(false);
+      expect(player.loopEasing("Y")).toBe(false);
+      step(DT);
+      expect(player.loopEasing("X")).toBe(false);
+      expect(player.loopEasing("Y")).toBe(false);
+    });
+
+    it("keeps an id reported while its hand-back is interrupted, until that hand-back lands; an id in no frozen pose is never reported", () => {
+      const { player, tick } = headStage({
+        Thinking: [clip({ [EyeballX]: [[0, 1]] }, { duration: 1 })],
+        Listening: [clip({ [AngleZ]: [[0, 3]] }, { duration: 1, fadeIn: 0.5 })],
+        Third: [clip({ [AngleY]: [[0, 4]] }, { duration: 1, fadeIn: 0.5 })],
+      });
+      // EyeballY is in no loop and never held: never reported, at any apply.
+      const go = (dtS: number) => {
+        tick(dtS);
+        expect(player.loopEasing(EyeballY)).toBe(false);
+      };
+      expect(player.loopEasing(EyeballY)).toBe(false);
+      player.setLoop("Thinking");
+      go(0);
+      player.setLoop("Listening");
+      go(0);
+      for (let k = 0; k < 8; k++) go(DT);
+      expect(player.loopEasing(EyeballX)).toBe(true);
+
+      player.setLoop("Third");
+      go(0);
+      for (let k = 1; k < 32; k++) {
+        go(DT);
+        expect(player.loopEasing(EyeballX)).toBe(true);
+        expect(player.loopEasing(AngleZ)).toBe(true);
+        expect(player.loopEasing(AngleY)).toBe(true);
+      }
+      go(DT);
+      expect(player.loopEasing(EyeballX)).toBe(false);
+      expect(player.loopEasing(AngleZ)).toBe(false);
+      for (let k = 0; k < 4; k++) go(DT);
+    });
+  });
+
+  describe("an id only the entering loop animates", () => {
+    it("fades in from the frame's base, read on each update, entering from the procedural Idle", () => {
+      const { player, tick } = headStage(
+        { Look: [clip({ Brow: [[0, 9]] }, { duration: 1, fadeIn: 0.5 })] },
+        ["Brow"],
+      );
+      tick(0, { Brow: 3 });
+      player.setLoop("Look");
+      const bound = DT * ((1.5 * 6) / 0.5 + 8) + 1e-9;
+      let prev: number | undefined;
+      for (let k = 0; k <= 40; k++) {
+        const t = k * DT;
+        const base = 3 + k / 8;
+        const b = tick(k === 0 ? 0 : DT, { Brow: base }).get("Brow")!;
+        if (k === 0) expect(b).toBe(base);
+        else expect(Math.abs(b - prev!)).toBeLessThanOrEqual(bound);
+        expect(b).toBeCloseTo(base + (9 - base) * smoothstep(t / 0.5), 12);
+        prev = b;
+      }
+      expect(prev).toBe(9);
+    });
+
+    it("does the same on a loop-to-loop switch", () => {
+      const { player, step } = loopStage(
+        {
+          A: [clip({ X: [[0, 1]] }, { duration: 1 })],
+          B: [
+            clip({ X: [[0, 2]], Brow: [[0, 9]] }, { duration: 1, fadeIn: 0.5 }),
+          ],
+        },
+        [param("X"), param("Brow")],
+      );
+      player.setLoop("A");
+      step(0, { Brow: 2 });
+      player.setLoop("B");
+      expect(step(0, { Brow: 2 }).get("Brow")).toBe(2);
+      for (let k = 1; k <= 32; k++) {
+        const b = step(DT, { Brow: 2 }).get("Brow")!;
+        expect(b).toBeCloseTo(2 + 7 * smoothstep((k * DT) / 0.5), 12);
+      }
+    });
+  });
+
+  describe("with a one-shot", () => {
+    const motions = {
+      Nod: [clip({ X: [[0, 9]] }, { duration: 1, fadeIn: 0, fadeOut: 0.5 })],
+      Beat: [
+        clip(
+          { X: [[0, 9]] },
+          { duration: 0.25, fadeIn: 0.0625, fadeOut: 0.0625 },
+        ),
+      ],
+    };
+    const loops = {
+      A: [clip({ X: [[0, 4]] }, { duration: 1 })],
+      B: [clip({ X: [[0, -4]] }, { duration: 1, fadeIn: 0.5 })],
+    };
+
+    it("freezes the loop's own value at a switch, not the running one-shot's", () => {
+      const { player, step } = makeStage(motions, [param("X")], loops);
+      player.setLoop("A");
+      step(0);
+      player.play("Nod", 0);
+      step(0);
+      // t = 0.75: wOut = s(0.5) = 0.5, so the one-shot is lerp(loop, 9, 0.5).
+      const before = step(0.75).get("X");
+      expect(before).toBe(6.5);
+      player.setLoop("B");
+      expect(step(0).get("X")).toBe(6.5);
+    });
+
+    it("composes a one-shot played during a switch over the fading loop and hands back to it", () => {
+      const { player, step } = makeStage(motions, [param("X")], loops);
+      player.setLoop("A");
+      step(0);
+      player.setLoop("B");
+      step(0);
+      const loopX = (t: number) => 4 - 8 * smoothstep(t / 0.5);
+      for (let k = 0; k < 8; k++) step(DT); // t = 0.125
+      player.play("Beat", 0);
+      step(0);
+      for (let k = 1; k <= 16; k++) {
+        const t = 0.125 + k * DT;
+        const tn = k * DT;
+        const x = step(DT).get("X")!;
+        if (tn < 0.25) {
+          const w = smoothstep(tn / 0.0625) * smoothstep((0.25 - tn) / 0.0625);
+          expect(x).toBeCloseTo(loopX(t) + (9 - loopX(t)) * w, 12);
+        } else {
+          expect(x).toBeCloseTo(loopX(t), 12); // the end frame is base
+        }
+      }
+      expect(player.active()).toBeNull();
+      for (let k = 0; k < 40; k++) step(DT);
+      expect(step(DT).get("X")).toBe(-4);
+    });
   });
 });
