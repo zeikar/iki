@@ -3,9 +3,14 @@ import {
   StandardParameter as P,
   type IkiExpression,
   type IkiModel,
+  parseIkiModel,
 } from "@ikijs/format";
 import { generateIkiFromLayerSet, type LayerInput } from "@ikijs/editor";
-import { defaultExpressions, defaultMotions } from "../src/animations";
+import {
+  defaultExpressions,
+  defaultLoops,
+  defaultMotions,
+} from "../src/animations";
 import { REQUIRED_ROLES } from "../src/auto-rig/roles";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
 import { fullBody } from "./helpers/full-body";
@@ -251,5 +256,120 @@ describe("the Wave motion", () => {
     }
     expect(clip.fadeIn).toBe(sw.keys[1][0]);
     expect(clip.fadeOut).toBe(sw.keys[1][0]);
+  });
+});
+
+describe("the auto-rig's default loops", () => {
+  const rigOf = (f: ReturnType<typeof fullBody>) =>
+    generateIkiFromLayerSet(f.layers, f.canvas, f.options);
+  const hero = rig();
+  const loops = hero.loops!;
+  const bare = generateIkiFromLayerSet(
+    character().layers.filter(
+      (l) => REQUIRED_ROLES.includes(l.role) || l.role === "mouth",
+    ),
+    CANVAS,
+  );
+  const bodiless = rig({}, (l) => l.role !== "body");
+  const posed = rigOf(fullBody({ arms: true, poses: true }));
+  const params = (clip: { curves: { parameter: string }[] }) =>
+    clip.curves.map((c) => c.parameter);
+  const curveOf = (group: string, parameter: string) =>
+    loops[group][0].curves.find((c) => c.parameter === parameter)!;
+
+  it("declares Listening and Thinking, one described clip each, and no Idle", () => {
+    expect(Object.keys(loops)).toEqual(["Listening", "Thinking"]);
+    for (const clips of Object.values(loops)) {
+      expect(clips).toHaveLength(1);
+      expect(clips[0].description!.trim()).not.toBe("");
+    }
+    expect(params(loops.Listening[0])).toEqual([P.AngleZ]);
+    expect(params(loops.Thinking[0])).toEqual([
+      P.AngleX,
+      P.AngleY,
+      P.AngleZ,
+      P.EyeballX,
+      P.EyeballY,
+    ]);
+  });
+
+  it("keeps every key in range and every curve seamless at a turning point", () => {
+    for (const [group, clips] of Object.entries(loops)) {
+      for (const clip of clips) {
+        for (const c of clip.curves) {
+          const param = hero.parameters.find((p) => p.id === c.parameter)!;
+          const at = [group, c.parameter];
+          expect([...at, c.keys[0][0]]).toEqual([...at, 0]);
+          expect([...at, c.keys.at(-1)![0]]).toEqual([...at, clip.duration]);
+          const rest = c.keys[0][1];
+          expect([...at, c.keys.at(-1)![1]]).toEqual([...at, rest]);
+          for (const [, v] of c.keys) {
+            expect(v).toBeGreaterThanOrEqual(param.min);
+            expect(v).toBeLessThanOrEqual(param.max);
+          }
+          if (c.keys.length >= 3) {
+            const side = (v: number) => Math.sign(v - rest);
+            const [near, far] = [c.keys[1][1], c.keys.at(-2)![1]];
+            expect([...at, side(near)]).not.toEqual([...at, 0]);
+            expect([...at, side(near)]).toEqual([...at, side(far)]);
+          }
+          expect(c.interpolation).toBeUndefined();
+        }
+      }
+    }
+  });
+
+  it("animates the same parameters in every clip of a loop", () => {
+    for (const clips of Object.values(loops)) {
+      for (const clip of clips) {
+        expect(params(clip)).toEqual(params(clips[0]));
+      }
+    }
+  });
+
+  it("tilts Listening to one side and has Thinking look up and aside", () => {
+    const tilt = curveOf("Listening", P.AngleZ).keys.map(([, v]) => v);
+    expect(tilt.every((v) => v !== 0)).toBe(true);
+    expect(new Set(tilt.map(Math.sign)).size).toBe(1);
+    const values = (parameter: string) =>
+      curveOf("Thinking", parameter).keys.map(([, v]) => v);
+    for (const v of [...values(P.EyeballY), ...values(P.AngleY)])
+      expect(v).toBeGreaterThan(0);
+    const across = [...values(P.EyeballX), ...values(P.AngleX)];
+    expect(across.every((v) => v !== 0)).toBe(true);
+    expect(new Set(across.map(Math.sign)).size).toBe(1);
+  });
+
+  it("keeps Thinking's head curves on a face without an iris", () => {
+    expect(Object.keys(bare.loops!)).toEqual(["Listening", "Thinking"]);
+    expect(params(bare.loops!.Thinking[0])).toEqual([
+      P.AngleX,
+      P.AngleY,
+      P.AngleZ,
+    ]);
+  });
+
+  it("drops a curve on an undeclared parameter from every clip, leaving the same set in each", () => {
+    const declared = new Set(hero.parameters.map((p) => p.id));
+    declared.delete(P.EyeballX);
+    const without = defaultLoops(declared);
+    for (const clips of Object.values(without)) {
+      for (const clip of clips) {
+        expect(params(clip)).not.toContain(P.EyeballX);
+        expect(params(clip)).toEqual(params(clips[0]));
+      }
+    }
+  });
+
+  it("declares the same loops with or without a body and with arms and poses", () => {
+    for (const m of [bodiless, posed]) {
+      expect(m.loops).toEqual(loops);
+    }
+  });
+
+  it("validates: the parsed model keeps the generated loops", () => {
+    for (const m of [hero, bare, bodiless, posed]) {
+      expect(parseIkiModel(m).loops).toEqual(m.loops);
+    }
   });
 });
