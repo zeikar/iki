@@ -1,5 +1,5 @@
 import { type IkiModel, StandardParameter } from "@ikijs/format";
-import { ClipPlayer } from "./clip-player";
+import { ClipPlayer, HEAD_AND_GAZE } from "./clip-player";
 import { ExpressionPlayer } from "./expression-player";
 import { MAX_DT_MS } from "./frame-clock";
 import { HairChainMotion } from "./hair-chain-motion";
@@ -7,15 +7,6 @@ import { eyeSpring, IdleMotion } from "./idle-motion";
 import { clamp } from "./math";
 import { ParameterStore } from "./parameter-store";
 import { PhysicsMotion } from "./physics-motion";
-
-/** IdleMotion's head and gaze: what a declared Idle loop replaces. */
-const HEAD_AND_GAZE: ReadonlySet<string> = new Set([
-  StandardParameter.AngleX,
-  StandardParameter.AngleY,
-  StandardParameter.AngleZ,
-  StandardParameter.EyeballX,
-  StandardParameter.EyeballY,
-]);
 
 /**
  * Below this on both axes, in parameter units and units per second, a
@@ -334,7 +325,7 @@ export class IkiMotion {
           ? 0
           : clamp(nowMs - this.prevNowMs, 0, MAX_DT_MS) / 1000;
       this.prevNowMs = nowMs;
-      this.clips.applyLoop(dtS, this.frame);
+      this.clips.applyLoop(dtS, this.frame, this.rest);
       this.hostGaze?.apply(dtS * 1000, this.frame, this.rest);
       this.clips.applyOneShot(dtS, this.frame, this.rest);
       this.expressions.apply(dtS, this.frame, this.rest);
