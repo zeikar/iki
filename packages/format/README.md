@@ -112,7 +112,7 @@ one-key constant curve in the clips that lacked the parameter. No loop may
 animate `EyeOpen` L/R, `Breath` or `AmbientSway`, which stay procedural. A
 loop's first clip's fades time a switch, without the half-clip cap. Every
 `motions` group plays once and may animate those parameters; `motions` may not
-hold an `Idle` group. For a seamless loop, start and end a smooth curve at a
+name `Idle`: it goes under `loops`. For a seamless loop, start and end a smooth curve at a
 turning point (where the motion naturally slows), or mark it `linear`.
 
 ### Side convention
