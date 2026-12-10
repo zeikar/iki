@@ -5,7 +5,8 @@
  * The values are our own, picked by eye from soft, medium and strong
  * candidates: the first six expressions and Nod, Shake and Tilt on Bob and
  * the long-haired character (2026-10), nervous, relieved, Flinch, Bounce and
- * Droop on Twin (2026-12), the Wave on street. A term's blend follows its
+ * Droop on Twin (2026-12), the Wave on street, the loops on the six corpus
+ * characters (2026-12). A term's blend follows its
  * parameter: EyeOpen multiplies, so the procedural blink keeps running under
  * it (at 0 the eyes stay shut); MouthOpenY overwrites, and a host's
  * lip-sync, written after the expression, wins; everything else adds onto a
@@ -426,9 +427,14 @@ function keepDeclaredCurves(
 /**
  * The loops every model declares, one clip per group: a host switches to one
  * with `setLoop`. A loop takes from the procedural idle the head and gaze
- * parameters it animates and leaves it the rest. Listening keys the tilt
- * alone, so the idle's saccades, a host's gaze target and the head's follow of
- * it keep working; the body already follows the head's tilt. Thinking keys all
+ * parameters it animates and leaves it the rest. Listening keys the tilt and
+ * the nod, so the turn and the eyes stay the idle's: saccades, a host's gaze
+ * target and the head's turn toward it keep working (the head no longer
+ * follows a target up and down while listening). Its nods are a few degrees,
+ * far smaller than the `Nod` motion's 18, which still plays over the loop,
+ * and sit unevenly inside one long clip (a single nod, then a double one) so
+ * the loop does not tick like a metronome; the body already follows the
+ * head's tilt. Thinking keys all
  * five head and gaze parameters, so the head does not follow gaze picks the
  * loop hides. Every curve starts and ends on one value at a turning point, so
  * a `smooth` curve, which rests at its first and last key, loops without a
@@ -442,17 +448,42 @@ const LOOPS: Record<string, IkiMotionClip[]> = {
   Listening: [
     {
       description:
-        "Listening with the head tilted a little: attentive, taking it in. For while the user is speaking or typing.",
-      duration: 10,
+        "Listening with the head tilted a little, nodding along now and then: attentive, taking it in. For while the user is speaking or typing.",
+      duration: 18,
       curves: [
+        {
+          parameter: P.AngleY,
+          keys: [
+            [0, 0],
+            [2.2, 1],
+            [3.6, 0.6],
+            [3.9, -5],
+            [4.2, 1.2],
+            [4.5, 0],
+            [5.8, 0.8],
+            [8, 0.2],
+            [10, 1.2],
+            [13.2, 0.5],
+            [13.5, -5],
+            [13.8, 0.8],
+            [14.1, -3],
+            [14.4, 1],
+            [14.8, 0.2],
+            [16.5, 0.8],
+            [18, 0],
+          ],
+        },
         {
           parameter: P.AngleZ,
           keys: [
-            [0, 6],
-            [2.8, 8],
-            [5.4, 6.5],
-            [8, 8.5],
-            [10, 6],
+            [0, 7.8],
+            [2.4, 10.4],
+            [4.8, 8.5],
+            [7.5, 10.8],
+            [10, 8.2],
+            [13, 11.1],
+            [15.6, 8.8],
+            [18, 7.8],
           ],
         },
       ],
