@@ -6,8 +6,8 @@
   "partCount": 26,
   "parameterCount": 23,
   "atlasBytes": 761890,
-  "modelBytes": 1800010,
-  "modelSha256": "eb9ef16fbcd8c3939098abd97e25eaeed37c042ef0713cefd63253727816057f",
+  "modelBytes": 1801021,
+  "modelSha256": "764def20da58bf1de4780ba877072d6ed9bd964180da0388581934d71920fbf0",
   "turn": {
     "achieved": {
       "eyeShift": 0.1592,
@@ -118,6 +118,10 @@
     "Flinch",
     "Bounce",
     "Droop"
+  ],
+  "loops": [
+    "Listening",
+    "Thinking"
   ],
   "expressions": [
     "smile",
