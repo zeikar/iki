@@ -97,6 +97,15 @@ export interface IkiSummary {
   expressions: { id: string; description: string }[];
   /** Each motion group's clip descriptions, by clip index. */
   motions: Record<string, string[]>;
+  /**
+   * Each loop by name: its clip count, the first clip's description a host
+   * picks it by, and the parameter ids it animates (every clip of a loop
+   * animates the same set, so the first clip's curves give them).
+   */
+  loops: Record<
+    string,
+    { clips: number; description: string; parameters: string[] }
+  >;
 }
 
 export interface PartSummary {
@@ -260,6 +269,17 @@ export function describeIki(model: unknown): DescribeResult {
     ]),
   );
 
+  const loops = Object.fromEntries(
+    Object.entries(m.loops ?? {}).map(([group, clips]) => [
+      group,
+      {
+        clips: clips.length,
+        description: clips[0].description,
+        parameters: clips[0].curves.map((c) => c.parameter),
+      },
+    ]),
+  );
+
   const summary: IkiSummary = {
     name: m.name,
     canvas: { width: m.canvas.width, height: m.canvas.height },
@@ -268,6 +288,7 @@ export function describeIki(model: unknown): DescribeResult {
     deformers,
     expressions,
     motions,
+    loops,
     bustScale,
   };
   if (m.generator !== undefined) summary.generator = m.generator;

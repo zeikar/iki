@@ -137,7 +137,7 @@ export function createIkiMcpServer(): McpServer {
     "describe_iki",
     {
       description:
-        "Summarizes a valid model's canvas/params/parts/deformers and its expressions and motion clips (with the descriptions a host picks them by), and its `generator` (what wrote it: tool, rigger and plugin, each name@version) when it records one; returns an error for an invalid model. It is also the patch writer's view of a rigged model: each part's rest box in model px and in bust-render px, each part's warp stops, each part's own two-parameter keyforms (`keyforms2d`, shown, not a patch target), each warp2d deformer's stops, and faceWidth, which is what an auto_rig_from_layers `patches` op is aimed with. Pass exactly one of model or modelPath; prefer modelPath for a written rig so a large model never crosses your context.",
+        "Summarizes a valid model's canvas/params/parts/deformers and its expressions, motion clips and loops (with the descriptions a host picks them by, and the parameters each loop animates), and its `generator` (what wrote it: tool, rigger and plugin, each name@version) when it records one; returns an error for an invalid model. It is also the patch writer's view of a rigged model: each part's rest box in model px and in bust-render px, each part's warp stops, each part's own two-parameter keyforms (`keyforms2d`, shown, not a patch target), each warp2d deformer's stops, and faceWidth, which is what an auto_rig_from_layers `patches` op is aimed with. Pass exactly one of model or modelPath; prefer modelPath for a written rig so a large model never crosses your context.",
       inputSchema: {
         model: z
           .unknown()
