@@ -27,8 +27,8 @@ each constant is what it is.
 | `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts; `rigidResidual`             |
 | `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                  |
 | `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                 |
-| `animations.ts`   | the default expressions and motions, each described; filtered to the declared parameters                      |
-| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions                                 |
+| `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters               |
+| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                          |
 
 ## The model: the default rig
 
@@ -1051,7 +1051,7 @@ above under the head's roll is the same effect).
 
 ## Expressions and motions
 
-Every rigged model declares six motions and up to eight expressions
+Every rigged model declares six motions, two loops and up to eight expressions
 (`src/animations.ts`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A term adds unless noted.
 
@@ -1081,6 +1081,39 @@ model with a pose forearm adds `Wave` (below the table).
 | `Droop`  | AngleY     | (0, 0) (0.5, −20) (1.6, −18) (2.4, 0)                       | 2.4 s    | 0.4 s   | "Droops the head and slumps, then slowly recovers: defeat, disappointment, a deflated sigh." |
 |          | AngleZ     | (0, 0) (0.5, 4) (1.6, 4) (2.4, 0)                           |          |         |                                                                                              |
 |          | BodyAngleY | (0, 0) (0.6, −4) (1.6, −4) (2.4, 0)                         |          |         |                                                                                              |
+
+Two loops, one clip each, which a host switches to with `IkiMotion.setLoop`.
+Keys are `[t s, value]`.
+
+| Group       | Curve    | Keys                                                                                                                                                                           | Duration | Description                                                                                                                               |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Listening` | AngleY   | (0, 0) (2.2, 1) (3.6, 0.6) (3.9, −5) (4.2, 1.2) (4.5, 0) (5.8, 0.8) (8, 0.2) (10, 1.2) (13.2, 0.5) (13.5, −5) (13.8, 0.8) (14.1, −3) (14.4, 1) (14.8, 0.2) (16.5, 0.8) (18, 0) | 18 s     | "Listening with the head tilted a little, nodding along now and then: attentive, taking it in. For while the user is speaking or typing." |
+|             | AngleZ   | (0, 7.8) (2.4, 10.4) (4.8, 8.5) (7.5, 10.8) (10, 8.2) (13, 11.1) (15.6, 8.8) (18, 7.8)                                                                                         |          |                                                                                                                                           |
+| `Thinking`  | AngleX   | (0, 9) (3.5, 11) (9, 9)                                                                                                                                                        | 9 s      | "Thinking it over, looking up and aside with the head tilted: pondering, recalling, working something out. For the wait before a reply."  |
+|             | AngleY   | (0, 5) (5, 7) (9, 5)                                                                                                                                                           |          |                                                                                                                                           |
+|             | AngleZ   | (0, −6) (4.5, −8) (9, −6)                                                                                                                                                      |          |                                                                                                                                           |
+|             | EyeballX | (0, 0.55) (4, 0.65) (9, 0.55)                                                                                                                                                  |          |                                                                                                                                           |
+|             | EyeballY | (0, 0.45) (5.5, 0.55) (9, 0.45)                                                                                                                                                |          |                                                                                                                                           |
+
+- **Loops.** A host switches with `IkiMotion.setLoop(group)`; `"Idle"` is the
+  procedural idle, the default, and there is no generated `Idle` clip to
+  replace it. A loop takes from the idle only the head and gaze parameters it
+  keys, and leaves it the rest. `Listening` keys AngleY and AngleZ: a held
+  tilt (7.8 to 11.1°) with small nods (5°; a single nod, later a double one)
+  and a slow drift of about a degree between them. So the turn (AngleX) and
+  the eyes stay the idle's: saccades, a host's gaze target and the head's turn
+  toward it keep working, but the head no longer follows a target up and down
+  while listening. The `Nod` motion (18°) still plays over the loop and hands
+  back to it. `Thinking` keys all five head and gaze parameters, so the head
+  does not chase the idle's gaze picks, which nobody sees while the loop has
+  the eyes. A held `setGazeTarget` still takes the eyes under `Thinking`, but
+  no longer the head, so a host calls `clearGazeTarget()` while it thinks. A
+  model without the gaze parameters (no iris layer) keeps `Thinking` as a
+  head-only pose. Every curve starts and ends on one value, at a turning
+  point, so a `smooth` curve, which rests at its first and last key, loops
+  without a hitch. Blink, breath and the ambient sway run under both. The rig
+  writes no `Speaking` loop, because lip-sync is the host's, and no `Idle`,
+  because the procedural idle is the better default.
 
 - **The Wave.** `defaultMotions(declared)` returns the six groups always
   and `Wave` only when `ParamArmR`, `ParamArmPoseR` and `ParamArmPoseAngleR`
@@ -1125,7 +1158,8 @@ model with a pose forearm adds `Wave` (below the table).
   the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce (0.1 s
   in) peak sooner still. The Wave fades in and out over its switch's 0.15 s
   ramp, and its switch curve is `linear`, so the crossfade lasts exactly the
-  ramp. No other curve sets an interpolation, so each is `smooth`.
+  ramp. Neither loop sets a fade, so a switch into one takes the full 0.4 s,
+  not capped by the clip. No other curve sets an interpolation, so each is `smooth`.
 - **How the values were picked.** By eye, on Bob (with his blush) and the
   long-haired character, in 2026-10: soft, medium and strong candidates
   (0.7, 1 and 1.3 times a starting set of our own) for the expressions, the
@@ -1138,6 +1172,13 @@ model with a pose forearm adds `Wave` (below the table).
   bangs hide, so it gained the mouth and the glance; a parted mouth
   (MouthOpenY 0.12) was tried and dropped, barely visible on Twin and a
   double drawing on the crossfading mouth. `relieved` was checked on Bob too.
+  The loops were picked in 2026-12 on the six corpus characters, judged in
+  motion through Idle → Listening → Thinking → Idle → Listening → Idle. The
+  first candidate was run at 0.7, 1 and 1.3 times; the three were hard to tell
+  apart in motion and the tilt at 0.7 could not be told from the idle in
+  stills, so Listening's tilt took 1.3 and Thinking stayed at 1. Listening was
+  then tried with no nod, a 5° nod and an 8° nod: 5° won, because 8° reads as
+  agreeing rather than listening.
 
 ## Known limits
 
