@@ -268,6 +268,10 @@ wired per model. From there:
 
 - `motion.playExpression("smile")` plays an expression the model declares.
 - `motion.playMotion("Nod", 0)` plays one of its motions.
+- `motion.setLoop("Thinking")` switches the loop it idles in (an auto-rigged
+  model has `Listening` and `Thinking`; `"Idle"` is always there). While
+  `Thinking`, call `motion.clearGazeTarget()`: a held gaze target keeps the
+  eyes, and the loop's look up and aside does not play.
 - `motion.setGazeTarget(x, y)` holds the eyes on a point, each from -1 to 1,
   and the head follows them.
 - `player.setView` frames a full-body model
@@ -343,8 +347,8 @@ To contribute, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 ## The `.iki` format
 
 A model is one JSON document: a flat list of parts drawn back to front, the
-parameters that move them, and optional deformers, physics, expressions and
-motion clips. One the tools write also records which versions made it
+parameters that move them, and optional deformers, physics, expressions,
+motion clips and loops. One the tools write also records which versions made it
 (`generator`). The schema's types, a small hand-written example, the left/right
 convention and the stability rules are in
 [`@ikijs/format`](./packages/format#the-model).
