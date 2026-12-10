@@ -1,5 +1,5 @@
 import { IkiMotion, IkiPlayer } from "@ikijs/engine";
-import { type IkiModel, parseIkiModel } from "@ikijs/format";
+import { DEFAULT_LOOP, type IkiModel, parseIkiModel } from "@ikijs/format";
 import { sampleModel } from "./sample-model";
 
 const canvas = document.getElementById("iki") as HTMLCanvasElement;
@@ -109,6 +109,8 @@ function startIdle(): void {
     mirrorParam,
   );
   motion = drivers;
+  // A fresh IkiMotion is back on Idle.
+  syncLoopButtons();
 
   function frame(): void {
     drivers.update(performance.now());
@@ -123,6 +125,7 @@ function stopIdle(): void {
     idleRafId = undefined;
   }
   motion = undefined;
+  syncLoopButtons();
 }
 
 // Build the "Idle" toggle once, outside buildControls(), so it survives every
@@ -329,8 +332,12 @@ function buildAnimationControls(model: IkiModel): void {
   animations.replaceChildren();
   const expressions = model.expressions ?? [];
   const groups = Object.entries(model.motions ?? {});
-  if (expressions.length === 0 && groups.length === 0) {
-    animations.append(note("This model declares no expressions or motions."));
+  const loops = Object.entries(model.loops ?? {});
+  loopButtons.clear();
+  if (expressions.length === 0 && groups.length === 0 && loops.length === 0) {
+    animations.append(
+      note("This model declares no expressions, motions or loops."),
+    );
     return;
   }
   if (expressions.length > 0) {
@@ -358,6 +365,36 @@ function buildAnimationControls(model: IkiModel): void {
         ),
       ),
     );
+  }
+  if (loops.length > 0) {
+    // Idle always exists: procedural unless the model declares loops.Idle.
+    const names = [
+      DEFAULT_LOOP,
+      ...loops.map(([group]) => group).filter((g) => g !== DEFAULT_LOOP),
+    ];
+    for (const name of names) {
+      const description = model.loops?.[name]?.[0]?.description;
+      loopButtons.set(
+        name,
+        playButton(name, description, (m) => {
+          m.setLoop(name);
+          syncLoopButtons();
+        }),
+      );
+    }
+    animations.append(buttonRow("Loops", [...loopButtons.values()]));
+    syncLoopButtons();
+  }
+}
+
+// The Loops row's buttons by loop name, so the pressed one can be re-read
+// whenever the loop changes or the drivers are rebuilt or dropped.
+const loopButtons = new Map<string, HTMLButtonElement>();
+
+function syncLoopButtons(): void {
+  const active = motion?.activeLoop() ?? DEFAULT_LOOP;
+  for (const [name, button] of loopButtons) {
+    button.setAttribute("aria-pressed", String(name === active));
   }
 }
 
