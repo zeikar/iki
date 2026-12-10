@@ -201,6 +201,7 @@ player.start();
 
 - `motion.playExpression("smile")` 播放模型里声明的一个表情。
 - `motion.playMotion("Nod", 0)` 播放它的一个动作。
+- `motion.setLoop("Thinking")` 切换它待机时循环的动画（自动绑定的模型有 `Listening` 和 `Thinking`，`"Idle"` 始终存在）。处于 `Thinking` 时，请调用 `motion.clearGazeTarget()`：只要还保持着视线目标，眼睛就会一直盯着它，循环里向上、向旁边看的动作不会播放。
 - `motion.setGazeTarget(x, y)` 让眼睛盯住一个点，x 和 y 的范围都是 -1 到 1，头部也会跟着转过去。
 - `player.setView` 为全身模型调整取景（[`@ikijs/engine`](./packages/engine#usage)）。
 
@@ -265,7 +266,7 @@ pnpm playground   # 打开 Vite 给出的地址，拖动滑块
 
 ## `.iki` 格式
 
-一个模型就是一份 JSON 文档：一个按从后往前顺序绘制的扁平部件列表、驱动这些部件的参数，以及可选的变形器、物理、表情和动作片段。由工具写出的模型还会记录生成它的工具版本（`generator`）。schema 的类型、一个手写的小示例、左右约定以及稳定性规则，都在 [`@ikijs/format`](./packages/format#the-model) 里。
+一个模型就是一份 JSON 文档：一个按从后往前顺序绘制的扁平部件列表、驱动这些部件的参数，以及可选的变形器、物理、表情、动作片段和循环。由工具写出的模型还会记录生成它的工具版本（`generator`）。schema 的类型、一个手写的小示例、左右约定以及稳定性规则，都在 [`@ikijs/format`](./packages/format#the-model) 里。
 
 <a id="faq"></a>
 

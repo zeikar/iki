@@ -201,6 +201,7 @@ player.start();
 
 - `motion.playExpression("smile")` で、モデルに定義された表情を再生します。
 - `motion.playMotion("Nod", 0)` で、モデルのモーションの 1 つを再生します。
+- `motion.setLoop("Thinking")` で、待機中に回すループを切り替えます（自動リギングしたモデルには `Listening` と `Thinking` があり、`"Idle"` は常にあります）。`Thinking` の間は `motion.clearGazeTarget()` を呼んでください。視線ターゲットを保持していると目はそちらに向いたままで、ループの上や横を見る動きは再生されません。
 - `motion.setGazeTarget(x, y)` は目を 1 点（x、y とも -1〜1）に向けたままにし、顔もそれを追います。
 - `player.setView` で全身モデルの画角を調整します（[`@ikijs/engine`](./packages/engine#usage)）。
 
@@ -265,7 +266,7 @@ pnpm playground   # Vite の URL を開いてスライダーを動かす
 
 ## `.iki` 形式
 
-モデルは 1 つの JSON ドキュメントです。奥から手前の順に描くパーツのフラットなリスト、それを動かすパラメータ、そして任意のデフォーマ、物理演算、表情、モーションクリップで構成されます。ツールが書き出したモデルには、どのバージョンで作られたか（`generator`）も記録されます。スキーマの型、手書きの小さな例、左右の決まり、安定性のルールは [`@ikijs/format`](./packages/format#the-model) にあります。
+モデルは 1 つの JSON ドキュメントです。奥から手前の順に描くパーツのフラットなリスト、それを動かすパラメータ、そして任意のデフォーマ、物理演算、表情、モーションクリップ、ループで構成されます。ツールが書き出したモデルには、どのバージョンで作られたか（`generator`）も記録されます。スキーマの型、手書きの小さな例、左右の決まり、安定性のルールは [`@ikijs/format`](./packages/format#the-model) にあります。
 
 <a id="faq"></a>
 
