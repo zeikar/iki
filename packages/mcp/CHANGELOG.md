@@ -1,5 +1,36 @@
 # @ikijs/mcp
 
+## 0.41.0
+
+### Minor Changes
+
+- 1eb0f3f: Every auto-rigged model now declares two loops, `Listening` and `Thinking`, each with a description a host picks by. A host switches with `IkiMotion.setLoop` (`@ikijs/engine` 0.15.0).
+
+  `Listening` is one 18 s clip keying AngleY and AngleZ: a held head tilt with small nods and a slow drift between them. The turn and the eyes stay the procedural idle's, so saccades, a host's gaze target and the head's turn toward it keep working; the head no longer follows a target up and down while listening. The `Nod` motion still plays over the loop. `Thinking` is one 9 s clip keying AngleX, AngleY, AngleZ, EyeballX and EyeballY: the head turned and tilted, looking up and aside. A held gaze target still takes `Thinking`'s eyes, so a host clears it while thinking. A model without gaze parameters gets `Thinking` without its eye curves.
+
+  A model rigged before has no loops until it is re-rigged. A host on an older engine ignores the `loops` field.
+
+  `@ikijs/mcp`: `describe_iki` lists a model's loops (name, clip count, the first clip's description, the animated parameter ids), and a rig the server writes declares the default loops.
+
+### Patch Changes
+
+- 75afeb1: A model declares loops, and a host switches between them.
+
+  `@ikijs/format`: new optional `loops` map, shaped like `motions` (group name to clips). One loop is active at a time and `Idle` (`DEFAULT_LOOP`) is the one a model starts on. A loop takes over only the head and gaze parameters it animates; to still one, key it at a constant. A loop's first clip's `fadeIn` and `fadeOut` time a switch and, absent, are `DEFAULT_FADE_SECONDS` without the half-clip cap; they are not bounded by the clip's `duration`.
+
+  Breaking, with no `IKI_FORMAT_VERSION` bump before 1.0: a model with `motions["Idle"]`, which earlier releases accepted and looped, is now refused. Declare it under `loops["Idle"]` instead. Every clip of a loop must animate the same parameters, so a multi-clip `Idle` whose clips keyed different parameters is refused even under `loops`; the fix is a one-key constant curve in the clips that lacked the parameter. `IDLE_MOTION_GROUP` is replaced by `DEFAULT_LOOP`.
+
+  `@ikijs/engine`: new `IkiMotion.setLoop(group)`, which returns whether the loop exists, and `IkiMotion.activeLoop()`. A switch fades from the pose on screen, timed by the entering loop's first clip. `"Idle"` always exists: the model's `loops.Idle` when declared, else the procedural idle.
+
+  Behavior change for a declared `Idle`: it used to still all five head and gaze parameters (`AngleX/Y/Z`, `EyeballX/Y`), whether it keyed them or not. Now the procedural drift and gaze continue on the ones it does not animate, and the head follows a gaze target on the axes it leaves. A model that wants one still keys it at a constant. `drivenParameterIds` always lists the head and gaze parameters.
+
+  `@ikijs/mcp`: a model with `loops` validates and renders.
+
+- Updated dependencies [1eb0f3f]
+- Updated dependencies [75afeb1]
+  - @ikijs/editor@0.41.0
+  - @ikijs/format@0.15.0
+
 ## 0.40.1
 
 ### Patch Changes
