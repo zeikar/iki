@@ -1111,7 +1111,7 @@ Keys are `[t s, value]`.
   model without the gaze parameters (no iris layer) keeps `Thinking` as a
   head-only pose. Every curve starts and ends on one value, at a turning
   point, so a `smooth` curve, which rests at its first and last key, loops
-  without a hitch. Blink, breath and the ambient sway run under both. The rig
+  without a hitch. Blink, the `Breath` parameter and the ambient sway run under both; the head's breath lift goes with AngleY, which both loops key. The rig
   writes no `Speaking` loop, because lip-sync is the host's, and no `Idle`,
   because the procedural idle is the better default.
 
@@ -1178,7 +1178,7 @@ Keys are `[t s, value]`.
   apart in motion and the tilt at 0.7 could not be told from the idle in
   stills, so Listening's tilt took 1.3 and Thinking stayed at 1. Listening was
   then tried with no nod, a 5° nod and an 8° nod: 5° won, because 8° reads as
-  agreeing rather than listening.
+  agreeing rather than listening. With the nods its clip grew from 10 s to 18 s, one nod and later a double one, unevenly spaced, so the loop does not tick like a metronome.
 
 ## Known limits
 

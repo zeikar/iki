@@ -201,7 +201,7 @@ player.start();
 
 - `motion.playExpression("smile")` で、モデルに定義された表情を再生します。
 - `motion.playMotion("Nod", 0)` で、モデルのモーションの 1 つを再生します。
-- `motion.setLoop("Thinking")` で、待機中に回すループを切り替えます（自動リギングしたモデルには `Listening` と `Thinking` があり、`"Idle"` は常にあります）。`Thinking` の間は `motion.clearGazeTarget()` を呼んでください。視線ターゲットを保持していると目はそちらに向いたままで、ループの上や横を見る動きは再生されません。
+- `motion.setLoop("Thinking")` で、待機中に回すループを切り替えます（自動リギングしたモデルには `Listening` と `Thinking` があり、`"Idle"` は常にあります）。`Thinking` の間は `motion.clearGazeTarget()` を呼んでください。視線ターゲットを保持していると目はそちらに向いたままで、ループは目を上や横に向けられません。
 - `motion.setGazeTarget(x, y)` は目を 1 点（x、y とも -1〜1）に向けたままにし、顔もそれを追います。
 - `player.setView` で全身モデルの画角を調整します（[`@ikijs/engine`](./packages/engine#usage)）。
 

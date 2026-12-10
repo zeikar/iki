@@ -201,7 +201,7 @@ player.start();
 
 - `motion.playExpression("smile")` 播放模型里声明的一个表情。
 - `motion.playMotion("Nod", 0)` 播放它的一个动作。
-- `motion.setLoop("Thinking")` 切换它待机时循环的动画（自动绑定的模型有 `Listening` 和 `Thinking`，`"Idle"` 始终存在）。处于 `Thinking` 时，请调用 `motion.clearGazeTarget()`：只要还保持着视线目标，眼睛就会一直盯着它，循环里向上、向旁边看的动作不会播放。
+- `motion.setLoop("Thinking")` 切换它待机时循环的动画（自动绑定的模型有 `Listening` 和 `Thinking`，`"Idle"` 始终存在）。处于 `Thinking` 时，请调用 `motion.clearGazeTarget()`：只要还保持着视线目标，眼睛就会一直盯着它，循环无法让眼睛向上、向旁边看。
 - `motion.setGazeTarget(x, y)` 让眼睛盯住一个点，x 和 y 的范围都是 -1 到 1，头部也会跟着转过去。
 - `player.setView` 为全身模型调整取景（[`@ikijs/engine`](./packages/engine#usage)）。
 

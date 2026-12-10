@@ -239,11 +239,11 @@ describe("describeIki", () => {
     const result = describeIki({
       ...validModel(),
       loops: {
-        Idle: [{ description: "Still.", duration: 4, curves: [curve] }],
         Thinking: [
           { description: "Looking up.", duration: 6, curves: [curve] },
           { description: "Looking aside.", duration: 8, curves: [curve] },
         ],
+        Idle: [{ description: "Still.", duration: 4, curves: [curve] }],
       },
     });
     expect(result.ok).toBe(true);
@@ -257,7 +257,7 @@ describe("describeIki", () => {
         parameters: ["ParamA"],
       },
     });
-    expect(Object.keys(result.summary.loops)).toEqual(["Idle", "Thinking"]);
+    expect(Object.keys(result.summary.loops)).toEqual(["Thinking", "Idle"]);
   });
 
   it("summarises a model with a 2D-warp deformer", () => {
