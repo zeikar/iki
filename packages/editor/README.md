@@ -65,7 +65,8 @@ hair-sway physics rig when a `hair_front` layer is present. With a `blush_*`
 layer it declares `ParamCheek`, which fades the blush from faint at rest to
 as drawn. Every rigged model also declares the motions Nod, Shake, Tilt,
 Flinch, Bounce and Droop (the last three also move the body, where there is
-one) and up to eight default expressions (smile, laugh, angry, sad,
+one), the loops Listening and Thinking (switched with the engine's
+`IkiMotion.setLoop`) and up to eight default expressions (smile, laugh, angry, sad,
 surprised, shy, nervous, relieved; shy needs a blush, angry and sad need
 brows, nervous brows or the gaze), each with a description a host picks by (`AUTO-RIG.md`).
 
