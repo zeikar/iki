@@ -63,7 +63,7 @@ values, `setView` throws on a non-finite centre or a non-positive size.
 | `IkiView`                                        | `{ x, y, width, height }`: the framing `setView` takes, centre and size in model units                                                                                                                                                                                              |
 | `IkiLoadResult`                                  | `{ failedTextures, superseded }` returned by `load()`                                                                                                                                                                                                                               |
 | `ParameterStore`                                 | The clamped parameter map the player drives                                                                                                                                                                                                                                         |
-| `IkiMotion`                                      | Idle, clips, expressions, physics and chains, stepped as one; `playExpression` / `stopExpression` / `playMotion` / `activeMotion` / `setGazeTarget` / `clearGazeTarget`                                                                                                             |
+| `IkiMotion`                                      | Idle, clips, expressions, physics and chains, stepped as one; `playExpression` / `stopExpression` / `playMotion` / `activeMotion` / `setLoop` / `activeLoop` / `setGazeTarget` / `clearGazeTarget`                                                                                  |
 | `IdleMotion`                                     | Procedural idle: blinks with a brow dip, breath, gaze the head follows, head drift, the ambient sway hair physics follows                                                                                                                                                           |
 | `PhysicsMotion`                                  | Spring-mass-damper secondary motion (`model.physics`)                                                                                                                                                                                                                               |
 | `HairChainMotion`                                | Multi-segment angular chain with gravity (`model.physicsChains`)                                                                                                                                                                                                                    |
@@ -149,8 +149,8 @@ numbers.
 ### Expressions and motion clips
 
 The model is the catalog: a host lists what it can play from
-`model.expressions` (ids) and `model.motions` (group names and clip indices).
-`IkiMotion` has no getters for them.
+`model.expressions` (ids), `model.motions` (group names and clip indices) and
+`model.loops` (group names). `IkiMotion` has no getters for them.
 
 - `playExpression(id)` fades the expression in over its `fadeIn`, from the
   current pose: it replaces the active one and blends from that one's current
@@ -165,27 +165,35 @@ The model is the catalog: a host lists what it can play from
   before any and from the `update()` that plays it out. It runs on the clips'
   clamped clock, so a long frame gap does not end it early. Which clip may
   interrupt which is the host's call; the engine only reports.
+- `setLoop(group)` makes a loop the active one, and `activeLoop()` names it
+  (`"Idle"` to start). `"Idle"` always exists: the model's `loops.Idle`, else
+  the procedural idle alone. It returns `false`, and changes nothing, for a
+  name `model.loops` does not declare. A switch fades from the pose on screen.
 
-Both `play` methods return `false`, and change nothing, for an id, group or
-index the model does not declare.
+Both `play` methods, and `setLoop`, return `false`, and change nothing, for an
+id, group or index the model does not declare.
 
 Fades ease: a weight follows a smoothstep over the fade's seconds, so it
 starts and lands without a jolt and still takes exactly that long. A fade the
 model leaves out lasts `DEFAULT_FADE_SECONDS` from `@ikijs/format` (on a clip,
 at most half its duration, so two left out never overlap and the clip reaches
 full weight); `0` cuts. Clip curves are smooth, a monotone cubic that
-never overshoots its keys, unless a curve says `"linear"`. The `Idle` loop
-ignores fades, so its clips join without a dip.
+never overshoots its keys, unless a curve says `"linear"`. A loop's clips
+ignore fades at the seams between them, so they join without a dip; the first
+clip's fades time a switch instead (`fadeIn` into the loop, `fadeOut` back to
+the procedural idle), and an absent one lasts `DEFAULT_FADE_SECONDS` in full,
+not capped at half the clip.
 
-Each `update(now)` runs in a fixed order: `IdleMotion`, then the `Idle` loop
-and the one-shot over it, then expressions, then physics and chains. Physics
+Each `update(now)` runs in a fixed order: `IdleMotion`, then the active loop,
+the host gaze and the one-shot over them, then expressions, then physics and
+chains. Physics
 reads the head the stages before it just wrote, and owns its outputs: a clip or
 expression that writes one is overwritten in the same update. The host writes
 the signals it owns (lip-sync, brows it drives itself) after `update()`, and
 the last write wins: an expression that opens the mouth writes `MouthOpen` on
 every update, so lip-sync written before `update()` would be overwritten. A
-gaze goes through `setGazeTarget` instead, so the head follows it (on a model
-with an `Idle` group the eyes go there and the head stays the clips').
+gaze goes through `setGazeTarget` instead, so the head follows it on the
+axes the active loop leaves to the idle.
 
 A clip or expression composes over a base, never over a parameter's current
 value. The base is what an earlier stage wrote in the same update, else the
@@ -194,21 +202,30 @@ frames, a `multiply` on `EyeOpen` keeps the blink, and a parameter nothing
 else writes rests at its default once the expressions let go of it (a stop, or
 a replace by one that doesn't drive it) or a one-shot ends.
 
-A model that declares an `Idle` motion group loops its clips in place of the
-procedural head and gaze (`AngleX/Y/Z`, `EyeballX/Y`), and the head's breath
-pitch and gaze follow go with them. Blink,
-breath, the ambient sway and the brows' blink dip stay procedural; the format
-rejects an `Idle` curve on `EyeOpen`, `Breath` or `AmbientSway`, and an `Idle`
-curve on a brow is written over the dip. A head or gaze parameter the `Idle`
-clips don't animate is left unwritten by idle; a one-shot or an expression can
-still drive it.
+One loop is active at a time and replaces only what it animates. It takes
+over the head and gaze parameters (`AngleX/Y/Z`, `EyeballX/Y`) its clips key,
+and `IdleMotion` keeps running on the others, drift, saccades and all, so a
+loop that keys only the head keeps the idle's wandering eyes. The breath lift
+and the gaze follow belong to their head axis and go with it. To still a
+parameter, a loop keys it at a constant. Blink, breath, the ambient sway and
+the brows' blink dip stay procedural under every loop; the format rejects a
+loop curve on `EyeOpen`, `Breath` or `AmbientSway`, and a loop curve on a brow
+is written over the dip. `drivenParameterIds` lists every idle id, since which
+of them the idle writes changes with the loop.
 
-Under an `Idle` group, `setGazeTarget` moves the eyes but not the head: they
-spring to the target as the idle eyes would, and the head stays the clips'.
-While a target is set it wins over any `EyeballX/Y` the `Idle` clips animate,
-and a one-shot or an expression still composes over it; with none set, the
-clips' eyes play untouched. `clearGazeTarget()` springs the eyes back to what
-the clips write, else to their resting values, and then stops writing them.
+A switch fades, on its own clock, from the pose on screen to the entering loop
+(clip 0), and an id only the leaving loop animated eases back to the idle's
+value. The `Idle` loop a model starts on is applied at full weight on the
+first update, with no fade.
+
+`setGazeTarget` holds its target on the idle whatever the loop: the head
+follows it on each of `AngleX/Y` the loop does not key, and the eyes go there
+on each eye axis it does not key. On an eye axis the loop does key, the eyes
+spring to the target as the idle eyes would and win over the loop's curve while
+it is set; a one-shot or an expression still composes over them. The axes are
+independent, so a loop that keys only `EyeballX` leaves `EyeballY` to the idle.
+`clearGazeTarget()` springs such an eye back onto the loop's curve and then
+stops writing it, and a target cleared is not chased by a loop entered later.
 
 ## Rendering notes
 

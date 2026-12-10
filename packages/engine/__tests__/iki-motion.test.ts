@@ -246,6 +246,39 @@ describe("IkiMotion", () => {
       vi.restoreAllMocks();
     });
 
+    /**
+     * An IkiMotion over a store, as a host wires it. `run(ms)` steps that
+     * long in frames and returns each id's writes during it.
+     */
+    function hosted(m: IkiModel) {
+      const store = new Map(m.parameters.map((p) => [p.id, p.default]));
+      let emissions = new Map<string, number[]>();
+      const motion = new IkiMotion(
+        m,
+        (id) => store.get(id) ?? 0,
+        (id, value) => {
+          store.set(id, value);
+          if (!emissions.has(id)) emissions.set(id, []);
+          emissions.get(id)!.push(value);
+        },
+      );
+      let now = 0;
+      const run = (ms: number): Map<string, number[]> => {
+        emissions = new Map();
+        for (const end = now + ms; now < end; now += FRAME_MS) {
+          motion.update(now);
+        }
+        return emissions;
+      };
+      return { motion, store, run };
+    }
+
+    const last = (m: Map<string, number[]>, id: string) => m.get(id)!.at(-1)!;
+
+    /** The largest change between two consecutive writes. */
+    const largestStep = (xs: number[]): number =>
+      Math.max(...xs.slice(1).map((x, i) => Math.abs(x - xs[i])));
+
     /** Run `m` for 10 s, setting `target` (if any) before the first update. */
     function run(
       m: IkiModel,
@@ -273,14 +306,10 @@ describe("IkiMotion", () => {
       ).toBeCloseTo(HEAD_FOLLOW_DEG, 3);
     });
 
-    describe("under a declared Idle group", () => {
-      /** Idle holds AngleX at 5; `eyes`, when given, holds EyeballX there too. */
-      function idleModel(
-        eyes?: number,
-        parameters: IkiModel["parameters"] = PARAMS,
-      ): IkiModel {
+    describe("under a loop that animates the eyes", () => {
+      /** Idle holds AngleX at 5, EyeballX at `eyes` (0 by default) and EyeballY at 0. */
+      function idleModel(eyes = 0): IkiModel {
         return model({
-          parameters,
           loops: {
             [DEFAULT_LOOP]: [
               {
@@ -290,14 +319,8 @@ describe("IkiMotion", () => {
                 fadeOut: 0,
                 curves: [
                   { parameter: StandardParameter.AngleX, keys: [[0, 5]] },
-                  ...(eyes === undefined
-                    ? []
-                    : [
-                        {
-                          parameter: StandardParameter.EyeballX,
-                          keys: [[0, eyes]] as [number, number][],
-                        },
-                      ]),
+                  { parameter: StandardParameter.EyeballX, keys: [[0, eyes]] },
+                  { parameter: StandardParameter.EyeballY, keys: [[0, 0]] },
                 ],
               },
             ],
@@ -318,33 +341,6 @@ describe("IkiMotion", () => {
         });
       }
 
-      /**
-       * An IkiMotion over a store, as a host wires it. `run(ms)` steps that
-       * long in frames and returns each id's writes during it.
-       */
-      function hosted(m: IkiModel) {
-        const store = new Map(m.parameters.map((p) => [p.id, p.default]));
-        let emissions = new Map<string, number[]>();
-        const motion = new IkiMotion(
-          m,
-          (id) => store.get(id) ?? 0,
-          (id, value) => {
-            store.set(id, value);
-            if (!emissions.has(id)) emissions.set(id, []);
-            emissions.get(id)!.push(value);
-          },
-        );
-        let now = 0;
-        const run = (ms: number): Map<string, number[]> => {
-          emissions = new Map();
-          for (const end = now + ms; now < end; now += FRAME_MS) {
-            motion.update(now);
-          }
-          return emissions;
-        };
-        return { motion, store, run };
-      }
-
       it("moves the eyes to the target and leaves the head the Idle clip's", () => {
         vi.spyOn(Math, "random").mockReturnValue(0.37);
         const targeted = hosted(idleModel());
@@ -363,25 +359,18 @@ describe("IkiMotion", () => {
         // The eyes start where they rest and travel, no jump to the target.
         expect(a.get(StandardParameter.EyeballX)![0]).toBe(0);
         expect(a.get(StandardParameter.EyeballX)![1]).toBeLessThan(0.5);
-        // No head follow: the head is the Idle clip's either way.
+        // The head axis the loop keys is the loop's either way.
         expect(a.get(StandardParameter.AngleX)).toEqual(
           b.get(StandardParameter.AngleX),
         );
-        expect(a.has(StandardParameter.AngleY)).toBe(false);
-        // Without a target nothing writes the eyes, as before.
-        expect(b.has(StandardParameter.EyeballX)).toBe(false);
-        expect(b.has(StandardParameter.EyeballY)).toBe(false);
         // Every write is a published one.
         for (const id of a.keys()) {
           expect(targeted.motion.drivenParameterIds).toContain(id);
         }
       });
 
-      it("clearGazeTarget hands the eyes back to their declared defaults, then stops writing them", () => {
-        const offRest = PARAMS.map((p) =>
-          p.id === StandardParameter.EyeballX ? { ...p, default: 0.2 } : p,
-        );
-        const { motion, store, run } = hosted(idleModel(undefined, offRest));
+      it("clearGazeTarget hands the eyes back to the loop's eye curve, landing exactly on it", () => {
+        const { motion, store, run } = hosted(idleModel(0.2));
         motion.setGazeTarget(-1, 1);
         run(2000);
         expect(store.get(StandardParameter.EyeballX)).toBeCloseTo(-1, 3);
@@ -391,12 +380,14 @@ describe("IkiMotion", () => {
         const xs = back.get(StandardParameter.EyeballX)!;
         // Sprung back, not snapped: the first frame is still near the target.
         expect(xs[0]).toBeLessThan(-0.5);
-        // Exactly at rest, not a hair off it, and then left alone.
+        // Exactly on the curve, not a hair off it, and it stays there.
         expect(xs.at(-1)).toBe(0.2);
         expect(back.get(StandardParameter.EyeballY)!.at(-1)).toBe(0);
         expect(store.get(StandardParameter.EyeballX)).toBe(0.2);
         expect(store.get(StandardParameter.EyeballY)).toBe(0);
-        expect(run(1000).has(StandardParameter.EyeballX)).toBe(false);
+        expect(new Set(run(1000).get(StandardParameter.EyeballX))).toEqual(
+          new Set([0.2]),
+        );
 
         // A new target after the hand-back works as the first did.
         motion.setGazeTarget(0.5, 0);
@@ -427,17 +418,13 @@ describe("IkiMotion", () => {
         expect(store.get(StandardParameter.EyeballX)).toBeCloseTo(-0.3, 9);
       });
 
-      it("ignores a non-finite pair, as without an Idle group", () => {
+      it("ignores a non-finite pair", () => {
         const { motion, store, run } = hosted(idleModel());
         motion.setGazeTarget(1, 0.5);
         motion.setGazeTarget(Number.NaN, 0);
         run(2000);
         expect(store.get(StandardParameter.EyeballX)).toBeCloseTo(1, 3);
       });
-
-      /** The largest change between two consecutive writes. */
-      const largestStep = (xs: number[]): number =>
-        Math.max(...xs.slice(1).map((x, i) => Math.abs(x - xs[i])));
 
       it("a held target stays put over an Idle eye curve that jumps at each clip seam", () => {
         const look = (x: number): IkiMotionClip => ({
@@ -492,15 +479,265 @@ describe("IkiMotion", () => {
         expect(store.get(StandardParameter.EyeballX)).toBeCloseTo(-1, 3);
       });
 
-      it("a target set and cleared before any update writes nothing", () => {
+      it("a target set and cleared before any update changes nothing", () => {
         vi.spyOn(Math, "random").mockReturnValue(0.37);
         const touched = hosted(idleModel());
         touched.motion.setGazeTarget(1, 0.5);
         touched.motion.clearGazeTarget();
         const a = touched.run(2000);
-        expect(a.has(StandardParameter.EyeballX)).toBe(false);
-        expect(a.has(StandardParameter.EyeballY)).toBe(false);
         expect(a).toEqual(hosted(idleModel()).run(2000));
+      });
+    });
+
+    describe("under loops that leave the eyes to the idle, or take one axis", () => {
+      /** The named loops, each a one-clip hold of its `[parameter, value]` pairs. */
+      function loopsModel(
+        loops: Record<string, Record<string, number>>,
+        fades: { fadeIn?: number; fadeOut?: number } = {},
+      ): IkiModel {
+        return model({
+          loops: Object.fromEntries(
+            Object.entries(loops).map(([name, curves]) => [
+              name,
+              [
+                {
+                  description: name,
+                  duration: 1,
+                  ...fades,
+                  curves: Object.entries(curves).map(([parameter, value]) => ({
+                    parameter,
+                    keys: [[0, value]] as [number, number][],
+                  })),
+                },
+              ],
+            ]),
+          ),
+        });
+      }
+
+      const X = StandardParameter.EyeballX;
+      const Y = StandardParameter.EyeballY;
+      const ANGLE_X = StandardParameter.AngleX;
+      const ANGLE_Y = StandardParameter.AngleY;
+      /** Both hosts get the same call. */
+      function both(
+        a: ReturnType<typeof hosted>,
+        b: ReturnType<typeof hosted>,
+        call: (motion: IkiMotion) => void,
+      ): void {
+        call(a.motion);
+        call(b.motion);
+      }
+
+      function expectSame(
+        a: Map<string, number[]>,
+        b: Map<string, number[]>,
+        ids: string[],
+      ): void {
+        for (const id of ids) expect(a.get(id), id).toEqual(b.get(id));
+      }
+
+      it("a loop that keys only AngleX leaves both eye axes and the head follow to the idle, with a target held, then cleared", () => {
+        vi.spyOn(Math, "random").mockReturnValue(0.37);
+        const loop = hosted(loopsModel({ [DEFAULT_LOOP]: { [ANGLE_X]: 5 } }));
+        const twin = hosted(model());
+        both(loop, twin, (m) => m.setGazeTarget(1, 0.5));
+
+        const a = loop.run(10000);
+        const b = twin.run(10000);
+        expectSame(a, b, [X, Y, ANGLE_Y]);
+        expect(last(a, X)).toBeCloseTo(1, 5);
+        expect(last(a, Y)).toBeCloseTo(0.5, 5);
+        // The head follows on the axis the loop leaves; its own is the loop's.
+        expect(Math.max(...a.get(ANGLE_Y)!)).toBeGreaterThan(5);
+        expect(new Set(a.get(ANGLE_X))).toEqual(new Set([5]));
+
+        both(loop, twin, (m) => m.clearGazeTarget());
+        const a2 = loop.run(4000);
+        const b2 = twin.run(4000);
+        expectSame(a2, b2, [X, Y, ANGLE_Y]);
+        expect(new Set(a2.get(ANGLE_X))).toEqual(new Set([5]));
+      });
+
+      it("a loop that keys only EyeballX leaves EyeballY to the idle through a target set, held and cleared", () => {
+        vi.spyOn(Math, "random").mockReturnValue(0.37);
+        const loop = hosted(loopsModel({ [DEFAULT_LOOP]: { [X]: -0.5 } }));
+        const twin = hosted(model());
+
+        expectSame(loop.run(1000), twin.run(1000), [Y]);
+        both(loop, twin, (m) => m.setGazeTarget(0.8, 0.6));
+        const out = loop.run(500);
+        expectSame(out, twin.run(500), [Y]);
+        const held = loop.run(4000);
+        expectSame(held, twin.run(4000), [Y]);
+        expect(last(held, X)).toBeCloseTo(0.8, 5);
+        expect(last(held, Y)).toBeCloseTo(0.6, 5);
+
+        both(loop, twin, (m) => m.clearGazeTarget());
+        const back = loop.run(4000);
+        expectSame(back, twin.run(4000), [Y]);
+        // EyeballX springs back onto the loop's curve, exactly.
+        expect(last(back, X)).toBe(-0.5);
+        expect(back.get(X)![0]).toBeGreaterThan(0);
+      });
+
+      describe("switching with a target held on", () => {
+        const TARGET = [0.6, -0.4] as const;
+        const TOLERANCE = 0.05;
+        const eyes = { [X]: -0.5, [Y]: 0.3 };
+
+        /** Every eye write in `run` sits on the target. */
+        function expectOnTarget(run: Map<string, number[]>): void {
+          for (const x of run.get(X)!) {
+            expect(Math.abs(x - TARGET[0])).toBeLessThan(TOLERANCE);
+          }
+          for (const y of run.get(Y)!) {
+            expect(Math.abs(y - TARGET[1])).toBeLessThan(TOLERANCE);
+          }
+        }
+
+        const cases: [string, { fadeIn?: number; fadeOut?: number }][] = [
+          ["the default fades", {}],
+          ["zero fades", { fadeIn: 0, fadeOut: 0 }],
+        ];
+
+        describe.each(cases)("with %s", (_name, fades) => {
+          /** Thinking keys the eyes, Listening only the head; the target is held and reached. */
+          function setup() {
+            vi.spyOn(Math, "random").mockReturnValue(0.37);
+            const h = hosted(
+              loopsModel(
+                { Thinking: eyes, Listening: { [ANGLE_X]: 2 } },
+                fades,
+              ),
+            );
+            h.motion.setGazeTarget(...TARGET);
+            h.run(3000);
+            return h;
+          }
+
+          it("Idle, Thinking, Idle keeps the eyes on the target", () => {
+            const h = setup();
+            h.motion.setLoop("Thinking");
+            expectOnTarget(h.run(2000));
+            h.motion.setLoop(DEFAULT_LOOP);
+            expectOnTarget(h.run(2000));
+          });
+
+          it("Thinking, Idle, Thinking keeps the eyes on the target, long after the landing", () => {
+            const h = setup();
+            h.motion.setLoop("Thinking");
+            expectOnTarget(h.run(2000));
+            h.motion.setLoop(DEFAULT_LOOP);
+            expectOnTarget(h.run(3000));
+            h.motion.setLoop("Thinking");
+            expectOnTarget(h.run(2000));
+          });
+
+          // The fade to Idle lasts 25 frames at the default and none at zero,
+          // so these k straddle the landing update, whichever way the float sum falls.
+          // Zero fades cut on update 1, so one late k is all that adds.
+          const zero = fades.fadeIn === 0;
+          it.each(zero ? [1, 30] : [1, 12, 23, 24, 25, 26, 27, 28, 30])(
+            "Thinking, Idle, Thinking after %i updates keeps the eyes on the target",
+            (k) => {
+              const h = setup();
+              h.motion.setLoop("Thinking");
+              expectOnTarget(h.run(2000));
+              h.motion.setLoop(DEFAULT_LOOP);
+              expectOnTarget(h.run(k * FRAME_MS));
+              h.motion.setLoop("Thinking");
+              expectOnTarget(h.run(2000));
+            },
+          );
+
+          it.each(zero ? [1, 30] : [1, 5, 24, 25, 26, 27, 30])(
+            "Thinking, a head-only loop, Thinking after %i updates keeps the eyes on the target",
+            (k) => {
+              const h = setup();
+              h.motion.setLoop("Thinking");
+              expectOnTarget(h.run(2000));
+              h.motion.setLoop("Listening");
+              expectOnTarget(h.run(k * FRAME_MS));
+              h.motion.setLoop("Thinking");
+              expectOnTarget(h.run(2000));
+            },
+          );
+
+          it("a head-only loop, then the eye-keying one, keeps the eyes on the target", () => {
+            const h = setup();
+            h.motion.setLoop("Listening");
+            expectOnTarget(h.run(2000));
+            h.motion.setLoop("Thinking");
+            expectOnTarget(h.run(2000));
+          });
+        });
+      });
+
+      describe("releasing", () => {
+        it("a target cleared on the procedural Idle is not chased after a later setLoop", () => {
+          vi.spyOn(Math, "random").mockReturnValue(0.37);
+          const h = hosted(loopsModel({ Thinking: { [X]: -0.5, [Y]: 0.3 } }));
+          h.motion.setGazeTarget(0.6, -0.4);
+          h.run(2000);
+          h.motion.clearGazeTarget();
+          h.run(2000);
+
+          h.motion.setLoop("Thinking");
+          const after = h.run(3000);
+          // From the idle's eyes to the curve, never out toward the old target.
+          expect(Math.max(...after.get(X)!)).toBeLessThan(0.1);
+          expect(Math.min(...after.get(Y)!)).toBeGreaterThan(-0.1);
+          expect(last(after, X)).toBe(-0.5);
+          expect(last(after, Y)).toBe(0.3);
+        });
+      });
+
+      describe("cleared, one update, then a cut", () => {
+        const CUT = { fadeIn: 0, fadeOut: 0 };
+        /** The release's own pace: a one-unit offset on these springs steps well under this. */
+        const RELEASE_STEP = 0.15;
+
+        function cutAfterClear(second?: { [id: string]: number }) {
+          vi.spyOn(Math, "random").mockReturnValue(0.37);
+          const m = loopsModel(
+            { Thinking: { [X]: -0.5 }, ...(second ? { Second: second } : {}) },
+            CUT,
+          );
+          const h = hosted(m);
+          const twin = hosted(model());
+          h.motion.setLoop("Thinking");
+          h.run(1000);
+          twin.run(1000);
+          both(h, twin, (mo) => mo.setGazeTarget(0.5, 0));
+          const reached = h.run(3000);
+          twin.run(3000);
+          expect(last(reached, X)).toBeCloseTo(0.5, 5);
+
+          both(h, twin, (mo) => mo.clearGazeTarget());
+          const one = h.run(FRAME_MS);
+          twin.run(FRAME_MS);
+          h.motion.setLoop(second ? "Second" : DEFAULT_LOOP);
+          const after = h.run(4000);
+          const twinAfter = twin.run(4000);
+          return {
+            xs: [last(reached, X), ...one.get(X)!, ...after.get(X)!],
+            after,
+            twinAfter,
+          };
+        }
+
+        it("to the procedural Idle keeps every step within the release's bound and ends on the idle's value", () => {
+          const { xs, after, twinAfter } = cutAfterClear();
+          expect(largestStep(xs)).toBeLessThan(RELEASE_STEP);
+          expect(last(after, X)).toBe(last(twinAfter, X));
+        });
+
+        it("to a second eye-keying loop keeps every step within the release's bound and ends on its curve", () => {
+          const { xs, after } = cutAfterClear({ [X]: 0.2 });
+          expect(largestStep(xs)).toBeLessThan(RELEASE_STEP);
+          expect(last(after, X)).toBe(0.2);
+        });
       });
     });
   });

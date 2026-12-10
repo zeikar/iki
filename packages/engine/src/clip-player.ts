@@ -100,10 +100,9 @@ export function fadeWeights(
 
 /**
  * IdleMotion's head and gaze: the parameters a loop takes over from the
- * procedural idle when it animates them. Exported for {@link IkiMotion}; not
- * part of the package entry.
+ * procedural idle when it animates them.
  */
-export const HEAD_AND_GAZE: ReadonlySet<string> = new Set([
+const HEAD_AND_GAZE: ReadonlySet<string> = new Set([
   StandardParameter.AngleX,
   StandardParameter.AngleY,
   StandardParameter.AngleZ,
@@ -161,8 +160,6 @@ interface Slot {
  * Date.now.
  */
 export class ClipPlayer {
-  /** True when the model declares the {@link DEFAULT_LOOP} loop. */
-  readonly hasIdleLoop: boolean;
   /**
    * Every curve parameter across all loops, then all motion groups,
    * deduplicated, insertion-ordered.
@@ -213,7 +210,6 @@ export class ClipPlayer {
     this.params = new Map(parameters.map((p) => [p.id, p]));
     // Own-property checks throughout: a group named after an Object.prototype
     // member ("toString") is not declared.
-    this.hasIdleLoop = Object.hasOwn(this.loops, DEFAULT_LOOP);
     this.loopIds = new Map(
       Object.entries(this.loops).map(([group, clips]) => [
         group,
@@ -342,16 +338,21 @@ export class ClipPlayer {
    * The fade lasts the entering loop's first clip `fadeIn` or, entering the
    * procedural idle, the leaving loop's first clip `fadeOut`; absent is
    * `DEFAULT_FADE_SECONDS`, not capped by the clip, and 0 cuts.
+   *
+   * Returns whether this apply resolved a switch (not the first apply, which
+   * only enters the requested loop).
    */
   applyLoop(
     dtS: number,
     frame: Map<string, number>,
     rest: (id: string) => number,
-  ): void {
+  ): boolean {
+    let switched = false;
     if (this.applied === undefined) {
       this.enter(this.requested);
     } else if (this.requested !== this.applied) {
       this.startSwitch(this.applied, this.requested, rest);
+      switched = true;
     }
     this.advanceLoop(dtS);
 
@@ -391,6 +392,7 @@ export class ClipPlayer {
       if (value === undefined) this.headAfterStage.delete(id);
       else this.headAfterStage.set(id, value);
     }
+    return switched;
   }
 
   /** {@link apply}'s second layer alone; see {@link applyLoop}. */
