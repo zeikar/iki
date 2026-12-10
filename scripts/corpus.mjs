@@ -287,6 +287,7 @@ async function rig(name, outputPath) {
       },
     })),
     motions: Object.keys(model.motions ?? {}),
+    loops: Object.keys(model.loops ?? {}),
     expressions: (model.expressions ?? []).map((expression) => expression.id),
     // Only a character with custom parts has the key, so the others' metrics
     // stay as committed.
