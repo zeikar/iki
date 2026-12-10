@@ -1,6 +1,6 @@
 /**
- * The expressions and motions an auto-rigged model declares, each with a
- * description a host (an LLM, say) picks it by.
+ * The expressions, motions and loops an auto-rigged model declares, each with
+ * a description a host (an LLM, say) picks it by.
  *
  * The values are our own, picked by eye from soft, medium and strong
  * candidates: the first six expressions and Nod, Shake and Tilt on Bob and
@@ -12,8 +12,9 @@
  * parameter that rests at 0, clamped to its range. Shake, Flinch and Bounce
  * peak too soon for the default fade and set their own; the other motions
  * and the expressions play with the format's `DEFAULT_FADE_SECONDS`, capped
- * at half a clip. Only the Wave's switch sets an interpolation (linear), so
- * every other curve is smooth, and the Wave's fades equal that switch's ramp.
+ * at half a clip; a loop's absent fade is the full `DEFAULT_FADE_SECONDS`.
+ * Only the Wave's switch sets an interpolation (linear), so every other curve
+ * is smooth, and the Wave's fades equal that switch's ramp.
  */
 
 import {
@@ -187,8 +188,7 @@ export function defaultExpressions(
  * AngleX, AngleY and AngleZ are always declared; the body's are not, and
  * `defaultMotions` filters them out. AngleY −30
  * looks down and +30 up, so a nod dips negative; AngleZ + tilts the top of
- * the head toward the viewer's right. No loops, so the procedural idle
- * stays whole.
+ * the head toward the viewer's right.
  */
 const MOTIONS: Record<string, IkiMotionClip[]> = {
   Nod: [
@@ -407,15 +407,13 @@ const WAVE: Record<string, IkiMotionClip[]> = {
   ],
 };
 
-/** The motions a model with the `declared` parameters can play: each clip
- *  keeping only its curves on them (the head's are always declared, so no
- *  clip empties), and the Wave when the right arm, its pose switch and its
- *  pose angle are all declared. */
-export function defaultMotions(
+/** Each clip of `table` keeping only its curves on the `declared` parameters. */
+function keepDeclaredCurves(
+  table: Record<string, IkiMotionClip[]>,
   declared: ReadonlySet<string>,
 ): Record<string, IkiMotionClip[]> {
-  const motions = Object.fromEntries(
-    Object.entries(MOTIONS).map(([group, clips]) => [
+  return Object.fromEntries(
+    Object.entries(table).map(([group, clips]) => [
       group,
       clips.map((clip) => ({
         ...clip,
@@ -423,20 +421,127 @@ export function defaultMotions(
       })),
     ]),
   );
+}
+
+/**
+ * The loops every model declares, one clip per group: a host switches to one
+ * with `setLoop`. A loop takes from the procedural idle the head and gaze
+ * parameters it animates and leaves it the rest. Listening keys the tilt
+ * alone, so the idle's saccades, a host's gaze target and the head's follow of
+ * it keep working; the body already follows the head's tilt. Thinking keys all
+ * five head and gaze parameters, so the head does not follow gaze picks the
+ * loop hides. Every curve starts and ends on one value at a turning point, so
+ * a `smooth` curve, which rests at its first and last key, loops without a
+ * hitch. Keys stay inside the parameter's range, because a loop key outside
+ * it stalls a switch. No `Idle` (the procedural idle is the default) and no
+ * `Speaking` (lip-sync is the host's). AngleZ + tilts the top of the head
+ * toward the viewer's right, AngleX + turns it toward the viewer's right and
+ * AngleY + looks up.
+ */
+const LOOPS: Record<string, IkiMotionClip[]> = {
+  Listening: [
+    {
+      description:
+        "Listening with the head tilted a little: attentive, taking it in. For while the user is speaking or typing.",
+      duration: 10,
+      curves: [
+        {
+          parameter: P.AngleZ,
+          keys: [
+            [0, 6],
+            [2.8, 8],
+            [5.4, 6.5],
+            [8, 8.5],
+            [10, 6],
+          ],
+        },
+      ],
+    },
+  ],
+  Thinking: [
+    {
+      description:
+        "Thinking it over, looking up and aside with the head tilted: pondering, recalling, working something out. For the wait before a reply.",
+      duration: 9,
+      curves: [
+        {
+          parameter: P.AngleX,
+          keys: [
+            [0, 9],
+            [3.5, 11],
+            [9, 9],
+          ],
+        },
+        {
+          parameter: P.AngleY,
+          keys: [
+            [0, 5],
+            [5, 7],
+            [9, 5],
+          ],
+        },
+        {
+          parameter: P.AngleZ,
+          keys: [
+            [0, -6],
+            [4.5, -8],
+            [9, -6],
+          ],
+        },
+        {
+          parameter: P.EyeballX,
+          keys: [
+            [0, 0.55],
+            [4, 0.65],
+            [9, 0.55],
+          ],
+        },
+        {
+          parameter: P.EyeballY,
+          keys: [
+            [0, 0.45],
+            [5.5, 0.55],
+            [9, 0.45],
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/** The loops a model with the `declared` parameters can switch to: each clip
+ *  keeping only its curves on them (the head's are always declared, so no clip
+ *  empties). */
+export function defaultLoops(
+  declared: ReadonlySet<string>,
+): Record<string, IkiMotionClip[]> {
+  return keepDeclaredCurves(LOOPS, declared);
+}
+
+/** The motions a model with the `declared` parameters can play: each clip
+ *  keeping only its curves on them (the head's are always declared, so no
+ *  clip empties), and the Wave when the right arm, its pose switch and its
+ *  pose angle are all declared. */
+export function defaultMotions(
+  declared: ReadonlySet<string>,
+): Record<string, IkiMotionClip[]> {
+  const motions = keepDeclaredCurves(MOTIONS, declared);
   const waves = [P.ArmRight, P.ArmPoseRight, P.ArmPoseAngleRight].every((id) =>
     declared.has(id),
   );
   return waves ? { ...motions, ...WAVE } : motions;
 }
 
-/** The default expressions and motions for a model that declares the
+/** The default expressions, motions and loops for a model that declares the
  *  `declared` parameter ids: what the auto-rig writes into every model. */
 export function defaultAnimations(declared: ReadonlySet<string>): {
   expressions: IkiExpression[];
   motions: Record<string, IkiMotionClip[]>;
+  loops: Record<string, IkiMotionClip[]>;
 } {
   return {
     expressions: defaultExpressions(declared),
     motions: defaultMotions(declared),
+    loops: defaultLoops(declared),
   };
 }
