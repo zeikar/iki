@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   IkiDeformer,
   IkiExpression,
@@ -136,7 +136,11 @@ function model(overrides: Partial<IkiModel> = {}): IkiModel {
   };
 }
 
-/** An Idle loop on AngleX, one-shots "Nod" on AngleY and "Shake" on AngleY, SMILE, a rig, a chain. */
+/**
+ * An Idle loop on AngleX (the procedural AngleX is dropped; the rest of the
+ * idle writes), one-shots "Nod" on AngleY and "Shake" on AngleY, SMILE, a rig,
+ * a chain.
+ */
 function animatedModel(): IkiModel {
   return model({
     deformers: [HEAD_DEFORMER],
@@ -154,8 +158,8 @@ function animatedModel(): IkiModel {
 /**
  * Ramps on all three layers, so a value says how far each has advanced: the
  * Idle loop on AngleX (10 per s), the one-shot "Look" on AngleY (3, then 10
- * per s), and "rise" adding 1 to MouthOpen over a 1 s eased fade-in. With the
- * Idle group the procedural head is dropped, and idle never writes the mouth,
+ * per s), and "rise" adding 1 to MouthOpen over a 1 s eased fade-in. The Idle
+ * loop takes AngleX from the procedural idle, and idle never writes the mouth,
  * so nothing else writes those ids.
  */
 function timedModel(): IkiModel {
@@ -172,6 +176,46 @@ function timedModel(): IkiModel {
     ],
     loops: { [DEFAULT_LOOP]: [ramp(StandardParameter.AngleX, 0, 20, 2)] },
     motions: { Look: [ramp(StandardParameter.AngleY, 3, 13, 1)] },
+  });
+}
+
+/**
+ * A loop clip on one parameter rising linearly from `from` to `to` over
+ * `duration` s, fades left out: a switch into or out of it takes the default.
+ */
+function slow(
+  parameter: string,
+  from: number,
+  to: number,
+  duration: number,
+): IkiMotionClip {
+  return {
+    description: "test loop",
+    duration,
+    curves: [
+      {
+        parameter,
+        keys: [
+          [0, from],
+          [duration, to],
+        ],
+        interpolation: "linear",
+      },
+    ],
+  };
+}
+
+/**
+ * Two loops and no `loops.Idle`: Thinking keys only AngleX (6 to 9 over 4 s),
+ * Listening only AngleZ, and its first clip cuts out (`fadeOut: 0`). Both are
+ * slow ramps, so a clock or a blend shows in the value.
+ */
+function switchModel(): IkiModel {
+  return model({
+    loops: {
+      Thinking: [slow(StandardParameter.AngleX, 6, 9, 4)],
+      Listening: [{ ...slow(StandardParameter.AngleZ, -3, 3, 4), fadeOut: 0 }],
+    },
   });
 }
 
@@ -216,6 +260,39 @@ function only(writes: Write[], id: string): number {
   return values[0];
 }
 
+const FRAME_MS = 16;
+
+/** {@link harness} on its own 16 ms clock: `run(n)` is the writes of each of n updates. */
+function clocked(m: IkiModel) {
+  const h = harness(m);
+  let now = 1000;
+  const run = (count: number): Write[][] =>
+    Array.from({ length: count }, () => h.step((now += FRAME_MS)));
+  return { ...h, run };
+}
+
+const valuesOf = (frames: Write[][], id: string): number[] =>
+  frames.map((writes) => only(writes, id));
+
+/** The largest change between two consecutive values. */
+const largestStep = (values: number[]): number =>
+  Math.max(...values.slice(1).map((v, i) => Math.abs(v - values[i])));
+
+/** Expect `a` and `b` to hold the same value for each of `ids` in every update. */
+function expectSame(a: Write[][], b: Write[][], ids: readonly string[]): void {
+  expect(a).toHaveLength(b.length);
+  for (const id of ids) {
+    const va = valuesOf(a, id);
+    const vb = valuesOf(b, id);
+    for (let i = 0; i < va.length; i++)
+      expect(va[i], `${id} #${i}`).toBe(vb[i]);
+  }
+}
+
+const IDLE_IDS = new IdleMotion(() => {}, { parameters: PARAMS })
+  .drivenParameterIds;
+const NOT_ANGLE_X = IDLE_IDS.filter((id) => id !== StandardParameter.AngleX);
+
 // --- Tests ---------------------------------------------------------------------
 
 describe("IkiMotion animations API", () => {
@@ -233,31 +310,65 @@ describe("IkiMotion animations API", () => {
     expect(motion.playMotion("Nod", 0)).toBe(true);
   });
 
-  it("drivenParameterIds = idle minus head and gaze, the host gaze's eyes, curves, expressions, rig outputs, chain outputs, deduplicated", () => {
+  it("drivenParameterIds = every idle id, then loop, motion, expression, rig and chain ids, deduplicated", () => {
+    const loopOnly = { id: "ParamLoopOnly", min: 0, max: 1, default: 0 };
+    const motionOnly = { id: "ParamMotionOnly", min: 0, max: 1, default: 0 };
+    const exprOnly = { id: "ParamExprOnly", min: 0, max: 1, default: 0 };
     const motion = new IkiMotion(
-      animatedModel(),
+      model({
+        parameters: [...PARAMS, loopOnly, motionOnly, exprOnly],
+        deformers: [HEAD_DEFORMER],
+        physics: [RIG],
+        physicsChains: [CHAIN],
+        expressions: [
+          expression("e", [
+            { parameter: exprOnly.id, value: 1 },
+            { parameter: StandardParameter.MouthOpen, value: 1 },
+          ]),
+        ],
+        loops: {
+          [DEFAULT_LOOP]: [clip(StandardParameter.AngleX, 10)],
+          Thinking: [clip(loopOnly.id, 1)],
+        },
+        motions: {
+          Nod: [clip(StandardParameter.AngleY, 5)],
+          Wave: [clip(motionOnly.id, 1)],
+        },
+      }),
       () => 0,
       () => {},
     );
 
+    // Which head and gaze ids the idle writes changes with the loop, so all of
+    // them are listed, a declared Idle's AngleX included, in idle's order.
     expect(motion.drivenParameterIds).toEqual([
-      // Idle replaces the procedural head and gaze; blink, the declared
-      // brow's blink dip, breath and the ambient sway stay.
-      StandardParameter.EyeOpenLeft,
-      StandardParameter.EyeOpenRight,
-      StandardParameter.BrowLeftY,
-      StandardParameter.Breath,
-      StandardParameter.AmbientSway,
-      // The host gaze's own eye stage under the Idle group.
-      StandardParameter.EyeballX,
-      StandardParameter.EyeballY,
-      // Curve parameters, group by group.
-      StandardParameter.AngleX,
-      StandardParameter.AngleY,
-      // Expression parameters (EyeOpenLeft and BrowLeftY) are already listed.
+      ...IDLE_IDS,
+      loopOnly.id,
+      motionOnly.id,
+      exprOnly.id,
+      StandardParameter.MouthOpen,
       RIG_OUT,
       SEG0_OUT,
     ]);
+  });
+
+  it("activeLoop is Idle on a fresh model, with and without a declared Idle", () => {
+    expect(harness(animatedModel()).motion.activeLoop()).toBe(DEFAULT_LOOP);
+    expect(harness(model()).motion.activeLoop()).toBe(DEFAULT_LOOP);
+  });
+
+  it("setLoop returns false for an undeclared loop and leaves activeLoop as it was", () => {
+    const { motion } = harness(switchModel());
+    expect(motion.setLoop("Nope")).toBe(false);
+    expect(motion.activeLoop()).toBe(DEFAULT_LOOP);
+    expect(motion.setLoop("Thinking")).toBe(true);
+    expect(motion.activeLoop()).toBe("Thinking");
+    expect(motion.setLoop("Nope")).toBe(false);
+    expect(motion.activeLoop()).toBe("Thinking");
+    // "Idle" is always there, declared or not, and a motion group is no loop.
+    expect(motion.setLoop(DEFAULT_LOOP)).toBe(true);
+    expect(motion.activeLoop()).toBe(DEFAULT_LOOP);
+    expect(harness(animatedModel()).motion.setLoop("Nod")).toBe(false);
   });
 });
 
@@ -276,9 +387,14 @@ describe("IkiMotion frame order", () => {
         StandardParameter.EyeOpenRight,
         StandardParameter.BrowLeftY,
         StandardParameter.Breath,
+        // The rest of idle's head and gaze sits in idle's slots (AngleY once,
+        // although Nod drives it too); the Idle loop's AngleX comes after.
+        StandardParameter.EyeballX,
+        StandardParameter.EyeballY,
+        StandardParameter.AngleY,
+        StandardParameter.AngleZ,
         StandardParameter.AmbientSway,
         StandardParameter.AngleX,
-        StandardParameter.AngleY,
         RIG_OUT,
         SEG0_OUT,
       ]);
@@ -488,36 +604,42 @@ describe("IkiMotion frame order", () => {
 });
 
 describe("IkiMotion Idle replacement", () => {
-  it("with an Idle group, AngleX is the clip's sample and no procedural head or gaze is written", () => {
-    const { step } = harness(
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("with an Idle loop on AngleX, AngleX is the clip's sample and the other head and gaze ids are the idle's", () => {
+    // A twin with no loop under the same pinned rng: what the idle writes.
+    vi.spyOn(Math, "random").mockReturnValue(0.37);
+    const looped = harness(
       model({
         loops: {
           [DEFAULT_LOOP]: [ramp(StandardParameter.AngleX, 0, 20, 2)],
         },
       }),
     );
+    const twin = harness(model());
 
-    const written = new Set<string>();
     for (let i = 0; i < 60; i++) {
-      const writes = step(1000 + i * 16);
-      for (const id of idsOf(writes)) written.add(id);
+      const writes = looped.step(1000 + i * 16);
+      const twinWrites = twin.step(1000 + i * 16);
       // The ramp rises 10 per second; the loop is 16 ms further each frame.
       expect(only(writes, StandardParameter.AngleX)).toBeCloseTo(
         10 * i * 0.016,
         9,
       );
+      for (const id of [
+        StandardParameter.AngleY,
+        StandardParameter.AngleZ,
+        StandardParameter.EyeballX,
+        StandardParameter.EyeballY,
+      ]) {
+        expect(only(writes, id), `${id} #${i}`).toBe(only(twinWrites, id));
+      }
+      // Every id idle writes is written once, a loop or not.
+      expect(new Set(idsOf(writes))).toEqual(new Set(idsOf(twinWrites)));
+      expect(writes).toHaveLength(twinWrites.length);
     }
-    // EyeballX/Y, and the AngleY/Z the clip lacks, are never written.
-    expect(written).toEqual(
-      new Set([
-        StandardParameter.EyeOpenLeft,
-        StandardParameter.EyeOpenRight,
-        StandardParameter.BrowLeftY,
-        StandardParameter.Breath,
-        StandardParameter.AmbientSway,
-        StandardParameter.AngleX,
-      ]),
-    );
   });
 
   it("without an Idle group, idle writes all nine procedural ids and the declared brow every update", () => {
@@ -558,6 +680,289 @@ describe("IkiMotion Idle replacement", () => {
     ]) {
       expect(only(a, id)).toBe(only(b, id));
     }
+  });
+});
+
+describe("IkiMotion setLoop", () => {
+  // A twin is a second IkiMotion under the same pinned rng that gets the same
+  // calls except the one under test.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const pin = () => vi.spyOn(Math, "random").mockReturnValue(0.37);
+
+  /** Frames of a switch's fade at 16 ms: 0.4 s is 25, so 28 has surely landed. */
+  const LANDED = 28;
+
+  it("a loop on AngleX alone takes only AngleX, through both fades; the rest is the idle's", () => {
+    pin();
+    const a = clocked(switchModel());
+    const twin = clocked(switchModel());
+
+    const before = a.run(30);
+    const twinBefore = twin.run(30);
+    for (const writes of before) {
+      expect(idsOf(writes)).toEqual(expect.arrayContaining([...IDLE_IDS]));
+    }
+    expectSame(before, twinBefore, IDLE_IDS);
+
+    expect(a.motion.setLoop("Thinking")).toBe(true);
+    const into = a.run(60);
+    const twinInto = twin.run(60);
+    expectSame(into, twinInto, NOT_ANGLE_X);
+    const entering = [only(before.at(-1)!, StandardParameter.AngleX)].concat(
+      valuesOf(into, StandardParameter.AngleX),
+    );
+    expect(largestStep(entering)).toBeLessThan(1);
+    // The first update after setLoop is 16 ms into the loop.
+    for (let i = LANDED; i < into.length; i++) {
+      expect(only(into[i], StandardParameter.AngleX)).toBeCloseTo(
+        6 + 0.75 * (i + 1) * 0.016,
+        9,
+      );
+    }
+
+    a.motion.setLoop(DEFAULT_LOOP);
+    const back = a.run(60);
+    const twinBack = twin.run(60);
+    expectSame(back, twinBack, NOT_ANGLE_X);
+    const leaving = [only(into.at(-1)!, StandardParameter.AngleX)].concat(
+      valuesOf(back, StandardParameter.AngleX),
+    );
+    expect(largestStep(leaving)).toBeLessThan(1);
+    const returned = valuesOf(back, StandardParameter.AngleX);
+    const twinX = valuesOf(twinBack, StandardParameter.AngleX);
+    const landing = returned.findIndex((v, i) => v === twinX[i]);
+    expect(landing).toBeGreaterThan(15);
+    expect(landing).toBeLessThan(LANDED);
+    for (let i = landing; i < returned.length; i++) {
+      expect(returned[i], `AngleX #${i}`).toBe(twinX[i]);
+    }
+  });
+
+  describe("two calls between the same two updates", () => {
+    it("Thinking then Idle changes nothing", () => {
+      pin();
+      const a = clocked(switchModel());
+      const twin = clocked(switchModel());
+      a.run(30);
+      twin.run(30);
+
+      a.motion.setLoop("Thinking");
+      a.motion.setLoop(DEFAULT_LOOP);
+      expectSame(a.run(40), twin.run(40), IDLE_IDS);
+    });
+
+    it("Listening then Thinking, with Thinking halfway through a clip, changes nothing", () => {
+      pin();
+      const a = clocked(switchModel());
+      const twin = clocked(switchModel());
+      for (const h of [a, twin]) {
+        h.motion.setLoop("Thinking");
+        // About 2 s in, halfway through the 4 s clip, the fade long landed.
+        h.run(130);
+      }
+
+      a.motion.setLoop("Listening");
+      a.motion.setLoop("Thinking");
+      const writes = a.run(40);
+      const twinWrites = twin.run(40);
+      expectSame(writes, twinWrites, [...IDLE_IDS, StandardParameter.AngleZ]);
+      expect(writes.map(idsOf)).toEqual(twinWrites.map(idsOf));
+    });
+
+    it("Thinking then Idle, while Thinking fades to Idle, leaves the fade alone", () => {
+      pin();
+      const a = clocked(switchModel());
+      const twin = clocked(switchModel());
+      const never = clocked(switchModel());
+      for (const h of [a, twin]) {
+        h.motion.setLoop("Thinking");
+        h.run(60);
+        h.motion.setLoop(DEFAULT_LOOP);
+        // Mid-fade: 10 of its 25 frames.
+        h.run(10);
+      }
+      never.run(70);
+
+      a.motion.setLoop("Thinking");
+      a.motion.setLoop(DEFAULT_LOOP);
+      const writes = a.run(50);
+      const twinWrites = twin.run(50);
+      expectSame(writes, twinWrites, IDLE_IDS);
+      // Still fading, so the twin's own fade is what was compared.
+      expect(only(twinWrites[0], StandardParameter.AngleX)).not.toBe(
+        only(never.run(50)[0], StandardParameter.AngleX),
+      );
+    });
+
+    it("Listening then Idle times the way out by the loop on screen, not the one asked for", () => {
+      pin();
+      const a = clocked(switchModel());
+      const never = clocked(switchModel());
+      a.motion.setLoop("Thinking");
+      const on = a.run(60);
+      never.run(60);
+
+      // Listening cuts out (`fadeOut: 0`); Thinking, on screen, fades out
+      // over the default 0.4 s.
+      a.motion.setLoop("Listening");
+      a.motion.setLoop(DEFAULT_LOOP);
+      const back = a.run(60);
+      const idle = never.run(60);
+      expectSame(back, idle, NOT_ANGLE_X);
+      const xs = valuesOf(back, StandardParameter.AngleX);
+      const twinX = valuesOf(idle, StandardParameter.AngleX);
+      expect(
+        largestStep([only(on.at(-1)!, StandardParameter.AngleX), ...xs]),
+      ).toBeLessThan(1);
+      // Not cut: a few frames in, it is still on its way.
+      expect(Math.abs(xs[5] - twinX[5])).toBeGreaterThan(0.05);
+      for (let i = LANDED; i < xs.length; i++) {
+        expect(xs[i], `AngleX #${i}`).toBe(twinX[i]);
+      }
+    });
+  });
+
+  it("a loop requested right after the update its predecessor's hand-back landed on leaves the idle's AngleX alone", () => {
+    pin();
+    const a = clocked(switchModel());
+    const twin = clocked(switchModel());
+    a.motion.setLoop("Thinking");
+    a.run(60);
+    twin.run(60);
+    a.motion.setLoop(DEFAULT_LOOP);
+
+    // The update on which AngleX is exactly the twin's again is the landing.
+    let landed = false;
+    for (let i = 0; i < 40 && !landed; i++) {
+      const [writes] = a.run(1);
+      const [twinWrites] = twin.run(1);
+      landed =
+        only(writes, StandardParameter.AngleX) ===
+        only(twinWrites, StandardParameter.AngleX);
+    }
+    expect(landed).toBe(true);
+
+    a.motion.setLoop("Listening");
+    const writes = a.run(40);
+    const twinWrites = twin.run(40);
+    expectSame(writes, twinWrites, [
+      StandardParameter.AngleX,
+      StandardParameter.AngleY,
+    ]);
+    // The new loop is taking AngleZ: it is no longer the idle's.
+    expect(only(writes.at(-1)!, StandardParameter.AngleZ)).toBeCloseTo(
+      -3 + 1.5 * (40 * 0.016),
+      9,
+    );
+  });
+
+  it("a one-shot and an expression on a head id are not counted twice by a switch", () => {
+    pin();
+    const { motion, run } = clocked(
+      model({
+        loops: { Thinking: [slow(StandardParameter.AngleX, 6, 9, 4)] },
+        // A slow fade-in, so the idle's AngleX still shows through the Nod.
+        motions: {
+          Nod: [
+            {
+              description: "slow nod",
+              duration: 10,
+              fadeIn: 2,
+              fadeOut: 0,
+              curves: [{ parameter: StandardParameter.AngleX, keys: [[0, 3]] }],
+            },
+          ],
+        },
+        expressions: [
+          expression(
+            "lean",
+            [{ parameter: StandardParameter.AngleX, value: 5 }],
+            CUT,
+          ),
+        ],
+      }),
+    );
+    motion.playExpression("lean");
+    motion.playMotion("Nod", 0);
+    const before = valuesOf(run(30), StandardParameter.AngleX);
+
+    motion.playMotion("Nod", 0);
+    motion.setLoop("Thinking");
+    const after = valuesOf(run(60), StandardParameter.AngleX);
+    expect(largestStep([...before, ...after])).toBeLessThan(1);
+  });
+
+  it("a loop sample past the range is frozen as written: the store shows the cap before the switch and on the first update after it", () => {
+    const hold = (value: number): IkiMotionClip[] => [
+      {
+        description: "hold",
+        duration: 4,
+        curves: [{ parameter: StandardParameter.AngleX, keys: [[0, value]] }],
+      },
+    ];
+    const { motion, store, step } = harness(
+      model({
+        loops: { [DEFAULT_LOOP]: hold(40), Thinking: hold(40) },
+        expressions: [
+          expression(
+            "pull",
+            [{ parameter: StandardParameter.AngleX, value: -5 }],
+            CUT,
+          ),
+        ],
+      }),
+    );
+    motion.playExpression("pull");
+    const shown: number[] = [];
+    let now = 1000;
+    for (let i = 0; i < 5; i++) {
+      step((now += FRAME_MS));
+      shown.push(store.get(StandardParameter.AngleX));
+    }
+    expect(shown).toEqual([30, 30, 30, 30, 30]);
+
+    // 40 - 5 = 35 is capped to 30; a clamped copy of the old pose (30 - 5)
+    // would show 25 here.
+    motion.setLoop("Thinking");
+    for (let i = 0; i < 40; i++) {
+      step((now += FRAME_MS));
+      shown.push(store.get(StandardParameter.AngleX));
+    }
+    expect(shown.slice(5)).toEqual(shown.slice(5).map(() => 30));
+    expect(largestStep(shown)).toBe(0);
+  });
+
+  it("a non-finite timestamp mid-fade writes nothing but physics and chains, and the fade does not advance", () => {
+    pin();
+    const build = () =>
+      clocked(
+        model({
+          deformers: [HEAD_DEFORMER],
+          physics: [RIG],
+          physicsChains: [CHAIN],
+          expressions: [SMILE],
+          loops: { Thinking: [slow(StandardParameter.AngleX, 6, 9, 4)] },
+          motions: { Nod: [slow(StandardParameter.AngleY, 3, 13, 4)] },
+        }),
+      );
+    const dropped = build();
+    const control = build();
+    for (const h of [dropped, control]) {
+      h.motion.playMotion("Nod", 0);
+      h.motion.playExpression("smile");
+      h.run(10);
+      h.motion.setLoop("Thinking");
+      h.run(3);
+    }
+
+    // The dropped frame's own timestamp is skipped by `clocked`'s clock, so
+    // step it by hand, then carry on from the same time on both.
+    expect(idsOf(dropped.step(NaN))).toEqual([RIG_OUT, SEG0_OUT]);
+    const a = dropped.run(5);
+    const b = control.run(5);
+    expectSame(a, b, IDLE_IDS);
   });
 });
 

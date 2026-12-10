@@ -183,7 +183,7 @@ describe("fadeWeights", () => {
 describe("ClipPlayer surface", () => {
   const params = ["X", "Y", "Z", "W"].map((id) => param(id));
 
-  it("reports the Idle loop and every curve parameter once, in insertion order", () => {
+  it("reports every curve parameter once, loops first, in insertion order", () => {
     const player = new ClipPlayer(
       {
         Nod: [
@@ -194,7 +194,6 @@ describe("ClipPlayer surface", () => {
       { Idle: [clip({ X: [[0, 1]], Y: [[0, 1]] }, { duration: 1 })] },
       params,
     );
-    expect(player.hasIdleLoop).toBe(true);
     expect(player.parameterIds).toEqual(["X", "Y", "Z", "W"]);
 
     const noIdle = new ClipPlayer(
@@ -202,11 +201,9 @@ describe("ClipPlayer surface", () => {
       undefined,
       params,
     );
-    expect(noIdle.hasIdleLoop).toBe(false);
     expect(noIdle.parameterIds).toEqual(["Z"]);
 
     const none = new ClipPlayer(undefined, undefined, params);
-    expect(none.hasIdleLoop).toBe(false);
     expect(none.parameterIds).toEqual([]);
   });
 });
@@ -970,6 +967,32 @@ describe("ClipPlayer loops", () => {
     player.setLoop("Thinking");
     expect(step(0).get(AngleX)).toBe(10);
     expect(player.loopEasing(AngleX)).toBe(false);
+  });
+
+  it("applyLoop returns true only on the apply that resolves a switch", () => {
+    const player = new ClipPlayer(
+      undefined,
+      { Thinking: Thinking(), Listening: Thinking() },
+      params,
+    );
+    const frame = new Map<string, number>();
+    const apply = () => player.applyLoop(0.016, frame, () => 0);
+    player.setLoop("Thinking");
+    // The first apply enters the requested loop; it is no switch.
+    expect(apply()).toBe(false);
+    expect(apply()).toBe(false);
+    player.setLoop("Listening");
+    expect(apply()).toBe(true);
+    expect(apply()).toBe(false);
+    // A request replaced before the apply has no effect at all.
+    player.setLoop("Thinking");
+    player.setLoop("Listening");
+    expect(apply()).toBe(false);
+    player.setLoop("Idle");
+    player.setLoop("Listening");
+    expect(apply()).toBe(false);
+    player.setLoop("Idle");
+    expect(apply()).toBe(true);
   });
 
   it("owns the head and gaze ids of the active loop's curve set, from the request", () => {

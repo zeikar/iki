@@ -188,8 +188,8 @@ export class Spring {
 
 /**
  * A spring with the idle eyes' stiffness and damping, so IkiMotion's host
- * gaze under an `Idle` group moves the eyes as the idle gaze does. Exported
- * for IkiMotion; not part of the package entry.
+ * gaze on an eye axis a loop animates moves the eye as the idle gaze does.
+ * Exported for IkiMotion; not part of the package entry.
  */
 export function eyeSpring(): Spring {
   return new Spring(EYE_SPRING_OMEGA, EYE_SPRING_ZETA);
@@ -226,8 +226,9 @@ export interface IdleMotionOptions {
  *   per axis chasing a seeded two-octave noise, so it drifts, settles and
  *   pauses; on the turn and nod it also chases the gaze target, so it
  *   arrives after the eyes. The nod lifts a little with each breath. That
- *   lift and the follow are part of the head channel, so a declared `Idle`
- *   motion group drops them with the rest of the head (see IkiMotion).
+ *   lift and the follow are part of each head axis, so an active loop that
+ *   animates an axis takes them with it, and one that does not leaves them
+ *   (see IkiMotion).
  * - AmbientSway: two slow sines for hair physics to follow in idle.
  *
  * A host holds the gaze on a point of its own (a pointer, a face tracker)
