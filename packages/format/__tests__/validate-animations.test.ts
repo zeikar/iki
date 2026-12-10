@@ -497,6 +497,17 @@ describe("loops — accepted", () => {
     expect("loops" in parseIkiModel(model())).toBe(false);
   });
 
+  it("round-trips a loop clip whose fades exceed its duration, which motions still refuse", () => {
+    const loops = {
+      Speaking: [clip({ duration: 0.25, fadeIn: 1, fadeOut: 2 })],
+    };
+    expect(parseIkiModel(loopModel(loops)).loops).toEqual(loops);
+    rejectsMotions(
+      { Nod: [clip({ duration: 0.25, fadeIn: 1, fadeOut: 2 })] },
+      'motions["Nod"][0].fadeIn must not exceed duration',
+    );
+  });
+
   it("accepts the same group name in loops and motions", () => {
     const parsed = parseIkiModel(
       loopModel({ Nod: [clip()] }, { Nod: [clip()] }),

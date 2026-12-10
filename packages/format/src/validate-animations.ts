@@ -184,11 +184,13 @@ function parseMotionClip(
     throw new IkiFormatError(`${path}.duration must be > 0`);
   }
   const clip: IkiMotionClip = { description, duration, curves: [] };
-  // Each fade is bounded by the clip; their sum is not (overlap is valid).
+  // A one-shot clip's fade is bounded by the clip; their sum is not (overlap
+  // is valid). A loop's fades time a switch and never fade the clip, so only
+  // `>= 0` bounds them.
   for (const field of ["fadeIn", "fadeOut"] as const) {
     if (value[field] === undefined) continue;
     const seconds = parseFadeSeconds(value[field], `${path}.${field}`);
-    if (seconds > duration) {
+    if (!loop && seconds > duration) {
       throw new IkiFormatError(`${path}.${field} must not exceed duration`);
     }
     clip[field] = seconds;

@@ -93,15 +93,15 @@ export interface IkiMotionClip {
   description: string;
   /** Seconds, `> 0`. */
   duration: number;
-  /** Seconds, `>= 0` and `<= duration`; `0` is instant. Absent means
-   *  {@link DEFAULT_FADE_SECONDS}, capped at `duration / 2`. Starts from the
+  /** Seconds, `>= 0` and, in a motion, `<= duration`; `0` is instant. Absent
+   *  means {@link DEFAULT_FADE_SECONDS}, capped at `duration / 2`. Starts from the
    *  current pose: the base, or the replaced clip's last output when this
    *  play replaces a running clip. In a loop it is ignored at the seams
    *  between clips; the loop's first clip's `fadeIn` times a switch into the
    *  loop, and an absent one is {@link DEFAULT_FADE_SECONDS} without the cap. */
   fadeIn?: number;
-  /** Seconds, `>= 0` and `<= duration`; `0` is instant. Absent means
-   *  {@link DEFAULT_FADE_SECONDS}, capped at `duration / 2`. May overlap
+  /** Seconds, `>= 0` and, in a motion, `<= duration`; `0` is instant. Absent
+   *  means {@link DEFAULT_FADE_SECONDS}, capped at `duration / 2`. May overlap
    *  `fadeIn` (`fadeIn + fadeOut > duration` is valid); the clip then peaks
    *  below full weight. In a loop it is ignored at the seams between clips;
    *  the loop's first clip's `fadeOut` times a switch from the loop to the
