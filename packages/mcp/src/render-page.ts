@@ -16,7 +16,7 @@ import type { SweepSpec } from "./sweep";
 interface IkiRenderApi {
   load(
     model: IkiModel,
-    options: Pick<RenderPlan, "canvas" | "view">,
+    options: Pick<RenderPlan, "canvas" | "view"> & { background?: string },
   ): Promise<{ failedTextures: number[] }>;
   capture(values: Record<string, number>, crop?: RenderCrop): Promise<string>;
   sweepBegin(spec: SweepSpec): Promise<void>;
@@ -43,6 +43,7 @@ const settle = async (): Promise<void> => {
 let player: IkiPlayer | undefined;
 let canvas: HTMLCanvasElement | undefined;
 let loaded: IkiModel | undefined;
+let background: string | undefined;
 
 interface Sweep {
   spec: SweepSpec;
@@ -59,15 +60,21 @@ const resetParameters = (p: IkiPlayer): void => {
   for (const { id, default: d } of p.getParameters()) p.setParameter(id, d);
 };
 
-// The canvas as a pose is shot: the whole of it, or the crop drawn out.
+// The canvas as a pose is shot: the whole of it, or the crop drawn out, on the
+// background when one is set.
 const frameCanvas = (c: HTMLCanvasElement, crop?: RenderCrop) => {
-  if (!crop) return c;
+  if (!crop && !background) return c;
   const out = document.createElement("canvas");
-  out.width = crop.dw;
-  out.height = crop.dh;
-  out
-    .getContext("2d")!
-    .drawImage(c, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.dw, crop.dh);
+  out.width = crop ? crop.dw : c.width;
+  out.height = crop ? crop.dh : c.height;
+  const g = out.getContext("2d")!;
+  if (background) {
+    g.fillStyle = background;
+    g.fillRect(0, 0, out.width, out.height);
+  }
+  if (crop)
+    g.drawImage(c, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.dw, crop.dh);
+  else g.drawImage(c, 0, 0);
   return out;
 };
 
@@ -79,7 +86,8 @@ const newCanvas = (width: number, height: number): HTMLCanvasElement => {
 };
 
 window.__ikiRender = {
-  async load(model, { canvas: size, view }) {
+  async load(model, { canvas: size, view, background: ground }) {
+    background = ground;
     canvas = document.createElement("canvas");
     // Sized through style so the backing store follows at dpr 1; a mismatch
     // below means the browser disagreed.
@@ -202,8 +210,9 @@ window.__ikiRender = {
       3 * (cell.h + labelBand) + 2 * margin,
     );
     const g = sheet.getContext("2d")!;
-    // The renders are transparent; a neutral ground keeps the white label
-    // legible and reads the same under pale and dark hair.
+    // The renders are transparent unless a background was asked for; a neutral
+    // ground keeps the white label legible and reads the same under pale and
+    // dark hair.
     g.fillStyle = "#7f7f7f";
     g.fillRect(0, 0, sheet.width, sheet.height);
     g.fillStyle = "#ffffff";

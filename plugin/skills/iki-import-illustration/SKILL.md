@@ -692,6 +692,10 @@ straight from the cut both read 0.000; report any other value. A picture
 whose hair touches its top edge is cut off there in
 every frame: that is the picture, not a defect.
 
+To look at the model on a dark page, where a light rim on a layer's edge
+shows, add `"background": "#101014"` (`@ikijs/mcp` 0.42.0 on; an older server
+drops it and renders on transparency).
+
 560 px is too small to judge a brow, a blink's leftovers or the neck's edge,
 so render close-ups too: `poses` (which replaces the standard set) with a
 `crop` in canvas px round the head, drawn 720 px wide. Take the crop from the

@@ -1543,6 +1543,31 @@ describe("MCP server integration", () => {
     expect(single.isError).toBe(true);
   });
 
+  it("render_poses takes a background through the tool schema: a string reaches the handler, a non-string is the SDK's input validation error", async () => {
+    pair = await createPair();
+    const { client } = pair;
+    const dir = tmpDir();
+    const modelPath = path.join(dir, "model.iki");
+    fs.writeFileSync(modelPath, JSON.stringify(validModel()));
+    const call = (background: unknown) =>
+      client.callTool({
+        name: "render_poses",
+        arguments: { modelPath, outDir: dir, background },
+      });
+
+    // A schema without the field would strip it and render instead.
+    const refused = await call("red");
+    expect(refused.isError).toBeFalsy();
+    const [text] = refused.content as { type: string; text: string }[];
+    expect(text.text).toMatch(/^INVALID: background must be a hex colour/);
+
+    const malformed = await call(0x101014);
+    expect(malformed.isError).toBe(true);
+    const [error] = malformed.content as { type: string; text: string }[];
+    expect(error.text).toMatch(/Input validation error/);
+    expect(error.text).toContain("background");
+  });
+
   it("render_poses takes hideParts through the tool schema: a list of ids reaches the handler, anything else is the SDK's input validation error", async () => {
     pair = await createPair();
     const { client } = pair;

@@ -327,6 +327,38 @@ describe("planRenders", () => {
 // Temp dirs live UNDER cwd (node_modules is gitignored) so they satisfy the
 // output-dir confinement to the working directory.
 const createdDirs: string[] = [];
+// One pixel of a PNG, the top-left corner unless `at` says otherwise.
+async function corner(
+  file: string,
+  at: { left: number; top: number } = { left: 0, top: 0 },
+): Promise<number[]> {
+  const { data } = await sharp(file)
+    .ensureAlpha()
+    .extract({ ...at, width: 1, height: 1 })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return [...data];
+}
+
+// The first fully opaque pixel of a PNG: a pixel of the model's paint.
+async function opaquePixel(
+  file: string,
+): Promise<{ at: { left: number; top: number }; pixel: number[] }> {
+  const { data, info } = await sharp(file)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < info.width * info.height; i++) {
+    if (data[i * 4 + 3] === 255) {
+      return {
+        at: { left: i % info.width, top: Math.floor(i / info.width) },
+        pixel: [...data.subarray(i * 4, i * 4 + 4)],
+      };
+    }
+  }
+  throw new Error(`${file} has no opaque pixel`);
+}
+
 function tmpDir(): string {
   const d = fs.mkdtempSync(
     path.join(process.cwd(), "node_modules", ".iki-mcp-render-"),
@@ -501,6 +533,48 @@ const occludedModel = (): IkiModel => {
     ],
   };
 };
+
+describe("renderPoses accepts a well-formed background", () => {
+  // hideParts is refused after the background check, so reaching its error
+  // shows the colour passed, with no browser needed.
+  it.each(["#ABC", "#abc", "#ABCDEF", "#101014"])(
+    "does not refuse %j",
+    async (background) => {
+      const dir = tmpDir();
+      const modelPath = path.join(dir, "m.iki");
+      fs.writeFileSync(modelPath, JSON.stringify(model(1100, 1100)));
+      const r = await renderPoses({
+        modelPath,
+        outDir: dir,
+        hideParts: ["ghost"],
+        background,
+      });
+      expect(!r.ok && r.error).toMatch(/^hideParts\[0\] /);
+    },
+  );
+});
+
+// Refused before the browser search, so no browser is needed.
+describe("renderPoses refuses a malformed background", () => {
+  it.each(["101014", "#12", "red", "#10101480", "#10101g", ""])(
+    "refuses %j and leaves no sweep directory",
+    async (background) => {
+      const dir = tmpDir();
+      const modelPath = path.join(dir, "m.iki");
+      fs.writeFileSync(modelPath, JSON.stringify(model(1100, 1100)));
+      const r = await renderPoses({
+        modelPath,
+        outDir: dir,
+        sweep: { name: "turn", preset: "turn" },
+        background,
+      });
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.error).toMatch(/^background /);
+      expect(!r.ok && r.error).toContain(JSON.stringify(background));
+      expect(fs.existsSync(path.join(dir, "turn"))).toBe(false);
+    },
+  );
+});
 
 // Each refusal comes back before the browser search, as the pose list's do.
 describe("renderPoses refuses hideParts", () => {
@@ -859,6 +933,39 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
     // The model's own rigs, which the poses do not add to: it has none.
     expect(formatPhysicsReport(r.physics)).toEqual(["PHYSICS: no rigs"]);
   }, 60_000);
+  it("paints a background colour under a pose, and leaves it transparent without one", async () => {
+    const dir = tmpDir();
+    const modelPath = path.join(dir, "m.iki");
+    fs.writeFileSync(modelPath, JSON.stringify(model(1100, 1100)));
+    const poses = [
+      { name: "whole", values: {} },
+      { name: "crop", values: {}, crop: { x: 450, y: 450, w: 200, h: 100 } },
+    ];
+
+    const bare = tmpDir();
+    const a = await renderPoses({ modelPath, outDir: bare, poses });
+    if (!a.ok) throw new Error(a.error);
+    for (const name of ["whole", "crop"]) {
+      expect(await corner(path.join(bare, `${name}.png`)), name).toEqual([
+        0, 0, 0, 0,
+      ]);
+    }
+
+    const painted = tmpDir();
+    const r = await renderPoses({
+      modelPath,
+      outDir: painted,
+      poses,
+      background: "#101014",
+    });
+    if (!r.ok) throw new Error(r.error);
+    for (const name of ["whole", "crop"]) {
+      expect(await corner(path.join(painted, `${name}.png`)), name).toEqual([
+        0x10, 0x10, 0x14, 255,
+      ]);
+    }
+  }, 60_000);
+
   describe("the turn sweep", () => {
     const SWEEP = { name: "turn", preset: "turn" } as const;
     let fixture: { modelPath: string; model: IkiModel } | undefined;
@@ -960,6 +1067,42 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
       );
       // The stills went where they always do.
       expect(r.poses.map((p) => p.name)).toEqual(["rest"]);
+    }, 120_000);
+
+    it("paints the background under the model, the sweep's frames, the sheet's cells and the kymograph", async () => {
+      const { modelPath } = await rigged();
+      const bare = tmpDir();
+      const a = await sweepOk({
+        modelPath,
+        outDir: bare,
+        poses: [{ name: "rest", values: {} }],
+        sweep: SWEEP,
+      });
+      const out = tmpDir();
+      const { sweep } = await sweepOk({
+        modelPath,
+        outDir: out,
+        poses: [{ name: "rest", values: {} }],
+        sweep: SWEEP,
+        background: "#101014",
+      });
+      const ground = [0x10, 0x10, 0x14, 255];
+      expect(await corner(path.join(sweep.dir, "f044.png"))).toEqual(ground);
+      expect(
+        await corner(sweep.sheet, { left: SHEET_MARGIN, top: SHEET_MARGIN }),
+      ).toEqual(ground);
+      expect(await corner(sweep.kymograph!)).toEqual(ground);
+
+      // The ground goes under the model: a pixel of its paint is unchanged.
+      for (const [bareFile, paintedFile] of [
+        [path.join(bare, "rest.png"), path.join(out, "rest.png")],
+        [path.join(a.sweep.dir, "f044.png"), path.join(sweep.dir, "f044.png")],
+      ]) {
+        const on = await opaquePixel(bareFile);
+        expect(on.pixel[3]).toBe(255);
+        expect(await corner(paintedFile, on.at)).toEqual(on.pixel);
+        expect(on.pixel).not.toEqual(ground);
+      }
     }, 120_000);
 
     it("renders sweep and sweeps in one call: the turn as before, the box with 180 frames on its stops, no kymograph", async () => {

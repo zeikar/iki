@@ -409,6 +409,22 @@ export interface RenderPosesInput {
    * The reports still read the whole model.
    */
   hideParts?: string[];
+  /**
+   * A hex colour, `#RGB` or `#RRGGBB`, painted under every image written: the
+   * pose PNGs and the sweep frames, hence the sheet's cells and the kymograph.
+   * Absent, the renders stay transparent.
+   */
+  background?: string;
+}
+
+const BACKGROUND_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function checkBackground(background: string): void {
+  if (!BACKGROUND_PATTERN.test(background)) {
+    throw new AutoRigInputError(
+      `background must be a hex colour, #RGB or #RRGGBB, got ${JSON.stringify(background)}`,
+    );
+  }
 }
 
 /**
@@ -626,6 +642,7 @@ export async function renderPoses(
     const outDir = resolveOutputDir(input.outDir);
     const model = loadIkiModel(readFileSync(modelFile, "utf8"));
     const plan = planRenders(model, input.poses, input.sweep, input.sweeps);
+    if (input.background !== undefined) checkBackground(input.background);
     const drawn = input.hideParts
       ? withoutParts(model, input.hideParts)
       : model;
@@ -658,7 +675,7 @@ export async function renderPoses(
       async (evaluate) => {
         await evaluate(pageScript, PAGE_SCRIPT_MS);
         const loaded = (await evaluate(
-          `window.__ikiRender.load(${JSON.stringify(drawn)}, ${JSON.stringify({ canvas: plan.canvas, view: plan.view })})`,
+          `window.__ikiRender.load(${JSON.stringify(drawn)}, ${JSON.stringify({ canvas: plan.canvas, view: plan.view, background: input.background })})`,
           LOAD_MS,
         )) as { failedTextures: number[] };
         const written: { name: string; path: string }[] = [];
