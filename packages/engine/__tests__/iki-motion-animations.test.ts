@@ -1044,3 +1044,213 @@ describe("IkiMotion player clock", () => {
     expectAdvancedBy(playThrough([1000, NaN, 1050]), 0.05);
   });
 });
+
+describe("IkiMotion idle arms", () => {
+  // The same pinned-rng twin as "IkiMotion setLoop": a second IkiMotion that
+  // gets the same calls except the one under test.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const pin = () => vi.spyOn(Math, "random").mockReturnValue(0.37);
+
+  // The four arm ids at the auto-rig's ranges, rest 0.
+  const ARM_L = StandardParameter.ArmLeft;
+  const ARM_R = StandardParameter.ArmRight;
+  const ELBOW_L = StandardParameter.ElbowLeft;
+  const ELBOW_R = StandardParameter.ElbowRight;
+  const ARM_IDS = [ARM_L, ARM_R, ELBOW_L, ELBOW_R];
+  const ARM_PARAMS = [
+    ...PARAMS,
+    { id: ARM_L, min: -8, max: 32, default: 0 },
+    { id: ARM_R, min: -8, max: 32, default: 0 },
+    { id: ELBOW_L, min: -10, max: 90, default: 0 },
+    { id: ELBOW_R, min: -10, max: 90, default: 0 },
+  ];
+  const ARM_IDLE_IDS = new IdleMotion(() => {}, { parameters: ARM_PARAMS })
+    .drivenParameterIds;
+  const WITHOUT = (...gone: string[]) =>
+    ARM_IDLE_IDS.filter((id) => !gone.includes(id));
+
+  /** Frames of a switch's fade at 16 ms: 0.4 s is 25, so 28 has surely landed. */
+  const LANDED = 28;
+  /** 8.3 s: past the arms' 8 s ease-in. */
+  const EASED = 520;
+
+  function armModel(overrides: Partial<IkiModel> = {}): IkiModel {
+    return model({ parameters: ARM_PARAMS, ...overrides });
+  }
+
+  /** A one-shot shaped like the Wave: 0 up to 10, held, back to 0 over 2.2 s. */
+  const WAVE: IkiMotionClip = {
+    description: "wave",
+    duration: 2.2,
+    fadeIn: 0.15,
+    fadeOut: 0.15,
+    curves: [
+      {
+        parameter: ARM_R,
+        keys: [
+          [0, 0],
+          [0.6, 10],
+          [1.6, 10],
+          [2.2, 0],
+        ],
+        interpolation: "linear",
+      },
+    ],
+  };
+
+  it("drivenParameterIds starts with the idle's own list and names each arm id once", () => {
+    const { motion } = harness(
+      armModel({
+        loops: { Thinking: [slow(ARM_L, 3, 6, 8)] },
+        motions: { Wave: [WAVE] },
+      }),
+    );
+    expect(motion.drivenParameterIds.slice(0, ARM_IDLE_IDS.length)).toEqual(
+      ARM_IDLE_IDS,
+    );
+    for (const id of ARM_IDS) {
+      expect(motion.drivenParameterIds.filter((x) => x === id)).toHaveLength(1);
+    }
+  });
+
+  it("with no loop or motion, every update writes each arm id exactly once", () => {
+    pin();
+    for (const writes of clocked(armModel()).run(40)) {
+      for (const id of ARM_IDS) only(writes, id);
+    }
+  });
+
+  it("a loop on one arm takes only that arm, through both fades; the rest is the idle's", () => {
+    pin();
+    const m = () => armModel({ loops: { Thinking: [slow(ARM_L, 3, 6, 8)] } });
+    const a = clocked(m());
+    const twin = clocked(m());
+    const before = a.run(EASED);
+    expectSame(before, twin.run(EASED), ARM_IDLE_IDS);
+
+    expect(a.motion.setLoop("Thinking")).toBe(true);
+    const into = a.run(60);
+    const twinInto = twin.run(60);
+    expectSame(into, twinInto, WITHOUT(ARM_L));
+    // The idle's ArmL is within 2 of rest and the loop starts at 3: a fade of
+    // at most 5 over 25 frames, 0.3 a frame at the smoothstep's steepest.
+    const entering = [only(before.at(-1)!, ARM_L)].concat(
+      valuesOf(into, ARM_L),
+    );
+    expect(largestStep(entering)).toBeLessThan(0.5);
+    // The first update after setLoop is 16 ms into the loop.
+    for (let i = LANDED; i < into.length; i++) {
+      expect(only(into[i], ARM_L), `ArmL #${i}`).toBeCloseTo(
+        3 + (3 / 8) * (i + 1) * 0.016,
+        9,
+      );
+    }
+
+    a.motion.setLoop(DEFAULT_LOOP);
+    const back = a.run(60);
+    const twinBack = twin.run(60);
+    expectSame(back, twinBack, WITHOUT(ARM_L));
+    const leaving = [only(into.at(-1)!, ARM_L)].concat(valuesOf(back, ARM_L));
+    expect(largestStep(leaving)).toBeLessThan(0.5);
+    const returned = valuesOf(back, ARM_L);
+    const twinArm = valuesOf(twinBack, ARM_L);
+    const landing = returned.findIndex((v, i) => v === twinArm[i]);
+    expect(landing).toBeGreaterThan(15);
+    expect(landing).toBeLessThan(LANDED);
+    for (let i = landing; i < returned.length; i++) {
+      expect(returned[i], `ArmL #${i}`).toBe(twinArm[i]);
+    }
+  });
+
+  it("a Wave-shaped one-shot on ArmR fades from the idle's value and hands it back", () => {
+    pin();
+    const m = () => armModel({ motions: { Wave: [WAVE] } });
+    const a = clocked(m());
+    const twin = clocked(m());
+    const before = a.run(EASED);
+    twin.run(EASED);
+
+    expect(a.motion.playMotion("Wave", 0)).toBe(true);
+    const frames: Write[][] = [];
+    const active: boolean[] = [];
+    for (let i = 0; i < 200; i++) {
+      frames.push(...a.run(1));
+      active.push(a.motion.activeMotion() !== null);
+    }
+    const twinFrames = twin.run(200);
+    expectSame(frames, twinFrames, WITHOUT(ARM_R));
+
+    // With the pinned rng the idle's ArmR is -1.05 when the clip starts and
+    // -0.66 when it ends; the curve starts at 0 and ends at 0. The largest
+    // real step, measured, is 0.58, inside the fade-in: the 0.15 s blend from
+    // the idle's value to the curve, on top of the curve's own 0.27 a frame.
+    // Without the fade-in the first frame steps from -1.05 to the curve's
+    // 0.27, 1.32; so 0.75 separates the two.
+    const values = [only(before.at(-1)!, ARM_R)].concat(
+      valuesOf(frames, ARM_R),
+    );
+    expect(largestStep(values)).toBeLessThan(0.75);
+    // 1.1 s in, between the keys at full weight.
+    expect(only(frames[67], ARM_R)).toBeCloseTo(10, 9);
+
+    const end = active.indexOf(false);
+    expect(end).toBeGreaterThan(130);
+    expect(end).toBeLessThan(150);
+    const twinArm = valuesOf(twinFrames, ARM_R);
+    for (let i = end; i < frames.length; i++) {
+      expect(only(frames[i], ARM_R), `ArmR #${i}`).toBe(twinArm[i]);
+    }
+    // The end itself: the step on the update that ends the clip, and the one
+    // after, are the idle's own, under its 0.04 a frame (2.5 degrees a
+    // second at most, see the idle tests). Without the fade-out the curve
+    // would end at 0 against the idle's -0.66, a step of about 0.8.
+    const arm = valuesOf(frames, ARM_R);
+    expect(Math.abs(arm[end] - arm[end - 1])).toBeLessThan(0.04);
+    expect(Math.abs(arm[end + 1] - arm[end])).toBeLessThan(0.04);
+  });
+
+  it("an expression adding 5 to ElbowL fades in and out over the idle's value", () => {
+    pin();
+    const lift = expression("lift", [{ parameter: ELBOW_L, value: 5 }], {
+      fadeIn: 0.5,
+      fadeOut: 0.5,
+    });
+    const a = clocked(armModel({ expressions: [lift] }));
+    const twin = clocked(armModel({ expressions: [lift] }));
+    const before = a.run(EASED);
+    twin.run(EASED);
+
+    expect(a.motion.playExpression("lift")).toBe(true);
+    const held = a.run(80);
+    const twinHeld = twin.run(80);
+    expectSame(held, twinHeld, WITHOUT(ELBOW_L));
+    // 5 over 31 frames, 0.24 a frame at the smoothstep's steepest, plus the
+    // idle's own 0.04.
+    const rising = [only(before.at(-1)!, ELBOW_L)].concat(
+      valuesOf(held, ELBOW_L),
+    );
+    expect(largestStep(rising)).toBeLessThan(0.35);
+    const heldTwin = valuesOf(twinHeld, ELBOW_L);
+    for (let i = 40; i < held.length; i++) {
+      expect(only(held[i], ELBOW_L), `ElbowL #${i}`).toBeCloseTo(
+        heldTwin[i] + 5,
+        9,
+      );
+    }
+
+    a.motion.stopExpression();
+    const released = a.run(80);
+    const twinReleased = twin.run(80);
+    expectSame(released, twinReleased, WITHOUT(ELBOW_L));
+    const falling = [only(held.at(-1)!, ELBOW_L)].concat(
+      valuesOf(released, ELBOW_L),
+    );
+    expect(largestStep(falling)).toBeLessThan(0.35);
+    const releasedTwin = valuesOf(twinReleased, ELBOW_L);
+    for (let i = 40; i < released.length; i++) {
+      expect(only(released[i], ELBOW_L), `ElbowL #${i}`).toBe(releasedTwin[i]);
+    }
+  });
+});

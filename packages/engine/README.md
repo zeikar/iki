@@ -64,7 +64,7 @@ values, `setView` throws on a non-finite centre or a non-positive size.
 | `IkiLoadResult`                                  | `{ failedTextures, superseded }` returned by `load()`                                                                                                                                                                                                                               |
 | `ParameterStore`                                 | The clamped parameter map the player drives                                                                                                                                                                                                                                         |
 | `IkiMotion`                                      | Idle, clips, expressions, physics and chains, stepped as one; `playExpression` / `stopExpression` / `playMotion` / `activeMotion` / `setLoop` / `activeLoop` / `setGazeTarget` / `clearGazeTarget`                                                                                  |
-| `IdleMotion`                                     | Procedural idle: blinks with a brow dip, breath, gaze the head follows, head drift, the ambient sway hair physics follows                                                                                                                                                           |
+| `IdleMotion`                                     | Procedural idle: blinks with a brow dip, breath, gaze the head follows, head drift, the ambient sway hair physics follows, a slight arm sway and elbow bend                                                                                                                         |
 | `PhysicsMotion`                                  | Spring-mass-damper secondary motion (`model.physics`)                                                                                                                                                                                                                               |
 | `HairChainMotion`                                | Multi-segment angular chain with gravity (`model.physicsChains`)                                                                                                                                                                                                                    |
 | `checkFolds`                                     | A report-only `FoldReport`: per warp grid and mesh part, flip / collapse / ok and its least area ratio and pose                                                                                                                                                                     |
@@ -113,7 +113,7 @@ that wants to restore it. The three peer drivers are also exported
 individually (`IdleMotion`, `PhysicsMotion`, `HairChainMotion`): the two physics
 drivers take the same `read`/`sink` pair, `IdleMotion` the `sink` plus options
 (`rng`, a seedable substitute for `Math.random`; `parameters`, the model's
-declared parameters, which turn on the brow dip), and each is stepped with
+declared parameters, which turn on the brow dip and the arms), and each is stepped with
 `update(nowMs)` in that order. Clips and expressions play only inside
 `IkiMotion`.
 
@@ -121,7 +121,15 @@ declared parameters, which turn on the brow dip), and each is stepped with
 `Breath` (a quicker inhale than exhale, then a rest at 0, each cycle its own
 length), the gaze (`EyeballX/Y`), the head (`AngleX/Y/Z`) and `AmbientSway`,
 plus `BrowLY` / `BrowRY` on a model whose `parameters` declare them: each brow
-dips a little below its rest with each blink. The eyes lead and the head
+dips a little below its rest with each blink. A model that declares `ArmL` /
+`ArmR` / `ElbowL` / `ElbowR` (`ParamArmL`, `ParamArmR`, `ParamElbowL`,
+`ParamElbowR`) gets each written last, in that order, every update (and at rest
+on the first): a shoulder sways within 2° of its rest, an elbow bends up to 6°
+past it toward the body and never the other way, each on slow noise of its own
+that eases in from rest over 8 s, and always inside the range the model
+declares (a range with no room leaves it at rest). They are pure functions of
+the idle's clock and the head's turn seed, and draw nothing from the rng
+themselves. The eyes lead and the head
 follows: the gaze holds a point, then jumps to the next or back to the viewer,
 and the head, drifting on its own seeded noise, turns and nods after it and
 lifts slightly with each breath. To make the character look at something — a
@@ -189,9 +197,11 @@ the host gaze and the one-shot over them, then expressions, then physics and
 chains. Physics
 reads the head the stages before it just wrote, and owns its outputs: a clip or
 expression that writes one is overwritten in the same update. The host writes
-the signals it owns (lip-sync, brows it drives itself) after `update()`, and
-the last write wins: an expression that opens the mouth writes `MouthOpen` on
-every update, so lip-sync written before `update()` would be overwritten. A
+the signals it owns (lip-sync, brows and arms it drives itself) after
+`update()`, and the last write wins: an expression that opens the mouth writes
+`MouthOpen` on every update, so lip-sync written before `update()` would be
+overwritten, and an arm a host wrote before `update()`, or only once, is
+overwritten by the idle's sway. A
 gaze goes through `setGazeTarget` instead, so the head follows it on the
 axes the active loop leaves to the idle.
 
@@ -210,7 +220,10 @@ and the gaze follow belong to their head axis and go with it. To still a
 parameter, a loop keys it at a constant. Blink, breath, the ambient sway and
 the brows' blink dip stay procedural under every loop; the format rejects a
 loop curve on `EyeOpen`, `Breath` or `AmbientSway`, and a loop curve on a brow
-is written over the dip. `drivenParameterIds` lists every idle id, since which
+is written over the dip. The arms' idle runs under every loop too; a loop
+or one-shot curve on an arm id is written over the idle's value, an expression
+composes over it by its blend (`add`, `multiply` or `overwrite`), and each
+fades from the idle's value and back to it. `drivenParameterIds` lists every idle id, since which
 of them the idle writes changes with the loop.
 
 A switch fades, on its own clock, from the pose on screen to the entering loop

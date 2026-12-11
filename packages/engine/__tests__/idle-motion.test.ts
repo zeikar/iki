@@ -49,6 +49,27 @@ const EMITTED_IDS_WITH_BROWS = new Set([
   StandardParameter.BrowRightY,
 ]);
 
+// A model's declared arm parameters at the auto-rig's ranges, in write order.
+const ARM_L = { id: StandardParameter.ArmLeft, min: -8, max: 32, default: 0 };
+const ARM_R = { id: StandardParameter.ArmRight, min: -8, max: 32, default: 0 };
+const ELBOW_L = {
+  id: StandardParameter.ElbowLeft,
+  min: -10,
+  max: 90,
+  default: 0,
+};
+const ELBOW_R = {
+  id: StandardParameter.ElbowRight,
+  min: -10,
+  max: 90,
+  default: 0,
+};
+const ARMS = [ARM_L, ARM_R, ELBOW_L, ELBOW_R];
+const ARM_IDS = ARMS.map((a) => a.id);
+// Degrees the shoulders sway around rest, and the elbows bend past it.
+const ARM_SWAY_AMP_DEG = 2;
+const ELBOW_FLEX_MAX_DEG = 6;
+
 // Head-idle noise amplitudes matching the impl's intent — NOT imported from impl.
 const HEAD_NOISE_X_DEG = 6;
 const HEAD_NOISE_Y_DEG = 4;
@@ -208,6 +229,63 @@ describe("sink-only contract", () => {
       const counts = [...emissions.values()].map((v) => v.length);
       expect(counts.every((c) => c === N)).toBe(true);
     }
+  });
+
+  it("with the arms declared, publishes them last, writes each once an update, in order", () => {
+    expect(
+      new IdleMotion(() => {}, { parameters: ARMS }).drivenParameterIds,
+    ).toEqual([
+      StandardParameter.EyeOpenLeft,
+      StandardParameter.EyeOpenRight,
+      StandardParameter.Breath,
+      StandardParameter.EyeballX,
+      StandardParameter.EyeballY,
+      StandardParameter.AngleX,
+      StandardParameter.AngleY,
+      StandardParameter.AngleZ,
+      StandardParameter.AmbientSway,
+      StandardParameter.ArmLeft,
+      StandardParameter.ArmRight,
+      StandardParameter.ElbowLeft,
+      StandardParameter.ElbowRight,
+    ]);
+    const parameters = [...ARMS, ...BROWS];
+    const ids = new IdleMotion(() => {}, { parameters }).drivenParameterIds;
+    expect(ids).toEqual([
+      ...new IdleMotion(() => {}, { parameters: BROWS }).drivenParameterIds,
+      ...ARM_IDS,
+    ]);
+    const emissions = drive(
+      timestamps(0, 10, 100),
+      cyclingRng([0.5]),
+      parameters,
+    );
+    expect([...emissions.keys()]).toEqual([...ids]);
+    expect([...emissions.values()].every((v) => v.length === 10)).toBe(true);
+  });
+
+  it("writes only the arm ids the model declares, in the same relative order", () => {
+    for (const declared of [[ELBOW_L, ELBOW_R], [ARM_L, ELBOW_L], [ELBOW_R]]) {
+      // Declared in reverse, to show the write order is fixed, not the model's.
+      const parameters = [...declared].reverse();
+      const ids = new IdleMotion(() => {}, { parameters }).drivenParameterIds;
+      expect(ids).toEqual([
+        ...new IdleMotion(() => {}).drivenParameterIds,
+        ...ARM_IDS.filter((id) => declared.some((d) => d.id === id)),
+      ]);
+      const emissions = drive(
+        timestamps(0, 10, 100),
+        cyclingRng([0.5]),
+        parameters,
+      );
+      expect([...emissions.keys()]).toEqual([...ids]);
+      expect([...emissions.values()].every((v) => v.length === 10)).toBe(true);
+    }
+  });
+
+  it("the first update writes each arm at its rest", () => {
+    const emissions = drive(timestamps(0, 1, 100), cyclingRng([0.5]), ARMS);
+    for (const id of ARM_IDS) expect(emissions.get(id)).toEqual([0]);
   });
 });
 
@@ -1190,6 +1268,226 @@ describe("ambient sway", () => {
 });
 
 // ---------------------------------------------------------------------------
+// arm idle
+// ---------------------------------------------------------------------------
+
+describe("arm idle", () => {
+  const FRAME_MS = 16;
+  const SEEDS = [1, 7, 42, 1234];
+  // Two minutes: far past the 8 s ease-in, many noise lattice points.
+  const TWO_MIN = timestamps(0, 120000 / FRAME_MS + 1, FRAME_MS);
+
+  /** One declared arm id's series over a drive. */
+  function series(
+    parameters: IkiParameter[],
+    id: string,
+    seed: number,
+    ts = TWO_MIN,
+  ): number[] {
+    return drive(ts, lcg(seed), parameters).get(id)!;
+  }
+  const span = (v: number[]) => Math.max(...v) - Math.min(...v);
+
+  it("draws nothing: with or without the arms, the rng calls and every other id are the same", () => {
+    const ts = timestamps(0, 20000 / FRAME_MS + 1, FRAME_MS);
+    for (const seed of SEEDS) {
+      let without = 0;
+      let withArms = 0;
+      const a = lcg(seed);
+      const b = lcg(seed);
+      const plain = drive(ts, () => (without++, a()), BROWS);
+      const armed = drive(ts, () => (withArms++, b()), [...BROWS, ...ARMS]);
+      expect(withArms).toBe(without);
+      for (const [id, values] of plain) expect(armed.get(id)).toEqual(values);
+    }
+  });
+
+  it("each shoulder stays within rest ± 2° and visits both sides of rest", () => {
+    // Rest is 0. The bound is the amplitude itself: the value is rest plus an
+    // eased share of a target inside [rest - 2, rest + 2].
+    for (const seed of SEEDS) {
+      for (const arm of [ARM_L, ARM_R]) {
+        const v = series(ARMS, arm.id, seed);
+        expect(Math.min(...v)).toBeGreaterThanOrEqual(-ARM_SWAY_AMP_DEG);
+        expect(Math.max(...v)).toBeLessThanOrEqual(ARM_SWAY_AMP_DEG);
+        expect(Math.min(...v)).toBeLessThan(-0.5);
+        expect(Math.max(...v)).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
+  it("each elbow stays within [rest, rest + 6°], never below rest, and moves over a real span", () => {
+    // Rest is 0. Only the bend toward the body: the target never goes below rest.
+    for (const seed of SEEDS) {
+      for (const arm of [ELBOW_L, ELBOW_R]) {
+        const v = series(ARMS, arm.id, seed);
+        expect(Math.min(...v)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...v)).toBeLessThanOrEqual(ELBOW_FLEX_MAX_DEG);
+        expect(span(v)).toBeGreaterThan(1.5);
+      }
+    }
+  });
+
+  describe("odd declared ranges", () => {
+    // Every value below is exact in floating point, so the bounds are exact.
+    const ts = timestamps(0, 60000 / FRAME_MS + 1, FRAME_MS);
+
+    it("a default outside the range rests at the clamped default and moves on the open side", () => {
+      // Elbow default 0 below min 2: rest 2, so the bend runs 2 .. 8.
+      const elbow = { id: ELBOW_L.id, min: 2, max: 90, default: 0 };
+      const e = series([elbow], elbow.id, 7, ts);
+      expect(e[0]).toBe(2);
+      expect(Math.min(...e)).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...e)).toBeLessThanOrEqual(8);
+      expect(span(e)).toBeGreaterThan(1.5);
+      // Shoulder default 50 above max 32: rest 32, so the sway runs 30 .. 32.
+      const arm = { id: ARM_L.id, min: -8, max: 32, default: 50 };
+      const a = series([arm], arm.id, 7, ts);
+      expect(a[0]).toBe(32);
+      expect(Math.min(...a)).toBeGreaterThanOrEqual(30);
+      expect(Math.max(...a)).toBeLessThanOrEqual(32);
+      expect(span(a)).toBeGreaterThan(0.5);
+    });
+
+    it("a non-finite default rests at 0, clamped into the range, as ParameterStore rests it", () => {
+      const elbow = { id: ELBOW_L.id, min: -10, max: 90, default: NaN };
+      const e = series([elbow], elbow.id, 7, ts);
+      expect(e.every(Number.isFinite)).toBe(true);
+      expect(e[0]).toBe(0);
+      expect(Math.min(...e)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...e)).toBeLessThanOrEqual(6);
+      expect(span(e)).toBeGreaterThan(1.5);
+      // 0 is below min 5, so rest is 5 and the sway runs 5 .. 7.
+      const arm = { id: ARM_L.id, min: 5, max: 32, default: Infinity };
+      const a = series([arm], arm.id, 7, ts);
+      expect(a.every(Number.isFinite)).toBe(true);
+      expect(a[0]).toBe(5);
+      expect(Math.min(...a)).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...a)).toBeLessThanOrEqual(7);
+      // The brows rest the same way.
+      const brow = { ...BROWS[0], default: NaN };
+      expect(
+        drive(ts, lcg(7), [brow]).get(brow.id)!.every(Number.isFinite),
+      ).toBe(true);
+    });
+
+    it("a range with no room beyond rest writes exactly rest", () => {
+      const elbow = { id: ELBOW_R.id, min: -10, max: 4, default: 4 };
+      const arm = { id: ARM_R.id, min: 5, max: 5, default: 5 };
+      expect(new Set(series([elbow], elbow.id, 7, ts))).toEqual(new Set([4]));
+      expect(new Set(series([arm], arm.id, 7, ts))).toEqual(new Set([5]));
+    });
+
+    it("a range narrower than the amplitude is never left", () => {
+      const arm = { id: ARM_L.id, min: -0.5, max: 0.5, default: 0 };
+      const a = series([arm], arm.id, 7, ts);
+      expect(Math.min(...a)).toBeGreaterThanOrEqual(-0.5);
+      expect(Math.max(...a)).toBeLessThanOrEqual(0.5);
+      expect(span(a)).toBeGreaterThan(0.3);
+      const elbow = { id: ELBOW_L.id, min: 0, max: 3, default: 0 };
+      const e = series([elbow], elbow.id, 7, ts);
+      expect(Math.min(...e)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...e)).toBeLessThanOrEqual(3);
+      expect(span(e)).toBeGreaterThan(0.8);
+    });
+
+    it("a non-zero rest is the centre of the sway and the floor of the bend", () => {
+      const arm = { id: ARM_R.id, min: -8, max: 32, default: 10 };
+      const a = series([arm], arm.id, 7, ts);
+      expect(a[0]).toBe(10);
+      expect(Math.min(...a)).toBeGreaterThanOrEqual(8);
+      expect(Math.max(...a)).toBeLessThanOrEqual(12);
+      expect(Math.min(...a)).toBeLessThan(9.5);
+      expect(Math.max(...a)).toBeGreaterThan(10.5);
+      const elbow = { id: ELBOW_R.id, min: -10, max: 90, default: 20 };
+      const e = series([elbow], elbow.id, 7, ts);
+      expect(e[0]).toBe(20);
+      expect(Math.min(...e)).toBeGreaterThanOrEqual(20);
+      expect(Math.max(...e)).toBeLessThanOrEqual(26);
+      expect(span(e)).toBeGreaterThan(1.5);
+    });
+  });
+
+  it("the two sides differ in value, whatever the head seeds", () => {
+    // Rest is 0, so a value is its own offset. Past the 8 s ease-in the sides
+    // must be more than a margin apart on most frames (measured around 0.9),
+    // and equal head seeds (cyclingRng) must not equalise them either.
+    const from = 10000 / FRAME_MS;
+    const SHARE = 0.75;
+    const rngs = [...SEEDS.map((seed) => lcg(seed)), cyclingRng([0.5])];
+    for (const rng of rngs) {
+      const e = drive(TWO_MIN, rng, ARMS);
+      for (const [l, r, margin] of [
+        [ARM_L.id, ARM_R.id, 0.1],
+        [ELBOW_L.id, ELBOW_R.id, 0.2],
+      ] as const) {
+        const L = e.get(l)!.slice(from);
+        const R = e.get(r)!.slice(from);
+        const apart = L.filter((x, k) => Math.abs(x - R[k]) > margin).length;
+        expect(apart / L.length).toBeGreaterThan(SHARE);
+      }
+    }
+  });
+
+  describe("ease-in and continuity", () => {
+    // Worst-case speed of an arm, in degrees per second. The value is
+    // rest + e(t) · (target(t) - rest), so its slope is e' · (target - rest)
+    // + e · target'. e' is at most 1.5 / 8 s; the elbow's target - rest is at
+    // most 6. target' is (hi - lo) / 2 · fbm', and fbm' is at most
+    // 4 · rate (octave one: 3 · rate; octave two, halved, at twice the rate:
+    // 3 · rate; both over 1.5), so the elbow's is 3 · 4 · 0.083 ≈ 1 and the
+    // shoulder's 2 · 4 · 0.113 ≈ 0.9. Sum for the elbow ≈ 2.1; 2.5 leaves margin.
+    const MAX_DEG_PER_S = 2.5;
+
+    const largestStep = (v: number[]) =>
+      Math.max(...v.slice(1).map((x, i) => Math.abs(x - v[i])));
+
+    it("the second update is within a hair of rest", () => {
+      for (const arm of ARMS) {
+        const v = series(ARMS, arm.id, 7, timestamps(0, 2, FRAME_MS));
+        expect(Math.abs(v[1])).toBeLessThan(1e-3);
+      }
+    });
+
+    it("no step exceeds the speed bound at 16 ms frames and at the 100 ms dt cap", () => {
+      for (const arm of ARMS) {
+        for (const stepMs of [16, 100]) {
+          const v = series(
+            ARMS,
+            arm.id,
+            7,
+            timestamps(0, 120000 / stepMs, stepMs),
+          );
+          expect(largestStep(v)).toBeLessThan((MAX_DEG_PER_S * stepMs) / 1000);
+        }
+      }
+    });
+
+    it("a 60 s freeze advances by the dt cap only, and a backward timestamp not at all", () => {
+      const before = timestamps(0, 10000 / FRAME_MS, FRAME_MS);
+      const last = before[before.length - 1];
+      const ts = [
+        ...before,
+        last + 60000,
+        last + 60000 + FRAME_MS,
+        5000,
+        5000 + FRAME_MS,
+      ];
+      for (const arm of ARMS) {
+        const v = series(ARMS, arm.id, 7, ts);
+        const n = before.length;
+        expect(Math.abs(v[n] - v[n - 1])).toBeLessThan(MAX_DEG_PER_S * 0.1);
+        expect(Math.abs(v[n + 1] - v[n])).toBeLessThan(MAX_DEG_PER_S * 0.016);
+        expect(v[n + 2]).toBe(v[n + 1]);
+        expect(Math.abs(v[n + 3] - v[n + 2])).toBeLessThan(
+          MAX_DEG_PER_S * 0.016,
+        );
+      }
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // clamped pause / time base
 // ---------------------------------------------------------------------------
 
@@ -1253,11 +1551,46 @@ describe("determinism", () => {
     const rngValues = [0, 0.3, 0.7, 0.1, 0.9, 0.5, 0.2, 0.6, 0.4, 0.8];
     const ts = timestamps(0, 60, 33);
 
-    const emissionsA = drive(ts, cyclingRng(rngValues), BROWS);
-    const emissionsB = drive(ts, cyclingRng(rngValues), BROWS);
+    const parameters = [...BROWS, ...ARMS];
+    const emissionsA = drive(ts, cyclingRng(rngValues), parameters);
+    const emissionsB = drive(ts, cyclingRng(rngValues), parameters);
 
-    for (const id of EMITTED_IDS_WITH_BROWS) {
+    for (const id of [...EMITTED_IDS_WITH_BROWS, ...ARM_IDS]) {
       expect(emissionsA.get(id)).toEqual(emissionsB.get(id));
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// an idle built without parameters: a deliberate snapshot
+// ---------------------------------------------------------------------------
+
+describe("an idle built without parameters: a deliberate snapshot", () => {
+  // Ties the idle without `parameters` to what it wrote before the arms
+  // existed: the draw count and the last value of every id, as literals. A
+  // retune of the blink, gaze, head or breath changes these on purpose; update
+  // them then.
+  it("makes these draws and ends on these values", () => {
+    const next = lcg(7);
+    let draws = 0;
+    const rng = () => {
+      draws++;
+      return next();
+    };
+    const { sink, emissions } = makeSink();
+    const idle = new IdleMotion(sink, { rng });
+    expect(draws).toBe(6);
+    for (const t of timestamps(0, 1250, 16)) idle.update(t);
+    expect(draws).toBe(40);
+    const last = (id: string) => emissions.get(id)!.at(-1);
+    expect(last(StandardParameter.EyeOpenLeft)).toBe(1);
+    expect(last(StandardParameter.EyeOpenRight)).toBe(1);
+    expect(last(StandardParameter.Breath)).toBe(0);
+    expect(last(StandardParameter.EyeballX)).toBe(0.6821564394980631);
+    expect(last(StandardParameter.EyeballY)).toBe(-0.23427232727408273);
+    expect(last(StandardParameter.AngleX)).toBe(2.7777526040462157);
+    expect(last(StandardParameter.AngleY)).toBe(-4.550141896836202);
+    expect(last(StandardParameter.AngleZ)).toBe(0.7904732713963007);
+    expect(last(StandardParameter.AmbientSway)).toBe(-0.6992275135118439);
   });
 });

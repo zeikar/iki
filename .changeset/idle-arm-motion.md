@@ -1,0 +1,5 @@
+---
+"@ikijs/engine": minor
+---
+
+`IdleMotion` (and `IkiMotion`, which passes the model's parameters) now keeps the arms alive on a model that declares `ParamArmL` / `ParamArmR` / `ParamElbowL` / `ParamElbowR`: it writes each every update, a shoulder sway of about ±2° and an elbow bend of up to 6° toward the body, easing in from rest over 8 s, inside each declared range. `drivenParameterIds` lists them after the existing ids. A host that poses the arms itself must write them after `update()` every frame: a value written before `update()`, or only once, is now overwritten. A model without them, and an `IdleMotion` built without `parameters`, are unchanged, and no model's rng sequence changes: the arms draw nothing. A brow or arm parameter whose default is not finite (a model that skipped the validator) now rests at 0 in the idle, clamped into its range, as it does in the player's store. That an idle should keep the arms alive follows a report from Hikari (JayDev-27), a downstream app that renders with Iki.

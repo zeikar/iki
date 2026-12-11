@@ -180,8 +180,12 @@ class HostGaze {
  * all; to still one, the loop keys it at a constant. Blink (EyeOpen L/R),
  * Breath and the ambient sway stay procedural under every loop: the format
  * rejects a loop curve on them. The brows' blink dip stays too, as part of
- * the blink; a loop curve on a brow is written over it. A switch fades from
- * the pose on screen, so nothing jumps, unless the fade is 0.
+ * the blink; a loop curve on a brow is written over it. The idle of the arms
+ * a model declares (ArmL/R, ElbowL/R) stays too, under every loop: a loop or
+ * one-shot curve on an arm id is written over the idle's value, an expression
+ * composes over it by its blend (add, multiply or overwrite), and each fades
+ * from the idle's value and back to it. A switch fades from the pose on
+ * screen, so nothing jumps, unless the fade is 0.
  *
  * The host schedules; this class has no timers, rAF, DOM, or Date.now.
  *
@@ -368,8 +372,9 @@ export class IkiMotion {
    * this order:
    *
    * 1. Idle writes blink, the declared brows' blink dip, breath, the ambient
-   *    sway and head and gaze into this update's frame, every update; the
-   *    sink drops the head and gaze ids the active loop animates.
+   *    sway, head and gaze and the declared arms into this update's frame,
+   *    every update; the sink drops the head and gaze ids the active loop
+   *    animates.
    * 2. The clip stage writes the active loop's whole curve set (resolving a
    *    pending {@link setLoop} first), then the host gaze's eyes
    *    ({@link setGazeTarget}) on each eye axis the loop has or the host gaze is
@@ -386,10 +391,12 @@ export class IkiMotion {
    *    expression that writes one is overwritten here.
    *
    * The host writes the signals it owns (lip-sync MouthOpen, brows it drives
-   * itself) AFTER update(); the last write wins. That is how lip-sync beats
-   * an expression that opens the mouth, and how a host's brow beats idle's
-   * blink dip. A host pointer goes through {@link setGazeTarget} instead, so
-   * the head follows it on the axes the active loop leaves to the idle.
+   * itself, arms it poses itself) AFTER update(); the last write wins. That is
+   * how lip-sync beats an expression that opens the mouth, how a host's brow
+   * beats idle's blink dip, and how a host's arm beats idle's sway, every
+   * frame: an arm written before update(), or once, is overwritten. A host
+   * pointer goes through {@link setGazeTarget} instead, so the head follows it
+   * on the axes the active loop leaves to the idle.
    *
    * The clips and expressions advance by `clamp(now − prev, 0, MAX_DT_MS)`,
    * 0 on the first update. A non-finite `nowMs` is a dropped frame: idle and

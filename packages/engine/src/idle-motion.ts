@@ -88,6 +88,77 @@ const AMBIENT_PERIOD_A_MS = 2900;
 const AMBIENT_AMP_B = 0.4;
 const AMBIENT_PERIOD_B_MS = 4300;
 
+// --- Tuning: the arm idle ------------------------------------------------------
+// On a model that declares ParamArmL/R and ParamElbowL/R, each is a pure
+// function of the clock: its rest value, eased out to a slow two-octave noise
+// between two bounds. No spring and no rng draw, so the bounds are exact and
+// every other draw keeps its place in the sequence.
+//
+// Half-width in degrees the shoulders sway around rest — small against the
+// auto-rig's -8..32 range, a shift in weight rather than a lifted arm.
+const ARM_SWAY_AMP_DEG = 2;
+// Degrees the elbows bend past rest, toward the body only: a relaxed bend.
+// Past rest the other way reads as a hyperextended arm.
+const ELBOW_FLEX_MAX_DEG = 6;
+// Noise lattice points per second, one per id. Slower than the head's so the
+// arms read as weight. `fbm` pauses at every first-octave lattice point and
+// its second octave runs at twice the rate, so a rate and its doubled octave
+// must both keep clear of the other arm rates, the head's rates (0.12 / 0.15 /
+// 0.18 Hz) and their doubles, or two noises would pause together on a fixed
+// beat. These four meet every other lattice of the idle, doubled octaves included, no
+// sooner than every 100 s (the left shoulder's second octave, 0.19 Hz, against
+// the head's); first octaves meet no sooner than every 200 s. Checked in exact
+// rational arithmetic over every pair; recheck it when a rate changes.
+const ARM_NOISE_RATE_L_HZ = 0.095;
+const ARM_NOISE_RATE_R_HZ = 0.113;
+const ELBOW_NOISE_RATE_L_HZ = 0.071;
+const ELBOW_NOISE_RATE_R_HZ = 0.083;
+// One per id, XORed into the head's first seed so each id has its own noise
+// without a draw. Nonzero, and neither one nor the XOR of two is `fbm`'s
+// 0x5bd1e995, so no two ids share an octave.
+const ARM_SEED_L = 0x9e3779b9;
+const ARM_SEED_R = 0x85ebca6b;
+const ELBOW_SEED_L = 0xc2b2ae35;
+const ELBOW_SEED_R = 0x27d4eb2f;
+// The arms start at rest and fade out to their noise over this long. The
+// elbow's bend is a one-way move away from rest, so over the head's 4 s it
+// would read as the character moving its arms on load; 8 s keeps it under
+// notice.
+const ARM_EASE_IN_MS = 8000;
+// The arm ids in write order, each with its noise seed and rate and how far
+// its noise may reach below and above rest, in degrees. An elbow never passes
+// rest toward the outward side.
+const ARM_TABLE = [
+  {
+    id: StandardParameter.ArmLeft,
+    seed: ARM_SEED_L,
+    rate: ARM_NOISE_RATE_L_HZ,
+    below: ARM_SWAY_AMP_DEG,
+    above: ARM_SWAY_AMP_DEG,
+  },
+  {
+    id: StandardParameter.ArmRight,
+    seed: ARM_SEED_R,
+    rate: ARM_NOISE_RATE_R_HZ,
+    below: ARM_SWAY_AMP_DEG,
+    above: ARM_SWAY_AMP_DEG,
+  },
+  {
+    id: StandardParameter.ElbowLeft,
+    seed: ELBOW_SEED_L,
+    rate: ELBOW_NOISE_RATE_L_HZ,
+    below: 0,
+    above: ELBOW_FLEX_MAX_DEG,
+  },
+  {
+    id: StandardParameter.ElbowRight,
+    seed: ELBOW_SEED_R,
+    rate: ELBOW_NOISE_RATE_R_HZ,
+    below: 0,
+    above: ELBOW_FLEX_MAX_DEG,
+  },
+] as const;
+
 // --- Small pure helpers -------------------------------------------------------
 
 /**
@@ -118,6 +189,15 @@ export function breathEnvelope(phase: number): number {
   return (
     1 - smoothstep((phase - BREATH_IN_END) / (BREATH_OUT_END - BREATH_IN_END))
   );
+}
+
+/**
+ * A parameter's resting value, resolved as ParameterStore resolves it: a
+ * non-finite default (a model that skipped the validator) rests at 0, then the
+ * default is clamped into range.
+ */
+function restingValue(p: IkiParameter): number {
+  return clamp(Number.isFinite(p.default) ? p.default : 0, p.min, p.max);
 }
 
 /** Draw a 32-bit integer seed from a [0, 1) rng. */
@@ -195,6 +275,19 @@ export function eyeSpring(): Spring {
   return new Spring(EYE_SPRING_OMEGA, EYE_SPRING_ZETA);
 }
 
+/**
+ * A declared arm id with its resting value, the bounds its noise moves
+ * between, its noise seed and its noise rate.
+ */
+interface Arm {
+  id: string;
+  rest: number;
+  lo: number;
+  hi: number;
+  seed: number;
+  rate: number;
+}
+
 // --- Public API ---------------------------------------------------------------
 
 export interface IdleMotionOptions {
@@ -203,7 +296,9 @@ export interface IdleMotionOptions {
   /**
    * The model's declared parameters. When they include BrowLeftY or
    * BrowRightY, that brow dips a little below its resting value (the default,
-   * clamped into range) with each blink; otherwise idle writes no brow.
+   * clamped into range) with each blink; otherwise idle writes no brow. When
+   * they include ParamArmL/R or ParamElbowL/R, that arm sways or bends around
+   * its resting value, inside its declared range; otherwise idle writes no arm.
    */
   parameters?: readonly IkiParameter[];
 }
@@ -211,9 +306,10 @@ export interface IdleMotionOptions {
 /**
  * Pure-logic idle-animation driver: the "life" a model shows when nothing
  * else moves it. It writes, through the sink, the nine standard ids EyeOpen
- * L/R, Breath, EyeballX/Y, AngleX/Y/Z and AmbientSway, plus BrowLY/RY when
- * the model declares them (see {@link IdleMotionOptions.parameters});
- * `drivenParameterIds` lists them in write order.
+ * L/R, Breath, EyeballX/Y, AngleX/Y/Z and AmbientSway, plus BrowLY/RY, ArmL/R
+ * and ElbowL/R when the model declares them (see
+ * {@link IdleMotionOptions.parameters}); `drivenParameterIds` lists them in
+ * write order.
  *
  * - Blink: both eyes together, at random intervals, some in quick pairs.
  *   Each declared brow dips a little below its rest as the lids close. The
@@ -230,6 +326,10 @@ export interface IdleMotionOptions {
  *   animates an axis takes them with it, and one that does not leaves them
  *   (see IkiMotion).
  * - AmbientSway: two slow sines for hair physics to follow in idle.
+ * - Arms: each declared ArmL/R sways within 2° of its resting value, and each
+ *   declared ElbowL/R bends up to 6° past it, toward the body only, on slow
+ *   noise of its own; a declared range is respected, so a range with no room
+ *   leaves the arm at rest. The motion eases in from rest over 8 s.
  *
  * A host holds the gaze on a point of its own (a pointer, a face tracker)
  * with {@link setGazeTarget}, which drives the eyes and the head follow as a
@@ -238,7 +338,8 @@ export interface IdleMotionOptions {
  * Everything runs on an internal clock that advances by the clamped frame
  * delta, so tab-backgrounding or irregular frame delivery can't produce
  * teleports or snap-close blinks. The blink and breath shapes, the head
- * noise (once seeded) and the ambient sway are pure functions of that clock.
+ * noise (once seeded), the ambient sway and the arms are pure functions of
+ * that clock; the arms draw nothing, their seeds taken from the head's.
  * The rng draws the first blink and gaze retarget, the three head noise
  * seeds and the first breath length in the constructor, then each blink
  * interval and double-blink coin, each gaze retarget (target and wait) and
@@ -248,7 +349,7 @@ export interface IdleMotionOptions {
  *
  * Usage:
  *   const idle = new IdleMotion(player.setParameter.bind(player), {
- *     parameters: model.parameters, // for the brows' blink dip
+ *     parameters: model.parameters, // for the brows' blink dip and the arms
  *   });
  *   // inside your rAF loop:
  *   idle.update(performance.now());
@@ -257,8 +358,8 @@ export interface IdleMotionOptions {
  */
 export class IdleMotion {
   /**
-   * Every parameter id {@link update} and `emitRestingPose` write, in write
-   * order. Published so a host (or IkiMotion) can restore them after it
+   * Every parameter id {@link update} and `emitRestingPose` write (the
+   * declared arms included), in write order. Published so a host (or IkiMotion) can restore them after it
    * stops driving — keep in step with those two methods; the test suite
    * pins this list to the actual emissions.
    */
@@ -267,6 +368,8 @@ export class IdleMotion {
   private readonly rng: () => number;
   /** The declared brow Y ids the blink dip writes, with their resting values. */
   private readonly brows: readonly { id: string; rest: number }[];
+  /** The declared arm ids, in write order. */
+  private readonly arms: readonly Arm[];
 
   // Internal clock: advances by clamped dt, NOT by raw wall-clock jumps.
   // This is the only clock blink/breath/gaze scheduling reads.
@@ -312,19 +415,7 @@ export class IdleMotion {
     this.brows = [StandardParameter.BrowLeftY, StandardParameter.BrowRightY]
       .map((id) => options?.parameters?.find((p) => p.id === id))
       .filter((p) => p !== undefined)
-      .map((p) => ({ id: p.id, rest: clamp(p.default, p.min, p.max) }));
-    this.drivenParameterIds = [
-      StandardParameter.EyeOpenLeft,
-      StandardParameter.EyeOpenRight,
-      ...this.brows.map((b) => b.id),
-      StandardParameter.Breath,
-      StandardParameter.EyeballX,
-      StandardParameter.EyeballY,
-      StandardParameter.AngleX,
-      StandardParameter.AngleY,
-      StandardParameter.AngleZ,
-      StandardParameter.AmbientSway,
-    ];
+      .map((p) => ({ id: p.id, rest: restingValue(p) }));
 
     // Schedule the first blink and gaze retarget relative to clock zero.
     this.nextBlinkAtMs = lerp(
@@ -343,6 +434,37 @@ export class IdleMotion {
     this.headSeedZ = drawSeed(this.rng);
     // Last, so every draw above keeps its place in the sequence.
     this.breathPeriodMs = this.drawBreathPeriod();
+
+    // The arms draw nothing, but take the head's first seed, so they come
+    // after it; the published list follows them.
+    this.arms = ARM_TABLE.flatMap(({ id, seed, rate, below, above }) => {
+      const p = options?.parameters?.find((q) => q.id === id);
+      if (p === undefined) return [];
+      const rest = restingValue(p);
+      return [
+        {
+          id,
+          rest,
+          lo: Math.max(p.min, rest - below),
+          hi: Math.min(p.max, rest + above),
+          seed: this.headSeedX ^ seed,
+          rate,
+        },
+      ];
+    });
+    this.drivenParameterIds = [
+      StandardParameter.EyeOpenLeft,
+      StandardParameter.EyeOpenRight,
+      ...this.brows.map((b) => b.id),
+      StandardParameter.Breath,
+      StandardParameter.EyeballX,
+      StandardParameter.EyeballY,
+      StandardParameter.AngleX,
+      StandardParameter.AngleY,
+      StandardParameter.AngleZ,
+      StandardParameter.AmbientSway,
+      ...this.arms.map((a) => a.id),
+    ];
   }
 
   /**
@@ -401,6 +523,7 @@ export class IdleMotion {
     this.sink(StandardParameter.AngleY, this.headY.value);
     this.sink(StandardParameter.AngleZ, this.headZ.value);
     this.sink(StandardParameter.AmbientSway, this.ambientSway());
+    for (const arm of this.arms) this.sink(arm.id, this.armValue(arm));
   }
 
   /**
@@ -446,6 +569,7 @@ export class IdleMotion {
     this.sink(StandardParameter.AngleY, 0);
     this.sink(StandardParameter.AngleZ, 0);
     this.sink(StandardParameter.AmbientSway, 0);
+    for (const { id, rest } of this.arms) this.sink(id, rest);
   }
 
   /** Returns the current eye-open value (0..1) and advances blink state. */
@@ -540,6 +664,19 @@ export class IdleMotion {
     return (
       AMBIENT_AMP_A * Math.sin(t / AMBIENT_PERIOD_A_MS) +
       AMBIENT_AMP_B * Math.sin(t / AMBIENT_PERIOD_B_MS)
+    );
+  }
+
+  /**
+   * An arm's value: its rest eased out, over ARM_EASE_IN_MS, to its noise
+   * mapped onto [lo, hi]. Pure function of the internal clock.
+   */
+  private armValue(arm: Arm): number {
+    const noise = (fbm(arm.seed, (this.clockMs / 1000) * arm.rate) + 1) / 2;
+    return lerp(
+      arm.rest,
+      lerp(arm.lo, arm.hi, noise),
+      smoothstep(this.clockMs / ARM_EASE_IN_MS),
     );
   }
 
