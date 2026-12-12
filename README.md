@@ -229,7 +229,7 @@ player.start();
 
 That is the whole integration, in a module script. The engine knows nothing about your app: you
 set parameters (named sliders such as mouth open or head angle), and it draws.
-Every auto-rigged model answers to the same
+Auto-rigged models share the same
 [standard parameter ids](./packages/format/src/parameters.ts), so nothing is
 wired per model. Expressions, motions, loops (`Listening`, `Thinking`) and a
 gaze target are one call each on `IkiMotion`
@@ -261,14 +261,14 @@ Live2D Cubism is the industry standard and far more mature than Iki.
 this space. Iki is the one that combines a permissive license, a plain-JSON
 format you own, and a rig an AI agent can build.
 
-|                          | Live2D Cubism                                                                                                                                            | Inochi2D                     | Iki                                                                                               |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| License                  | Proprietary SDK license; a publication license is required to distribute, with exemptions for individuals and small businesses ([terms][live2d-license]) | BSD-2-Clause                 | **MIT** — free for commercial use                                                                 |
-| Editor                   | Cubism Editor (paid PRO tier, free tier)                                                                                                                 | Inochi Creator (open source) | A browser editor that auto-rigs layers, and an editing library for tools (early)                  |
-| Model format             | `.moc3`, compiled and proprietary                                                                                                                        | Open                         | Plain JSON, typed and validated                                                                   |
-| Runtime                  | Native SDKs, including a Web SDK                                                                                                                         | Native (D)                   | TypeScript + WebGL2, `npm install`                                                                |
-| An AI agent can build it | —                                                                                                                                                        | —                            | Yes: a Claude Code / Codex plugin that draws a character, or cuts one from a picture, and rigs it |
-| Maturity                 | Industry standard                                                                                                                                        | Established                  | Early (0.x, schema still settling)                                                                |
+|                          | Live2D Cubism                                                                                                       | Inochi2D                     | Iki                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| License                  | Proprietary SDK license; a publication license is required to distribute, with exemptions ([terms][live2d-license]) | BSD-2-Clause                 | **MIT** — free for commercial use                                                                 |
+| Editor                   | Cubism Editor (paid PRO tier, free tier)                                                                            | Inochi Creator (open source) | A browser editor that auto-rigs layers, and an editing library for tools (early)                  |
+| Model format             | `.moc3`, compiled and proprietary                                                                                   | Open                         | Plain JSON, typed and validated                                                                   |
+| Runtime                  | Native SDKs, including a Web SDK                                                                                    | Native (D)                   | TypeScript + WebGL2, `npm install`                                                                |
+| An AI agent can build it | —                                                                                                                   | —                            | Yes: a Claude Code / Codex plugin that draws a character, or cuts one from a picture, and rigs it |
+| Maturity                 | Industry standard                                                                                                   | Established                  | Early (0.x, schema still settling)                                                                |
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
@@ -296,8 +296,7 @@ the [roadmap](./ROADMAP.md) and the
 
 ## FAQ
 
-**Can I use this commercially?** Yes — MIT, for everything in this repo. Models
-you make are yours.
+**Can I use this commercially?** Yes — MIT, for everything in this repo. Iki claims no rights in the models you make.
 
 **Is this AI rigging?** The rigging is automatic, and an AI agent drives it: it
 draws or cuts the parts, reads the checks and tunes the rig. The rigger itself

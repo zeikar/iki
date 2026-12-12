@@ -183,7 +183,7 @@ requestAnimationFrame(tick);
 player.start();
 ```
 
-这就是全部的集成代码，放在 module 脚本里即可。引擎对你的应用一无所知：你设置参数（有名字的滑块，比如嘴部张合或头部角度），它负责绘制。所有自动绑定的模型都响应同一套[标准参数 id](./packages/format/src/parameters.ts)，所以不需要为每个模型单独适配。表情、动作、循环（`Listening`、`Thinking`）和视线目标，在 `IkiMotion` 上各只需一次调用（[用法](./packages/engine#motion-drivers)）。
+这就是全部的集成代码，放在 module 脚本里即可。引擎对你的应用一无所知：你设置参数（有名字的滑块，比如嘴部张合或头部角度），它负责绘制。自动绑定的模型共用同一套[标准参数 id](./packages/format/src/parameters.ts)，所以不需要为每个模型单独适配。表情、动作、循环（`Listening`、`Thinking`）和视线目标，在 `IkiMotion` 上各只需一次调用（[用法](./packages/engine#motion-drivers)）。
 
 只要支持 WebGL2 就能运行：浏览器、Electron 窗口、OBS 的浏览器源。没有原生运行时，也没有 Unity 运行时。如果角色要说话，这个循环不用你自己写：[`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki) 在 Charivo 应用里渲染 `.iki` 模型，由 Charivo 的聊天、语音、口型同步和表情来驱动它。
 
@@ -202,14 +202,14 @@ player.start();
 
 Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi2d.com/) 是这个领域里成熟的开源项目。而 Iki 同时具备这三点：宽松的许可证、归你所有的纯 JSON 格式，以及 AI 智能体能搭建的绑定。
 
-|                   | Live2D Cubism                                                                   | Inochi2D               | Iki                                                                    |
-| ----------------- | ------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| 许可证            | 专有 SDK 许可；分发需要出版许可，个人和小型企业可豁免（[条款][live2d-license]） | BSD-2-Clause           | **MIT**，可免费商用                                                    |
-| 编辑器            | Cubism Editor（付费 PRO 版，另有免费版）                                        | Inochi Creator（开源） | 能自动绑定图层的浏览器编辑器，以及供工具使用的编辑库（早期）           |
-| 模型格式          | `.moc3`，编译后的专有格式                                                       | 开放                   | 纯 JSON，有类型、经过校验                                              |
-| 运行时            | 原生 SDK，包括一个 Web SDK                                                      | 原生（D 语言）         | TypeScript + WebGL2，`npm install`                                     |
-| AI 智能体能否搭建 | —                                                                               | —                      | 能：Claude Code / Codex 插件可以画出角色，或从图中切出角色，再完成绑定 |
-| 成熟度            | 行业标准                                                                        | 成熟                   | 早期（0.x，schema 仍在定型）                                           |
+|                   | Live2D Cubism                                                           | Inochi2D               | Iki                                                                    |
+| ----------------- | ----------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| 许可证            | 专有 SDK 许可；分发需要出版许可，另有豁免条件（[条款][live2d-license]） | BSD-2-Clause           | **MIT**，可免费商用                                                    |
+| 编辑器            | Cubism Editor（付费 PRO 版，另有免费版）                                | Inochi Creator（开源） | 能自动绑定图层的浏览器编辑器，以及供工具使用的编辑库（早期）           |
+| 模型格式          | `.moc3`，编译后的专有格式                                               | 开放                   | 纯 JSON，有类型、经过校验                                              |
+| 运行时            | 原生 SDK，包括一个 Web SDK                                              | 原生（D 语言）         | TypeScript + WebGL2，`npm install`                                     |
+| AI 智能体能否搭建 | —                                                                       | —                      | 能：Claude Code / Codex 插件可以画出角色，或从图中切出角色，再完成绑定 |
+| 成熟度            | 行业标准                                                                | 成熟                   | 早期（0.x，schema 仍在定型）                                           |
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
@@ -235,7 +235,7 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 
 ## 常见问题
 
-**Iki 可以商用吗？** 可以。本仓库的全部内容都采用 MIT 许可。你做出来的模型归你所有。
+**Iki 可以商用吗？** 可以。本仓库的全部内容都采用 MIT 许可。对你做出来的模型，Iki 不主张任何权利。
 
 **Iki 是用 AI 绑定的吗？** 绑定是自动完成的，由 AI 智能体来驱动：它负责画出或切出部件、读取检查结果并调整绑定。绑定器本身靠的是从图层像素中测量出的几何信息，所以它也能在完全不用 AI 的情况下在浏览器里运行。
 
