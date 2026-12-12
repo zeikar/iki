@@ -559,9 +559,7 @@ or `surprised` (shocked eyes), each at most once; `covers` is optional, both
 sides or neither, the redraw's own skin over what the picture's face keeps
 around its eyes. The rig gains the parameters `ParamEyeSetSqueeze`,
 `ParamEyeSetLaugh` and `ParamEyeSetSurprised` for the sets given, which the
-expressions read, so a host only plays the expression. It needs `@ikijs/mcp`
-0.43.0 or later: an older server drops the key without a word and prints no
-`EYESET` line.
+expressions read, so a host only plays the expression.
 
 **What the text result shows**, in order: the `.iki` path; the `RIGPLAN:`
 line; with `closedMouth`, the `CLOSEDMOUTH:` line (how far the corners moved
@@ -1033,8 +1031,7 @@ smile, `surprised` raises the brows and opens the mouth, and `squeeze` (the
 instead, and the rig shows them in place of the normal eyes while the
 expression plays: `squeeze` (`> <`), `laugh` (`^^`) and `surprised` (shocked,
 the iris small in a large white). Run it last, on the final cut, after Step 9
-(and Step 10, if you ran it) has passed. It needs `@ikijs/mcp` 0.43.0 or later
-(Prerequisites).
+(and Step 10, if you ran it) has passed.
 
 **Ask first.** The crop of the user's picture goes to the image service, two or
 three images per expression, billed, and up to two more batches for an
