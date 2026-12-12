@@ -26,11 +26,11 @@
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="エンジンで描画された Iki のキャラクター。顔を左右に向け、まばたきし、話しています。" /></a></td>
     <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、話しています。" /></a></td>
+    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、画像生成モデルが描いた目で、ぎゅっと目をつぶり、笑い、驚いています。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Twin は文章ひとつから、パーツごとに描きました。Stella は 1 枚絵から切り出し、開いた口と頭に隠れていた髪を画像生成モデルが描き足しました。どちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。<a href="https://zeikar.dev/iki/">Twin のデモを見る</a>か、<a href="https://zeikar.dev/charivo/playground/">Stella と話してみてください</a>。</sub></p>
+<p align="center"><sub>Twin は文章ひとつから、パーツごとに描きました。Stella は 1 枚絵から切り出し、開いた口、頭に隠れていた髪、表情用の目を画像生成モデルが描き足しました。どちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。<a href="https://zeikar.dev/iki/">Twin のデモを見る</a>か、<a href="https://zeikar.dev/charivo/playground/">Stella と話してみてください</a>。</sub></p>
 
 **Iki** は、動く 2D キャラクターを Web ページ上で再生する、MIT ライセンスの無料エンジンです。Live2D や [Inochi2D](https://inochi2d.com/) の代わりに使えます。自動リガーは、パーツ（顔、目、口、髪など）に分けたキャラクターを受け取り、それぞれが動くように組み上げます。ここで言う「リギング」とはこの作業のことです。キャラクターはまばたきし、視線を動かし、話し、顔を左右に向け、うなずき、髪も揺れます。
 

@@ -26,11 +26,11 @@
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="由 Iki 引擎渲染的角色，正在转头、眨眼和说话。" /></a></td>
     <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="经 Iki 绑定后的同一张图，会转头、眨眼和说话。" /></a></td>
+    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="经 Iki 绑定后的同一张图，会转头、眨眼，并用图像模型画的眼睛做出紧闭双眼、大笑和吃惊的表情。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Twin 是根据一句话逐个部件画出来的。Stella 是从一张图里切出来的，她张开的嘴和被头挡住的头发由图像模型补画。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定。可以<a href="https://zeikar.dev/iki/">在线看 Twin</a>，或者<a href="https://zeikar.dev/charivo/playground/">和 Stella 对话</a>。</sub></p>
+<p align="center"><sub>Twin 是根据一句话逐个部件画出来的。Stella 是从一张图里切出来的，她张开的嘴、被头挡住的头发和表情用的眼睛由图像模型补画。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定。可以<a href="https://zeikar.dev/iki/">在线看 Twin</a>，或者<a href="https://zeikar.dev/charivo/playground/">和 Stella 对话</a>。</sub></p>
 
 **Iki** 是一个免费、采用 MIT 许可的引擎，用来在网页里播放 2D 动画角色，可以替代 Live2D 和 [Inochi2D](https://inochi2d.com/)。把拆分成部件（脸、眼睛、嘴、头发……）的角色交给自动绑定器，它会把这些部件串起来，让它们动起来。这里说的“绑定”（rigging，Live2D 圈也常叫“建模”）就是这个意思：角色会眨眼、四处张望、说话、转头和点头，头发也会随之摆动。
 

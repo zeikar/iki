@@ -24,11 +24,11 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="An Iki character turning its head, blinking and talking, rendered by the engine." /></a></td>
     <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="The same picture rigged by Iki, turning its head, blinking and talking." /></a></td>
+    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="The same picture rigged by Iki, turning its head, blinking, then squeezing its eyes shut, laughing and looking shocked with eyes an image model drew." /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Twin was drawn part by part from a sentence. Stella was cut from one picture, and an image model drew her open mouth and the hair her head hid. Both were rigged by Iki's auto-rigger, with no hand rigging. See <a href="https://zeikar.dev/iki/">Twin live</a>, or <a href="https://zeikar.dev/charivo/playground/">talk to Stella</a>.</sub></p>
+<p align="center"><sub>Twin was drawn part by part from a sentence. Stella was cut from one picture, and an image model drew her open mouth, the hair her head hid and her expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging. See <a href="https://zeikar.dev/iki/">Twin live</a>, or <a href="https://zeikar.dev/charivo/playground/">talk to Stella</a>.</sub></p>
 
 **Iki** is a free, MIT-licensed engine that plays animated 2D characters in a
 web page — an alternative to Live2D and [Inochi2D](https://inochi2d.com/). Its
