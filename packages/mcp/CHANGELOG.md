@@ -1,5 +1,16 @@
 # @ikijs/mcp
 
+## 0.42.0
+
+### Minor Changes
+
+- 262f73c: `render_poses` takes an optional `background`, a hex colour (`#RGB` or `#RRGGBB`) painted under every image it writes: the pose PNGs and the sweep frames, hence the sheet's cells and the kymograph. It puts a model on a dark page, where a light rim on a layer's edge stands out. A malformed string is refused as `INVALID: background …` before anything is rendered (a value that is not a string is refused by the tool's input schema). Without it the renders stay transparent, as before.
+
+### Patch Changes
+
+- 33ad471: `cut_layers_from_illustration`'s `pockets` check now finds and lists the enclosed backdrop-coloured regions under 200 px that lie beside clear backdrop. The likely gaps (ringed by hair, showing the backdrop itself, clear of the face, not within the key's reach of a declared paint point) are listed largest first, each at a point to copy into `landmarks.backgroundSeeds`; the other regions it left are listed beside them, and a gap narrower than a canvas pixel is named in its own clause. All are counted in the check's value, so it now warns on most flat-backdrop pictures with hair. These smaller regions are only reported: they stay in the layers as before until the agent seeds them. A `paintSeeds` point now also stops a pocket's key when it lies anywhere in the region that key floods, which can be larger than the pocket. A region (or a pocket of 200 px or more) within the key's reach of a point declared on paint is listed for a look, without a point to seed, and a region narrower than a canvas pixel is named about a pixel, with no point. Looking at cut layers on a dark ground to find leftover backdrop follows a report from Hikari's import pipeline (JayDev-27).
+- 207c12e: `IdleMotion` (and `IkiMotion`, which passes the model's parameters) now keeps the arms alive on a model that declares `ParamArmL` / `ParamArmR` / `ParamElbowL` / `ParamElbowR`: it writes each every update, a shoulder sway of about ±2° and an elbow bend of up to 6° toward the body, easing in from rest over 8 s, inside each declared range. `drivenParameterIds` lists them after the existing ids. A host that poses the arms itself must write them after `update()` every frame: a value written before `update()`, or only once, is now overwritten. A model without them, and an `IdleMotion` built without `parameters`, are unchanged, and no model's rng sequence changes: the arms draw nothing. An arm parameter whose default is not finite (a model that skipped the validator) rests at 0 in the idle, clamped into its range, as it does in the player's store. `checkPhysics`'s idle run moves the declared arms too, so a physics rig or chain that reads an arm parameter gets a different idle reading; no auto-rigged model has one. `@ikijs/mcp` bundles the engine for the physics report `auto_rig_from_layers` and `render_poses` return, which changes the same way. That an idle should keep the arms alive follows a report from Hikari (JayDev-27), a downstream app that renders with Iki.
+
 ## 0.41.0
 
 ### Minor Changes

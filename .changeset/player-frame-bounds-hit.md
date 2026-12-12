@@ -1,5 +1,0 @@
----
-"@ikijs/engine": minor
----
-
-`IkiPlayer` gains three methods for a host that paces its own frames. `renderFrame()` is now public: it draws one frame at once, so such a host calls it after its parameter writes instead of `start()`; after `destroy()` it does nothing. `getContentBounds()` returns the box of what the current pose draws (alpha above about 6 %, clip masks respected) as an `IkiView` ready for `setView`, whatever the current view and the canvas's size, to about 1/1024 of the pose's geometry box, or `undefined` when nothing is drawn; it renders offscreen and reads pixels back, so measure once rather than every frame. `hitTest(x, y)` takes CSS pixels from the canvas's top-left (a pointer event's `offsetX` / `offsetY`) and returns the id of the topmost part drawn there in the current pose and view, or `undefined` over nothing; the model carries no hit areas, so the host maps part ids to its own areas. These follow a report from Hikari (JayDev-27), a downstream app that renders with Iki and had to cast to reach `renderFrame()`, scan pixels for the bounds and guess the head from the canvas's height.

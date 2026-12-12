@@ -1,5 +1,12 @@
 # @ikijs/engine
 
+## 0.16.0
+
+### Minor Changes
+
+- 207c12e: `IdleMotion` (and `IkiMotion`, which passes the model's parameters) now keeps the arms alive on a model that declares `ParamArmL` / `ParamArmR` / `ParamElbowL` / `ParamElbowR`: it writes each every update, a shoulder sway of about ±2° and an elbow bend of up to 6° toward the body, easing in from rest over 8 s, inside each declared range. `drivenParameterIds` lists them after the existing ids. A host that poses the arms itself must write them after `update()` every frame: a value written before `update()`, or only once, is now overwritten. A model without them, and an `IdleMotion` built without `parameters`, are unchanged, and no model's rng sequence changes: the arms draw nothing. An arm parameter whose default is not finite (a model that skipped the validator) rests at 0 in the idle, clamped into its range, as it does in the player's store. `checkPhysics`'s idle run moves the declared arms too, so a physics rig or chain that reads an arm parameter gets a different idle reading; no auto-rigged model has one. `@ikijs/mcp` bundles the engine for the physics report `auto_rig_from_layers` and `render_poses` return, which changes the same way. That an idle should keep the arms alive follows a report from Hikari (JayDev-27), a downstream app that renders with Iki.
+- 930a4e3: `IkiPlayer` gains three methods for a host that paces its own frames. `renderFrame()` is now public: it draws one frame at once, so such a host calls it after its parameter writes instead of `start()`; after `destroy()` it does nothing. `getContentBounds()` returns the box of what the current pose draws (alpha above about 6 %, clip masks respected) as an `IkiView` ready for `setView`, whatever the current view and the canvas's size, to about 1/1024 of the pose's geometry box, or `undefined` when nothing is drawn; it renders offscreen and reads pixels back, so measure once rather than every frame. `hitTest(x, y)` takes CSS pixels from the canvas's top-left (a pointer event's `offsetX` / `offsetY`) and returns the id of the topmost part drawn there in the current pose and view, or `undefined` over nothing; the model carries no hit areas, so the host maps part ids to its own areas. These follow a report from Hikari (JayDev-27), a downstream app that renders with Iki and had to cast to reach `renderFrame()`, scan pixels for the bounds and guess the head from the canvas's height.
+
 ## 0.15.0
 
 ### Minor Changes
