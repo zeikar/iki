@@ -49,6 +49,7 @@ import {
   liftEyeSet,
   probeRig,
 } from "../packages/mcp/dist/index.mjs";
+import { EYE_SET_EXPRESSIONS } from "../packages/editor/dist/index.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, "..");
@@ -444,6 +445,12 @@ async function liftEyeSets(name, characterDir, scratch) {
   const eyeSets = [];
   const lifts = [];
   for (const { expression, redraw, crop } of entries) {
+    // The expression builds a path to clear, so check it before liftEyeSet does.
+    if (!EYE_SET_EXPRESSIONS.includes(expression)) {
+      throw new Error(
+        `corpus/${name}/eye-sets.json: expression must be one of ${EYE_SET_EXPRESSIONS.join(", ")}, got ${JSON.stringify(expression)}`,
+      );
+    }
     await rm(path.join(scratch, `eyes_${expression}`), {
       recursive: true,
       force: true,

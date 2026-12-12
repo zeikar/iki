@@ -455,6 +455,35 @@ describe("liftEyeSet", () => {
     }
   });
 
+  it("refuses a redraw that is not a PNG, JPEG or WebP, or is over the pixel limit, and writes nothing", async () => {
+    const svg = path.join(tmpDir(), "redraw.svg");
+    fs.writeFileSync(
+      svg,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="225"><rect width="340" height="225" fill="#c8a08c"/></svg>',
+    );
+    const big = path.join(tmpDir(), "big.png");
+    await sharp({
+      create: {
+        width: 6000,
+        height: 3970,
+        channels: 3,
+        background: { r: 200, g: 160, b: 140 },
+      },
+    })
+      .png()
+      .toFile(big);
+    for (const [file, what] of [
+      [svg, /^redraw must be a PNG, JPEG or WebP, not svg/],
+      [big, /^redraw is 6000x3970 = 23820000 px, over the 16777216 px limit/],
+    ] as const) {
+      const i = input(file);
+      const r = await liftEyeSet(i);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(what);
+      expect(fs.readdirSync(i.outputDir)).toEqual([]);
+    }
+  });
+
   it("refuses a redraw file that is cut short, naming the redraw", async () => {
     const good = await redrawOf(LINE);
     const cut = path.join(tmpDir(), "cut.png");

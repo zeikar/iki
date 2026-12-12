@@ -363,7 +363,11 @@ describe("the rig of an eye set", () => {
     expect(e("laugh")!.parameters.some((t) => /EyeSet/.test(t.parameter))).toBe(
       false,
     );
-    expect(e("laugh")!.fadeIn).toBeUndefined();
+    // The rig has a set, so laugh takes the quick fade in; only a set's own
+    // expression takes a fade out, and a rig with none sets no fade.
+    expect(e("laugh")!.fadeIn).toBe(0.12);
+    expect(e("laugh")!.fadeOut).toBeUndefined();
+    expect(base.expressions!.every((x) => x.fadeIn === undefined)).toBe(true);
     expect(base.expressions!.some((x) => x.id === "squeeze")).toBe(false);
   });
 

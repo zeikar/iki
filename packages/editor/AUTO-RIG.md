@@ -926,9 +926,12 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
   whenever either added a part; with neither nothing is renumbered.
 - **The expressions** — `laugh` and `surprised` gain an overwrite-to-1 term on
   their set's parameter when it is declared, and `squeeze` exists exactly then
-  (see the table). Each of the three takes `fadeIn` 0.12 s and `fadeOut` 0.2
-  s then, so the swap is about seven frames at 60 fps, not a 0.4 s dissolve;
-  their brows and mouth snap with it.
+  (see the table). A rig with at least one set gives every expression
+  `fadeIn` 0.12 s, because the player fades by the incoming expression's
+  `fadeIn` and a switch from drawn eyes to a plain expression would otherwise
+  hold them for 0.4 s; each expression carrying its set also takes `fadeOut`
+  0.2 s. The swap is about seven frames at 60 fps, not a 0.4 s dissolve; their
+  brows and mouth snap with it.
 
 The cross-fade. At fade weight 0.25, 0.5, 0.75 the old eye and the new one are
 at (strength each):
@@ -1148,7 +1151,8 @@ Every rigged model declares six motions, two loops and up to eight expressions
 (nine with a `squeeze` eye set; `src/animations.ts`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A term adds unless noted. A rig with a
 drawn eye set (`Eye sets`, above) adds the `squeeze` row and the "with its eye
-set" term, each with `fadeIn` 0.12 s and `fadeOut` 0.2 s.
+set" term; with any set every expression takes `fadeIn` 0.12 s, and the
+three that carry a set `fadeOut` 0.2 s.
 
 | Expression  | Terms                                                                                                                                                                                     | Description                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1248,7 +1252,7 @@ Keys are `[t s, value]`.
   end, which a CCW turn lifts. A mirror pair therefore takes opposite signs:
   `angry` is L +, R − (inner ends down); `sad`, `shy`, `nervous` and
   `relieved` are L −, R + (inner ends up).
-- **Fades.** No expression sets a fade, so each fades over the format's
+- **Fades.** Without a drawn eye set no expression sets a fade, so each fades over the format's
   `DEFAULT_FADE_SECONDS` (0.4 s); so do Nod, Tilt and Droop, capped at half
   the clip. Shake fades in over 0.15 s: its first swing peaks at 0.2 s, and
   the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce (0.1 s

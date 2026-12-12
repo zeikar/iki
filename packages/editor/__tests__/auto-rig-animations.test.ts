@@ -273,17 +273,20 @@ describe("the expressions of a drawn eye set", () => {
         { parameter: eyeSetParameter(id), value: 1, blend: "overwrite" },
       ]);
       expect([withSet.fadeIn, withSet.fadeOut]).toEqual([0.12, 0.2]);
-      // Another expression's set does not reach it.
+      // Another expression's set gives it the quick fade in, not its terms or
+      // a fade out.
       const other = byId(declared("squeeze"), id)!;
-      expect(other).toEqual(without);
+      expect(other).toEqual({ ...without, fadeIn: 0.12 });
     }
   });
 
-  it("never gives another expression a fade", () => {
-    const all = defaultExpressions(declared("squeeze", "laugh", "surprised"));
+  it("gives every expression the quick fade in, and a fade out only to those carrying a set", () => {
+    const all = defaultExpressions(declared("squeeze", "laugh"));
     for (const e of all) {
-      if (EYE_SET_EXPRESSIONS.includes(e.id as "squeeze")) continue;
-      expect(e.fadeIn).toBeUndefined();
+      expect(e.fadeIn).toBe(0.12);
+      expect(e.fadeOut).toBe(
+        ["squeeze", "laugh"].includes(e.id) ? 0.2 : undefined,
+      );
     }
   });
 });

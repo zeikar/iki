@@ -60,7 +60,7 @@ export interface LoadIllustrationOptions {
 
 /** Formats a finished picture comes in; anything else sharp could open
  *  (an SVG that might pull in other files, a PDF) is refused. */
-const PICTURE_FORMATS = new Set(["png", "jpeg", "webp"]);
+export const PICTURE_FORMATS = new Set(["png", "jpeg", "webp"]);
 
 /**
  * Decode `imagePath`, turn it upright by its EXIF orientation and scale it to
