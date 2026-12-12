@@ -2,7 +2,7 @@
 
 # Iki
 
-<h3>The open Live2D alternative that rigs itself.</h3>
+<h3>The open-source Live2D alternative with AI rigging.</h3>
 
 <sub>息 (breath) · 生き (life) · 粋 (chic)</sub>
 
