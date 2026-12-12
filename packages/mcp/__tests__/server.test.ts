@@ -743,6 +743,66 @@ describe("MCP server integration", () => {
     expect(fs.existsSync(outPath)).toBe(false);
   });
 
+  it("auto_rig_from_layers lists eyeSets in its schema and prints one EYESET line per set after the RIGPLAN line", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const rigTool = tools.find((t) => t.name === "auto_rig_from_layers")!;
+    expect(Object.keys(rigTool.inputSchema.properties!)).toContain("eyeSets");
+    expect(rigTool.description).toContain("EYESET");
+
+    const dir = tmpDir();
+    const layers = (await writeRequiredLayers(dir)).map((p) => ({ path: p }));
+    const draw = (name: string, x: number) =>
+      writeLayer(dir, name, { x, y: 33, w: 16, h: 12 });
+    const eyeSets = [
+      {
+        expression: "squeeze",
+        eyes: {
+          L: await draw("sq_L.png", 28),
+          R: await draw("sq_R.png", 56),
+        },
+      },
+    ];
+    const outPath = path.join(dir, "model.iki");
+
+    const result = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: { layers, outputPath: outPath, eyeSets },
+    });
+    expect(result.isError).toBeFalsy();
+    const sc = result.structuredContent as {
+      ok: boolean;
+      eyeSets: { expression: string; parts: string[] }[];
+    };
+    expect(sc.ok).toBe(true);
+    expect(sc.eyeSets.map((e) => e.expression)).toEqual(["squeeze"]);
+    const [first, plan, eyeset, ...tail] = (
+      result.content as { type: string; text: string }[]
+    )[0].text.split("\n");
+    expect(first).toBe(outPath);
+    expect(plan).toMatch(/^RIGPLAN: /);
+    expect(eyeset).toMatch(
+      /^EYESET squeeze: parameter ParamEyeSetSqueeze, parts eyes_squeeze_L,eyes_squeeze_R, eyes L 27,32 18x14 R 55,32 18x14, eye lattice grew L left \S+ right \S+ up \S+ down \S+ R left /,
+    );
+    expect(tail[0]).toMatch(/^FOLDS?[ :]/);
+
+    // An entry the rig refuses comes back as INVALID with its path.
+    fs.rmSync(outPath);
+    const refused = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: outPath,
+        eyeSets: [{ ...eyeSets[0], expression: "shy" }],
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect(
+      (refused.content as { type: string; text: string }[])[0].text,
+    ).toMatch(/^INVALID: eyeSets\[0\]\.expression must be one of /);
+    expect(fs.existsSync(outPath)).toBe(false);
+  });
+
   it("auto_rig_from_layers accepts quantizeColors through the tool schema", async () => {
     pair = await createPair();
     const dir = tmpDir();

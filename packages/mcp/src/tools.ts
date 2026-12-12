@@ -25,6 +25,7 @@ import {
   BakeError,
   ClosedMouthError,
   CustomPartError,
+  EyeSetError,
   LayerGeometryError,
   PatchError,
   RigPlanError,
@@ -38,6 +39,8 @@ import {
   type BakeReport,
   type ClosedMouthReport,
   type CustomPart,
+  type EyeSet,
+  type EyeSetReport,
   type RigBakes,
   type PatchReport,
   type RigPatch,
@@ -549,6 +552,18 @@ export interface AutoRigInput {
    *  opaque, on `lip_upper`'s texels that land on them at rest, once the rig
    *  is built (see ./mouth-ink). */
   closedMouth?: { line: [number, number][]; inkPath?: string };
+  /** Eyes an image model drew for an expression, shown instead of the normal
+   *  eyes while it plays (see @ikijs/editor's `EyeSet`), each layer a PNG the
+   *  size of the role layers. The set's crops go on the atlas under the ids of
+   *  the parts that carry them, on the lossless page under `quantizeColors`. */
+  eyeSets?: AutoRigEyeSetInput[];
+}
+
+/** One `eyeSets` entry: an `EyeSet` whose layers are read off PNG paths. */
+export interface AutoRigEyeSetInput {
+  expression: string;
+  eyes: { L: string; R: string };
+  covers?: { L: string; R: string };
 }
 
 /** One `customParts` entry: a `CustomPart` whose `layer` is read off `path`
@@ -657,6 +672,9 @@ export type AutoRigResult =
       /** What `input.closedMouth` moved (@ikijs/editor's report, canvas px,
        *  y down) — present whenever `closedMouth` was passed. */
       closedMouth?: ClosedMouthReport;
+      /** What each of `input.eyeSets` added (@ikijs/editor's report) — present
+       *  whenever `eyeSets` was passed, `[]` included. */
+      eyeSets?: EyeSetReport[];
       /** What `closedMouth.inkPath` painted — present whenever it was passed. */
       mouthInk?: MouthInkReport;
     }
@@ -673,7 +691,10 @@ export interface CustomPartReport {
   occlusion?: IkiOcclusion;
 }
 
-export type { TurnSolveReport, BakeCheck, CustomGateReport };
+export type { TurnSolveReport, BakeCheck, CustomGateReport, EyeSetReport };
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
  * Run a fallible input/environment-boundary call, re-tagging any throw as an
@@ -707,6 +728,13 @@ const LOSSLESS_PAGE_ROLES: ReadonlySet<string> = new Set([
   ...LIP_ROLES,
   ...LIP_INSIDE_ROLES,
 ]);
+
+/** The parts a crop is sampled by: every part of a role, or the one eye-set
+ *  part whose id the crop carries. */
+const partsOfCrop = (
+  id: string,
+  eyeSetPartIds: ReadonlySet<string>,
+): readonly string[] => (eyeSetPartIds.has(id) ? [id] : partIdsOfRole(id));
 
 /** Pack `crops` onto one atlas page and render it — palette-quantized to
  *  `quantizeColors` when that is set. A page over MAX_ATLAS_SIDE on either side
@@ -749,7 +777,7 @@ async function renderAtlasPage(
  * half-width, `headEdges`, `strandEdges`, the face's `rowHalfWidths`, the
  * face's and hair layers' opaque runs and the nose's dense core, returned as
  * `noseCore`); what the solve settled on comes back in `turn`. Under
- * `quantizeColors` the nose and the lip set are atlased on a second, lossless
+ * `quantizeColors` the nose, the lip set and the eye sets are atlased on a second, lossless
  * page, which the palette would otherwise rim; `atlasBytes` sums every page,
  * the custom page included. The generator replays `input.patches` on the fresh
  * rig before it validates and reports the turn, and what each op moved comes
@@ -791,9 +819,48 @@ export async function autoRigFromLayers(
         throw new AutoRigInputError(`${at} must be a plain object`);
       }
     });
-    if (layers.length + customEntries.length > MAX_LAYERS) {
+    // As for the custom parts: only the paths are read here, the rest of an
+    // entry is the generator's to check, once the layers give it their boxes.
+    const eyeSetInputs: unknown = input.eyeSets;
+    if (eyeSetInputs !== undefined && !Array.isArray(eyeSetInputs)) {
+      throw new AutoRigInputError("eyeSets must be an array");
+    }
+    const eyeSetEntries: AutoRigEyeSetInput[] = eyeSetInputs ?? [];
+    const eyeFiles: {
+      set: number;
+      group: "eyes" | "covers";
+      side: "L" | "R";
+      at: string;
+      path: unknown;
+    }[] = [];
+    eyeSetEntries.forEach((entry: unknown, i) => {
+      const at = `eyeSets[${i}]`;
+      if (!isPlainObject(entry)) {
+        throw new AutoRigInputError(`${at} must be a plain object`);
+      }
+      for (const group of ["eyes", "covers"] as const) {
+        const files: unknown = entry[group];
+        if (files === undefined && group === "covers") continue;
+        if (!isPlainObject(files)) {
+          throw new AutoRigInputError(`${at}.${group} must be a plain object`);
+        }
+        for (const side of ["L", "R"] as const) {
+          // A covers side left out is the generator's to name, as one-sided.
+          if (files[side] === undefined && group === "covers") continue;
+          eyeFiles.push({
+            set: i,
+            group,
+            side,
+            at: `${at}.${group}.${side}`,
+            path: files[side],
+          });
+        }
+      }
+    });
+    const layerCount = layers.length + customEntries.length + eyeFiles.length;
+    if (layerCount > MAX_LAYERS) {
       throw new AutoRigInputError(
-        `too many layers: ${layers.length + customEntries.length} > ${MAX_LAYERS}`,
+        `too many layers: ${layerCount} > ${MAX_LAYERS}`,
       );
     }
 
@@ -867,6 +934,9 @@ export async function autoRigFromLayers(
     });
     const customPaths = customEntries.map((entry, i) =>
       resolveInputPath(entry.path, `customParts[${i}].path`),
+    );
+    const eyeFilePaths = eyeFiles.map((f) =>
+      resolveInputPath(f.path as string, f.at),
     );
     const inkPath =
       input.closedMouth?.inkPath === undefined
@@ -962,6 +1032,35 @@ export async function autoRigFromLayers(
         height: bbox.h,
       });
     }
+    // The eye sets' layers, after the custom ones, on the same canvas. Their
+    // crops wait for the rig's report, which names the part each belongs to.
+    const eyeLayers = new Map<
+      string,
+      { fileName: string; bbox: { x: number; y: number; w: number; h: number } }
+    >();
+    const eyeCrops = new Map<string, AtlasCrop>();
+    for (let k = 0; k < eyeFiles.length; k++) {
+      const { set, group, side, at } = eyeFiles[k];
+      const resolved = eyeFilePaths[k];
+      const png = await decoder.decode(resolved, {
+        dim: `${at} ${resolved}`,
+        size: at,
+      });
+      const bbox = detectAlphaBbox(png.rgba, png.width, png.height);
+      if (bbox === null) {
+        throw new AutoRigInputError(
+          `${at} "${path.basename(resolved)}": layer is empty after alpha threshold`,
+        );
+      }
+      const key = `${set}.${group}.${side}`;
+      eyeLayers.set(key, { fileName: path.basename(resolved), bbox });
+      eyeCrops.set(key, {
+        id: key,
+        buffer: await cropToBuffer(png.rgba, png.width, png.height, bbox),
+        width: bbox.w,
+        height: bbox.h,
+      });
+    }
     // Decoded before the rig so a wrong-size or empty ink is refused before
     // any rigging; painted after it, on the crop (see ./mouth-ink).
     const ink =
@@ -1005,6 +1104,7 @@ export async function autoRigFromLayers(
     let rigPlan: RigPlanReport | undefined;
     let bakeReports: BakeReport[] | undefined;
     let closedMouthReport: ClosedMouthReport | undefined;
+    let eyeSetReports: EyeSetReport[] | undefined;
     let model: IkiModel;
     try {
       // The caller's fields cross as passed (a headHalfWidth was refused
@@ -1053,6 +1153,27 @@ export async function autoRigFromLayers(
                   bakeReports = reports;
                 },
               }),
+          ...(input.eyeSets === undefined
+            ? {}
+            : {
+                eyeSets: eyeSetEntries.map((entry, i) => {
+                  const layersOf = (group: "eyes" | "covers") => ({
+                    ...entry[group],
+                    L: eyeLayers.get(`${i}.${group}.L`),
+                    R: eyeLayers.get(`${i}.${group}.R`),
+                  });
+                  return {
+                    ...entry,
+                    eyes: layersOf("eyes"),
+                    ...(entry.covers === undefined
+                      ? {}
+                      : { covers: layersOf("covers") }),
+                  };
+                }) as unknown as EyeSet[],
+                onEyeSetsApplied: (reports: EyeSetReport[]) => {
+                  eyeSetReports = reports;
+                },
+              }),
           ...(input.closedMouth === undefined
             ? {}
             : {
@@ -1072,7 +1193,8 @@ export async function autoRigFromLayers(
           e instanceof RigPlanError ||
           e instanceof CustomPartError ||
           e instanceof BakeError ||
-          e instanceof ClosedMouthError
+          e instanceof ClosedMouthError ||
+          e instanceof EyeSetError
         )
       ) {
         throw e;
@@ -1096,12 +1218,31 @@ export async function autoRigFromLayers(
       mouthInk = painted.report;
     }
 
-    // Under quantizeColors the nose and the lip set are page 1, lossless (see
-    // LOSSLESS_PAGE_ROLES), and page 0 every other crop; otherwise one page.
+    // Each eye-set layer is atlased under the id of the part that carries it,
+    // in the order the report lists a set's parts (eyes L, R, covers L, R).
+    const eyeSetPartIds = new Set<string>();
+    (eyeSetReports ?? []).forEach((report, i) => {
+      const keys = [
+        `${i}.eyes.L`,
+        `${i}.eyes.R`,
+        `${i}.covers.L`,
+        `${i}.covers.R`,
+      ];
+      report.parts.forEach((id, j) => {
+        eyeSetPartIds.add(id);
+        crops.push({ ...eyeCrops.get(keys[j])!, id });
+      });
+    });
+
+    // Under quantizeColors the nose, the lip set and the eye sets are page 1,
+    // lossless (see LOSSLESS_PAGE_ROLES), and page 0 every other crop; otherwise
+    // one page.
     const losslessCrops =
       quantizeColors === undefined
         ? []
-        : crops.filter((c) => LOSSLESS_PAGE_ROLES.has(c.id));
+        : crops.filter(
+            (c) => LOSSLESS_PAGE_ROLES.has(c.id) || eyeSetPartIds.has(c.id),
+          );
     const pages =
       losslessCrops.length === 0
         ? [await renderAtlasPage(crops, quantizeColors)]
@@ -1139,7 +1280,10 @@ export async function autoRigFromLayers(
             height: layout.pageHeight,
           });
           // Every part of a role samples its crop: a forearm shares its arm's.
-          return partIdsOfRole(crop.id).map((partId) => ({ partId, uv }));
+          return partsOfCrop(crop.id, eyeSetPartIds).map((partId) => ({
+            partId,
+            uv,
+          }));
         }),
     );
 
@@ -1173,7 +1317,7 @@ export async function autoRigFromLayers(
       patched = structuredClone(patched);
       patched.textures = allPages.map((p) => ({ source: p.dataUri }));
       for (const crop of losslessCrops) {
-        for (const partId of partIdsOfRole(crop.id)) {
+        for (const partId of partsOfCrop(crop.id, eyeSetPartIds)) {
           patched.parts.find((p) => p.id === partId)!.texture!.index = 1;
         }
       }
@@ -1268,6 +1412,7 @@ export async function autoRigFromLayers(
       ...(closedMouthReport === undefined
         ? {}
         : { closedMouth: closedMouthReport }),
+      ...(input.eyeSets === undefined ? {} : { eyeSets: eyeSetReports ?? [] }),
       ...(mouthInk === undefined ? {} : { mouthInk }),
     };
   } catch (err) {

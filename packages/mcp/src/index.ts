@@ -16,6 +16,8 @@ export {
   type AutoRigInput,
   type AutoRigLayerInput,
   type AutoRigCustomPartInput,
+  type AutoRigEyeSetInput,
+  type EyeSetReport,
   type CustomPartReport,
   type BakeCheck,
   type AutoRigResult,
