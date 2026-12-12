@@ -11,6 +11,10 @@
  * The picture is shown as given, its opaque backdrop included; only real
  * transparency shows the view's own backdrop.
  *
+ * With `grid: false` the view is the crop alone, as `pictureView` composites
+ * it: no lines, labels or margins, so an image model is shown the picture and
+ * `lift_eye_set` compares its redraw with the same pixels.
+ *
  * Labels are drawn from a small built-in bitmap font rather than SVG text,
  * whose glyphs come from whatever fonts the host has installed: a server in
  * a container without fonts would draw a grid with no numbers on it.
@@ -44,6 +48,9 @@ export interface ViewIllustrationGridInput {
   step?: number;
   /** Drawn generically by shape, each labelled with its key path. */
   landmarks?: Record<string, unknown>;
+  /** False writes the crop alone: no grid lines or labels, and no landmarks
+   *  (refused); true when omitted. */
+  grid?: boolean;
 }
 
 export type ViewIllustrationGridResult =
@@ -69,7 +76,7 @@ const MAX_OUTPUT_PIXELS = 4096 * 4096;
 type RGB = [number, number, number];
 /** What a transparent part of the picture shows. A mid green, rare in skin
  *  and hair, so the figure's edge reads against it. */
-const VIEW_BACKDROP: RGB = [64, 160, 96];
+export const VIEW_BACKDROP: RGB = [64, 160, 96];
 const GRID_COLOR: RGB = [0, 255, 255];
 const GRID_OPACITY = 0.45;
 const LABEL_COLOR: RGB = [255, 255, 0];
@@ -563,6 +570,12 @@ export async function viewIllustrationGrid(
     ) {
       throw new AutoRigInputError("landmarks must be an object");
     }
+    const gridded = input.grid !== false;
+    if (!gridded && landmarks !== undefined) {
+      throw new AutoRigInputError(
+        "grid: false writes the picture alone, so landmarks cannot be drawn on it",
+      );
+    }
 
     const pic = await readPictureOnCanvas(input.imagePath);
     const crop = clampCrop(input.crop, pic.width, pic.height);
@@ -581,9 +594,9 @@ export async function viewIllustrationGrid(
     const first = (from: number) => Math.ceil(from / step) * step;
     const columns: number[] = [];
     const rows: number[] = [];
-    for (let gx = first(crop.x); gx < crop.x + crop.w; gx += step)
+    for (let gx = first(crop.x); gridded && gx < crop.x + crop.w; gx += step)
       columns.push(gx);
-    for (let gy = first(crop.y); gy < crop.y + crop.h; gy += step)
+    for (let gy = first(crop.y); gridded && gy < crop.y + crop.h; gy += step)
       rows.push(gy);
     for (const gx of columns) {
       for (let y = 0; y < oh; y++)

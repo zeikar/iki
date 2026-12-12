@@ -23,6 +23,12 @@ import {
   writeCharacter,
 } from "./helpers/illustration-character";
 import { FAR_IRIS_W, IRIS_W, writeTurnPair } from "./helpers/turn-pair";
+import {
+  BACKDROP,
+  CROP,
+  makeFixture,
+  writeRedraw,
+} from "./helpers/eye-set-face";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 // Write a 100x100 transparent PNG with one opaque rect (so the layer has a bbox).
@@ -1359,6 +1365,83 @@ describe("MCP server integration", () => {
     // The one full cut in the coverage run: v8's block coverage slows its
     // pixel loops past the config's 30 s on a CI runner.
   }, 180_000);
+
+  it("lift_eye_set is registered, lifts a redraw into a new directory and prints the LIFT lines and the EYESET entry, and refuses an expression that is no set's as INVALID", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const tool = tools.find((t) => t.name === "lift_eye_set")!;
+    expect(Object.keys(tool.inputSchema.properties!).sort()).toEqual([
+      "crop",
+      "expression",
+      "imagePath",
+      "layersDir",
+      "outputDir",
+      "redrawPath",
+    ]);
+    const gridTool = tools.find((t) => t.name === "view_illustration_grid")!;
+    expect(Object.keys(gridTool.inputSchema.properties!)).toContain("grid");
+
+    const dir = tmpDir();
+    const fixture = await makeFixture(dir);
+    const redrawPath = await writeRedraw(path.join(dir, "redraw.png"), {
+      look: { eyes: { L: "line", R: "line" }, browDy: 0 },
+      backdrop: BACKDROP,
+    });
+    const outputDir = path.join(dir, "out");
+    fs.mkdirSync(outputDir);
+    const args = {
+      imagePath: fixture.opaque,
+      layersDir: fixture.layers,
+      redrawPath,
+      crop: CROP,
+      expression: "squeeze",
+      outputDir,
+    };
+    const result = await pair.client.callTool({
+      name: "lift_eye_set",
+      arguments: args,
+    });
+    expect(result.isError).toBeFalsy();
+    const [text] = result.content as { type: string; text: string }[];
+    const lines = text.text.split("\n");
+    const eyesDir = path.join(fs.realpathSync(outputDir), "eyes_squeeze");
+    expect(lines[0]).toBe(eyesDir);
+    expect(lines[1]).toMatch(
+      /^LIFT squeeze: registration scale 1 shift \(0, 0\), correlation [01](\.\d+)?, colour offset \(.*\), changed outside the windows \d\.\d+%$/,
+    );
+    expect(lines.filter((l) => /^LIFT [LR]: window /.test(l))).toHaveLength(2);
+    const entry = {
+      expression: "squeeze",
+      eyes: {
+        L: path.join(eyesDir, "eyes_L.png"),
+        R: path.join(eyesDir, "eyes_R.png"),
+      },
+      covers: {
+        L: path.join(eyesDir, "cover_L.png"),
+        R: path.join(eyesDir, "cover_R.png"),
+      },
+    };
+    expect(lines[lines.length - 1]).toBe(`EYESET ${JSON.stringify(entry)}`);
+    expect(result.structuredContent).toMatchObject({ ok: true, entry });
+
+    // The same directory again, and an expression that is no set's.
+    for (const [bad, what] of [
+      [args, /^INVALID: outputDir already holds eyes_squeeze/],
+      [
+        { ...args, expression: "../x", outputDir: tmpDir() },
+        /^INVALID: expression must be one of squeeze, laugh, surprised/,
+      ],
+    ] as const) {
+      const refused = await pair.client.callTool({
+        name: "lift_eye_set",
+        arguments: bad,
+      });
+      expect(refused.isError).toBeFalsy();
+      expect(refused.structuredContent).toMatchObject({ ok: false });
+      const [msg] = refused.content as { type: string; text: string }[];
+      expect(msg.text).toMatch(what);
+    }
+  }, 60_000);
 
   it("merge_generated_layer is registered, merges over synthetic layers and prints the path and both MERGE lines, and refuses a bad target as INVALID: target", async () => {
     pair = await createPair();
