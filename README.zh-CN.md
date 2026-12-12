@@ -99,7 +99,7 @@ codex plugin add iki@iki
 
 ### 切分你已有的图
 
-把一张画好的正面图交给插件，比如：_“帮我把这张图绑定好，让它动起来：`my-character.png`”_，就像下面这段录屏一样。插件的 `iki-import-illustration` 技能会先找出图上眼睛、嘴和头发的位置（`view_illustration_grid`），再按原位切成图层，并补画出每个图层被遮住的部分（`cut_layers_from_illustration`），然后像上面一样完成绑定。模型保留原图本身的像素，所以静止时它就是你的原图。原图遮住的部分（肩膀后面的头发、头发下面的衣服）可以交给图像模型补画，只合成到其他图层盖住的地方，所以静止时仍是你的原图。原图是闭嘴的话，说话时会直接把嘴拉开；换成生成的嘴，说话效果会更干净，静止时落在原图那条嘴线上（技能画任何东西之前都会先征求你的同意）。还可以让图像模型为 `squeeze`（`> <`）、`laugh`、`surprised` 这几个表情画上对应的眼睛，播放该表情时会代替原图的眼睛显示。
+把一张画好的正面图交给插件，比如：_“帮我把这张图绑定好，让它动起来：`my-character.png`”_，就像下面这段录屏一样。插件的 `iki-import-illustration` 技能会先找出图上眼睛、嘴和头发的位置（`view_illustration_grid`），再按原位切成图层，并补画出每个图层被遮住的部分（`cut_layers_from_illustration`），然后像上面一样完成绑定。模型保留原图本身的像素，所以静止时它就是你的原图。原图遮住的部分（肩膀后面的头发、头发下面的衣服）可以交给图像模型补画，只合成到其他图层盖住的地方，所以静止时仍是你的原图。有 Gemini API 密钥的话，技能还可以在征求你的同意后，用一次请求拿到分好图层的图（发送给 Google，费用记在你的密钥上），由它补画大图层被遮住的部分；没有密钥则像以前一样按地标切分。两种方式下，静止时都是你的原图。原图是闭嘴的话，说话时会直接把嘴拉开；换成生成的嘴，说话效果会更干净，静止时落在原图那条嘴线上（技能画任何东西之前都会先征求你的同意）。还可以让图像模型为 `squeeze`（`> <`）、`laugh`、`surprised` 这几个表情画上对应的眼睛，播放该表情时会代替原图的眼睛显示。
 
 <p align="center">
   <img src="./.github/assets/import-picture.png" width="260" alt="一张画好的双马尾女孩正面图。" />
@@ -245,7 +245,7 @@ Live2D Cubism 是行业标准。在创作者最看重的每个方面，包括编
 | [`@ikijs/editor`](./packages/editor)             | 自动绑定器，以及一个不带界面的编辑核心（命令、撤销和重做），用于构建工具                    |
 | [`@ikijs/mcp`](./packages/mcp)                   | AI 助手调用的工具服务器（MCP）：合成并检查部件、切分图片、绑定、渲染姿势                    |
 | [`plugin/`](./plugin)                            | Claude Code / Codex 插件：角色技能和工具服务器一次装好                                      |
-| [Playground](https://zeikar.dev/iki/playground/) | 六个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
+| [Playground](https://zeikar.dev/iki/playground/) | 七个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
 | [编辑器](https://zeikar.dev/iki/editor/)         | 自动绑定图层，编辑部件、变形器和物理，导出 `.iki`（[源码](./examples/editor)）              |
 
 <a id="quick-start-this-repo"></a>

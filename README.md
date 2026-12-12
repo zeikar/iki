@@ -136,7 +136,11 @@ fills in what each layer hides (`cut_layers_from_illustration`), then rigs
 them as above. The model keeps the picture's own pixels, so at rest it is your
 picture. What the picture hides (the hair behind the shoulders, the clothes
 under the hair) can be drawn by an image model and merged in only where other
-layers cover it, so the rest pose stays your picture. A closed mouth is
+layers cover it, so the rest pose stays your picture. With a Gemini API key the
+skill can also, after asking you, get the picture separated into layers in one
+request (sent to Google, billed to your key), which draws what the large
+layers hide; without a key the picture is cut from landmarks as before, and the
+rest pose is your picture either way. A closed mouth is
 stretched open to talk, and a generated mouth talks more cleanly, resting on
 the drawn mouth's own line (the skill asks before drawing anything). An image
 model can also draw the eyes for the `squeeze` (`> <`), `laugh` and `surprised`
@@ -331,7 +335,7 @@ and which one fits which job.
 | [`@ikijs/editor`](./packages/editor)             | The auto-rigger and an editing core with no screen of its own (commands, undo and redo), for building tools |
 | [`@ikijs/mcp`](./packages/mcp)                   | The tool server an AI assistant calls (MCP): compose and check parts, cut a picture, rig, render poses      |
 | [`plugin/`](./plugin)                            | The Claude Code / Codex plugin: the character skills and the tool server in one install                     |
-| [Playground](https://zeikar.dev/iki/playground/) | Six sample models to pose with sliders, or a `.iki` file of your own ([source](./examples/playground))      |
+| [Playground](https://zeikar.dev/iki/playground/) | Seven sample models to pose with sliders, or a `.iki` file of your own ([source](./examples/playground))    |
 | [Editor](https://zeikar.dev/iki/editor/)         | Auto-rig layers, edit parts, deformers and physics, export a `.iki` ([source](./examples/editor))           |
 
 ## Quick start (this repo)
