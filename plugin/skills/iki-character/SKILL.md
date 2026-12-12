@@ -371,8 +371,7 @@ it), as a clip mask cannot; hide both (0.35.0 on). A server before 0.34.0 refuse
 part is drawn.
 
 To look at the model on a dark page, where a light rim on a
-layer's edge shows, pass `background` (a hex colour such as `"#101014"`;
-`@ikijs/mcp` 0.42.0 on, an older server drops it).
+layer's edge shows, pass `background` (a hex colour such as `"#101014"`).
 
 The playground frames a full-body model whole by itself, in a view 2.5 × its
 width. To see it at the bust's scale, before loading, set the canvas's CSS size to

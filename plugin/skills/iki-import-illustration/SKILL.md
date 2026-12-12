@@ -693,8 +693,7 @@ whose hair touches its top edge is cut off there in
 every frame: that is the picture, not a defect.
 
 To look at the model on a dark page, where a light rim on a layer's edge
-shows, add `"background": "#101014"` (`@ikijs/mcp` 0.42.0 on; an older server
-drops it and renders on transparency). Render the cut model on a dark page
+shows, add `"background": "#101014"`. Render the cut model on a dark page
 like this before calling it done, and look at the silhouette for leftover
 backdrop (a rim or a speck of the picture's ground between strands or along
 the hair): each gap the `pockets` hint lists that shows as leftover backdrop
