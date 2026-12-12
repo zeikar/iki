@@ -224,6 +224,13 @@ modelLabel.append(modelLabelText, modelSelect);
 modelRow.append(modelLabel, fileInput);
 panel.insertBefore(modelRow, controls);
 
+// Why the last model switch failed, under the picker; hidden until one does.
+const modelError = document.createElement("div");
+modelError.className = "control error";
+modelError.setAttribute("role", "alert");
+modelError.hidden = true;
+panel.insertBefore(modelError, controls);
+
 // The play buttons for the loaded model, between the picker and the sliders;
 // buildAnimationControls() refills it on every load.
 const animations = document.createElement("div");
@@ -277,15 +284,21 @@ async function switchModel(which: string, file?: File): Promise<void> {
       modelSelect.value = "local";
     }
     loadedModelValue = which;
+    modelError.hidden = true;
     // Rebuild the motion drivers against the new model.
     if (idleCheckbox.checked) {
       stopIdle();
       startIdle();
     }
   } catch (err) {
-    // Keep the current model on a failed switch; the console explains why.
+    // Keep the current model on a failed switch, and say why under the picker:
+    // someone opening their own .iki has no other way to learn what is wrong.
     console.error("Iki: model switch failed", err);
-    if (seq === modelSwitchSeq) modelSelect.value = loadedModelValue;
+    if (seq !== modelSwitchSeq) return; // a newer switch owns the picker now
+    modelSelect.value = loadedModelValue;
+    const reason = err instanceof Error ? err.message : String(err);
+    modelError.textContent = `Could not load ${file?.name ?? which}: ${reason}`;
+    modelError.hidden = false;
   }
 }
 
