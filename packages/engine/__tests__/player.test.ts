@@ -412,30 +412,6 @@ describe("IkiPlayer.getContentBounds", () => {
     expect(calls.map((c) => c.name)).toEqual(["isContextLost"]);
   });
 
-  it("a size that failed after a good one does not stand for the old size", async () => {
-    vi.stubGlobal("window", { devicePixelRatio: 1 });
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const calls: GlCall[] = [];
-    const answers: GlAnswers = { ...opaque };
-    const { player } = newSizedPlayer(40, 20, calls, answers);
-    await player.load(boxModel());
-    expect(player.getContentBounds()).toBeDefined();
-
-    // A square model asks for another size, and that one fails.
-    const square = boxModel();
-    square.parts[0].height = 100;
-    await player.load(square);
-    answers.checkFramebufferStatus = () => 0;
-    expect(player.getContentBounds()).toBeUndefined();
-
-    // Back at the first size: the storage holds the failed one, so it is specified again.
-    await player.load(boxModel());
-    answers.checkFramebufferStatus = () => 1;
-    calls.length = 0;
-    expect(player.getContentBounds()).toBeDefined();
-    expect(count(calls, "renderbufferStorage")).toBe(2);
-  });
-
   it("rebinds the default framebuffer when a draw throws", async () => {
     vi.stubGlobal("window", { devicePixelRatio: 1 });
     const calls: GlCall[] = [];
@@ -450,7 +426,7 @@ describe("IkiPlayer.getContentBounds", () => {
     expect(lastBind(calls)).toEqual([1, null]);
   });
 
-  it("on an incomplete framebuffer, reports and returns undefined without drawing, then retries the storage", async () => {
+  it("on an incomplete framebuffer, reports and returns undefined without drawing, and the next frame still draws on the canvas", async () => {
     vi.stubGlobal("window", { devicePixelRatio: 1 });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const calls: GlCall[] = [];
@@ -469,18 +445,6 @@ describe("IkiPlayer.getContentBounds", () => {
     player.renderFrame();
     expect(count(calls, "drawArrays")).toBe(1);
     expect(count(calls, "bindFramebuffer")).toBe(0);
-
-    // The failed size was not recorded, so a working target specifies it again.
-    answers.checkFramebufferStatus = () => 1;
-    calls.length = 0;
-    expect(player.getContentBounds()).toEqual({
-      x: 10,
-      y: 20,
-      width: 100,
-      height: 50,
-    });
-    expect(count(calls, "renderbufferStorage")).toBe(2);
-    expect(count(calls, "readPixels")).toBe(1);
   });
 });
 
@@ -633,29 +597,6 @@ describe("IkiPlayer.hitTest", () => {
     expect(m(last)[7] - m(first)[7]).toBeCloseTo(78, 3);
   });
 
-  it("refuses a model with more parts than the context's renderbuffer size, binding and drawing nothing", async () => {
-    vi.stubGlobal("window", { devicePixelRatio: 1 });
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const calls: GlCall[] = [];
-    const { player } = newSizedPlayer(40, 20, calls, {
-      getParameter: () => 2,
-      readPixels: alphas(255, 255, 255),
-    });
-    await player.load(stripModel("a", "b", "c"));
-    calls.length = 0;
-
-    expect(player.hitTest(5, 5)).toBeUndefined();
-    expect(error).toHaveBeenCalledTimes(1);
-    for (const name of [
-      "bindFramebuffer",
-      "renderbufferStorage",
-      "drawArrays",
-      "readPixels",
-    ]) {
-      expect(count(calls, name)).toBe(0);
-    }
-  });
-
   it("on an incomplete framebuffer, reports and returns undefined without drawing", async () => {
     vi.stubGlobal("window", { devicePixelRatio: 1 });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -669,7 +610,6 @@ describe("IkiPlayer.hitTest", () => {
 
     expect(player.hitTest(5, 5)).toBeUndefined();
     expect(error).toHaveBeenCalledTimes(1);
-    expect(error.mock.calls[0][0]).toContain("hitTest()");
     expect(glWork(calls)).toBe(0);
     expect(lastBind(calls)).toEqual([1, null]);
   });

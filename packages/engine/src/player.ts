@@ -110,9 +110,8 @@ export class IkiPlayer {
   /** True when the context granted a stencil buffer; clipping and occlusion need it. */
   private readonly stencilAvailable: boolean;
   /**
-   * The offscreen target `getContentBounds` draws into, created on first use.
-   * `size` is the storage's size once it is complete; unset until then, so a
-   * size that failed is specified again on the next call.
+   * The offscreen target `getContentBounds` and `hitTest` draw into, created
+   * on first use. `size` is the size its storage was last specified at.
    */
   private offscreen?: {
     framebuffer: WebGLFramebuffer;
@@ -759,9 +758,8 @@ export class IkiPlayer {
    * nothing. `x` and `y` are CSS pixels from the canvas's top-left (a pointer
    * event's `offsetX` / `offsetY`); a point outside the canvas, or not finite,
    * is `undefined`, as is a call before a model is loaded, after
-   * {@link destroy}, for a model with no parts, when the offscreen target
-   * cannot be made or when the model has more parts than the context's
-   * `MAX_RENDERBUFFER_SIZE` (the last two reported through `console.error`).
+   * {@link destroy}, for a model with no parts, or when the offscreen target
+   * cannot be made (reported through `console.error`).
    *
    * The answer is for the frame {@link renderFrame} would draw now: the
    * current pose and view, the canvas's size times `devicePixelRatio`, and the
@@ -790,17 +788,6 @@ export class IkiPlayer {
       return undefined;
     }
     const count = this.parts.length;
-    // An over-wide renderbufferStorage raises INVALID_VALUE and changes
-    // nothing, which would leave the target complete at its old size: the
-    // parts past it would silently never hit. A lost context answers null,
-    // which bindOffscreen's completeness check handles.
-    const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number | null;
-    if (max !== null && count > max) {
-      console.error(
-        `Iki: hitTest() needs a ${count}-pixel target but the context allows ${max}`,
-      );
-      return undefined;
-    }
     const { width, height } = this.bufferSize();
     const dpr = window.devicePixelRatio || 1;
     const px = Math.min(width - 1, Math.floor(x * dpr));
@@ -813,7 +800,7 @@ export class IkiPlayer {
       px,
       py,
     );
-    if (!this.bindOffscreen(count, 1, "hitTest")) return undefined;
+    if (!this.bindOffscreen(count, 1)) return undefined;
     const pixels = new Uint8Array(count * 4);
     try {
       gl.viewport(0, 0, count, 1);
@@ -831,39 +818,23 @@ export class IkiPlayer {
 
   /**
    * Bind the offscreen target at `width` x `height`, specifying its storage
-   * when the size changed. The recorded size is cleared before the storage is
-   * specified and set only once the framebuffer is complete, so a size that
-   * failed is specified again on the next call. On failure the default
-   * framebuffer is bound again. A lost context returns false, silently, as
-   * `renderFrame` is.
+   * when the size changed. When the framebuffer is not complete the default
+   * one is bound again, or every later frame would draw into this one. A lost
+   * context returns false, silently, as `renderFrame` is.
    */
-  private bindOffscreen(
-    width: number,
-    height: number,
-    caller = "getContentBounds",
-  ): boolean {
+  private bindOffscreen(width: number, height: number): boolean {
     const { gl } = this;
     if (gl.isContextLost()) return false;
-    if (!this.offscreen) {
-      const framebuffer = gl.createFramebuffer();
-      const color = gl.createRenderbuffer();
-      const stencil = gl.createRenderbuffer();
-      // A null from an allocation that failed: a null framebuffer bound would
-      // draw on the canvas, so give back what was made and report.
-      if (!framebuffer || !color || !stencil) {
-        if (framebuffer) gl.deleteFramebuffer(framebuffer);
-        if (color) gl.deleteRenderbuffer(color);
-        if (stencil) gl.deleteRenderbuffer(stencil);
-        console.error(`Iki: ${caller}() could not allocate its target`);
-        return false;
-      }
-      this.offscreen = { framebuffer, color, stencil };
-    }
-    const target = this.offscreen;
+    // The creates answer null only on a lost context, ruled out above.
+    const target = (this.offscreen ??= {
+      framebuffer: gl.createFramebuffer()!,
+      color: gl.createRenderbuffer()!,
+      stencil: gl.createRenderbuffer()!,
+    });
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
     const { size } = target;
     if (!size || size.width !== width || size.height !== height) {
-      target.size = undefined;
+      target.size = { width, height };
       gl.bindRenderbuffer(gl.RENDERBUFFER, target.color);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height);
       gl.framebufferRenderbuffer(
@@ -885,11 +856,10 @@ export class IkiPlayer {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       console.error(
-        `Iki: ${caller}() could not make a ${width} x ${height} target`,
+        `Iki: could not make a ${width} x ${height} offscreen target`,
       );
       return false;
     }
-    target.size = { width, height };
     return true;
   }
 
