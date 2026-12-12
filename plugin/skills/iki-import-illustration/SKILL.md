@@ -986,10 +986,12 @@ put the `roll` sheet and the close-ups that showed each defect beside their
 
 - **Colours.** `quantizeColors` fits one palette per atlas page, so the merged
   hidden paint takes palette entries and the visible colours can shift
-  slightly. Look at `rest.png` beside the picture at full size. Keep
-  `quantizeColors: 256` (the model must load on a page) unless the shift shows
-  (a band on the skin, a colour visibly off); then rig without it and tell the
-  user the model is bigger.
+  slightly. It also flips pixels along edges: an import measured downstream
+  lost about 1 % of its hair pixels to it (the hair-pixel check in Pitfalls).
+  Look at `rest.png` beside the picture at full size. Keep
+  `quantizeColors: 256` (the model must load on a page) unless the difference
+  shows (a band on the skin, a colour visibly off, a ragged hair edge); then
+  rig without it and tell the user the model is bigger.
 - **A seam in motion.** A registration `matched on outline` (every one on
   0.40.0) can sit a few px off on a redrawn body, whose outline is never
   quite the picture's. If a merged region shows a doubled or
@@ -1454,7 +1456,19 @@ Otherwise:
   in question.
 - **Compare with the picture by overlay, not by eye.** Scale the render so its
   chin and the face's centre land on the picture's, then overlay the two (half
-  each, or flip between them) and read the differences off the overlay.
+  each, or flip between them) and read the differences off the overlay. Put
+  three panels side by side at that one size: the picture, the render, the
+  blend. A head too large, arms too low or hair off the picture show at once.
+- **Count the hair pixels the render gets wrong.** For a number to hold a
+  change to (a re-cut, `quantizeColors`), mask the hair-coloured pixels of a
+  `rest` pose rendered with a `crop` 720 canvas px wide (a crop is drawn 720 px
+  wide, so this one is 1:1 with the canvas) and of the picture scaled to the
+  1100-px canvas over the same crop, leaving the eyes out. A pixel in one mask and not the other is a miss only when the other mask
+  has no pixel within 2 px of it, so an edge one pixel off does not count.
+  Report the misses as a share of the hair pixels, and the largest connected
+  patch of them with its place: a patch is a defect to look at, scattered
+  single pixels are not. No tool does this; it is a short script over the two
+  images.
 - **A long braid passing behind a shoulder** is hidden there in the picture, so
   the part of it the cut fills in behind the shoulder is made up. Report it,
   and judge it on the renders where the shoulder moves off it.

@@ -139,6 +139,19 @@ laid out (a detached or `display: none` canvas gets a 1 × 1 buffer), and a host
 that draws only on change calls `renderFrame()` after a resize too, since until
 then the old buffer shows stretched.
 
+**Host offsets.** An offset the host layers on a parameter (a lean, a raised
+arm, a breath of its own) is added each frame to a base that does not carry
+last frame's offset: the parameter's default, or the value `update()` wrote
+this frame. `update()` writes the idle's ids and the physics and chain outputs
+every frame, but a clip's, loop's or expression's parameters only while
+something drives them; once that ends the read returns the host's own last
+value again, so on those ids add to the default. Never
+`setParameter(id, getParameter(id) + offset)` on a parameter the drivers do not
+write: the store keeps what the host set, so the read returns last frame's
+result, the offset stacks on itself every frame, and the parameter runs to the
+end of its range. `IkiMotion` composes its own clips and expressions the same
+way, over a base and never over the store's current value.
+
 To stop, stop calling `update()` — the drivers leave the pose where it was,
 and `motion.drivenParameterIds` lists every parameter they wrote for a host
 that wants to restore it. The three peer drivers are also exported
