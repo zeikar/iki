@@ -361,7 +361,7 @@ export function registerDecomposition(
  * its paint (alpha at LAYER_OPAQUE or over), each to the part whose `tie` is
  * nearest the piece, a softer edge pixel with the piece it touches. A part no
  * piece goes to is refused (the model drew the parts joined, or a piece lies
- * nearer another part's tie); `where` starts the message.
+ * nearer another part's tie, or the piece nearest its tie is another's); `where` starts the message.
  */
 export function splitByPiece(
   rgba: Buffer,
@@ -422,7 +422,6 @@ export function splitByPiece(
     });
   }
   const takes = new Int32Array(pieces + 1).fill(-1);
-  const got = new Set<number>();
   for (let k = 1; k <= pieces; k++) {
     let best = 0;
     for (let p = 1; p < parts.length; p++) {
@@ -431,10 +430,20 @@ export function splitByPiece(
       }
     }
     takes[k] = best;
-    got.add(best);
   }
+  // A part is met when the piece nearest its tie is its own: a speck near a
+  // tie must not stand in for a body of paint the parts share.
   parts.forEach(({ id }, p) => {
-    if (!got.has(p)) {
+    let anchor = 0;
+    for (let k = 1; k <= pieces; k++) {
+      if (
+        !anchor ||
+        nearest[k * parts.length + p] < nearest[anchor * parts.length + p]
+      ) {
+        anchor = k;
+      }
+    }
+    if (takes[anchor] !== p) {
       throw new AutoRigInputError(
         `${where}: ${id} gets no piece of the layer's paint: the parts were drawn joined, or a piece lies nearer another part's tie; ask for each part drawn apart, and check landmarks.customParts' tie points`,
       );
@@ -674,11 +683,15 @@ export interface DecompositionReport {
   layers: DecompositionLayerReport[];
 }
 
+/** The owner of the features' pixels. Not a plain identifier, so no custom
+ *  part's id (`ID_PATTERN`) can be it. */
+export const FEATURES_OWNER = "$features";
+
 export interface ComposedDecomposition {
   /** The landmark cut's layers with the four large roles and the custom
    *  parts composed. */
   built: BuiltLayers;
-  /** Each owner's pixels, by id (a role, a part, `features`, a side lock). */
+  /** Each owner's pixels, by id (a role, a part, `FEATURES_OWNER`, a side lock). */
   owned: Map<string, Mask>;
   /** Per composed layer, the pixels today's fills still supply. */
   kept: Map<string, Mask>;
@@ -757,7 +770,7 @@ export function composeDecomposition(
     "body",
     ...partsAfter("body"),
     "face",
-    "features",
+    FEATURES_OWNER,
     "hair_side_L",
     "hair_side_R",
     "hair_front",
@@ -779,7 +792,7 @@ export function composeDecomposition(
         ),
       ),
     },
-    { id: "features", mask: built.features.holes },
+    { id: FEATURES_OWNER, mask: built.features.holes },
   ];
   const { owner, uncovered } = assignOwners({
     fg: labels.fg,

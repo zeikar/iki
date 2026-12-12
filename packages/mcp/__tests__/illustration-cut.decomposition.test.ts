@@ -523,6 +523,27 @@ describe("refusing a decomposition", () => {
     expect(fs.readdirSync(out)).toEqual([]);
   });
 
+  it("keeps the features' pixels off a custom part named features", async () => {
+    const file = await picture(colours);
+    const base = await decomposed(file);
+    const input = await writeDecomposition(tmpDir(), colours);
+    const rename = (id: string) => (id === "tail_R" ? "features" : id);
+    const landmarks = characterLandmarks();
+    for (const c of landmarks.customParts) c.id = rename(c.id);
+    const renamed = {
+      layers: input.layers.map((l) =>
+        "parts" in l ? { ...l, parts: l.parts.map(rename) } : l,
+      ),
+    };
+    const r = await cut(file, landmarks, renamed);
+    const was = await raw(part(base.r, "tail_R").path);
+    const now = await raw(part(r, "features").path);
+    expect(now.equals(was)).toBe(true);
+    const face = await raw(layer(r, "face").path);
+    const faceWas = await raw(layer(base.r, "face").path);
+    expect(face.equals(faceWas)).toBe(true);
+  });
+
   it("refuses an input that is no decomposition before it reads the picture's layers", async () => {
     const out = outDir();
     const r = await cutLayersFromIllustration({

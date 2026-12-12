@@ -87,6 +87,7 @@ import {
 import {
   composeDecomposition,
   decompositionChecks,
+  FEATURES_OWNER,
   readDecomposition,
   registerDecomposition,
   validateDecomposition,
@@ -1989,7 +1990,7 @@ function labelsPreview(
       of(`hair_side_${side}`, labels.hairSide[side]),
     ),
     parts: labels.parts.map(({ cut, mask }) => of(cut.id, mask)),
-    features: of("features", built.features.holes),
+    features: of(FEATURES_OWNER, built.features.holes),
   };
   tint(masks.face!, LABEL_COLOURS.face);
   tint(masks.body!, LABEL_COLOURS.body);

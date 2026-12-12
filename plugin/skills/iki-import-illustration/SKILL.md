@@ -260,8 +260,9 @@ of five requests it was whole once, had a hole twice, was a flat fill once and
 was an invented wig once (readings seen, not limits). A hole in it, or hair
 below `shellLower`, costs nothing: the cut's own fill or clip stands in and
 Step 5's checks say so. A request is worth repeating only for a fault the cut
-cannot make up for (a layer missing, two drawn as one, the framing changed, the
-face with its features). Ask the user before each further request, naming the
+cannot make up for (a layer missing, two drawn as one, the framing changed, a
+defect still visible after the cut's composition). A face that kept its
+features is not one: the cut fills the skin under them. Ask the user before each further request, naming the
 fault, the cost and the time again, at most two more (three requests in all
 for the import), each into its own new directory (`b`, `c`). A `refused` or
 `unknown` attempt counts toward the three: tell the user how it ended, as
@@ -1439,7 +1440,9 @@ the redraws and the rig's inputs; never edit the written `.iki`.
   body). If the server was older than 0.44.0 or there was no key (or the user
   declined), say the step was skipped and the landmark cut was used.
 - What was cut from their picture and what was generated: everything is theirs,
-  except the lip set if they agreed to one, and with Step 10, the two drawings
+  except the lip set if they agreed to one, with Step 1b the regions of the
+  layers the cut took from the decomposition (pixels the model generated, hidden
+  parts of the artwork included), and with Step 10, the two drawings
   and the layers each was merged into (`iki-char/merges.json`), any merge
   dropped on a re-cut and why, and any script of your own run on the layers;
   with Step 11, the eyes drawn for each expression, how many draws each took

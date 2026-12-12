@@ -205,6 +205,36 @@ describe("decompose() attempt record", () => {
     expect(r.lines.at(-1)).toMatch(/fewer than two/);
   });
 
+  it("records the response's status and usage and ends `incomplete` when a layer cannot be written", async () => {
+    const r = await run(async () => {
+      // A directory in the way makes the second layer's write fail.
+      mkdirSync(join(outDir, "layer_1.png"));
+      return new Response(JSON.stringify(okBody(2)), { status: 200 });
+    });
+    expect(r.outcome).toBe("incomplete");
+    expect(record()).toMatchObject({
+      outcome: "incomplete",
+      status: 200,
+      usage: { total_tokens: 12 },
+      files: ["layer_0.png"],
+    });
+    expect(r.lines.at(-1)).toMatch(/billed.*another charge/);
+    expect(everything(r)).not.toContain(KEY);
+  });
+
+  it("still reports the bill when the record cannot be written either", async () => {
+    const r = await run(async () => {
+      // A directory where the record was makes every update of it fail.
+      rmSync(join(outDir, "decomposition.json"));
+      mkdirSync(join(outDir, "decomposition.json"));
+      return new Response(JSON.stringify(okBody(2)), { status: 200 });
+    });
+    expect(r.outcome).toBe("incomplete");
+    expect(r.lines.join("\n")).toMatch(/completed and is billed/);
+    expect(r.lines.at(-1)).toMatch(/record could not be updated/);
+    expect(everything(r)).not.toContain(KEY);
+  });
+
   it("treats a 200 that is not JSON as `unknown` with nothing written", async () => {
     const r = await run(async () => new Response("<html>", { status: 200 }));
     expect(r.outcome).toBe("unknown");

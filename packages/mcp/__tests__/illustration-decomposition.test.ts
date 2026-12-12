@@ -482,6 +482,55 @@ describe("splitByPiece", () => {
   });
 });
 
+describe("splitByPiece with specks", () => {
+  const w = 40;
+  const h = 10;
+  const parts = [
+    { id: "left", tie: [0, 5] as [number, number] },
+    { id: "right", tie: [39, 5] as [number, number] },
+  ];
+
+  it("refuses a part whose tie lies on the paint both parts share, a speck by it notwithstanding", () => {
+    const img = blank(w, h);
+    box(img, w, [0, 3, 39, 6], [200, 0, 0, 255]);
+    // A speck by the right tie, apart from the joined body.
+    box(img, w, [38, 0, 38, 0], [200, 0, 0, 255]);
+    expect(() =>
+      splitByPiece(img, { width: w, height: h }, parts, "where"),
+    ).toThrow(/^where: (left|right) gets no piece/);
+  });
+
+  it("accepts parts whose pieces differ widely in size, each tie on its own piece", () => {
+    const bw = 600;
+    const bh = 400;
+    const img = blank(bw, bh);
+    box(img, bw, [0, 0, 399, 299], [200, 0, 0, 255]); // 120,000 px
+    box(img, bw, [450, 100, 549, 139], [0, 200, 0, 255]); // 4,000 px
+    const out = splitByPiece(
+      img,
+      { width: bw, height: bh },
+      [
+        { id: "big", tie: [10, 10] },
+        { id: "small", tie: [500, 120] },
+      ],
+      "where",
+    );
+    expect(alphaAt(out.get("big")!, 10, 10, bw)).toBe(255);
+    expect(alphaAt(out.get("small")!, 500, 120, bw)).toBe(255);
+    expect(alphaAt(out.get("small")!, 10, 10, bw)).toBe(0);
+  });
+
+  it("still gives a speck to the part whose tie is nearest it, beside a piece of each part's own", () => {
+    const img = blank(w, h);
+    box(img, w, [2, 3, 10, 6], [200, 0, 0, 255]);
+    box(img, w, [28, 3, 36, 6], [0, 200, 0, 255]);
+    box(img, w, [1, 0, 1, 0], [200, 0, 0, 255]);
+    const out = splitByPiece(img, { width: w, height: h }, parts, "where");
+    expect(alphaAt(out.get("left")!, 1, 0, w)).toBe(255);
+    expect(alphaAt(out.get("right")!, 1, 0, w)).toBe(0);
+  });
+});
+
 describe("splitOutParts", () => {
   it("moves a part's share of the paint, a pixel under the body included, out of the back hair", () => {
     const w = 30;
