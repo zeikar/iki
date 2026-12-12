@@ -14,6 +14,8 @@ import {
   STRAND,
   TORSO_BODY_ONLY,
   WISP,
+  writeDecomposition,
+  type CharacterColours,
 } from "./helpers/illustration-character";
 import {
   removeCutDirs,
@@ -27,6 +29,7 @@ import {
   stackOf,
   W,
   CUT_HOOK_TIMEOUT,
+  tmpDir,
   off,
   NEAR,
   EDGE,
@@ -81,6 +84,56 @@ const SIDES = [
   ["L", EYE.L],
   ["R", EYE.R],
 ] as const;
+
+/** The two brow tests, run on each way of cutting the same picture: the
+ *  strand's refill and the brows' places are the front hair's and the face's
+ *  whichever layers own the pixels. */
+function browTests(cutOf: () => Ok, colours: CharacterColours): void {
+  it("carries the strand across the brow's band in the front hair, with no hole and no brow in it", async () => {
+    const front = await pixelsOf(layer(cutOf(), "hair_front").path);
+    let crossed = 0;
+    for (let y = 355; y <= 385; y++) {
+      for (let x = STRAND.x0 + EDGE; x <= STRAND.x1 - EDGE; x++) {
+        if (!inBrow("R", x, y)) continue;
+        crossed++;
+        const px = front.at(x, y);
+        expect(px[3], `${x},${y}`).toBe(255);
+        expect(off(px, colours.hair), `${x},${y}`).toBeLessThan(NEAR);
+      }
+    }
+    expect(crossed).toBeGreaterThan(30);
+  });
+
+  it("leaves no second brow when the brows move", async () => {
+    const shift = -10;
+    const moved = await composite(cutOf(), colours.backdrop, shift);
+    const brows = await Promise.all(
+      ["brow_L", "brow_R"].map((b) => pixelsOf(layer(cutOf(), b).path)),
+    );
+    let looked = 0;
+    for (const side of ["L", "R"] as const) {
+      for (let y = 355; y <= 390; y++) {
+        for (let x = 425; x <= 675; x++) {
+          if (!inBrow(side, x, y)) continue;
+          // Where the moved brows do not cover it now.
+          if (brows.some((b) => b.at(x, y - shift)[3] > 0)) continue;
+          const strand = x >= STRAND.x0 && x <= STRAND.x1;
+          if (strand && (x < STRAND.x0 + EDGE || x > STRAND.x1 - EDGE)) {
+            continue;
+          }
+          looked++;
+          const i = (y * W + x) * 3;
+          const want = strand ? colours.hair : colours.skin;
+          expect(
+            off(moved.subarray(i, i + 3), want),
+            `${side} ${x},${y}`,
+          ).toBeLessThan(NEAR);
+        }
+      }
+    }
+    expect(looked).toBeGreaterThan(300);
+  });
+}
 
 describe.each(COLOURINGS)("cutting %s", (_name, colours, bodyOnly) => {
   let r: Ok;
@@ -359,50 +412,7 @@ describe.each(COLOURINGS)("cutting %s", (_name, colours, bodyOnly) => {
     expect(looked).toBeGreaterThan(1000);
   });
 
-  it("carries the strand across the brow's band in the front hair, with no hole and no brow in it", async () => {
-    const front = await pixelsOf(layer(r, "hair_front").path);
-    let crossed = 0;
-    for (let y = 355; y <= 385; y++) {
-      for (let x = STRAND.x0 + EDGE; x <= STRAND.x1 - EDGE; x++) {
-        if (!inBrow("R", x, y)) continue;
-        crossed++;
-        const px = front.at(x, y);
-        expect(px[3], `${x},${y}`).toBe(255);
-        expect(off(px, colours.hair), `${x},${y}`).toBeLessThan(NEAR);
-      }
-    }
-    expect(crossed).toBeGreaterThan(30);
-  });
-
-  it("leaves no second brow when the brows move", async () => {
-    const shift = -10;
-    const moved = await composite(r, colours.backdrop, shift);
-    const brows = await Promise.all(
-      ["brow_L", "brow_R"].map((b) => pixelsOf(layer(r, b).path)),
-    );
-    let looked = 0;
-    for (const side of ["L", "R"] as const) {
-      for (let y = 355; y <= 390; y++) {
-        for (let x = 425; x <= 675; x++) {
-          if (!inBrow(side, x, y)) continue;
-          // Where the moved brows do not cover it now.
-          if (brows.some((b) => b.at(x, y - shift)[3] > 0)) continue;
-          const strand = x >= STRAND.x0 && x <= STRAND.x1;
-          if (strand && (x < STRAND.x0 + EDGE || x > STRAND.x1 - EDGE)) {
-            continue;
-          }
-          looked++;
-          const i = (y * W + x) * 3;
-          const want = strand ? colours.hair : colours.skin;
-          expect(
-            off(moved.subarray(i, i + 3), want),
-            `${side} ${x},${y}`,
-          ).toBeLessThan(NEAR);
-        }
-      }
-    }
-    expect(looked).toBeGreaterThan(300);
-  });
+  browTests(() => r, colours);
 
   it("gives the jaw's line to the face", async () => {
     // Drawn in the hair's own ink on the near-black colouring.
@@ -412,6 +422,19 @@ describe.each(COLOURINGS)("cutting %s", (_name, colours, bodyOnly) => {
       0,
     );
   });
+});
+
+describe("cutting the same picture from a decomposition", () => {
+  let r: Ok;
+  beforeAll(async () => {
+    r = await cut(
+      await picture(PINK_ON_PEACH),
+      characterLandmarks(),
+      await writeDecomposition(tmpDir(), PINK_ON_PEACH),
+    );
+  }, CUT_HOOK_TIMEOUT);
+
+  browTests(() => r, PINK_ON_PEACH);
 });
 
 describe.each([

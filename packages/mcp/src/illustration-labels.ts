@@ -439,7 +439,7 @@ function sideLineX(
 }
 
 /** One custom part's pixels, taken from `hairBack`. */
-function cutPart(
+export function cutPart(
   size: CanvasSize,
   cut: IllustrationCustomCut,
   hairBack: Mask,

@@ -76,11 +76,20 @@ import {
   fillFrom,
   hairSources,
   paintOf,
+  shellArea,
+  sideLocks,
   SOURCE_INSET,
   type CutCheck,
   type CutContext,
   type LayerPaint,
 } from "./illustration-context";
+import {
+  composeDecomposition,
+  readDecomposition,
+  registerDecomposition,
+  validateDecomposition,
+  type DecompositionReport,
+} from "./illustration-decomposition";
 import { cutFeatures, type FeatureCut } from "./illustration-features";
 import { drawLandmarks, pictureView } from "./illustration-grid";
 import {
@@ -129,6 +138,11 @@ export interface CutLayersFromIllustrationInput {
    *  ink as `drawn/mouth_ink.png`, for `auto_rig_from_layers`'
    *  `closedMouth`. */
   keepDrawnLine?: boolean;
+  /** An image model's layer decomposition of this picture (see
+   *  `DecompositionInput`), checked by `validateDecomposition`: the large
+   *  layers then take the picture's pixels where they are visible, the
+   *  layers' where another layer hides them. */
+  decomposition?: unknown;
 }
 
 export interface CutLayer {
@@ -185,6 +199,8 @@ export type CutLayersFromIllustrationResult =
        *  it is. */
       closedMouth?: { line: Point[]; inkPath: string };
       previews: { labels: string; landmarks: string };
+      /** With a `decomposition`. */
+      decomposition?: DecompositionReport;
       checks: CutCheck[];
       measure: CutMeasure;
       /** No fail-level check failed. */
@@ -320,8 +336,10 @@ export function encodeLayer(layer: LayerPaint): Buffer {
   return buf;
 }
 
-interface FillRegion {
+export interface FillRegion {
   id: string;
+  /** The layer it filled: a role or a custom part's id. */
+  layer: string;
   /** The pixels filled. */
   region: Mask;
   sources: Mask;
@@ -330,7 +348,7 @@ interface FillRegion {
   hint: string;
 }
 
-interface BuiltLayers {
+export interface BuiltLayers {
   roles: Map<string, LayerPaint>;
   parts: {
     id: string;
@@ -359,6 +377,7 @@ function faceLayer(
   for (let i = 0; i < holes.length; i++) if (holes[i]) face.alpha[i] = 0;
   fills.push({
     id: "face.features",
+    layer: "face",
     region: fillUnder(pic, face, and(and(holes, labels.face), opaque), skin),
     sources,
     limit: null,
@@ -367,6 +386,7 @@ function faceLayer(
   const head = or(labels.skullArea, dilate(pic, labels.face, FACE_MARGIN));
   fills.push({
     id: "face.forehead",
+    layer: "face",
     region: fillUnder(
       pic,
       face,
@@ -398,6 +418,7 @@ function faceLayer(
     const hidden = or(labels.skullArea, bridge);
     fills.push({
       id: "face.sideHair",
+      layer: "face",
       region: fillUnder(pic, face, and(hidden, and(locks, opaque)), (i) =>
         (bridge[i] ? across : skin).subarray(i * 3, i * 3 + 3),
       ),
@@ -443,6 +464,7 @@ function frontHairLayer(ctx: CutContext, fills: FillRegion[]): LayerPaint {
   }
   fills.push({
     id: "hair_front.strands",
+    layer: "hair_front",
     region,
     sources: andNot(labels.hairFront, strand),
     limit: FILL_LIMIT,
@@ -457,29 +479,16 @@ function frontHairLayer(ctx: CutContext, fills: FillRegion[]): LayerPaint {
  *  but for a part over the body, which has nothing under it to run on. */
 function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
   const { pic, lm, labels } = ctx;
-  const { width } = pic;
   const sources = hairSources(ctx, labels.hairBack);
   const filled = fillFrom(pic, sources);
   const hairBack = paintOf(pic, labels.hairBack);
 
-  const first = lm.shellLower[0];
-  const last = lm.shellLower.at(-1)!;
-  const shellArea = polygonMask(pic, [
-    [0, 0],
-    [width - 1, 0],
-    [width - 1, last[1]],
-    ...[...lm.shellLower].reverse(),
-    [0, first[1]],
-  ]);
+  const shell = shellArea(pic, lm);
   const cover = or(or(labels.face, labels.hairFront), labels.skullArea);
   fills.push({
     id: "hair_back.shell",
-    region: fillUnder(
-      pic,
-      hairBack,
-      and(and(cover, shellArea), opaque),
-      filled,
-    ),
+    layer: "hair_back",
+    region: fillUnder(pic, hairBack, and(and(cover, shell), opaque), filled),
     sources,
     limit: null,
     hint: "the hair behind the face and the bangs, made up by construction (it shows only at the head's edge on a turn)",
@@ -488,12 +497,8 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
   if (locks) {
     fills.push({
       id: "hair_back.sideHair",
-      region: fillUnder(
-        pic,
-        hairBack,
-        and(and(locks, shellArea), opaque),
-        filled,
-      ),
+      layer: "hair_back",
+      region: fillUnder(pic, hairBack, and(and(locks, shell), opaque), filled),
       sources,
       limit: null,
       hint: "the hair behind the side locks down to landmarks.shellLower, made up by construction (it shows beside a lock when the lock swings or the head turns)",
@@ -503,6 +508,7 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
   labels.parts.forEach(({ cut, mask }, k) => {
     fills.push({
       id: `custom.${cut.id}.root`,
+      layer: "hair_back",
       region: fillUnder(pic, hairBack, and(and(near, mask), opaque), filled),
       sources,
       limit: FILL_LIMIT,
@@ -518,6 +524,7 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
     );
   fills.push({
     id: "hair_back.underBody",
+    layer: "hair_back",
     region: fillUnder(pic, hairBack, underBody(sources), filled),
     sources,
     limit: FILL_LIMIT,
@@ -532,6 +539,7 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
     const own = hairSources(ctx, mask);
     fills.push({
       id: `custom.${cut.id}.underBody`,
+      layer: cut.id,
       region: fillUnder(pic, paint, underBody(own), fillFrom(pic, own)),
       sources: own,
       limit: FILL_LIMIT,
@@ -632,6 +640,7 @@ function bodyLayer(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
   }
   fills.push({
     id: "body.neck",
+    layer: "body",
     region: fillUnder(pic, body, neck, (i) => {
       const x = i % width;
       return colour.subarray(x * 3, x * 3 + 3);
@@ -641,12 +650,6 @@ function bodyLayer(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
     hint: "the neck behind the chin, carried up to landmarks.neckTopY from the neck's own skin by construction",
   });
   return body;
-}
-
-/** Every side lock's hair, or null with no `sideHair` polygon. */
-function sideLocks(labels: IllustrationLabels): Mask | null {
-  const { L, R } = labels.hairSide;
-  return L && R ? or(L, R) : (L ?? R ?? null);
 }
 
 /** Each side lock with paint, its root carried up from its top edge under
@@ -676,6 +679,7 @@ function sideLockLayers(
     const own = hairSources(ctx, mask);
     fills.push({
       id: `hair_side_${side}.root`,
+      layer: `hair_side_${side}`,
       region: fillUnder(pic, layer, root, fillFrom(pic, own)),
       sources: own,
       limit: FILL_LIMIT,
@@ -1951,7 +1955,13 @@ const PART_COLOURS: RGB[] = [
  *  little enough to see the paint under it. */
 const LABEL_OPACITY = 0.6;
 
-function labelsPreview(ctx: CutContext, built: BuiltLayers): Image {
+/** The picture tinted by owner: the landmark cut's labels, or with a
+ *  decomposition the owners its layers gave (`owned`, by id). */
+function labelsPreview(
+  ctx: CutContext,
+  built: BuiltLayers,
+  owned?: Map<string, Mask>,
+): Image {
   const { pic, source, labels } = ctx;
   const img = pictureView(
     source,
@@ -1968,17 +1978,29 @@ function labelsPreview(ctx: CutContext, built: BuiltLayers): Image {
       }
     }
   };
-  tint(labels.face, LABEL_COLOURS.face);
-  tint(labels.body, LABEL_COLOURS.body);
-  tint(labels.hairFront, LABEL_COLOURS.hair_front);
-  tint(labels.hairBack, LABEL_COLOURS.hair_back);
-  for (const m of [labels.hairSide.L, labels.hairSide.R]) {
-    if (m) tint(m, LABEL_COLOURS.hair_side);
-  }
-  labels.parts.forEach(({ mask }, k) =>
-    tint(mask, PART_COLOURS[k % PART_COLOURS.length]),
+  const of = (id: string, landmark: Mask | undefined) =>
+    owned ? owned.get(id) : landmark;
+  const sides = ["L", "R"] as const;
+  const masks = {
+    face: of("face", labels.face),
+    body: of("body", labels.body),
+    hair_front: of("hair_front", labels.hairFront),
+    hair_back: of("hair_back", labels.hairBack),
+    hair_side: sides.map((side) =>
+      of(`hair_side_${side}`, labels.hairSide[side]),
+    ),
+    parts: labels.parts.map(({ cut, mask }) => of(cut.id, mask)),
+    features: of("features", built.features.holes),
+  };
+  tint(masks.face!, LABEL_COLOURS.face);
+  tint(masks.body!, LABEL_COLOURS.body);
+  tint(masks.hair_front!, LABEL_COLOURS.hair_front);
+  tint(masks.hair_back!, LABEL_COLOURS.hair_back);
+  for (const m of masks.hair_side) if (m) tint(m, LABEL_COLOURS.hair_side);
+  masks.parts.forEach((m, k) =>
+    tint(m!, PART_COLOURS[k % PART_COLOURS.length]),
   );
-  tint(built.features.holes, LABEL_COLOURS.features);
+  tint(masks.features!, LABEL_COLOURS.features);
   return img;
 }
 
@@ -2039,6 +2061,10 @@ export async function cutLayersFromIllustration(
     }
     const source = await readPictureOnCanvas(input.imagePath);
     const lm = validateLandmarks(input.landmarks, source);
+    const checked =
+      input.decomposition === undefined
+        ? undefined
+        : validateDecomposition(input.decomposition, lm);
     // Keyed before the cut, so a key that fails costs no cut.
     const lips =
       input.mouthKeyed === undefined || input.mouthInterior === undefined
@@ -2047,6 +2073,7 @@ export async function cutLayersFromIllustration(
             resolveInputPath(input.mouthKeyed, "mouthKeyed"),
             resolveInputPath(input.mouthInterior, "mouthInterior"),
           );
+    const decomposed = checked && (await readDecomposition(checked, source));
     const pass = async (backgroundSeeds: Point[]) => {
       const pic = await matteIllustration(source, { backgroundSeeds });
       const { classifier, reads } = classifierFor(pic, lm);
@@ -2079,7 +2106,13 @@ export async function cutLayersFromIllustration(
       keyed,
     };
 
-    const built = buildLayers(ctx, lips !== undefined);
+    const landmarkCut = buildLayers(ctx, lips !== undefined);
+    const registered =
+      decomposed && registerDecomposition(decomposed, source, labels.fg);
+    const composed =
+      registered && composeDecomposition(ctx, landmarkCut, registered.layers);
+    // What is written and stacked: the composed layers, with a decomposition.
+    const built = composed?.built ?? landmarkCut;
     const lipLayers = lips
       ? await lipSetLayers(ctx, lips)
       : new Map<string, LayerPaint>();
@@ -2095,7 +2128,12 @@ export async function cutLayersFromIllustration(
       seedsCheck(ctx),
       ...built.features.checks,
       ...(drawn ? [mouthLineCheck(drawn.measured)] : []),
-      ...built.fills.map((f) => fillCheck(pic, f)),
+      // With a decomposition, a fill counts the pixels the composed layer
+      // kept of it.
+      ...built.fills.map((f) => {
+        const kept = composed?.kept.get(f.layer);
+        return fillCheck(pic, kept ? { ...f, region: and(f.region, kept) } : f);
+      }),
       frontHairWidthCheck(ctx, built),
       ...(["L", "R"] as const)
         .filter((side) => lm.sideHair?.[side])
@@ -2125,7 +2163,7 @@ export async function cutLayersFromIllustration(
       built.parts.map(async (p) => ({ ...p, data: await png(p.paint) })),
     );
     const previews = {
-      labels: await rgbPng(labelsPreview(ctx, built)),
+      labels: await rgbPng(labelsPreview(ctx, built, composed?.owned)),
       landmarks: await rgbPng(landmarksPreview(ctx)),
     };
     const inkData = drawn && (await png(drawn.ink));
@@ -2251,6 +2289,14 @@ export async function cutLayersFromIllustration(
         closedMouth: { line: drawn.line, inkPath: inkPath! },
       }),
       previews: { labels: labelsPath, landmarks: landmarksPath },
+      ...(registered &&
+        composed && {
+          decomposition: {
+            registration: registered.registration,
+            uncovered: fmt(count(composed.uncovered) / count(labels.fg), 4),
+            layers: composed.layers,
+          },
+        }),
       checks,
       measure,
       passed: checks.every((c) => c.pass || c.level === "warn"),
