@@ -146,13 +146,20 @@ window.__ikiRender = {
     for (const k of spec.sheet.frames) {
       cells.set(k, newCanvas(spec.sheet.cell.w, spec.sheet.cell.h));
     }
+    const kymograph = spec.kymograph
+      ? newCanvas(spec.frame.width, spec.frames * spec.kymograph.band)
+      : undefined;
+    // A crop one px tall leaves rows of each band the copy cannot reach.
+    if (kymograph && background) {
+      const g = kymograph.getContext("2d")!;
+      g.fillStyle = background;
+      g.fillRect(0, 0, kymograph.width, kymograph.height);
+    }
     sweep = {
       spec,
       motion,
       cells,
-      kymograph: spec.kymograph
-        ? newCanvas(spec.frame.width, spec.frames * spec.kymograph.band)
-        : undefined,
+      kymograph,
       nextStep: 0,
       frame: 0,
     };

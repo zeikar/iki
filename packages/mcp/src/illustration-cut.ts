@@ -45,7 +45,9 @@ import {
   boxMask,
   count,
   dilate,
+  enclosedRegions,
   erode,
+  keyReach,
   matteIllustration,
   or,
   pixelIndex,
@@ -54,6 +56,7 @@ import {
   type Box,
   type CanvasPicture,
   type CanvasSize,
+  type EnclosedRegion,
   type Illustration,
   type Mask,
   type Point,
@@ -244,7 +247,9 @@ const STACK_LEVELS = 24;
 const STACK_LIMIT = 0.003;
 
 /** A backdrop-coloured region smaller than this, px, is a highlight or a
- *  gap in a line, not a pocket of backdrop worth a seed. */
+ *  gap in a line, not a pocket of backdrop the cut keys on its own; the
+ *  `pockets` check still lists one beside clear backdrop that the hair rings
+ *  and that shows the backdrop itself as a likely gap, for `backgroundSeeds`. */
 const POCKET_PX = 200;
 /** Pockets the check names at most, largest first. */
 const POCKETS_NAMED = 5;
@@ -1290,6 +1295,18 @@ interface Pocket {
   hairShare: number;
 }
 
+/** What shows as leftover backdrop: opaque, the backdrop's colour, not on
+ *  the face (an eye's white is that colour by design). */
+function backdropOutsideFace(
+  pic: Illustration,
+  labels: IllustrationLabels,
+): Mask {
+  return and(
+    backdropColoured(pic),
+    labels.label.map((l) => (l === LABEL_FACE ? 0 : 1)),
+  );
+}
+
 /**
  * Backdrop the figure encloses, out of the border flood's reach, stays
  * paint: it reads `neither`, and a flood from the body or the hair runs into
@@ -1305,10 +1322,7 @@ export function findPockets(
   // A picture with no backdrop to key has no backdrop-coloured paint.
   if (!backdrop) return [];
   const n = width * height;
-  const candidate = and(
-    backdropColoured(pic),
-    labels.label.map((l) => (l === LABEL_FACE ? 0 : 1)),
-  );
+  const candidate = backdropOutsideFace(pic, labels);
   const owner = new Int32Array(n).fill(-1);
   const deep = erode(pic, candidate, 2);
   const seedable = (i: number) =>
@@ -1408,21 +1422,58 @@ export function findPockets(
     .sort((a, b) => b.size - a.size);
 }
 
+/** Whether a point on the canvas lies on `region`'s footprint or on its rim
+ *  within `reach` px (Chebyshev): paint the region's key can soften. */
+function holdsPoint(
+  region: EnclosedRegion,
+  width: number,
+  points: readonly Point[],
+  reach: number,
+): boolean {
+  return region.footprint.some((c) => {
+    const x = c % width;
+    const y = (c - x) / width;
+    return points.some(
+      ([px, py]) => Math.max(Math.abs(x - px), Math.abs(y - py)) <= reach,
+    );
+  });
+}
+
+/** The paint seeds as the canvas pixels they name. */
+function seedPixels(pic: Illustration, seeds: Point[]): Point[] {
+  return seeds.map((p) => {
+    const i = pixelIndex(pic, p);
+    return [i % pic.width, Math.floor(i / pic.width)];
+  });
+}
+
 /**
  * The pockets to key as backdrop on their own, a point inside each: those
  * the hair rings (a gap between strands, between a tail and the head's
  * hair), up to POCKET_KEY_SHARE of the canvas. A pocket rung by skin, cloth
  * or a mix (a white shirt on a white ground) may be paint, and is left to
- * the agent; so is one holding a `paintSeeds` point, and one over the cap.
+ * the agent; so is one over the cap, and one whose key (which floods the
+ * whole picture region its point is in, however the canvas parts it) would
+ * reach a `paintSeeds` point lying on that region. `seeds` are the
+ * `backgroundSeeds` already given.
  */
 export function hairRungPockets(
   pic: Illustration,
   labels: IllustrationLabels,
   paintSeeds: Point[],
   source: CanvasPicture,
+  seeds: Point[],
 ): Point[] {
   const paint = new Set(paintSeeds.map((p) => pixelIndex(pic, p)));
   const cap = POCKET_KEY_SHARE * pic.width * pic.height;
+  const regions =
+    paintSeeds.length > 0 && pic.backdrop
+      ? enclosedRegions(source, pic.backdrop, seeds)
+      : undefined;
+  const held = (p: Point) => {
+    const region = regions?.at(p[0], p[1]);
+    return !!region && region.footprint.some((i) => paint.has(i));
+  };
   return findPockets(pic, labels, source)
     .filter(
       (p) =>
@@ -1430,25 +1481,184 @@ export function hairRungPockets(
         p.deep &&
         p.size <= cap &&
         p.hairShare >= POCKET_HAIR_SHARE &&
-        !p.pixels.some((i) => paint.has(i)),
+        !p.pixels.some((i) => paint.has(i)) &&
+        !held(p.at),
     )
     .map((p) => p.at);
 }
 
-/** The pockets keyed on their own and those named for `backgroundSeeds`:
- *  its value is how many of both, each to be looked at. A pocket no seed is
- *  accepted in is pale paint, said so and not counted. */
+/** The enclosed regions of the picture that are gaps worth a look: with a
+ *  seed point, some pixel of the footprint within POCKET_RING_OUT of clear
+ *  backdrop (the key's ground, where a leftover shows) and one the picture
+ *  shows as opaque backdrop outside the face. */
+function candidatesIn<T extends { footprint: number[] }>(
+  pic: Illustration,
+  regions: T[],
+  shown: Mask,
+): T[] {
+  if (regions.length === 0) return [];
+  const clear = Uint8Array.from(pic.alpha, (a) => (a === 0 ? 1 : 0));
+  const nearClear = dilate(pic, clear, POCKET_RING_OUT);
+  return regions.filter(
+    (r) =>
+      r.footprint.some((i) => nearClear[i]) &&
+      r.footprint.some((i) => shown[i]),
+  );
+}
+
+/** Share of the paint POCKET_RING_IN to POCKET_RING_OUT px (Chebyshev) out
+ *  from `footprint` that is hair, one search from this footprint alone; the
+ *  ink between the gap and the paint closing it in is looked through, as for
+ *  a pocket's ring. `candidate` is what shows as leftover backdrop. Not
+ *  `findPockets`' joint search: in a shared one the small regions would claim
+ *  ring pixels and move the pockets' hair shares. */
+function footprintHairShare(
+  pic: Illustration,
+  labels: IllustrationLabels,
+  candidate: Mask,
+  footprint: number[],
+): number {
+  const { width, height } = pic;
+  const seen = new Set(footprint);
+  let front = footprint;
+  let ring = 0;
+  let hair = 0;
+  for (let d = 1; d <= POCKET_RING_OUT && front.length > 0; d++) {
+    const next: number[] = [];
+    for (const i of front) {
+      const x = i % width;
+      const y = (i - x) / width;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= width) continue;
+          const j = yy * width + xx;
+          if (seen.has(j)) continue;
+          seen.add(j);
+          next.push(j);
+          if (d >= POCKET_RING_IN && !candidate[j] && labels.fg[j]) {
+            ring++;
+            if (labels.label[j] === LABEL_HAIR) hair++;
+          }
+        }
+      }
+    }
+    front = next;
+  }
+  return ring ? hair / ring : 0;
+}
+
+/** Every point the agent declares to be on paint: `paintSeeds`, the skin and
+ *  body seeds, and every colour sample (the points the `seeds` check holds to
+ *  paint). */
+function declaredPaint(lm: IllustrationLandmarks): Point[] {
+  const { hair, skin } = lm.samples;
+  return [
+    ...lm.paintSeeds,
+    ...lm.skinSeeds,
+    ...lm.bodySeeds,
+    ...Object.values(hair).flat(),
+    ...Object.values(skin).flat(),
+  ];
+}
+
+/** The pockets keyed on their own, the pockets named for `backgroundSeeds`,
+ *  and the candidates left beside clear backdrop (less those a pocket's seed
+ *  floods), each in one list: held (a candidate, or a pocket named for a
+ *  seed, within the key's reach of a point the agent declared on paint:
+ *  listed for a look, with no point to seed), likely
+ *  gaps (under POCKET_PX, ringed by hair, showing the backdrop itself, clear
+ *  of the face; listed whole, each at a point `backgroundSeeds` accepts) and
+ *  the other regions. Its value is how many of all of them and of the regions
+ *  too thin to seed (named at a pixel, no point accepted there), each to be
+ *  looked at. A pocket no seed is accepted in is pale paint, said so and not
+ *  counted. */
 function pocketsCheck(ctx: CutContext): CutCheck {
   const found = findPockets(ctx.pic, ctx.labels, ctx.source);
   const pockets = found.filter((p) => p.seedable);
   const pale = found.filter((p) => !p.seedable);
   const show = (p: Point) => `[${p[0]}, ${p[1]}]`;
-  const list = (ps: Pocket[]) => {
+  const list = (ps: { at: Point; size: number }[]) => {
     const named = ps
       .slice(0, POCKETS_NAMED)
       .map((p) => `${show(p.at)} (${p.size} px)`);
     return `${ps.length > named.length ? `the largest ${named.length} at` : "at"} ${named.join(", ")}`;
   };
+  // The candidates on the final picture, less those a pocket's seed floods
+  // (its point maps into the region: overlap on the canvas does not count).
+  const { pic, lm } = ctx;
+  const enclosed = pic.backdrop
+    ? enclosedRegions(ctx.source, pic.backdrop, [
+        ...lm.backgroundSeeds,
+        ...ctx.keyed,
+      ])
+    : undefined;
+  const declared = seedPixels(pic, declaredPaint(lm));
+  const reach = keyReach(ctx.source.width, ctx.source.source.width);
+  // A pocket named for a seed is held, like a smaller region, when its
+  // picture region is within the key's reach of a declared paint point.
+  const regionOf = (p: Pocket) => enclosed?.at(p.at[0], p.at[1]);
+  const heldPockets = pockets.filter((p) => {
+    const r = regionOf(p);
+    return !!r && holdsPoint(r, pic.width, declared, reach);
+  });
+  const named = pockets.filter((p) => !heldPockets.includes(p));
+  const flooded = new Set(pockets.map(regionOf));
+  const shown = backdropOutsideFace(pic, ctx.labels);
+  const candidates = (
+    enclosed ? candidatesIn(pic, enclosed.regions, shown) : []
+  ).filter((r) => !flooded.has(r));
+  const face = dilate(
+    pic,
+    ctx.labels.label.map((l) => (l === LABEL_FACE ? 1 : 0)),
+    POCKET_RING_IN,
+  );
+  // Each candidate is put in one list: held by a declared paint point (its
+  // key can reach the paint), a likely gap, or another region.
+  const heldBy: EnclosedRegion[] = [];
+  const likelyBy: EnclosedRegion[] = [];
+  const leftBy: EnclosedRegion[] = [];
+  for (const r of candidates) {
+    if (holdsPoint(r, pic.width, declared, reach)) heldBy.push(r);
+    else if (
+      r.keyable &&
+      r.showsBackdrop &&
+      r.footprint.length < POCKET_PX &&
+      !r.footprint.some((i) => face[i]) &&
+      footprintHairShare(pic, ctx.labels, shown, r.footprint) >=
+        POCKET_HAIR_SHARE
+    ) {
+      likelyBy.push(r);
+    } else leftBy.push(r);
+  }
+  const bySize = (rs: EnclosedRegion[]) =>
+    rs
+      .map((r) => ({ at: r.at, size: r.footprint.length }))
+      .sort((a, b) => b.size - a.size);
+  const likely = bySize(likelyBy);
+  const left = bySize(leftBy);
+  const heldList = [
+    ...bySize(heldBy),
+    ...heldPockets.map((p) => ({ at: p.at, size: p.size })),
+  ].sort((a, b) => b.size - a.size);
+  // Visible beside clear backdrop but narrower than a canvas pixel: named at
+  // a pixel of the footprint, which no seed is accepted at.
+  const thin = candidatesIn(
+    pic,
+    (enclosed?.thin ?? []).map((footprint) => ({ footprint })),
+    shown,
+  )
+    .map((t) => {
+      const c = t.footprint[0];
+      return {
+        at: [c % pic.width, Math.floor(c / pic.width)] as Point,
+        size: t.footprint.length,
+      };
+    })
+    .sort((a, b) => b.size - a.size);
+  const px = (ps: { size: number }[]) => ps.reduce((n, p) => n + p.size, 0);
   const parts: string[] = [];
   const plural = (k: number, one: string, many: string) =>
     `${k} ${k === 1 ? one : many}`;
@@ -1459,10 +1669,37 @@ function pocketsCheck(ctx: CutContext): CutCheck {
       `keyed ${plural(ctx.keyed.length, "gap", "gaps")} the hair rings as backdrop on ${ctx.keyed.length === 1 ? "its" : "their"} own, at ${ctx.keyed.map(show).join(", ")}; check each on preview-labels.png, and if one is paint (an ornament, a pale panel), add a point inside it to landmarks.paintSeeds`,
     );
   }
-  if (pockets.length > 0) {
-    const one = pockets.length === 1;
+  if (named.length > 0) {
+    const one = named.length === 1;
     parts.push(
-      `${plural(pockets.length, "region", "regions")} of backdrop-coloured paint the border flood cannot reach, ${list(pockets)}, ${one ? "is" : "are"} cut into a layer: if ${one ? "it is" : "one is"} backdrop showing through (a gap between the neck and a tail, under an arm), add its point to landmarks.backgroundSeeds`,
+      `${plural(named.length, "region", "regions")} of backdrop-coloured paint the border flood cannot reach, ${list(named)}, ${one ? "is" : "are"} cut into a layer: if ${one ? "it is" : "one is"} backdrop showing through (a gap between the neck and a tail, under an arm), add its point to landmarks.backgroundSeeds`,
+    );
+  }
+  if (likely.length > 0) {
+    parts.push(
+      `${plural(likely.length, "likely gap", "likely gaps")} the hair closes in beside clear backdrop (${px(likely)} px in all), largest first, at ${likely.map((g) => `${show(g.at)} (${g.size} px)`).join(", ")}, cut into a layer: look at the layers on a dark ground (or on preview-labels.png), and add the point of each that is backdrop to landmarks.backgroundSeeds; one that is paint (a highlight of the backdrop's colour) needs nothing`,
+    );
+  }
+  if (left.length > 0) {
+    const one = left.length === 1;
+    parts.push(
+      `${plural(left.length, "other region", "other regions")} left beside clear backdrop (${px(left)} px in all), ${list(left)}, ${one ? "is" : "are"} cut into a layer (too large, near the face, not ringed by hair or showing no backdrop of its own): if ${one ? "it is" : "one is"} backdrop, add its point to landmarks.backgroundSeeds`,
+    );
+  }
+  if (heldList.length > 0) {
+    const one = heldList.length === 1;
+    parts.push(
+      `${plural(heldList.length, "region", "regions")} beside clear backdrop within the key's reach of a point you declared on paint (${px(heldList)} px in all), ${list(heldList)}: a seed there would reach that paint and can soften it, so ${one ? "it stays" : "each stays"} as cut: listed for a look, with no point to seed`,
+    );
+  }
+  if (thin.length > 0) {
+    parts.push(
+      `${plural(thin.length, "region", "regions")} beside clear backdrop too thin to seed (${px(thin)} px in all), about ${thin
+        .slice(0, POCKETS_NAMED)
+        .map((t) => `${show(t.at)} (${t.size} px)`)
+        .join(
+          ", ",
+        )}${thin.length > POCKETS_NAMED ? ` (the largest ${POCKETS_NAMED})` : ""}: the picture's own gap is narrower than a canvas pixel, and backgroundSeeds accepts no point there`,
     );
   }
   if (pale.length > 0) {
@@ -1471,7 +1708,13 @@ function pocketsCheck(ctx: CutContext): CutCheck {
       `${plural(pale.length, "region", "regions")} near the backdrop's colour, ${list(pale)}, ${one ? "is" : "are"} pale paint, not backdrop (the picture there is too far from the backdrop's colour to key), and ${one ? "stays" : "stay"} in ${one ? "its layer" : "their layers"}: ${one ? "it needs" : "they need"} nothing`,
     );
   }
-  const value = ctx.keyed.length + pockets.length;
+  const value =
+    ctx.keyed.length +
+    named.length +
+    likely.length +
+    left.length +
+    heldList.length +
+    thin.length;
   return {
     id: "pockets",
     level: "warn",
@@ -1816,7 +2059,13 @@ export async function cutLayersFromIllustration(
     // point inside each, not a loop (a gap a key opens cannot ring another).
     const keyed =
       first.pic.background === "flat"
-        ? hairRungPockets(first.pic, first.labels, lm.paintSeeds, source)
+        ? hairRungPockets(
+            first.pic,
+            first.labels,
+            lm.paintSeeds,
+            source,
+            lm.backgroundSeeds,
+          )
         : [];
     if (keyed.length > 0) first = await pass([...lm.backgroundSeeds, ...keyed]);
     const { pic, classifier, reads, labels } = first;

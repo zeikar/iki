@@ -6,11 +6,14 @@ import sharp from "sharp";
 import {
   boxMask,
   dilate,
+  enclosedRegions,
   erode,
   fillHoles,
   flood,
   loadIllustration,
+  keyReach,
   majority,
+  matteIllustration,
   pixelIndex,
   polygonMask,
   pushPull,
@@ -826,4 +829,113 @@ describe("loadIllustration's edge, against the picture drawn on transparency", (
       expect(worse).toBeLessThan(5);
     },
   );
+});
+
+describe("the reach of a key on an enclosed region", () => {
+  /** The picture on a flat backdrop, a paint block holding the gap, where
+   *  `gap` gives the gap's own pixels (the backdrop's colour, one px of ink
+   *  round it, drawn by `ring`). */
+  async function gapped(
+    side: number,
+    gap: (x: number, y: number) => boolean,
+    ring: (x: number, y: number) => boolean,
+  ): Promise<string> {
+    const block = [Math.round(side * 0.18), Math.round(side * 0.82)];
+    const inBlock = (v: number) => v >= block[0] && v < block[1];
+    const file = path.join(tmpDir(), "gapped.png");
+    await writeOpaque(file, side, (x, y) =>
+      gap(x, y)
+        ? BACKDROP
+        : ring(x, y)
+          ? INK
+          : inBlock(x) && inBlock(y)
+            ? DISC
+            : BACKDROP,
+    );
+    return file;
+  }
+
+  it("returns a gap no canvas pixel maps into as thin, not as a region", async () => {
+    // The canvas samples odd picture rows only, so a gap one picture row
+    // tall on an even row cannot be seeded.
+    const file = await gapped(
+      2200,
+      (x, y) => y === 1004 && x >= 1000 && x < 1010,
+      (x, y) => y >= 1003 && y <= 1005 && x >= 999 && x < 1011,
+    );
+    const canvas = await readPictureOnCanvas(file);
+    const before = await matteIllustration(canvas);
+    const { regions, thin } = enclosedRegions(canvas, before.backdrop!, []);
+    expect(regions).toEqual([]);
+    expect(thin).toHaveLength(1);
+    expect(thin[0].length).toBeGreaterThan(0);
+  });
+
+  it("gives the reach for a picture half, equal to and twice the canvas's width", () => {
+    // ceil(RAMP * s) + ceil(3 * max(1, s)) + 1, s = canvas / picture.
+    expect(keyReach(1100, 550)).toBe(19);
+    expect(keyReach(1100, 1100)).toBe(10);
+    expect(keyReach(1100, 1254)).toBe(10);
+    expect(keyReach(1100, 2200)).toBe(7);
+  });
+
+  /** Mattes `file` with and without a seed in its gap, and checks that no
+   *  canvas pixel farther than the reach from the gap's footprint moved. */
+  async function movesNoFurther(file: string, seed: [number, number]) {
+    const canvas = await readPictureOnCanvas(file);
+    const before = await matteIllustration(canvas);
+    const after = await matteIllustration(canvas, {
+      backgroundSeeds: [seed],
+    });
+    const { regions, at } = enclosedRegions(canvas, before.backdrop!, []);
+    const region = at(...seed)!;
+    expect(regions).toContain(region);
+    const near = new Uint8Array(before.width * before.height);
+    for (const i of region.footprint) near[i] = 1;
+    const reach = keyReach(canvas.width, canvas.source.width);
+    const within = dilate(before, near, reach);
+    let moved = 0;
+    let inside = 0;
+    for (let i = 0; i < near.length; i++) {
+      if (before.alpha[i] === after.alpha[i]) continue;
+      moved++;
+      if (within[i]) inside++;
+    }
+    expect(moved).toBeGreaterThan(0);
+    expect(moved - inside).toBe(0);
+    // The key does reach past the footprint: the bound is not slack.
+    expect(
+      dilate(before, near, 1).some(
+        (v, i) => v && !near[i] && before.alpha[i] !== after.alpha[i],
+      ),
+    ).toBe(true);
+  }
+
+  it("moves no pixel farther than the reach from the footprint, on a picture half the canvas's width", async () => {
+    // A strip 20 x 3 picture px, 1 px of ink round it, inside the block.
+    const inStrip = (x: number, y: number) =>
+      x >= 270 && x < 290 && y >= 270 && y < 273;
+    const file = await gapped(
+      550,
+      inStrip,
+      (x, y) => x >= 269 && x < 291 && y >= 269 && y < 274,
+    );
+    await movesNoFurther(file, [560, 543]);
+  });
+
+  it("moves no pixel farther than the reach from the footprint, on a picture twice the canvas's width, whose pocket has a branch along a row the canvas never samples", async () => {
+    // The canvas samples odd picture rows only: the branch on row 1004 is
+    // not shown there, and the key floods it.
+    const inPocket = (x: number, y: number) =>
+      (x >= 1000 && x < 1010 && y >= 1000 && y < 1010) ||
+      (y === 1004 && x >= 1010 && x < 1200);
+    const file = await gapped(
+      2200,
+      inPocket,
+      (x, y) =>
+        (x >= 999 && x < 1011 && y >= 999 && y < 1011) ||
+        (y >= 1003 && y <= 1005 && x >= 1010 && x < 1201),
+    );
+    await movesNoFurther(file, [502, 502]);
+  });
 });

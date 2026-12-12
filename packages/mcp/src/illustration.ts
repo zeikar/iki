@@ -302,6 +302,13 @@ export async function matteIllustration(
   return { width, height, rgb, alpha, background: "flat", backdrop };
 }
 
+/** Whether the key floods through a picture pixel: under KEY_FLOOD from the
+ *  backdrop, or under half alpha. One rule for the flood, the seeds and the
+ *  regions the flood leaves. */
+function keyFloods(dist: number, alpha: number): boolean {
+  return dist < KEY_FLOOD || alpha < 128;
+}
+
 /**
  * The rule a `backgroundSeeds` point is held to, at canvas pixel (x, y),
  * integers on the canvas: the picture pixel under it at the picture's own
@@ -324,7 +331,172 @@ export function backdropSeed(
   );
   const i = py * source.width + px;
   const dist = offBackdrop(source.rgba, i, backdrop);
-  return { i, dist, ok: dist < KEY_FLOOD || source.rgba[i * 4 + 3] < 128 };
+  return { i, dist, ok: keyFloods(dist, source.rgba[i * 4 + 3]) };
+}
+
+/** An enclosed region of the picture: backdrop the border flood and the
+ *  seeds so far have not reached, and what a seed in it would key. */
+export interface EnclosedRegion {
+  /** A canvas pixel `backdropSeed` maps into the region: one seed there
+   *  floods all of it. */
+  at: Point;
+  /** Every canvas pixel (index) that any pixel of the region overlaps. */
+  footprint: number[];
+  /** False when a pixel of it is flooded only for being under half alpha:
+   *  that is not backdrop-coloured paint, and a key there is not judged. */
+  keyable: boolean;
+  /** True when a picture pixel of it is under KEY_T0 from the backdrop, the
+   *  floor `keySource` reads as backdrop itself. A region none of whose
+   *  pixels is (all within KEY_FLOOD but never near it) is paint that
+   *  resembles the backdrop, or a gap too thin to show it. */
+  showsBackdrop: boolean;
+}
+
+/**
+ * The enclosed regions of the picture at its own size: the 4-connected sets
+ * of pixels the key floods through that the flood from the border and from
+ * `seeds` (canvas points, as `backgroundSeeds`) does not reach, each with the
+ * canvas pixels it overlaps (the whole region projected, not the one picture
+ * pixel per canvas pixel a seed samples: at 2:1 that misses a one-px branch
+ * between the samples). A region no canvas pixel maps into cannot be seeded:
+ * it is returned in `thin`, not in `regions`. `at` is the region the picture
+ * pixel under a canvas pixel is in.
+ */
+export function enclosedRegions(
+  pic: CanvasPicture,
+  backdrop: readonly number[],
+  seeds: readonly Point[],
+): {
+  regions: EnclosedRegion[];
+  /** The footprints of regions no canvas pixel maps into (a gap narrower
+   *  than a canvas pixel): visible, but no seed can be given there. */
+  thin: number[][];
+  at: (x: number, y: number) => EnclosedRegion | undefined;
+} {
+  const { source } = pic;
+  const { width: w, height: h, rgba } = source;
+  const n = w * h;
+  const flooding = new Uint8Array(n);
+  const clearOnly = new Uint8Array(n);
+  const own = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const dist = offBackdrop(rgba, i, backdrop);
+    flooding[i] = keyFloods(dist, rgba[i * 4 + 3]) ? 1 : 0;
+    clearOnly[i] = flooding[i] && dist >= KEY_FLOOD ? 1 : 0;
+    own[i] = dist < KEY_T0 ? 1 : 0;
+  }
+  const reached = floodFromIndices(source, flooding, [
+    ...borderRing(source),
+    ...seeds.map(
+      ([x, y]) => backdropSeed(pic, backdrop, Math.round(x), Math.round(y)).i,
+    ),
+  ]);
+  const label = new Int32Array(n).fill(-1);
+  const regions: EnclosedRegion[] = [];
+  const members: number[][] = [];
+  for (let s = 0; s < n; s++) {
+    if (!flooding[s] || reached[s] || label[s] !== -1) continue;
+    const id = members.length;
+    const queue = [s];
+    label[s] = id;
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q];
+      const x = i % w;
+      for (const j of [
+        x > 0 ? i - 1 : -1,
+        x < w - 1 ? i + 1 : -1,
+        i - w,
+        i + w < n ? i + w : -1,
+      ]) {
+        if (j >= 0 && flooding[j] && !reached[j] && label[j] === -1) {
+          label[j] = id;
+          queue.push(j);
+        }
+      }
+    }
+    members.push(queue);
+  }
+
+  // The canvas pixels each picture pixel overlaps: columns floor(x * c / w)
+  // to ceil((x + 1) * c / w) - 1, rows alike.
+  const { width: cw, height: ch } = pic;
+  const stamp = new Int32Array(cw * ch).fill(-1);
+  const byLabel = new Array<EnclosedRegion | undefined>(members.length);
+  const thin: number[][] = [];
+  members.forEach((queue, id) => {
+    const footprint: number[] = [];
+    for (const i of queue) {
+      const px = i % w;
+      const py = (i - px) / w;
+      const y1 = Math.min(ch - 1, Math.ceil(((py + 1) * ch) / h) - 1);
+      const x1 = Math.min(cw - 1, Math.ceil(((px + 1) * cw) / w) - 1);
+      for (let y = Math.floor((py * ch) / h); y <= y1; y++) {
+        for (let x = Math.floor((px * cw) / w); x <= x1; x++) {
+          if (stamp[y * cw + x] !== id) {
+            stamp[y * cw + x] = id;
+            footprint.push(y * cw + x);
+          }
+        }
+      }
+    }
+    // The seed point is the one nearest the footprint's centre, so it lies
+    // inside the gap, not on its blurred rim.
+    let mx = 0;
+    let my = 0;
+    for (const c of footprint) {
+      mx += c % cw;
+      my += Math.floor(c / cw);
+    }
+    mx /= footprint.length;
+    my /= footprint.length;
+    let best: Point | undefined;
+    let nearest = Infinity;
+    for (const c of footprint) {
+      const x = c % cw;
+      const y = (c - x) / cw;
+      const d = (x - mx) ** 2 + (y - my) ** 2;
+      if (d < nearest && label[backdropSeed(pic, backdrop, x, y).i] === id) {
+        nearest = d;
+        best = [x, y];
+      }
+    }
+    if (best) {
+      byLabel[id] = {
+        at: best,
+        footprint,
+        keyable: !queue.some((i) => clearOnly[i]),
+        showsBackdrop: queue.some((i) => own[i]),
+      };
+    } else {
+      thin.push(footprint);
+    }
+  });
+  for (const r of byLabel) if (r) regions.push(r);
+  return {
+    regions,
+    thin,
+    at: (x, y) => byLabel[label[backdropSeed(pic, backdrop, x, y).i]],
+  };
+}
+
+/**
+ * How far from an enclosed region's footprint a seed in it can change the
+ * canvas, px. Flooding a region changes alpha only in it and within RAMP
+ * picture px (Chebyshev): paint goes soft only as a step of a ramp from the
+ * flood, at most RAMP steps out, and backdrop reached before is read only
+ * against unreached pixels at KEY_FLOOD or more in its window, which a
+ * region of backdrop-coloured pixels never was (so a region with a pixel
+ * flooded only by being under half alpha is not judged). The resize then
+ * spreads a picture pixel over at most its three lobes on the coarser grid.
+ * A picture pixel within RAMP of the region lies within RAMP * s canvas px of
+ * the footprint, s = canvas width / picture width, so nothing changes
+ * farther than ceil(RAMP * s) + ceil(3 * max(1, s)) + 1, the last px for
+ * rounding: 10 px for a 1254 px picture on the 1100 px canvas, 19 for a
+ * 550 px one, 7 for a 2200 px one.
+ */
+export function keyReach(canvasWidth: number, pictureWidth: number): number {
+  const s = canvasWidth / pictureWidth;
+  return Math.ceil(RAMP * s) + Math.ceil(3 * Math.max(1, s)) + 1;
 }
 
 /** Fill `out` with the in-picture 8-neighbours of pixel `i`; how many. */
@@ -401,7 +573,7 @@ function keySource(
   for (let i = 0; i < n; i++) {
     for (let c = 0; c < 3; c++) d[i * 3 + c] = rgba[i * 4 + c] - backdrop[c];
     dist[i] = offBackdrop(rgba, i, backdrop);
-    soft[i] = dist[i] < KEY_FLOOD || rgba[i * 4 + 3] < 128 ? 1 : 0;
+    soft[i] = keyFloods(dist[i], rgba[i * 4 + 3]) ? 1 : 0;
   }
   const reached = floodFromIndices(src, soft, [...borderRing(src), ...seeds]);
 

@@ -467,6 +467,20 @@ export const ORNAMENT = { cx: 318, cy: 262, r: 14 };
 /** An outlined disc of backdrop colour on the torso: backdrop the figure
  *  encloses, which no flood from the border reaches. */
 export const POCKET = { cx: 420, cy: 950, r: 30 };
+/** Three small gaps (and a pale streak), each under POCKET_PX canvas px, of
+ *  the backdrop's colour and outlined: a strip on the back hair's rim above the cap, clear of the
+ *  tails and the ribbons and far from the face, one row of the outline from
+ *  the clear backdrop; a disc deep in the back hair; a disc on the torso's
+ *  rim beside the clear backdrop. */
+export const SLIVERS = {
+  strip: { x0: 522, x1: 551, y0: 90, y1: 95 },
+  /** A pale streak beside the strip: as the strip, but 20 levels off the
+   *  backdrop in red (past the key's floor, KEY_T0 = 14, inside KEY_FLOOD =
+   *  32), paint that resembles the backdrop and no gap. */
+  streak: { x0: 440, x1: 469, y0: 90, y1: 95, off: 20 },
+  deep: { cx: 295, cy: 380, r: 8 },
+  torso: { cx: 303, cy: 1040, r: 8 },
+};
 /** Two short strand tips hanging under the jaw over each side of the neck,
  *  outlined: hair too small to be anything but specks among the face's and
  *  the neck's paint, which the labels give to the body. */
@@ -574,6 +588,9 @@ export interface CharacterOptions {
   pocket?: boolean;
   gap?: boolean;
   ornament?: boolean;
+  /** SLIVERS; "bright" also brightens a spot of the pale streak to the
+   *  backdrop's own colour (a highlight with one pixel under KEY_T0). */
+  slivers?: boolean | "bright";
   eyes?: { L?: EyeStyle; R?: EyeStyle };
   /** NECK_TIPS. */
   neckTips?: boolean;
@@ -754,6 +771,47 @@ function shapes(
             c.backdrop,
             true,
           ] as [Inside, RGB, boolean],
+        ]
+      : []),
+    ...(o.slivers
+      ? [
+          [
+            rect(
+              SLIVERS.strip.x0,
+              SLIVERS.strip.y0,
+              SLIVERS.strip.x1,
+              SLIVERS.strip.y1,
+            ),
+            c.backdrop,
+            true,
+          ] as [Inside, RGB, boolean],
+          [
+            rect(
+              SLIVERS.streak.x0,
+              SLIVERS.streak.y0,
+              SLIVERS.streak.x1,
+              SLIVERS.streak.y1,
+            ),
+            [c.backdrop[0] - SLIVERS.streak.off, c.backdrop[1], c.backdrop[2]],
+            true,
+          ] as [Inside, RGB, boolean],
+          ...(o.slivers === "bright"
+            ? [
+                [rect(454, 91, 456, 94), c.backdrop, false] as [
+                  Inside,
+                  RGB,
+                  boolean,
+                ],
+              ]
+            : []),
+          ...[SLIVERS.deep, SLIVERS.torso].map(
+            (d) =>
+              [ellipse(d.cx, d.cy, d.r, d.r), c.backdrop, true] as [
+                Inside,
+                RGB,
+                boolean,
+              ],
+          ),
         ]
       : []),
   ];

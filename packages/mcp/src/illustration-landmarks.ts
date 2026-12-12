@@ -183,13 +183,18 @@ export interface IllustrationLandmarks {
    *  of the body. */
   bodySeeds: Point[];
   /** Backdrop pockets the figure encloses, which the flood from the border
-   *  cannot reach; a pocket without one stays painted. Pockets the hair
-   *  rings (gaps between strands) are keyed without one. Empty when
-   *  omitted. */
+   *  cannot reach; a pocket without one stays painted. Pockets of 200 px or
+   *  more the hair rings (between strands) are keyed without one; a smaller
+   *  gap, or a region the report lists as left, that is backdrop takes its
+   *  point here (the `pockets` check lists the likely gaps each at one).
+   *  Empty when omitted. */
   backgroundSeeds: Point[];
   /** Backdrop-coloured paint the hair rings that is paint, not backdrop (a
-   *  pale clip between two locks): a pocket holding one is never keyed on
-   *  its own. Empty when omitted. */
+   *  pale clip between two locks): a pocket whose key would reach one (a
+   *  point lying anywhere in the picture region the key floods) is never
+   *  keyed on its own; a point declared on paint (this, a skin or body seed,
+   *  a colour sample) also holds back the regions within the key's reach,
+   *  listed without a point to seed. Empty when omitted. */
   paintSeeds: Point[];
   /** The row the neck is carried up to behind the chin; too low shows a gap
    *  under the jaw when the head turns or nods. */

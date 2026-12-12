@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CanvasSize, Mask } from "../src/illustration";
+import { keyReach, type CanvasSize, type Mask } from "../src/illustration";
 import { hairRungPockets } from "../src/illustration-cut";
 import { HAIR, NEITHER, SKIN } from "../src/illustration-colour";
 import {
@@ -9,6 +9,7 @@ import {
   LABEL_BODY,
   LABEL_FACE,
   LABEL_HAIR,
+  LABEL_NONE,
   releaseLines,
   spreadLabels,
   strandsThrough,
@@ -220,12 +221,161 @@ describe("hairRungPockets", () => {
       for (let c = 0; c < 3; c++) rgba[i * 4 + c] = rgb[i * 3 + c];
     }
     const source = { width, height, rgba, source: { width, height, rgba } };
-    const keyed = hairRungPockets(pic, labels, [], source);
+    const keyed = hairRungPockets(pic, labels, [], source, []);
     expect(keyed).toHaveLength(1);
     const [x, y] = keyed[0];
     expect(x >= 30 && x < 46 && y >= 30 && y < 46).toBe(true);
     // A paint seed inside it stops it too.
-    expect(hairRungPockets(pic, labels, [[38, 38]], source)).toEqual([]);
+    expect(hairRungPockets(pic, labels, [[38, 38]], source, [])).toEqual([]);
+  });
+});
+
+/**
+ * A 200 x 200 canvas of hair with a clear margin 20 px wide, on a picture
+ * `scale` times its size (1 or 2). The kinds, drawn in canvas px by `put` or
+ * in picture px by `putPic`: `M` the margin, `H` hair, `B` body paint, `F`
+ * face paint, `G` a gap (the backdrop's colour, labelled body), `E` the
+ * backdrop's colour labelled face (an eye's white). The canvas shows, at each
+ * pixel, the picture pixel `backdropSeed` samples there, so a picture row it
+ * never samples is not shown.
+ */
+function scene(
+  scale: 1 | 2,
+  draw: (
+    put: (kind: string, x0: number, y0: number, x1: number, y1: number) => void,
+    putPic: (
+      kind: string,
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+    ) => void,
+  ) => void,
+  base = "H",
+) {
+  const width = 200;
+  const S = width * scale;
+  const BACK: [number, number, number] = [240, 240, 240];
+  const COLOUR: Record<string, [number, number, number]> = {
+    M: BACK,
+    G: BACK,
+    E: BACK,
+    H: [240, 150, 175],
+    B: [80, 90, 160],
+    F: [255, 232, 215],
+  };
+  const LABEL: Record<string, number> = {
+    M: LABEL_NONE,
+    H: LABEL_HAIR,
+    B: LABEL_BODY,
+    G: LABEL_BODY,
+    F: LABEL_FACE,
+    E: LABEL_FACE,
+  };
+  const kinds = new Array<string>(S * S).fill(base);
+  const putPic = (
+    k: string,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) kinds[y * S + x] = k;
+    }
+  };
+  const put = (k: string, x0: number, y0: number, x1: number, y1: number) =>
+    putPic(
+      k,
+      x0 * scale,
+      y0 * scale,
+      (x1 + 1) * scale - 1,
+      (y1 + 1) * scale - 1,
+    );
+  const margin = 20;
+  put("M", 0, 0, width - 1, margin - 1);
+  put("M", 0, width - margin, width - 1, width - 1);
+  put("M", 0, 0, margin - 1, width - 1);
+  put("M", width - margin, 0, width - 1, width - 1);
+  draw(put, putPic);
+
+  const n = width * width;
+  const rgb = new Float32Array(n * 3);
+  const alpha = new Float32Array(n);
+  const label = new Uint8Array(n);
+  const fg = new Uint8Array(n);
+  for (let y = 0; y < width; y++) {
+    for (let x = 0; x < width; x++) {
+      const k = kinds[(scale * y + scale - 1) * S + scale * x + scale - 1];
+      const i = y * width + x;
+      rgb.set(COLOUR[k], i * 3);
+      alpha[i] = k === "M" ? 0 : 1;
+      label[i] = LABEL[k];
+      fg[i] = k === "M" ? 0 : 1;
+    }
+  }
+  const rgba = Buffer.alloc(S * S * 4, 255);
+  for (let i = 0; i < S * S; i++) rgba.set(COLOUR[kinds[i]], i * 4);
+  const pic = {
+    width,
+    height: width,
+    rgb,
+    alpha,
+    background: "flat" as const,
+    backdrop: BACK,
+  };
+  const labels = { label, fg } as unknown as IllustrationLabels;
+  const source = {
+    width,
+    height: width,
+    rgba: Buffer.from(
+      Uint8Array.from({ length: n * 4 }, (_, j) => {
+        const i = Math.floor(j / 4);
+        const k =
+          kinds[
+            (scale * Math.floor(i / width) + scale - 1) * S +
+              scale * (i % width) +
+              scale -
+              1
+          ];
+        return j % 4 === 3 ? 255 : COLOUR[k][j % 4];
+      }),
+    ),
+    source: { width: S, height: S, rgba },
+  };
+  return { pic, labels, source };
+}
+
+describe("hairRungPockets and a paint seed beside a pocket", () => {
+  it("keys a pocket whose paint seed lies outside the picture region its key floods, even within the key's reach", () => {
+    // A square of 16 x 16 (256 px, over POCKET_PX) in hair, columns 30..45;
+    // the seed is 10 px off its edge (the reach is 10 px here).
+    const { pic, labels, source } = scene(1, (put) => put("G", 30, 30, 45, 45));
+    expect(keyReach(200, 200)).toBe(10);
+    expect(hairRungPockets(pic, labels, [[55, 38]], source, [])).toHaveLength(
+      1,
+    );
+    expect(hairRungPockets(pic, labels, [[45, 38]], source, [])).toEqual([]);
+  });
+});
+
+describe("hairRungPockets and the regions the picture floods as one", () => {
+  it("leaves both of two pockets a face-labelled bridge joins in the picture painted when a paint seed holds one", () => {
+    // Two squares of 16 x 16 (256 px, over POCKET_PX), apart on the canvas
+    // (the bridge is face-labelled: not a pocket's pixel) and one region of
+    // the picture, which a seed in either floods whole.
+    const draw = (
+      put: (k: string, a: number, b: number, c: number, d: number) => void,
+    ) => {
+      put("G", 30, 30, 45, 45);
+      put("G", 100, 30, 115, 45);
+      put("E", 46, 38, 99, 38);
+    };
+    const { pic, labels, source } = scene(1, draw);
+    expect(hairRungPockets(pic, labels, [], source, [])).toHaveLength(2);
+    expect(hairRungPockets(pic, labels, [[108, 38]], source, [])).toEqual([]);
+    // On the bridge, in the region but in neither pocket's canvas component.
+    expect(hairRungPockets(pic, labels, [[70, 38]], source, [])).toEqual([]);
   });
 });
 
