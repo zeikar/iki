@@ -1,5 +1,17 @@
 # @ikijs/mcp
 
+## 0.43.0
+
+### Minor Changes
+
+- bf9f7aa: `auto_rig_from_layers` takes `eyeSets`: eyes an image model drew for an expression (`squeeze`, `laugh` or `surprised`), each layer a PNG path the size of the role layers, shown instead of the normal eyes while that expression plays (see `@ikijs/editor`'s `eyeSets`). The set's crops go on the atlas under the ids of the parts that carry them, on the lossless page under `quantizeColors`. The result's `eyeSets` and one `EYESET <expression>:` line per set report what each added; an empty, wrong-size or missing layer, or an entry the rig refuses, comes back as `INVALID: eyeSets[i]…` with nothing written. Without `eyeSets` the rig is unchanged.
+- d576593: New tool `lift_eye_set`: lifts the four layers of one `eyeSets` entry from an image model's redraw of the face with only the eyes changed. It registers the redraw to the picture with the paint search `merge_generated_layer` uses, finds the old eye's changed region from the cut's eye-family layers, and writes per side an eye layer (the new eye's paint) and a skin cover into a new `eyes_<expression>/` directory, with the `eyeSets` entry, a numeric report and `WARN` lines. `view_illustration_grid` takes `grid: false` to write the crop alone, with no grid lines or labels, as the picture is, to hand the image model.
+
+### Patch Changes
+
+- Updated dependencies [30b4a10]
+  - @ikijs/editor@0.42.0
+
 ## 0.42.0
 
 ### Minor Changes
