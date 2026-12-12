@@ -78,6 +78,17 @@ describe("validateDecomposition", () => {
     ]);
   });
 
+  it("refuses a key it does not know, at the top and in an entry", () => {
+    expect(refusal({ layers: fourRoles(), layer: [] })).toBe(
+      "decomposition.layer is not one of layers",
+    );
+    const layers = fourRoles();
+    (layers[1] as Record<string, unknown>).over = "body";
+    expect(refusal({ layers })).toBe(
+      "decomposition.layers[1].over is not one of path, role, parts",
+    );
+  });
+
   it("refuses an input that is no layers list", () => {
     expect(refusal(undefined)).toMatch(/^decomposition must be an object/);
     expect(refusal([])).toMatch(/^decomposition must be an object/);
@@ -623,7 +634,10 @@ describe("composeLayer", () => {
   it("takes the generated pixel, colour and alpha, where a later layer owns an opaque pixel", () => {
     const g = generated();
     g[2 * 4 + 3] = 200;
-    const c = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g });
+    const c = run([3, 3, 3, 3, 3, 3, 3, 3], {
+      generated: g,
+      today: { rgb: today().rgb, alpha: new Float32Array(n) },
+    });
     expect([...c.paint.rgb.subarray(0, 3)]).toEqual([10, 20, 30]);
     expect(c.paint.alpha[0]).toBe(1);
     expect(c.paint.alpha[2]).toBeCloseTo(200 / 255);
@@ -651,6 +665,20 @@ describe("composeLayer", () => {
     expect(c.fill).toBe(1);
     expect(c.kept[1]).toBe(1);
     expect(c.kept[0]).toBe(0);
+  });
+
+  it("lays a soft-edged generated pixel over today's fill, so the pixel stays opaque", () => {
+    const g = generated();
+    g[1 * 4 + 3] = 128;
+    const filled = new Uint8Array(n);
+    filled[1] = 1;
+    const c = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g, filled });
+    expect(c.paint.alpha[1]).toBe(1);
+    // 10 at 128/255 over 77.
+    expect(c.paint.rgb[3]).toBeCloseTo(10 * (128 / 255) + 77 * (1 - 128 / 255));
+    expect(c.paint.alpha[0]).toBe(1);
+    expect(c.paint.rgb[0]).toBe(10);
+    expect(c.fill).toBe(0);
   });
 
   it("paints nothing where the picture is not opaque or the owner is drawn before the layer", () => {

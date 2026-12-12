@@ -79,6 +79,7 @@ export interface CheckedDecomposition {
 export const LAYER_OPAQUE = 128;
 
 const at = "decomposition";
+const ENTRY_KEYS = ["path", "role", "parts"];
 
 function fail(message: string): never {
   throw new AutoRigInputError(message);
@@ -95,6 +96,9 @@ export function validateDecomposition(
 ): CheckedDecomposition {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return fail(`${at} must be an object with a layers list`);
+  }
+  for (const key of Object.keys(input)) {
+    if (key !== "layers") fail(`${at}.${key} is not one of layers`);
   }
   const list = (input as { layers?: unknown }).layers;
   if (!Array.isArray(list) || list.length === 0) {
@@ -116,6 +120,11 @@ export function validateDecomposition(
     const where = `${at}.layers[${k}]`;
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
       fail(`${where} must be an object`);
+    }
+    for (const key of Object.keys(raw)) {
+      if (!ENTRY_KEYS.includes(key)) {
+        fail(`${where}.${key} is not one of ${ENTRY_KEYS.join(", ")}`);
+      }
     }
     const e = raw as { path?: unknown; role?: unknown; parts?: unknown };
     if (typeof e.path !== "string" || e.path === "") {
@@ -605,6 +614,21 @@ export function composeLayer(
         for (let c = 0; c < 3; c++)
           paint.rgb[i * 3 + c] = s.generated[i * 4 + c];
         paint.alpha[i] = a / 255;
+        // A soft edge lies over what today's layer holds there (its fill,
+        // or the picture's pixel the landmark cut gave it), not in place of
+        // it: the pixel stays as opaque as the cut made it.
+        const t = s.today.alpha[i];
+        if (a < 255 && t > 0) {
+          const g = a / 255;
+          const total = g + t * (1 - g);
+          for (let c = 0; c < 3; c++) {
+            paint.rgb[i * 3 + c] =
+              (s.generated[i * 4 + c] * g +
+                s.today.rgb[i * 3 + c] * t * (1 - g)) /
+              total;
+          }
+          paint.alpha[i] = total;
+        }
         generated++;
       } else if (s.filled[i]) {
         take(i, s.today);

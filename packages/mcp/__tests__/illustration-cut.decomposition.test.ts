@@ -225,6 +225,40 @@ describe("cutting from layers with faults", () => {
     expect(faulty.passed).toBe(true);
   });
 
+  // Wholly clear pixels are a different ownership (a layer the model drew
+  // no paint for), not a seam; the fill rule leaves those to the cut's own.
+  it("leaves no pixel part-transparent that the cut without a decomposition paints opaque: a layer's soft edge lies over the fill, not in place of it", async () => {
+    for (const role of ["hair_back", "body", "face"]) {
+      const p = await raw(layer(plain, role).path);
+      const q = await raw(layer(faulty, role).path);
+      let partial = 0;
+      for (let i = 0; i < N; i++) {
+        if (p[i * 4 + 3] === 255 && q[i * 4 + 3] > 0 && q[i * 4 + 3] < 255) {
+          partial++;
+        }
+      }
+      expect(partial, role).toBe(0);
+    }
+    // The ring round the hole, the neck from neckTopY down, the forehead
+    // where the face layer ends.
+    const back = await pixelsOf(layer(faulty, "hair_back").path);
+    const body = await pixelsOf(layer(faulty, "body").path);
+    const face = await pixelsOf(layer(faulty, "face").path);
+    for (const a of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const t = (a * Math.PI) / 4;
+      expect(
+        back.at(
+          Math.round(cx + (rx + 2) * Math.cos(t)),
+          Math.round(cy + (ry + 2) * Math.sin(t)),
+        )[3],
+      ).toBe(255);
+    }
+    for (let y = 540; y <= 600; y++)
+      expect(body.at(550, y)[3], `${y}`).toBe(255);
+    for (let y = 190; y <= 200; y++)
+      expect(face.at(550, y)[3], `${y}`).toBe(255);
+  });
+
   it("falls back to the cut's own hair behind the head when the back hair is a sliver", async () => {
     const looked = await same(plain, sliver, "hair_back", inHole);
     expect(looked).toBeGreaterThan(50000);
