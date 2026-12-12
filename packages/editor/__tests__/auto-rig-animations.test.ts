@@ -7,7 +7,9 @@ import {
 } from "@ikijs/format";
 import { generateIkiFromLayerSet, type LayerInput } from "@ikijs/editor";
 import {
+  EYE_SET_EXPRESSIONS,
   defaultExpressions,
+  eyeSetParameter,
   defaultLoops,
   defaultMotions,
 } from "../src/animations";
@@ -209,6 +211,80 @@ describe("the auto-rig's default expressions and motions", () => {
         parameters: e.parameters.filter((t) => t.parameter !== P.EyeballY),
       })),
     );
+  });
+});
+
+describe("the expressions of a drawn eye set", () => {
+  const declared = (...extra: string[]) =>
+    new Set([
+      ...rig({ extras: true }).parameters.map((p) => p.id),
+      ...extra.map(eyeSetParameter),
+    ]);
+  const byId = (set: Set<string>, id: string) =>
+    defaultExpressions(set).find((e) => e.id === id);
+
+  it("lists the three set-carrying expressions and names their parameters", () => {
+    expect(EYE_SET_EXPRESSIONS).toEqual(["squeeze", "laugh", "surprised"]);
+    expect(eyeSetParameter("squeeze")).toBe("ParamEyeSetSqueeze");
+    expect(eyeSetParameter("surprised")).toBe("ParamEyeSetSurprised");
+  });
+
+  it("leaves the declared list as it was without any set parameter", () => {
+    const list = defaultExpressions(declared());
+    expect(list.map((e) => e.id)).toEqual([
+      "smile",
+      "laugh",
+      "angry",
+      "sad",
+      "surprised",
+      "shy",
+      "nervous",
+      "relieved",
+    ]);
+    for (const e of list) {
+      expect(e.fadeIn).toBeUndefined();
+      expect(e.fadeOut).toBeUndefined();
+      expect(e.parameters.some((t) => /EyeSet/.test(t.parameter))).toBe(false);
+    }
+  });
+
+  it("has no squeeze without its parameter", () => {
+    expect(byId(declared("laugh", "surprised"), "squeeze")).toBeUndefined();
+  });
+
+  it("squeezes with its set and the old eyes shut, fading in 0.12 s and out in 0.2 s", () => {
+    const e = byId(declared("squeeze"), "squeeze")!;
+    expect(e.parameters).toEqual([
+      { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
+      { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
+      { parameter: "ParamEyeSetSqueeze", value: 1, blend: "overwrite" },
+    ]);
+    expect([e.fadeIn, e.fadeOut]).toEqual([0.12, 0.2]);
+    expect(e.description).toContain("(>_<)");
+  });
+
+  it("gives laugh and surprised the term and the fades only when theirs is declared", () => {
+    const plain = declared();
+    for (const id of ["laugh", "surprised"]) {
+      const without = byId(plain, id)!;
+      const withSet = byId(declared(id), id)!;
+      expect(withSet.parameters).toEqual([
+        ...without.parameters,
+        { parameter: eyeSetParameter(id), value: 1, blend: "overwrite" },
+      ]);
+      expect([withSet.fadeIn, withSet.fadeOut]).toEqual([0.12, 0.2]);
+      // Another expression's set does not reach it.
+      const other = byId(declared("squeeze"), id)!;
+      expect(other).toEqual(without);
+    }
+  });
+
+  it("never gives another expression a fade", () => {
+    const all = defaultExpressions(declared("squeeze", "laugh", "surprised"));
+    for (const e of all) {
+      if (EYE_SET_EXPRESSIONS.includes(e.id as "squeeze")) continue;
+      expect(e.fadeIn).toBeUndefined();
+    }
   });
 });
 

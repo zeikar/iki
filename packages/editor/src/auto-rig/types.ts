@@ -356,6 +356,48 @@ export class CustomPartError extends Error {
 }
 
 /**
+ * Eyes an image model drew for one expression, shown INSTEAD of the normal
+ * eyes while it plays. `L` and `R` are the roles' sides (`eye_L`, `eye_R`).
+ * Each layer is canvas-sized, as `CustomPart.layer` is. `covers` is the
+ * redraw's own skin over what the picture's face keeps around its eyes (a
+ * lid crease, lash specks): both sides or neither, and none for a face drawn
+ * without eyes.
+ */
+export interface EyeSet {
+  /** `squeeze`, `laugh` or `surprised`, once each. */
+  expression: string;
+  eyes: { L: CustomPart["layer"]; R: CustomPart["layer"] };
+  covers?: { L: CustomPart["layer"]; R: CustomPart["layer"] };
+}
+
+/** An `eyeSets` entry that is malformed or misses the layer set. Its message
+ *  starts `eyeSets[i].<field>` (`eyeSets` alone for a non-array). */
+export class EyeSetError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EyeSetError";
+  }
+}
+
+/** What one eye set added to the rig, for the checks. */
+export interface EyeSetReport {
+  expression: string;
+  /** The parameter that shows it. */
+  parameter: string;
+  /** The part ids it added: the eyes L, R, then the covers L, R. */
+  parts: string[];
+  /** The layers' boxes, canvas px, as given. */
+  eyes: { L: CustomPart["layer"]["bbox"]; R: CustomPart["layer"]["bbox"] };
+  covers?: { L: CustomPart["layer"]["bbox"]; R: CustomPart["layer"]["bbox"] };
+  /** How far each side's eye lattice grew past its rest area to hold this
+   *  set's eye, canvas px per edge (0 where it already held it). */
+  grown: Record<
+    "L" | "R",
+    { left: number; right: number; up: number; down: number }
+  >;
+}
+
+/**
  * One lattice a bake spreads over the custom parts it names: `(cols + 1) x
  * (rows + 1)` control points laid evenly over `box`, listed row-major from the
  * top-left (the top row first, each row left to right). Every position and
@@ -479,6 +521,13 @@ export interface GenerateOptions {
   /** What `closedMouth` moved — called only when it is given, and only for a
    *  model that validates. */
   onClosedMouthApplied?: (report: ClosedMouthReport) => void;
+  /** Eyes drawn for an expression (`EyeSet`): put in the model beside the
+   *  normal eyes, shown instead of them while the expression plays. Every
+   *  entry is checked first (`EyeSetError`); absent or `[]` changes nothing. */
+  eyeSets?: EyeSet[];
+  /** What each of `eyeSets` added — called only when `eyeSets` is non-empty,
+   *  and only for a model that validates. */
+  onEyeSetsApplied?: (report: EyeSetReport[]) => void;
   headEdges?: HeadEdges;
   strandEdges?: { left?: IrisStrand; right?: IrisStrand };
 }

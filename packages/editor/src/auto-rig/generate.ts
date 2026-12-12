@@ -35,7 +35,7 @@ import {
   type IkiWarp,
   type IkiWarpDeformer,
 } from "@ikijs/format";
-import { defaultAnimations } from "../animations";
+import { defaultAnimations, eyeSetParameter } from "../animations";
 import {
   ARM_RANGE,
   ELBOW_RANGE,
@@ -70,9 +70,11 @@ import {
   checkCustomParts,
   writeOcclusion,
 } from "./custom-parts";
+import { buildEyeSetParts, checkEyeSets, hideBindings } from "./eye-sets";
 import {
   bh,
   boxOfLayer,
+  boxOfPixels,
   bw,
   cellsFor,
   cx,
@@ -164,6 +166,7 @@ import {
 } from "./rig-plan";
 import {
   type BakeReport,
+  type EyeSetReport,
   type GenerateOptions,
   type LayerInput,
 } from "./types";
@@ -242,6 +245,27 @@ export function generateIkiFromLayerSet(
           new Set((physics ?? []).map((r) => r.output.parameter)),
         )
       : [];
+  // Checked here as `customParts` is; the parameters are added after that
+  // check, so an occlusion cannot be keyed on one.
+  const eyeSets =
+    options.eyeSets !== undefined &&
+    !(Array.isArray(options.eyeSets) && options.eyeSets.length === 0)
+      ? checkEyeSets(
+          options.eyeSets,
+          byRole,
+          canvas,
+          new Set(entries.map((e) => e.id)),
+        )
+      : [];
+  for (const { expression } of eyeSets) {
+    parameters.push({
+      id: eyeSetParameter(expression),
+      name: `Eye Set ${expression.charAt(0).toUpperCase()}${expression.slice(1)}`,
+      min: 0,
+      max: 1,
+      default: 0,
+    });
+  }
   // Parsed here so a bad input fails before any rigging, as `customParts` does.
   const bakes =
     options.bakes === undefined
@@ -412,6 +436,8 @@ export function generateIkiFromLayerSet(
 
   // --- the features' grids ---
   const grids: Grids = new Map();
+  // Each eye lattice's area before the sets' eyes are added, for the report.
+  const restAreas = new Map<GridFamily, Box>();
   for (const family of Object.keys(WARP_ID) as GridFamily[]) {
     const members = parts.filter(
       (p) => roleSpec(roleOfPart(p.id)).family === family,
@@ -422,7 +448,7 @@ export function generateIkiFromLayerSet(
     // toward smile 0 the smiling lash's lowest rows can pass the lattice's
     // bottom and are clamped there. That is accepted: at smile 0 its opacity
     // is 0 (`shutLashFades`), so the clamp is largest where it is invisible.
-    const area = unionBoxes(
+    const rest = unionBoxes(
       members.map((p) => {
         const r = reach.get(p.id)!;
         const b = box(roleOfPart(p.id));
@@ -434,6 +460,18 @@ export function generateIkiFromLayerSet(
         };
       }),
     );
+    restAreas.set(family, rest);
+    // A warp clamps points outside its rest grid, and a drawn eye can be
+    // larger than the picture's: the lattice holds each set's eye too.
+    const side =
+      family === "eye_L" ? "L" : family === "eye_R" ? "R" : undefined;
+    const area =
+      side === undefined || eyeSets.length === 0
+        ? rest
+        : unionBoxes([
+            rest,
+            ...eyeSets.map((set) => paddedEyeBox(set.eyes[side].bbox, canvas)),
+          ]);
     const cells = GRID_CELLS[family];
     const l = lattice(area, cells.px, cells.min, cells.max);
     grids.set(family, {
@@ -492,21 +530,85 @@ export function generateIkiFromLayerSet(
     byRole,
   );
   let bakeReports: BakeReport[] | undefined;
+  // Like the custom parts below, built after the patch replay and the role
+  // loops, which look every part up by role.
+  const eyeSetReports: EyeSetReport[] = [];
+  if (eyeSets.length > 0) {
+    const eyeFamily = (p: IkiPart) =>
+      roleSpec(roleOfPart(p.id)).family.startsWith("eye_");
+    const face = familyField(turn, "face");
+    const eyeParts: IkiPart[] = [];
+    const coverParts: IkiPart[] = [];
+    for (const set of eyeSets) {
+      const built = buildEyeSetParts(set, canvas, FEATURE_MESH_CELLS);
+      for (const side of ["L", "R"] as const) {
+        built.eyes[side].deformer = WARP_ID[`eye_${side}`];
+        eyeParts.push(built.eyes[side]);
+        const cover = built.covers?.[side];
+        if (cover !== undefined) {
+          const b = boxOfPixels(
+            set.covers![side].bbox,
+            canvas.width,
+            canvas.height,
+          );
+          cover.deformer = "headDeformer";
+          cover.warps = turnWarps(cover.mesh!, b, () => face);
+          coverParts.push(cover);
+        }
+      }
+      const rest = (side: "L" | "R") => restAreas.get(`eye_${side}`)!;
+      eyeSetReports.push({
+        expression: set.expression,
+        parameter: eyeSetParameter(set.expression),
+        parts: [
+          built.eyes.L.id,
+          built.eyes.R.id,
+          ...(built.covers ? [built.covers.L.id, built.covers.R.id] : []),
+        ],
+        eyes: { L: set.eyes.L.bbox, R: set.eyes.R.bbox },
+        ...(set.covers
+          ? { covers: { L: set.covers.L.bbox, R: set.covers.R.bbox } }
+          : {}),
+        grown: {
+          L: growth(rest("L"), paddedEyeBox(set.eyes.L.bbox, canvas)),
+          R: growth(rest("R"), paddedEyeBox(set.eyes.R.bbox, canvas)),
+        },
+      });
+    }
+    // Every normal eye part fades out with each set's parameter.
+    for (const part of parts.filter(eyeFamily)) {
+      part.bindings = [
+        ...(part.bindings ?? []),
+        ...eyeSets.flatMap((set) => hideBindings(set.expression)),
+      ];
+    }
+    // The eyes go after the last eye-family part: under the brows, the side
+    // locks and the bangs. The covers go right after the face.
+    const lastEye = parts.map(eyeFamily).lastIndexOf(true);
+    parts.splice(lastEye + 1, 0, ...eyeParts);
+    const faceAt = parts.findIndex((p) => p.id === "face");
+    parts.splice(faceAt + 1, 0, ...coverParts);
+  }
   // Built after the patch replay and the role loops above: they look every
   // part up by role, and a custom part has none.
-  if (entries.length > 0) {
-    const built = buildCustomParts(entries, canvas);
-    entries.forEach((entry, i) => {
-      const group = new Set(partIdsOfRole(entry.after));
-      for (let j = 0; j < i; j++) {
-        if (entries[j].after === entry.after) group.add(entries[j].id);
-      }
-      const last = parts.map((p) => group.has(p.id)).lastIndexOf(true);
-      parts.splice(last + 1, 0, built[i]);
-    });
+  const built = buildCustomParts(entries, canvas);
+  entries.forEach((entry, i) => {
+    const group = new Set(partIdsOfRole(entry.after));
+    for (let j = 0; j < i; j++) {
+      if (entries[j].after === entry.after) group.add(entries[j].id);
+    }
+    const last = parts.map((p) => group.has(p.id)).lastIndexOf(true);
+    parts.splice(last + 1, 0, built[i]);
+  });
+  // Draw order is `order`, not the array's: written once over both kinds of
+  // insertion, and only when one happened, so a rig without either keeps its
+  // bytes.
+  if (eyeSets.length > 0 || entries.length > 0) {
     parts.forEach((p, i) => {
       p.order = i;
     });
+  }
+  if (entries.length > 0) {
     writeOcclusion(entries, built, parts);
     if (bakes !== undefined) {
       bakeReports = applyBakes(bakes, built, entries, {
@@ -532,6 +634,7 @@ export function generateIkiFromLayerSet(
   const valid = parseIkiModel(model);
   if (reports !== undefined) options.onPatchesApplied?.(reports);
   if (bakeReports !== undefined) options.onBakesApplied?.(bakeReports);
+  if (eyeSets.length > 0) options.onEyeSetsApplied?.(eyeSetReports);
   if (lips?.shift !== undefined)
     options.onClosedMouthApplied?.(lips.shift.report);
   options.onRigPlanResolved?.(
@@ -547,6 +650,31 @@ export function generateIkiFromLayerSet(
     );
   }
   return valid;
+}
+
+/** A set's eye box (canvas px) in model space, padded as the lattice's area is. */
+function paddedEyeBox(
+  bbox: { x: number; y: number; w: number; h: number },
+  canvas: { width: number; height: number },
+): Box {
+  const b = boxOfPixels(bbox, canvas.width, canvas.height);
+  return {
+    x0: b.x0 - GRID_PAD,
+    x1: b.x1 + GRID_PAD,
+    y0: b.y0 - GRID_PAD,
+    y1: b.y1 + GRID_PAD,
+  };
+}
+
+/** How far `held` takes a lattice past its `rest` area, per edge. */
+function growth(rest: Box, held: Box) {
+  const g = (v: number) => roundTo(Math.max(0, v), 0.01);
+  return {
+    left: g(rest.x0 - held.x0),
+    right: g(held.x1 - rest.x1),
+    up: g(held.y1 - rest.y1),
+    down: g(rest.y0 - held.y0),
+  };
 }
 
 /** A part's own turn and nod keyforms off its vertices' fields — split into

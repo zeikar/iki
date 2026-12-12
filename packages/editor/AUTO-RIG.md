@@ -25,6 +25,7 @@ each constant is what it is.
 | `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                           |
 | `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                            |
 | `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts; `rigidResidual`             |
+| `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are             |
 | `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                  |
 | `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                 |
 | `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters               |
@@ -878,6 +879,74 @@ roll with sway is the sum of each rotated by the head, not the sum of each
 alone. Between keys a keyed rotation follows its chord, not its arc (the bow
 above under the head's roll is the same effect).
 
+## Eye sets
+
+`options.eyeSets` gives a model eyes an image model drew for an expression
+(`> <` squeezed, `^^` laughing, shocked), shown INSTEAD of the normal eyes
+while that expression plays. Each entry is `{ expression, eyes: { L, R },
+covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
+`L` and `R` the roles' sides.
+
+- **Refused** — `EyeSetError`, `eyeSets[i].<field>`, before anything is
+  rigged: an `expression` that is not `squeeze`, `laugh` or `surprised`
+  (`EYE_SET_EXPRESSIONS`; `shy`, `angry`, `sad` and `nervous` are dropped from
+  a rig without the parts they need, so a set tied to one could be shown by
+  nothing), or one given twice; a layer that is malformed or off the canvas;
+  `covers` with one side only; an eye layer that does not overlap its side's
+  `eye_<side>` box (a swapped pair); a set part id a custom part already
+  takes. `eyeSets` absent or `[]` leaves the model byte-identical.
+- **The parameter** — `ParamEyeSet<Expression>` (`eyeSetParameter`), 0..1,
+  default 0, declared after the rig's own. The expression reads it (below), so
+  a host plays the expression and never writes the parameter.
+- **The eyes** — `eyes_<expression>_L` / `_R`, meshed as an eye-family part is,
+  on `eyeWarp_L` / `_R`, drawn after the last eye-family part: under the
+  brows, the side locks and the bangs. They carry no fold, smile bend or gaze:
+  those are per-part warps and bindings, and the eye lattices carry only the
+  turn and nod keyforms, so a set's eyes follow the turn, the nod and the far
+  eye's narrowing, and nothing else. Two opacity bindings take them 0 to 1.
+- **The covers** — `eyes_<expression>_cover_L` / `_R`, right after `face`, on
+  `headDeformer` with the face family's turn keyforms, as a blush part gets
+  them, one opacity binding 0 to 1. A cover is the redraw's own skin over what
+  the picture's face keeps around its eyes (the lid crease, lash specks). It
+  rides the plate and not the eye lattice, which leads the plate on a turn
+  (59.5 against 37.2 px at turn +30 at `eye_L`'s centre) and would slide the
+  cover off the crease.
+- **The old eyes** — every eye-family part (`eye`, `iris`, `pupil`,
+  `highlight`, `lash` with its closed and smiling parts, `lash_lower`) gains
+  two 1 to 0 opacity bindings per set parameter. Bindings multiply, so one set
+  hides them twice over.
+- **The eye lattice** takes each set's eye box plus `GRID_PAD`: a warp clamps a
+  point outside its rest grid, and a drawn eye can be larger than the
+  picture's. `onEyeSetsApplied` gets an `EyeSetReport` per set: the parameter,
+  the part ids, the boxes and how far each side's lattice grew past its rest
+  area, per edge.
+- **Draw order** is `part.order`, not the array's. The set parts are inserted
+  and then every `order` is renumbered once, after the custom parts too,
+  whenever either added a part; with neither nothing is renumbered.
+- **The expressions** — `laugh` and `surprised` gain an overwrite-to-1 term on
+  their set's parameter when it is declared, and `squeeze` exists exactly then
+  (see the table). Each of the three takes `fadeIn` 0.12 s and `fadeOut` 0.2
+  s then, so the swap is about seven frames at 60 fps, not a 0.4 s dissolve;
+  their brows and mouth snap with it.
+
+The cross-fade. At fade weight 0.25, 0.5, 0.75 the old eye and the new one are
+at (strength each):
+
+| Bindings each | 0.25        | 0.5           | 0.75        |
+| ------------- | ----------- | ------------- | ----------- |
+| one           | 0.75 / 0.25 | 0.5 / 0.5     | 0.25 / 0.75 |
+| two (chosen)  | 0.56 / 0.06 | 0.25 / 0.25   | 0.06 / 0.56 |
+| three         | 0.42 / 0.02 | 0.125 / 0.125 | 0.02 / 0.42 |
+
+One each is a double image; three cut the old iris early (weight 0.21); two is
+the mouth pair's own answer (`case "mouth"` in `generate.ts`). The cost: a clip
+mask under opacity 0.5 writes no coverage (`MASK_ALPHA_CUTOFF`,
+`packages/engine/src/player.ts`), so with two bindings the old iris, pupil and
+highlight are cut at weight 0.29, where the old white is still at half
+strength and the new eye at 0.09. An open set (`surprised`) passes through
+that bare white; a shut one does not show it, because the old eye is closing
+as it fades.
+
 ## Everything else
 
 - **Blink** — the eye white folds to zero height on the closed line
@@ -1070,19 +1139,22 @@ above under the head's roll is the same effect).
 ## Expressions and motions
 
 Every rigged model declares six motions, two loops and up to eight expressions
-(`src/animations.ts`), each with a description a host picks it by — an LLM
-choosing from the descriptions, say. A term adds unless noted.
+(nine with a `squeeze` eye set; `src/animations.ts`), each with a description a host picks it by — an LLM
+choosing from the descriptions, say. A term adds unless noted. A rig with a
+drawn eye set (`Eye sets`, above) adds the `squeeze` row and the "with its eye
+set" term, each with `fadeIn` 0.12 s and `fadeOut` 0.2 s.
 
-| Expression  | Terms                                                                                                                                              | Description                                                                                                                           |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                                                                    | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                |
-| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65             | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                          |
-| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                                                            | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                                                   |
-| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                                           | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                             |
-| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite)                                                                                                    | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                               |
-| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                                       | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                              |
-| `nervous`   | BrowLY/BrowRY +0.3 · BrowLAngle −0.6 / BrowRAngle +0.6 · MouthForm −0.6 · EyeBallX +0.45 · EyeBallY −0.2                                           | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                         |
-| `relieved`  | EyeLOpen/EyeROpen 0.5 (multiply) · EyeLSmile/EyeRSmile +0.5 · MouthForm +0.7 · BrowLY/BrowRY +0.1 · BrowLAngle −0.5 / BrowRAngle +0.5 · Cheek +0.2 | "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry." |
+| Expression  | Terms                                                                                                                                                                                     | Description                                                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                                                                                                           | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                   |
+| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 · with its eye set: ParamEyeSetLaugh 1 (overwrite) | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                             |
+| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                                                                                                   | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                                                      |
+| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                                                                                  | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                                |
+| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite) · with its eye set: ParamEyeSetSurprised 1 (overwrite)                                                                                    | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                                  |
+| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                                                                              | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                                 |
+| `nervous`   | BrowLY/BrowRY +0.3 · BrowLAngle −0.6 / BrowRAngle +0.6 · MouthForm −0.6 · EyeBallX +0.45 · EyeBallY −0.2                                                                                  | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                            |
+| `relieved`  | EyeLOpen/EyeROpen 0.5 (multiply) · EyeLSmile/EyeRSmile +0.5 · MouthForm +0.7 · BrowLY/BrowRY +0.1 · BrowLAngle −0.5 / BrowRAngle +0.5 · Cheek +0.2                                        | "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry."    |
+| `squeeze`   | with its eye set only: EyeLOpen/EyeROpen 0 (multiply) · ParamEyeSetSqueeze 1 (overwrite)                                                                                                  | "Eyes squeezed tightly shut, the (>\_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince." |
 
 One clip per group, so a host plays (`Nod`, 0). Keys are `[t s, value]`. A
 model with a pose forearm adds `Wave` (below the table).
@@ -1374,13 +1446,23 @@ Keys are `[t s, value]`.
   exponent shows a lid crease drawn apart from the lash twice (bob, mint), and
   overlapping the two shares needs an opacity binding past 1. A fix would be
   geometric: the smiling lash following the drawn lash's keyforms until late.
-- `surprised` cannot widen the eyes: EyeOpen rests at its max.
+- `surprised` cannot widen the eyes: EyeOpen rests at its max. That holds for
+  a model without a drawn set for it (`Eye sets`), which shows the shocked
+  eyes the image model drew.
 - `shy`'s downward gaze barely shows on our characters: the iris travels only
   0.1 of its width up or down at full gaze, and `shy` asks for 0.65 of that.
 - `sad` and `surprised` raise the brows under the bangs, which draw over
   them: where the bangs come down to the brows, the raise goes under them.
 - A negative MouthForm only flattens a mouth drawn smiling, so on such art
   `angry` and `sad` read as a flat mouth rather than a frown.
+- A drawn eye set's eyes do not blink or look around while shown (no fold,
+  smile bend or gaze on them), so a blink procedurally running under
+  `squeeze` or `laugh` shows nothing of it: the old eyes are hidden. The
+  swap's frames are the fade table's (`Eye sets`): the open `surprised` set
+  passes through the bare old white around weight 0.29, and two sets
+  written to 1 by hand, not by an expression, both show, because nothing hides
+  one by the other's parameter. A direct set-to-set change by the player
+  passes through both faintly.
 - A custom part is drawn at one fixed order, right after its `after` role's
   last part. What hides it on a turn is its `occlusion` (see Custom parts),
   and that has limits. The part is hidden only where the named roles are drawn
