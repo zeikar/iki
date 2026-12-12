@@ -14,8 +14,9 @@ export interface IkiView {
   height: number;
 }
 
-// No getter and no pose-bounds helper: how much room a pose set needs is the
-// host's call (see the README's Framing section).
+// No view getter. `IkiPlayer.getContentBounds()` measures ONE pose's drawn box;
+// how much room a pose SET needs is the host's call (see the README's Framing
+// section).
 
 /** Copy `view`, throwing at the call that made a bad one rather than in the render loop. */
 export function checkedView(view: IkiView): IkiView {

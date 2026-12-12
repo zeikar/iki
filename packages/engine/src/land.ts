@@ -161,3 +161,49 @@ export function landParts(
   }
   return out;
 }
+
+/** A box in model units. */
+export interface PoseBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * The box of every part's points landed at `store`'s pose, model space: what
+ * the frame can show, whatever the view. Parts are walked by index, so a
+ * repeated id is not lost. `undefined` for a model with no parts.
+ */
+export function poseBox(
+  model: IkiModel,
+  store: ParameterStore,
+): PoseBox | undefined {
+  const deformers = model.deformers ?? [];
+  const restStore = new ParameterStore(model.parameters);
+  const { worlds } = resolveDeformers(staticDeformers(model), restStore);
+  const resolved = resolveDeformers(deformers, store);
+  let box: PoseBox | undefined;
+  for (const part of model.parts) {
+    const landing = landedPart(
+      part,
+      part.mesh?.vertices ?? UNIT_QUAD,
+      deformers,
+      worlds,
+      restStore,
+    );
+    const points = landPart(landing, store, resolved);
+    for (let i = 0; i < points.length; i += 2) {
+      const x = points[i];
+      const y = points[i + 1];
+      if (!box) box = { minX: x, minY: y, maxX: x, maxY: y };
+      else {
+        if (x < box.minX) box.minX = x;
+        if (x > box.maxX) box.maxX = x;
+        if (y < box.minY) box.minY = y;
+        if (y > box.maxY) box.maxY = y;
+      }
+    }
+  }
+  return box;
+}

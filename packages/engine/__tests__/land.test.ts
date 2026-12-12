@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IkiModel, IkiParameter, IkiPart } from "@ikijs/format";
-import { landParts } from "@ikijs/engine";
+import { landParts, ParameterStore } from "@ikijs/engine";
+import { poseBox } from "../src/land";
 
 const ANGLE_X: IkiParameter = {
   id: "ParamAngleX",
@@ -215,5 +216,74 @@ describe("landParts", () => {
   it("(e) a part without a mesh lands exactly four points", () => {
     const m = model([part("p")]);
     expect(landParts(m, {}, ["p"]).get("p")).toHaveLength(8);
+  });
+});
+
+describe("poseBox", () => {
+  const box = (m: IkiModel, values: Record<string, number> = {}) => {
+    const store = new ParameterStore(m.parameters);
+    for (const [id, value] of Object.entries(values)) store.set(id, value);
+    return poseBox(m, store);
+  };
+
+  it("a free part's box is its placed rectangle", () => {
+    const m = model([
+      part("p", { width: 20, height: 10, transform: { x: 100, y: 50 } }),
+    ]);
+    expect(box(m)).toEqual({ minX: 90, minY: 45, maxX: 110, maxY: 55 });
+  });
+
+  it("a binding moves the box with the value", () => {
+    const m = model([
+      part("p", {
+        bindings: [
+          {
+            parameter: "ParamAngleX",
+            channel: "translateX",
+            from: -30,
+            to: 30,
+          },
+        ],
+      }),
+    ]);
+    expect(box(m, { ParamAngleX: 15 })).toEqual({
+      minX: 10,
+      minY: -5,
+      maxX: 20,
+      maxY: 5,
+    });
+  });
+
+  it("a rotation widens it to the turned corners", () => {
+    const m = model([
+      part("p", {
+        bindings: [
+          {
+            parameter: "ParamAngleX",
+            channel: "rotate",
+            from: -45,
+            to: 45,
+          },
+        ],
+      }),
+    ]);
+    const half = 5 * Math.SQRT2;
+    const turned = box(m, { ParamAngleX: 30 })!;
+    expect(turned.maxX).toBeCloseTo(half, 4);
+    expect(turned.minX).toBeCloseTo(-half, 4);
+    expect(turned.maxY).toBeCloseTo(half, 4);
+    expect(turned.minY).toBeCloseTo(-half, 4);
+  });
+
+  it("two parts give the union, a repeated id included", () => {
+    const m = model([
+      part("p", { transform: { x: 0, y: 0 } }),
+      part("p", { transform: { x: 100, y: 40 } }),
+    ]);
+    expect(box(m)).toEqual({ minX: -5, minY: -5, maxX: 105, maxY: 45 });
+  });
+
+  it("no parts is undefined", () => {
+    expect(box(model([]))).toBeUndefined();
   });
 });

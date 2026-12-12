@@ -51,15 +51,23 @@ full body whose raised arms leave the box passes a wider view, e.g.
 `{ x: 0, y: 0, width: 2.5 * model.canvas.width, height: model.canvas.height }`; a face
 crop passes a smaller one. How much room is the host's call, because a combined
 pose sets the reach and the host knows its pose set; the playground's 2.5 × the
-width is the worked example. The view survives `load()`, and `setView()` with
-no argument restores the default. Unlike `setParameter`, which ignores bad
-values, `setView` throws on a non-finite centre or a non-positive size.
+width is the worked example. `player.getContentBounds()` returns the box of what
+the current pose draws as an `IkiView` (alpha above about 6 %, clip masks and
+occlusion respected, whatever the view and the canvas's size, to about 1/1024
+of the pose's geometry box), which a host widens by its own margin and passes
+to `setView`. It measures one pose, renders offscreen and reads pixels back, so
+measure once at rest, not every frame; the room a set of poses needs is still
+the host's call (measure the poses that matter and take their union, or keep a
+factor such as the playground's 2.5 × the width). The view survives `load()`,
+and `setView()` with no argument restores the default. Unlike `setParameter`,
+which ignores bad values, `setView` throws on a non-finite centre or a
+non-positive size.
 
 ## API
 
 | Export                                           | What it is                                                                                                                                                                                                                                                                          |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IkiPlayer`                                      | The renderer: `load` / `cancelLoad` / `start` / `stop` / `renderFrame` / `setParameter` / `setView` / `getParameter` / `getParameters` / `destroy`                                                                                                                                  |
+| `IkiPlayer`                                      | The renderer: `load` / `cancelLoad` / `start` / `stop` / `renderFrame` / `getContentBounds` / `setParameter` / `setView` / `getParameter` / `getParameters` / `destroy`                                                                                                             |
 | `IkiView`                                        | `{ x, y, width, height }`: the framing `setView` takes, centre and size in model units                                                                                                                                                                                              |
 | `IkiLoadResult`                                  | `{ failedTextures, superseded }` returned by `load()`                                                                                                                                                                                                                               |
 | `ParameterStore`                                 | The clamped parameter map the player drives                                                                                                                                                                                                                                         |

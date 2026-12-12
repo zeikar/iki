@@ -17,7 +17,9 @@ import {
   translate,
 } from "./affine";
 import { evaluateTransform, resolveDeformers } from "./deform";
+import { poseBox } from "./land";
 import { occlusionAmount } from "./occlusion";
+import { drawnView, targetSize } from "./readback";
 import { checkedView, projectView, type IkiView } from "./view";
 import { applyPartKeyforms } from "./warp";
 import { applyWarpToChild, type ResolvedWarpGrid } from "./warp-grid";
@@ -107,6 +109,17 @@ export class IkiPlayer {
   private readonly aUv: number;
   /** True when the context granted a stencil buffer; clipping and occlusion need it. */
   private readonly stencilAvailable: boolean;
+  /**
+   * The offscreen target `getContentBounds` draws into, created on first use.
+   * `size` is the storage's size once it is complete; unset until then, so a
+   * size that failed is specified again on the next call.
+   */
+  private offscreen?: {
+    framebuffer: WebGLFramebuffer;
+    color: WebGLRenderbuffer;
+    stencil: WebGLRenderbuffer;
+    size?: { width: number; height: number };
+  };
 
   private model?: IkiModel;
   private view?: IkiView;
@@ -622,6 +635,12 @@ export class IkiPlayer {
     this.partMeshes = new Map();
     gl.deleteBuffer(this.quad);
     gl.deleteProgram(this.program);
+    if (this.offscreen) {
+      gl.deleteFramebuffer(this.offscreen.framebuffer);
+      gl.deleteRenderbuffer(this.offscreen.color);
+      gl.deleteRenderbuffer(this.offscreen.stencil);
+      this.offscreen = undefined;
+    }
   }
 
   /**
@@ -671,14 +690,138 @@ export class IkiPlayer {
       this.view ?? { x: 0, y: 0, width: modelW, height: modelH },
     );
 
+    this.drawParts(project);
+  }
+
+  /**
+   * The box of what the current pose DRAWS, as an {@link IkiView} (centre and
+   * size in model units) ready for {@link setView}: the figure's own extent,
+   * not the model's canvas and not what any view shows. `undefined` before a
+   * model is loaded, after {@link destroy}, for a model with no parts, when
+   * nothing is drawn, or when the offscreen target cannot be made (reported
+   * through `console.error`).
+   *
+   * The geometry of every part at this pose frames an offscreen render, longer
+   * side 1024 px, drawn by the frame's own path, so clip masks, occlusion,
+   * opacity and a texture's transparent margin count. Pixels whose alpha is
+   * above 16 of 255 (about 6 %) are the drawn ones. The render's pixel is
+   * 1/1024 of the geometry box's longer side, so each edge is that close to the
+   * drawn one, relative to a box that a part drawing nothing still widens. The
+   * view and the canvas's size do not enter, and the canvas is not drawn on or
+   * resized.
+   *
+   * One pose, at a cost: an offscreen frame, a readback of up to 1024 x 1024
+   * pixels (a pipeline stall on a GPU) and a scan. Call it when the pose to
+   * frame is set (a figure at rest), not every frame. How much room a SET of
+   * poses needs is the host's call: measure the ones that matter and take the
+   * union.
+   */
+  getContentBounds(): IkiView | undefined {
+    const { model } = this;
+    if (this.destroyed || !model) return undefined;
+    const box = poseBox(model, this.params);
+    if (!box) return undefined;
+    const frame: IkiView = {
+      x: (box.minX + box.maxX) / 2,
+      y: (box.minY + box.maxY) / 2,
+      width: box.maxX - box.minX,
+      height: box.maxY - box.minY,
+    };
+    if (!(frame.width > 0 && frame.height > 0)) return undefined;
+
+    const { gl } = this;
+    const { width, height } = targetSize(frame);
+    if (!this.bindOffscreen(width, height)) return undefined;
+    const pixels = new Uint8Array(width * height * 4);
+    try {
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      this.drawParts(projectView(width, height, frame));
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    } finally {
+      // renderFrame never binds a framebuffer: leave the canvas's bound.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    return drawnView(pixels, width, height, frame);
+  }
+
+  /**
+   * Bind the offscreen target at `width` x `height`, specifying its storage
+   * when the size changed. The recorded size is cleared before the storage is
+   * specified and set only once the framebuffer is complete, so a size that
+   * failed is specified again on the next call. On failure the default
+   * framebuffer is bound again. A lost context returns false, silently, as
+   * `renderFrame` is.
+   */
+  private bindOffscreen(width: number, height: number): boolean {
+    const { gl } = this;
+    if (gl.isContextLost()) return false;
+    if (!this.offscreen) {
+      const framebuffer = gl.createFramebuffer();
+      const color = gl.createRenderbuffer();
+      const stencil = gl.createRenderbuffer();
+      // A null from an allocation that failed: a null framebuffer bound would
+      // draw on the canvas, so give back what was made and report.
+      if (!framebuffer || !color || !stencil) {
+        if (framebuffer) gl.deleteFramebuffer(framebuffer);
+        if (color) gl.deleteRenderbuffer(color);
+        if (stencil) gl.deleteRenderbuffer(stencil);
+        console.error("Iki: getContentBounds() could not allocate its target");
+        return false;
+      }
+      this.offscreen = { framebuffer, color, stencil };
+    }
+    const target = this.offscreen;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    const { size } = target;
+    if (!size || size.width !== width || size.height !== height) {
+      target.size = undefined;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, target.color);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height);
+      gl.framebufferRenderbuffer(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT0,
+        gl.RENDERBUFFER,
+        target.color,
+      );
+      gl.bindRenderbuffer(gl.RENDERBUFFER, target.stencil);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, width, height);
+      gl.framebufferRenderbuffer(
+        gl.FRAMEBUFFER,
+        gl.STENCIL_ATTACHMENT,
+        gl.RENDERBUFFER,
+        target.stencil,
+      );
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    }
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      console.error(
+        `Iki: getContentBounds() could not make a ${width} x ${height} target`,
+      );
+      return false;
+    }
+    target.size = { width, height };
+    return true;
+  }
+
+  /**
+   * Draw every part into the bound framebuffer, in order, through the clip and
+   * occlusion passes: the frame's draw path, shared by the canvas and the
+   * offscreen measures. `project` maps model space to clip space.
+   */
+  private drawParts(project: Affine): void {
+    const { gl } = this;
     gl.useProgram(this.program);
 
     // Every deformer for this frame: matrix worlds, and warp grids (grid
     // keyforms + parent matrix affine). Warp-child mesh parts sample the grids
     // instead of riding the affine dWorld·TRS chain.
+    const deformers = this.model?.deformers;
     const resolved =
-      this.model.deformers && this.model.deformers.length > 0
-        ? resolveDeformers(this.model.deformers, this.params)
+      deformers && deformers.length > 0
+        ? resolveDeformers(deformers, this.params)
         : undefined;
     const deformerWorlds = resolved?.worlds;
     const warpGrids = resolved?.grids;
