@@ -1,8 +1,7 @@
 # Roadmap
 
-Where Iki is and where it is going. The short version lives in
-[README.md](./README.md); this file is the detail, including what has been
-deliberately deferred.
+Where Iki is and where it is going: what has landed, what is next, and what
+has been deliberately deferred. [README.md](./README.md) says what Iki is.
 
 1. **Format + runtime** (parameter-driven color quads) — done
    - **Idle motion** — host-agnostic `IdleMotion` driver (auto-blink with a brow dip / breath / gaze saccades the head follows / head drift on all three axes / the ambient sway hair physics follows / a slight arm sway and elbow bend on models that declare the arms; `setGazeTarget` for a host pointer) shipped by the engine, consumed by the playground and the editor preview — done

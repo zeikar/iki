@@ -11,7 +11,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ Live demo](https://zeikar.dev/iki/)** · **[Rig a sample in the editor, no install](https://zeikar.dev/iki/editor/?sample)** · **[Use it in your page](#play-a-model)** · **[Make one with AI](#make-a-character-with-ai)**
+**[▶ Live demo: meet Stella](https://zeikar.dev/charivo/playground/)** · **[Rig a sample in your browser](https://zeikar.dev/iki/editor/?sample)** · **[Make one with AI](#make-a-character-with-ai)** · **[Use it in your page](#play-a-model)**
 
 </div>
 
@@ -28,32 +28,18 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   </tr>
 </table>
 
-<p align="center"><sub>Twin was drawn part by part from a sentence. Stella was cut from one picture, and an image model drew her open mouth, the hair her head hid and her expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging. See <a href="https://zeikar.dev/iki/">Twin live</a>, or <a href="https://zeikar.dev/charivo/playground/">talk to Stella</a>.</sub></p>
+<p align="center"><sub>Twin was drawn part by part from a sentence. Stella was cut from one finished picture, and an image model drew her open mouth, the hair her head hid and her expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging.</sub></p>
 
-**Iki** is a free, MIT-licensed engine that plays animated 2D characters in a
-web page — an alternative to Live2D and [Inochi2D](https://inochi2d.com/). Its
-auto-rigger takes a character split into parts (face, eyes, mouth, hair…) and
-wires them to move, which is what "rigging" means here: the character blinks,
-looks around, talks, turns and nods, with hair that sways.
+**Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
+they blink, look around, talk, turn and nod, with hair that sways. It is free
+and MIT-licensed, an alternative to Live2D and
+[Inochi2D](https://inochi2d.com/), made for characters an AI drives: AI
+VTubers (AITubers), AI companions, an avatar in your web app.
 
-The auto-rigger is plain geometry measured from the layers: there is no model
-to download, and it runs even in your browser. AI is optional: it draws or cuts the
-parts, and the editor rigs layers you already have with no AI at all.
-
-Status: early (0.x) and released often; until 1.0 the format can still change
-([what it can't do yet](#what-it-is-not-yet)).
-
-[Make one with AI](#make-a-character-with-ai) ·
-[Rig your own layers](#auto-rig-layers-you-already-have) ·
-[Use it in your page](#play-a-model) · [How it compares](#how-iki-compares) ·
-[FAQ](#faq)
-
-**Try it now, no install:**
-
-- [Watch the editor rig a sample character](https://zeikar.dev/iki/editor/?sample)
-- [Drive a finished character in the playground](https://zeikar.dev/iki/playground/)
-- [Talk to Stella, Twin and Mint, with voice](https://zeikar.dev/charivo/playground/)
-  in Charivo, my framework for talking AI characters
+Its auto-rigger takes a character split into parts (face, eyes, mouth, hair…)
+and wires them to move. It is plain geometry measured from the layers, so it
+runs in your browser with nothing to download. AI is optional: it draws the
+parts, or cuts them out of a picture you already have.
 
 Start from whichever you have:
 
@@ -62,89 +48,70 @@ Start from whichever you have:
 | Ask for a character and an image model [draws every part](#draw-every-part); the plugin rigs them. | The plugin [cuts a front-facing bust into parts](#cut-a-picture-you-already-have) and paints in what each part hides. | One PNG per part, or a simple PSD of the same layers, is [rigged in the editor](#auto-rig-layers-you-already-have): no AI, no install, no upload. |
 | _Needs:_ Claude Code or Codex (AI coding assistants) with the [plugin](#make-a-character-with-ai)  | _Needs:_ Claude Code or Codex with the plugin                                                                         | _Needs:_ only a browser                                                                                                                           |
 
-Whichever way, you get one `.iki` file: plain JSON you own, textures included.
-The WebGL runtime [plays it in any browser](#play-a-model), and your app drives
-it by setting its mouth, gaze and expression, as
-[Charivo](https://github.com/zeikar/charivo), my framework for talking AI
-characters, does: in its live demo you can talk to
-[Twin](https://charivo.vercel.app/?character=twin), the drawn character above, or
-to [Mint](https://charivo.vercel.app/?character=mint), a full body, with
-chat, voice and lip-sync.
+Whichever way, you get one `.iki` file: plain JSON you own, textures included
+([the format](./packages/format#the-model)). The WebGL runtime
+[plays it in any browser with WebGL2](#play-a-model), and your app drives its mouth, gaze
+and expressions. [Charivo](https://github.com/zeikar/charivo), my framework for
+talking AI characters, does exactly that: talk to
+[Twin](https://charivo.vercel.app/?character=twin) or
+[Mint](https://charivo.vercel.app/?character=mint) in its live demo, with
+chat, voice and lip-sync, or hear Stella's recorded lines in its
+[playground](https://zeikar.dev/charivo/playground/).
+
+Status: early (0.x) and released often
+([what it can't do yet](#what-it-is-not-yet)).
 
 ## Make a character with AI
 
-Two of the three ways in go through one plugin: have an image model **draw every
-part**, or **cut a picture you already have** into parts. Either way you get a
-rigged `.iki` model.
-
-You need:
-
-- [Claude Code](https://github.com/anthropics/claude-code) or
-  [Codex](https://github.com/openai/codex)
-- To draw parts: the Codex CLI's image tool, even from Claude Code, signed in
-  with `codex login` on a ChatGPT plan. Each image is billed and takes a few
-  minutes, and a character is fifteen to twenty images (some parts are drawn
-  twice to pick the better one). Without Codex, the plugin hands you the
-  prompts to run in another image tool.
-- Node 22 or later for the tool server, and Chrome, Edge or Chromium to check
-  the renders
-
-See the plugin's [prerequisites](./plugin#prerequisites). Install the plugin in
-Claude Code:
+One plugin, for [Claude Code](https://github.com/anthropics/claude-code) or
+[Codex](https://github.com/openai/codex), draws a character part by part or
+cuts a picture you already have. Either way you get a rigged `.iki` model.
 
 ```
 /plugin marketplace add zeikar/iki
 /plugin install iki@iki
 ```
 
-Or in Codex:
+In Codex: `codex plugin marketplace add zeikar/iki`, then
+`codex plugin add iki@iki`, and start a new session. The plugin also needs Node 22 or
+later and Chrome, Edge or Chromium
+([prerequisites](./plugin#prerequisites)).
 
-```bash
-codex plugin marketplace add zeikar/iki
-codex plugin add iki@iki
-```
-
-Start a new Codex session to load it. Both get the same thing: the plugin's
-instructions ("skills") and the tool server the assistant calls (an MCP
-server). See the [plugin installation guide](./plugin#codex) for a local
-checkout.
+| What                                                     | Done by                                                                                                          | Needed?                                                       |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Runs the steps, reads the checks and the renders         | Claude Code or Codex                                                                                             | Yes                                                           |
+| Draws parts, an open mouth, expression eyes, hidden hair | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                   | To draw. Without it, the plugin hands you the prompts         |
+| Separates a finished picture into layers                 | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY` | Optional. Without a key the picture is cut from its landmarks |
+| Rigs the parts: blink, gaze, lip-sync, turn, physics     | No AI: geometry measured from the layers                                                                         | —                                                             |
 
 ### Draw every part
 
 Ask for a character — _"make me an iki character: short copper bob, green
-eyes, school uniform"_. The plugin:
+eyes, school uniform"_. The plugin draws each part on its own (face, eyes,
+irises, brows, mouth, nose, front and back hair, torso), composes and checks
+them on one canvas, and rigs them. A character is fifteen to twenty images, a
+few minutes each.
 
-1. **Draws** each part on its own with an image model — face, eyes, irises,
-   brows, mouth, nose, front and back hair, torso.
-2. **Composes and checks** them on one canvas (`compose_layers_from_parts`,
-   `measure_layers`), catching the geometry that would break in motion.
-3. **Rigs** them (`auto_rig_from_layers`): eyelid-fold blink, gaze, lip-sync,
-   head turn, nod and tilt, brows, breathing and hair physics, written to a
-   `.iki` model.
-
-One pass gives a first draft, written to `iki-char/iki-character.iki` in the
-folder you ran it from ([open it](#see-your-model-move); in a repository, add
-`iki-char/` to `.gitignore`). Twin, at the top of this page, started as
-one and was refined with the plugin's `iki-character-loop`.
+One pass gives a first draft at `iki-char/iki-character.iki` in the folder you
+ran it from ([open it](#see-your-model-move)). Twin, at the top of this page,
+started as one and was refined with the plugin's `iki-character-loop`.
 
 ### Cut a picture you already have
 
 Hand the plugin one finished, front-facing picture — _"rig this picture so it
-moves: `my-character.png`"_ — as in the capture below. Its
-`iki-import-illustration` skill finds where the eyes, mouth and hair are on the picture (`view_illustration_grid`), cuts it into layers in place and
-fills in what each layer hides (`cut_layers_from_illustration`), then rigs
-them as above. The model keeps the picture's own pixels, so at rest it is your
-picture. What the picture hides (the hair behind the shoulders, the clothes
-under the hair) can be drawn by an image model and merged in only where other
-layers cover it, so the rest pose stays your picture. With a Gemini API key the
-skill can also, after asking you, get the picture separated into layers in one
-request (sent to Google, billed to your key), which draws what the large
-layers hide; without a key the picture is cut from landmarks as before, and the
-rest pose is your picture either way. A closed mouth is
-stretched open to talk, and a generated mouth talks more cleanly, resting on
-the drawn mouth's own line (the skill asks before drawing anything). An image
-model can also draw the eyes for the `squeeze` (`> <`), `laugh` and `surprised`
-expressions, shown instead of the picture's eyes while that expression plays.
+moves: `my-character.png`"_. It finds the eyes, mouth and hair, cuts the
+picture into layers in place and rigs them. The model keeps the picture's own
+pixels, so at rest it is your picture.
+
+Three optional extras draw what the picture never did, and the plugin asks
+before each:
+
+- **The hair and body that other parts hide**: Gemini's Nano Banana 3 separates the picture into layers in one request (the picture is sent to Google), or the Codex image tool draws them part
+  by part. Either is used only where another layer covers it.
+- **An open mouth** to talk with, resting on the drawn mouth's own line.
+  Without it the closed mouth is stretched open.
+- **Expression eyes** for `squeeze` (`> <`), `laugh` and `surprised`, shown
+  instead of the picture's eyes while that expression plays.
 
 <p align="center">
   <img src="./.github/assets/import-picture.png" width="260" alt="A finished front-facing picture of a twin-tailed girl." />
@@ -152,7 +119,7 @@ expressions, shown instead of the picture's eyes while that expression plays.
   <img src="./.github/assets/import-rigged.gif" width="260" alt="The same picture rigged with the plugin, turning its head, blinking and talking." />
 </p>
 
-<p align="center"><sub>Twin again, this time cut from one picture of her and rigged by the plugin. Her open mouth came from the skill's optional step. Stella, at the top of this page, went further: an agent also had an image model draw the back hair her head and shoulders hid and the body under her side locks.</sub></p>
+<p align="center"><sub>Twin again, this time cut from one picture of her, with a drawn open mouth.</sub></p>
 
 It needs a front-facing bust on a plain background, with both eyes showing.
 
@@ -171,12 +138,11 @@ ends just under the chin is turned away too.
 ## Auto-rig layers you already have
 
 Art already separated into layers needs no AI and no install. Open the
-[editor](https://zeikar.dev/iki/editor/), press **Import layer set** in the
-right-hand panel, and pick one PNG per part, or a PSD of the same layers. The
-auto-rigger measures them and rigs them in the browser, in seconds, and the
-files never leave it. **Export .iki** downloads the model. No art at hand?
-[Watch it rig a sample set](https://zeikar.dev/iki/editor/?sample), or press
-**Try sample layers** in the editor.
+[editor](https://zeikar.dev/iki/editor/), press **Import layer set**, and pick
+one PNG per part, or a PSD of the same layers. The auto-rigger rigs them in
+the browser, in seconds, and the files never leave it. **Export .iki**
+downloads the model. No art at hand?
+[Watch it rig a sample set](https://zeikar.dev/iki/editor/?sample).
 
 Name each layer for its part (`face`, `eye_L`, `mouth`, `hair_front`…), all
 at the same size, each part drawn where it sits on the character.
@@ -216,13 +182,9 @@ in [`@ikijs/mcp`](./packages/mcp), and the function under both is
 
 ## See your model move
 
-Every way in ends with a `.iki` file: the editor's **Export .iki** downloads
-it, and the plugin writes it in the folder you ran it from, usually under
-`iki-char/`. Open the [playground](https://zeikar.dev/iki/playground/) and
-choose **Load a .iki file…** in the **Model** list. Leave **Idle** on to watch it blink
-and look around, press an expression, or drag a slider to pose it yourself
-(that turns Idle off). To put it
-in your own page, see [Play a model](#play-a-model).
+Open the [playground](https://zeikar.dev/iki/playground/) and choose **Load a
+.iki file…** in the **Model** list. Leave **Idle** on to watch it blink and
+look around, press an expression, or drag a slider to pose it yourself.
 
 ## Play a model
 
@@ -265,50 +227,39 @@ requestAnimationFrame(tick);
 player.start();
 ```
 
-That is the whole integration, in a module script. Give the canvas a CSS size
-and the player fills it. The engine knows nothing about your app: you set
-parameters (named sliders such as mouth open or head angle), and it draws.
+That is the whole integration, in a module script. The engine knows nothing about your app: you
+set parameters (named sliders such as mouth open or head angle), and it draws.
 Every auto-rigged model answers to the same
 [standard parameter ids](./packages/format/src/parameters.ts), so nothing is
-wired per model. From there:
-
-- `motion.playExpression("smile")` plays an expression the model declares.
-- `motion.playMotion("Nod", 0)` plays one of its motions.
-- `motion.setLoop("Thinking")` switches the loop it idles in (an auto-rigged
-  model has `Listening` and `Thinking`; `"Idle"` is always there). While
-  `Thinking`, call `motion.clearGazeTarget()`: a held gaze target keeps the
-  eyes, so the loop cannot turn them up and aside.
-- `motion.setGazeTarget(x, y)` holds the eyes on a point, each from -1 to 1,
-  and the head follows them.
-- `player.setView` frames a full-body model
-  ([`@ikijs/engine`](./packages/engine#usage)).
+wired per model. Expressions, motions, loops (`Listening`, `Thinking`) and a
+gaze target are one call each on `IkiMotion`
+([usage](./packages/engine#motion-drivers)).
 
 It runs wherever WebGL2 does: a browser, an Electron window, an OBS browser
-source. There is no native or Unity runtime.
-
-For a character that talks, you do not have to write that loop. In a Charivo
-app, [`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki)
-is the renderer for a `.iki` model, and Charivo's chat, voice, lip-sync and
-expressions drive it.
+source. There is no native or Unity runtime. For a character that talks, you
+do not have to write that loop:
+[`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki)
+renders a `.iki` model in a Charivo app, and Charivo's chat, voice, lip-sync
+and expressions drive it.
 
 ## What it is not, yet
 
-Iki is early (0.x). It rigs and plays characters; it is not a VTuber app.
-There is no webcam face tracking, so something has to drive the character:
-your code, or a host app such as [Charivo](https://github.com/zeikar/charivo).
-Characters are front views that turn about 30° either way, not full 3D turns.
-It cannot load Live2D models. And until 1.0 the `.iki` format can still change:
-a newer release may refuse a model an older one saved
-([details](./packages/format#stability)).
+- **Not a VTuber app.** There is no webcam face tracking: your code, or a host
+  app such as [Charivo](https://github.com/zeikar/charivo), drives the
+  character.
+- **Not a full 3D turn.** Characters are front views that turn about 30°
+  either way.
+- **Not a Live2D player.** It cannot load Live2D models.
+- **Not stable yet.** Until 1.0 the `.iki` format can still change: a newer
+  release may refuse a model an older one saved
+  ([details](./packages/format#stability)).
 
-## How Iki compares
+## How Iki compares to Live2D and Inochi2D
 
-Live2D Cubism is the industry standard, and it is far more mature than Iki in
-every dimension that matters to an artist — editor, tooling, ecosystem, and the
-quality ceiling of what you can rig with it. [Inochi2D](https://inochi2d.com/)
-is the established open-source project in this space. Iki is the one that
-combines a permissive license, a plain-JSON format you own, and a rig an AI
-agent can build, through the Claude Code / Codex plugin or any MCP client.
+Live2D Cubism is the industry standard and far more mature than Iki.
+[Inochi2D](https://inochi2d.com/) is the established open-source project in
+this space. Iki is the one that combines a permissive license, a plain-JSON
+format you own, and a rig an AI agent can build.
 
 |                          | Live2D Cubism                                                                                                                                            | Inochi2D                     | Iki                                                                                               |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -338,26 +289,10 @@ and which one fits which job.
 | [Playground](https://zeikar.dev/iki/playground/) | Seven sample models to pose with sliders, or a `.iki` file of your own ([source](./examples/playground))    |
 | [Editor](https://zeikar.dev/iki/editor/)         | Auto-rig layers, edit parts, deformers and physics, export a `.iki` ([source](./examples/editor))           |
 
-## Quick start (this repo)
-
-Needs Node 22.13 or later and pnpm 11.
-
-```bash
-pnpm install
-pnpm build
-pnpm playground   # open the Vite URL and drag the sliders
-```
-
-To contribute, see [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-## The `.iki` format
-
-A model is one JSON document: a flat list of parts drawn back to front, the
-parameters that move them, and optional deformers, physics, expressions,
-motion clips and loops. One the tools write also records which versions made it
-(`generator`). The schema's types, a small hand-written example, the left/right
-convention and the stability rules are in
-[`@ikijs/format`](./packages/format#the-model).
+To work on this repo: Node 22.13 or later and pnpm 11, then `pnpm install`,
+`pnpm build` and `pnpm playground`. See [CONTRIBUTING.md](./CONTRIBUTING.md),
+the [roadmap](./ROADMAP.md) and the
+[releases](https://github.com/zeikar/iki/releases).
 
 ## FAQ
 
@@ -365,31 +300,26 @@ convention and the stability rules are in
 you make are yours.
 
 **Is this AI rigging?** The rigging is automatic, and an AI agent drives it: it
-draws or cuts the parts, reads the checks, tunes the rig's settings and rigs
-the parts that have no standard name, such as twin tails. The rigger itself is
-geometry measured from the layers' pixels, with no model to download, which is
-why it also runs in the browser with no AI at all.
-
-**Can it auto-rig a PSD?** Yes, a simple one: layers named by part, with
-groups, masks and effects merged in. See
-[Auto-rig layers you already have](#auto-rig-layers-you-already-have).
+draws or cuts the parts, reads the checks and tunes the rig. The rigger itself
+is geometry measured from the layers' pixels, which is why it also runs in the
+browser with no AI at all.
 
 **Can it rig a single image?** Yes, through the plugin, which
 [cuts one finished, front-facing picture](#cut-a-picture-you-already-have)
 into layers and rigs those. It needs an AI coding assistant to read the
 picture; there is no one-click upload.
 
+**Can it auto-rig a PSD?** Yes, a simple one: layers named by part, with
+groups, masks and effects merged in
+([how](#auto-rig-layers-you-already-have)).
+
+**Can I use it for an AI VTuber (AITuber)?** Yes, that is what it is for. Your
+app, or a host such as [Charivo](https://github.com/zeikar/charivo), sets the
+mouth, gaze and expressions from the AI's reply and its voice; there is no
+webcam tracking for a human VTuber.
+
 **Can it load Live2D models?** No. `.moc3` is a proprietary compiled format;
 Iki has its own open format and no importer for it.
-
-**Do I need the editor to use it?** No. `@ikijs/engine` and `@ikijs/format`
-are enough to [play a model](#play-a-model). The editor app is where you
-auto-rig layers, and `@ikijs/editor` is for building authoring tools.
-
-## Roadmap
-
-[ROADMAP.md](./ROADMAP.md) tracks what has landed and what is deferred; each
-package's changes are in [Releases](https://github.com/zeikar/iki/releases).
 
 ## License
 
