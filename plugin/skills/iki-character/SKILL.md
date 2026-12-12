@@ -220,7 +220,7 @@ Call `auto_rig_from_layers` with the layer paths `compose_layers_from_parts` ret
 }
 ```
 
-`closedMouth` (shutting the lip set on a picture's drawn mouth) belongs to the picture import (**iki-import-illustration**): leave it out here.
+`closedMouth` (shutting the lip set on a picture's drawn mouth) belongs to the picture import (**iki-import-illustration**): leave it out here. So does `eyeSets` (drawn eyes for the `squeeze`, `laugh` and `surprised` expressions): it belongs to the picture import for now, and from-scratch characters get it in a later slice.
 
 Role is derived from the file basename (override per layer with `fileName` if needed). The tool decodes/crops/atlases itself (sharp, internal) and writes a renderable `.iki`, returning its path. A missing required role or a layer whose size ≠ the canvas comes back as `{ ok: false, error }` — fix the layers and retry.
 

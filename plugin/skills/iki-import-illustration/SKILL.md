@@ -544,12 +544,27 @@ server drops the key without a word and rigs the generated line: a result with
 no `CLOSEDMOUTH:` line is that. Tell the user the mouth at rest is the
 generated line, not theirs.
 
+`eyeSets` is another optional input: eyes an image model drew for an
+expression, shown instead of the normal eyes while that expression plays. Each
+entry is `{ "expression", "eyes": { "L", "R" }, "covers": { "L", "R" } }`,
+every value a path to a PNG the size of the layers holding that eye drawn
+alone on a transparent ground, `L` and `R` the roles' sides (`eye_L`,
+`eye_R`). `expression` is `squeeze` (the `> <` face), `laugh` (the `^^` eyes)
+or `surprised` (shocked eyes), each at most once; `covers` is optional, both
+sides or neither, the redraw's own skin over what the picture's face keeps
+around its eyes. The rig gains the parameters `ParamEyeSetSqueeze`,
+`ParamEyeSetLaugh` and `ParamEyeSetSurprised` for the sets given, which the
+expressions read, so a host only plays the expression. It needs `@ikijs/mcp`
+0.43.0 or later: an older server drops the key without a word and prints no
+`EYESET` line.
+
 **What the text result shows**, in order: the `.iki` path; the `RIGPLAN:`
 line; with `closedMouth`, the `CLOSEDMOUTH:` line (how far the corners moved
 onto the drawn line, held at every opening, and the curve eased out by
 `ParamMouthOpenY` 0.3) and, with its `inkPath`, the `MOUTHINK: painted <n>
 texels, <c> of <w> ink px covered` line (how much of the drawn corners' ink
-the upper lip carries); the fold report (`FOLD …` lines or `FOLDS: none
+the upper lip carries); with `eyeSets`, one `EYESET <expression>:` line per
+set (its parameter, parts, boxes and how far the eye lattice grew); the fold report (`FOLD …` lines or `FOLDS: none
 over N poses`, then `FOLDS expected: …`); the `PHYSICS` lines; with side locks and a nose, the
 `HAIRSIDE` lines; with custom parts, the `CUSTOM`, `BAKE` and gate lines.
 `HAIRSIDE cover <role>` says how far the lock's outer edge lies outside the
