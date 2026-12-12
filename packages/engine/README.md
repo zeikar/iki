@@ -59,7 +59,7 @@ values, `setView` throws on a non-finite centre or a non-positive size.
 
 | Export                                           | What it is                                                                                                                                                                                                                                                                          |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IkiPlayer`                                      | The renderer: `load` / `cancelLoad` / `start` / `stop` / `setParameter` / `setView` / `getParameter` / `getParameters` / `destroy`                                                                                                                                                  |
+| `IkiPlayer`                                      | The renderer: `load` / `cancelLoad` / `start` / `stop` / `renderFrame` / `setParameter` / `setView` / `getParameter` / `getParameters` / `destroy`                                                                                                                                  |
 | `IkiView`                                        | `{ x, y, width, height }`: the framing `setView` takes, centre and size in model units                                                                                                                                                                                              |
 | `IkiLoadResult`                                  | `{ failedTextures, superseded }` returned by `load()`                                                                                                                                                                                                                               |
 | `ParameterStore`                                 | The clamped parameter map the player drives                                                                                                                                                                                                                                         |
@@ -106,6 +106,16 @@ requestAnimationFrame(tick);
 Queue this loop before `player.start()`: the browser runs frame callbacks in
 the order they were queued, so the player then draws the pose this frame just
 set. Queued after it, the draw is one frame behind.
+
+A host with its own frame rate (an app that paces its frames, or draws only
+when something changed) never calls `start()`. Its tick calls
+`player.renderFrame()` after `motion.update()` and its own writes: it draws one
+frame now. The player sizes the canvas's drawing buffer to its CSS size times
+`devicePixelRatio`, so size the canvas with CSS. `renderFrame()` before a load
+clears the canvas, and after `destroy()` it does nothing. The canvas must be
+laid out (a detached or `display: none` canvas gets a 1 × 1 buffer), and a host
+that draws only on change calls `renderFrame()` after a resize too, since until
+then the old buffer shows stretched.
 
 To stop, stop calling `update()` — the drivers leave the pose where it was,
 and `motion.drivenParameterIds` lists every parameter they wrote for a host

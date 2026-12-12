@@ -87,7 +87,9 @@ interface PartMesh {
  * the model in. Mesh parts additionally carry per-vertex UV and optional warp
  * keyforms, interpolated each frame on the CPU into a dynamic vertex buffer.
  * The model's box is fitted and centred on the canvas unless the host frames
- * something else with {@link IkiPlayer.setView}.
+ * something else with {@link IkiPlayer.setView}. {@link IkiPlayer.start} runs
+ * the frame loop; a host with its own frame rate calls
+ * {@link IkiPlayer.renderFrame} instead.
  */
 export class IkiPlayer {
   private readonly gl: WebGL2RenderingContext;
@@ -530,7 +532,8 @@ export class IkiPlayer {
   /**
    * Start the render loop. Safe to call more than once, and a no-op after
    * {@link destroy} — the program and buffers the loop draws with are gone, so
-   * restarting would only spray GL errors.
+   * restarting would only spray GL errors. A host that paces its own frames
+   * never calls this: it calls {@link renderFrame} instead.
    */
   start(): void {
     if (this.rafId !== undefined || this.destroyed) return;
@@ -621,7 +624,27 @@ export class IkiPlayer {
     gl.deleteProgram(this.program);
   }
 
-  private renderFrame(): void {
+  /**
+   * Draw one frame now, for a host that paces its own frames instead of
+   * calling {@link start}: write the parameters, then call this.
+   *
+   * The canvas's drawing buffer is sized to its CSS size times
+   * `devicePixelRatio` (floored, at least 1) whenever the two differ, so the
+   * host sizes the canvas with CSS. A size change reallocates and clears the
+   * buffer, and this same call redraws it.
+   *
+   * Before a model is loaded it clears the canvas. During a `load()` it draws
+   * the model installed so far (the previous one, or none, which clears). After
+   * {@link destroy} it does nothing: no canvas or GL access. While the
+   * {@link start} loop runs it draws one extra frame and the loop keeps
+   * running.
+   *
+   * The canvas must be laid out: a detached or `display: none` canvas has a
+   * client size of 0 and gets a 1 x 1 buffer. A host that draws only on change
+   * calls this after a resize too; until then the old buffer shows stretched.
+   */
+  renderFrame(): void {
+    if (this.destroyed) return;
     const { gl, canvas } = this;
 
     const dpr = window.devicePixelRatio || 1;
