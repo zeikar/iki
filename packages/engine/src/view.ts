@@ -56,3 +56,29 @@ export function projectView(
     translate(-view.x, -view.y),
   );
 }
+
+/**
+ * `projectView` zoomed onto one device pixel: the projection under which pixel
+ * (`px`, `py`), counted from the top-left with y down, of the frame
+ * `projectView(viewportWidth, viewportHeight, view)` draws fills clip space,
+ * its centre at the origin. Drawn through a one-pixel viewport, a part then
+ * lands in that pixel's colour alone.
+ */
+export function projectPixel(
+  viewportWidth: number,
+  viewportHeight: number,
+  view: IkiView,
+  px: number,
+  py: number,
+): Affine {
+  // The pixel's centre in clip space (y up), and its half-size is 1/size.
+  const cx = (2 * px + 1) / viewportWidth - 1;
+  const cy = 1 - (2 * py + 1) / viewportHeight;
+  return multiply(
+    scale(viewportWidth, viewportHeight),
+    multiply(
+      translate(-cx, -cy),
+      projectView(viewportWidth, viewportHeight, view),
+    ),
+  );
+}

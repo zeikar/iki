@@ -68,3 +68,15 @@ export function drawnView(
     height: top - bottom,
   };
 }
+
+/**
+ * The highest index of an `n` x 1 RGBA readback whose alpha byte is above
+ * `DRAWN_ALPHA`: the topmost part when pixel `i` holds part `i`. `undefined`
+ * when none is.
+ */
+export function topmostDrawn(pixels: Uint8Array): number | undefined {
+  for (let i = pixels.length / 4 - 1; i >= 0; i--) {
+    if (pixels[i * 4 + 3] > DRAWN_ALPHA) return i;
+  }
+  return undefined;
+}

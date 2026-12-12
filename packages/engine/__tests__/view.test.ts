@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { scale, type Affine } from "../src/affine";
-import { checkedView, projectView } from "../src/view";
+import {
+  checkedView,
+  projectPixel,
+  projectView,
+  type IkiView,
+} from "../src/view";
 
 // Model-space point -> clip space through an Affine.
 function apply(m: Affine, x: number, y: number): [number, number] {
@@ -64,5 +69,84 @@ describe("checkedView", () => {
     expect(() => checkedView({ ...ok, width: 0 })).toThrow(/setView/);
     expect(() => checkedView({ ...ok, width: -1 })).toThrow(/setView/);
     expect(() => checkedView({ ...ok, height: Infinity })).toThrow(/setView/);
+  });
+});
+
+describe("projectPixel", () => {
+  // The model point projectView puts at the centre of device pixel (px, py)
+  // (from the top-left, y down) of a w x h frame.
+  function pixelCentre(
+    w: number,
+    h: number,
+    view: IkiView,
+    px: number,
+    py: number,
+  ): [number, number] {
+    const fit = Math.min(w / view.width, h / view.height);
+    return [
+      view.x + (px + 0.5 - w / 2) / fit,
+      view.y - (py + 0.5 - h / 2) / fit,
+    ];
+  }
+
+  const cases: [string, number, number, IkiView][] = [
+    ["the model-box view", 400, 800, { x: 0, y: 0, width: 1100, height: 3692 }],
+    [
+      "an off-centre crop",
+      300,
+      300,
+      { x: 100, y: 1400, width: 900, height: 1000 },
+    ],
+    [
+      "a letterboxed viewport",
+      1000,
+      200,
+      { x: 0, y: 0, width: 100, height: 400 },
+    ],
+  ];
+
+  for (const [name, w, h, view] of cases) {
+    it(`puts the pixel's centre at the origin and its corners at (+-1, +-1): ${name}`, () => {
+      const project = projectView(w, h, view);
+      const fit = Math.min(w / view.width, h / view.height);
+      for (const [px, py] of [
+        [0, 0],
+        [w - 1, h - 1],
+        [Math.floor(w / 3), Math.floor(h / 2)],
+      ]) {
+        const pixel = projectPixel(w, h, view, px, py);
+        const [mx, my] = pixelCentre(w, h, view, px, py);
+        const [cx, cy] = apply(pixel, mx, my);
+        expect(cx).toBeCloseTo(0, 9);
+        expect(cy).toBeCloseTo(0, 9);
+        // Corners: half a pixel is 0.5 / fit model units; y up in the model.
+        const half = 0.5 / fit;
+        for (const [sx, sy] of [
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ]) {
+          const [x, y] = apply(pixel, mx + sx * half, my + sy * half);
+          expect(x).toBeCloseTo(sx, 9);
+          expect(y).toBeCloseTo(sy, 9);
+        }
+        // The neighbouring pixel's centre is two clip units away.
+        const [nx] = apply(pixel, ...pixelCentre(w, h, view, px + 1, py));
+        expect(nx).toBeCloseTo(2, 9);
+        const [, ny] = apply(pixel, ...pixelCentre(w, h, view, px, py + 1));
+        expect(ny).toBeCloseTo(-2, 9);
+      }
+    });
+  }
+
+  it("keeps +y up in the model while the pixel row grows down", () => {
+    const view = { x: 0, y: 0, width: 100, height: 100 };
+    // Row 0 is the top: a point high in the model is inside it, a low one is not.
+    const top = projectPixel(10, 10, view, 5, 0);
+    expect(apply(top, 0, 45)[1]).toBeCloseTo(0, 9);
+    expect(apply(top, 0, -45)[1]).toBeLessThan(-1);
+    const bottom = projectPixel(10, 10, view, 5, 9);
+    expect(apply(bottom, 0, -45)[1]).toBeCloseTo(0, 9);
   });
 });

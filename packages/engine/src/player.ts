@@ -19,8 +19,8 @@ import {
 import { evaluateTransform, resolveDeformers } from "./deform";
 import { poseBox } from "./land";
 import { occlusionAmount } from "./occlusion";
-import { drawnView, targetSize } from "./readback";
-import { checkedView, projectView, type IkiView } from "./view";
+import { drawnView, targetSize, topmostDrawn } from "./readback";
+import { checkedView, projectPixel, projectView, type IkiView } from "./view";
 import { applyPartKeyforms } from "./warp";
 import { applyWarpToChild, type ResolvedWarpGrid } from "./warp-grid";
 
@@ -666,9 +666,7 @@ export class IkiPlayer {
     if (this.destroyed) return;
     const { gl, canvas } = this;
 
-    const dpr = window.devicePixelRatio || 1;
-    const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-    const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    const { width, height } = this.bufferSize();
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -691,6 +689,16 @@ export class IkiPlayer {
     );
 
     this.drawParts(project);
+  }
+
+  /** The drawing buffer's size `renderFrame` gives the canvas: CSS size times `devicePixelRatio`, floored, at least 1. */
+  private bufferSize(): { width: number; height: number } {
+    const { canvas } = this;
+    const dpr = window.devicePixelRatio || 1;
+    return {
+      width: Math.max(1, Math.floor(canvas.clientWidth * dpr)),
+      height: Math.max(1, Math.floor(canvas.clientHeight * dpr)),
+    };
   }
 
   /**
@@ -747,6 +755,81 @@ export class IkiPlayer {
   }
 
   /**
+   * The `id` of the topmost part drawn under a point, or `undefined` over
+   * nothing. `x` and `y` are CSS pixels from the canvas's top-left (a pointer
+   * event's `offsetX` / `offsetY`); a point outside the canvas, or not finite,
+   * is `undefined`, as is a call before a model is loaded, after
+   * {@link destroy}, for a model with no parts, when the offscreen target
+   * cannot be made or when the model has more parts than the context's
+   * `MAX_RENDERBUFFER_SIZE` (the last two reported through `console.error`).
+   *
+   * The answer is for the frame {@link renderFrame} would draw now: the
+   * current pose and view, the canvas's size times `devicePixelRatio`, and the
+   * pixel under the point, sampled at its centre without the canvas's
+   * antialiasing. A part counts where its own alpha (texture, colour,
+   * opacity and occlusion fade) is above 16 of 255 (about 6 %), so a faint
+   * blush over a cheek is the hit and a part under the threshold falls
+   * through. Draw order, clip masks and occlusion are respected. Part ids are
+   * unique in a validated model; one that skipped validation and repeats an
+   * id gets the topmost part's id as it is. The model carries no hit areas:
+   * the host maps ids to its own.
+   *
+   * Cost: a frame's CPU deform work, one one-pixel draw per part and a readback
+   * of 4 bytes a part. The readback is small but synchronous: on a GPU it
+   * waits for all queued GL work, the frame just submitted included. Call it
+   * at most once per frame (on pointer move, not per event). The canvas is not
+   * drawn on or resized.
+   */
+  hitTest(x: number, y: number): string | undefined {
+    const { model, canvas, gl } = this;
+    if (this.destroyed || !model || this.parts.length === 0) return undefined;
+    // Written so that NaN fails too.
+    if (
+      !(x >= 0 && x < canvas.clientWidth && y >= 0 && y < canvas.clientHeight)
+    ) {
+      return undefined;
+    }
+    const count = this.parts.length;
+    // An over-wide renderbufferStorage raises INVALID_VALUE and changes
+    // nothing, which would leave the target complete at its old size: the
+    // parts past it would silently never hit. A lost context answers null,
+    // which bindOffscreen's completeness check handles.
+    const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number | null;
+    if (max !== null && count > max) {
+      console.error(
+        `Iki: hitTest() needs a ${count}-pixel target but the context allows ${max}`,
+      );
+      return undefined;
+    }
+    const { width, height } = this.bufferSize();
+    const dpr = window.devicePixelRatio || 1;
+    const px = Math.min(width - 1, Math.floor(x * dpr));
+    const py = Math.min(height - 1, Math.floor(y * dpr));
+    const { width: modelW, height: modelH } = model.canvas;
+    const project = projectPixel(
+      width,
+      height,
+      this.view ?? { x: 0, y: 0, width: modelW, height: modelH },
+      px,
+      py,
+    );
+    if (!this.bindOffscreen(count, 1, "hitTest")) return undefined;
+    const pixels = new Uint8Array(count * 4);
+    try {
+      gl.viewport(0, 0, count, 1);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      this.drawParts(project, true);
+      gl.readPixels(0, 0, count, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    } finally {
+      // renderFrame never binds a framebuffer: leave the canvas's bound.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    const hit = topmostDrawn(pixels);
+    return hit === undefined ? undefined : this.parts[hit].id;
+  }
+
+  /**
    * Bind the offscreen target at `width` x `height`, specifying its storage
    * when the size changed. The recorded size is cleared before the storage is
    * specified and set only once the framebuffer is complete, so a size that
@@ -754,7 +837,11 @@ export class IkiPlayer {
    * framebuffer is bound again. A lost context returns false, silently, as
    * `renderFrame` is.
    */
-  private bindOffscreen(width: number, height: number): boolean {
+  private bindOffscreen(
+    width: number,
+    height: number,
+    caller = "getContentBounds",
+  ): boolean {
     const { gl } = this;
     if (gl.isContextLost()) return false;
     if (!this.offscreen) {
@@ -767,7 +854,7 @@ export class IkiPlayer {
         if (framebuffer) gl.deleteFramebuffer(framebuffer);
         if (color) gl.deleteRenderbuffer(color);
         if (stencil) gl.deleteRenderbuffer(stencil);
-        console.error("Iki: getContentBounds() could not allocate its target");
+        console.error(`Iki: ${caller}() could not allocate its target`);
         return false;
       }
       this.offscreen = { framebuffer, color, stencil };
@@ -798,7 +885,7 @@ export class IkiPlayer {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       console.error(
-        `Iki: getContentBounds() could not make a ${width} x ${height} target`,
+        `Iki: ${caller}() could not make a ${width} x ${height} target`,
       );
       return false;
     }
@@ -810,8 +897,15 @@ export class IkiPlayer {
    * Draw every part into the bound framebuffer, in order, through the clip and
    * occlusion passes: the frame's draw path, shared by the canvas and the
    * offscreen measures. `project` maps model space to clip space.
+   *
+   * With `strip`, part `index` is drawn through the one-pixel viewport at
+   * column `index` of an `n` x 1 target, `project` being a `projectPixel`:
+   * clipping to the clip volume keeps every draw of that part (its clip masks'
+   * and occluders' stencil passes included) inside its own pixel, and the
+   * stencil buffer is cleared per part by the passes themselves, so each part
+   * is drawn alone with its own mask or occlusion.
    */
-  private drawParts(project: Affine): void {
+  private drawParts(project: Affine, strip = false): void {
     const { gl } = this;
     gl.useProgram(this.program);
 
@@ -830,6 +924,7 @@ export class IkiPlayer {
     // the mask-write pass raises it temporarily (see drawClipped).
     gl.uniform1f(this.uAlphaCutoff, 0);
     for (let index = 0; index < this.parts.length; index++) {
+      if (strip) gl.viewport(index, 0, 1, 1);
       const maskIndices = this.partClipGroups.get(index);
       if (maskIndices && this.stencilAvailable) {
         this.drawClipped(

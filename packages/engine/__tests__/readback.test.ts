@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawnView, targetSize } from "../src/readback";
+import { drawnView, targetSize, topmostDrawn } from "../src/readback";
 
 /** An RGBA readback of `width` x `height` with alpha `alpha` at each listed (col, row from the bottom). */
 function readback(
@@ -81,5 +81,33 @@ describe("drawnView", () => {
       for (let row = 3; row < 7; row++) drawn.push([col, row]);
     }
     expect(drawnView(readback(10, 10, drawn), 10, 10, wide)).toEqual(wide);
+  });
+});
+
+describe("topmostDrawn", () => {
+  /** An n x 1 readback with these alphas. */
+  const strip = (...alphas: number[]): Uint8Array => {
+    const pixels = new Uint8Array(alphas.length * 4);
+    alphas.forEach((alpha, i) => (pixels[i * 4 + 3] = alpha));
+    return pixels;
+  };
+
+  it("is the last drawn of several", () => {
+    expect(topmostDrawn(strip(255, 0, 200, 0))).toBe(2);
+    expect(topmostDrawn(strip(255, 255, 255))).toBe(2);
+  });
+
+  it("skips a faint one above", () => {
+    expect(topmostDrawn(strip(255, 17, 16))).toBe(1);
+  });
+
+  it("counts alpha 17 and not 16", () => {
+    expect(topmostDrawn(strip(16))).toBeUndefined();
+    expect(topmostDrawn(strip(17))).toBe(0);
+  });
+
+  it("is undefined when nothing is drawn", () => {
+    expect(topmostDrawn(strip(0, 0, 0))).toBeUndefined();
+    expect(topmostDrawn(strip())).toBeUndefined();
   });
 });

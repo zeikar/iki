@@ -178,6 +178,27 @@ const PAGE_SCRIPT = `
       const bounds = player.getContentBounds() ?? null;
       return { bounds, error: gl.getError() };
     },
+    // CSS points to ids (null over nothing), straight from hitTest.
+    hits(points) {
+      return points.map(([x, y]) => player.hitTest(x, y) ?? null);
+    },
+    // The canvas's data URL around a hitTest, in the task of the draw it follows.
+    untouchedHit(x, y) {
+      player.renderFrame();
+      const before = canvas.toDataURL();
+      const id = player.hitTest(x, y) ?? null;
+      return { same: before === canvas.toDataURL(), id };
+    },
+    unloadedHit(cssWidth, cssHeight) {
+      create(cssWidth, cssHeight);
+      return { id: player.hitTest(5, 5) ?? null, error: gl.getError() };
+    },
+    destroyedHit() {
+      player.destroy();
+      while (gl.getError() !== 0);
+      const id = player.hitTest(5, 5) ?? null;
+      return { id, error: gl.getError() };
+    },
     read,
     frame(points) {
       player.renderFrame();
@@ -420,6 +441,9 @@ describe.skipIf(findBrowser() === undefined)("IkiPlayer in a browser", () => {
           },
         }),
         quad("hidden", 2000, 0, 50, 50, 5, { color: solid(1, 0, 0, 0) }),
+        quad("top", 50, 50, 100, 100, 6),
+        quad("faint", -50, 50, 60, 60, 7, { color: solid(1, 0, 0, 0.05) }),
+        quad("ghost", -50, -50, 60, 60, 8, { color: solid(1, 0, 0, 0.1) }),
       ],
     };
 
@@ -438,6 +462,150 @@ describe.skipIf(findBrowser() === undefined)("IkiPlayer in a browser", () => {
       expect(Math.abs(e.right - 240)).toBeLessThanOrEqual(tol);
       expect(Math.abs(e.bottom + 350)).toBeLessThanOrEqual(tol);
       expect(Math.abs(e.top - 240)).toBeLessThanOrEqual(tol);
+    });
+
+    // Model points on the 800 x 800 canvas at its own size: CSS (400 + x, 400 - y).
+    const css = ([x, y]: [number, number]): [number, number] => [
+      400 + x,
+      400 - y,
+    ];
+    const hitsAt = async (
+      k: number,
+      points: [number, number][],
+    ): Promise<(string | null)[]> => {
+      await evalJson(
+        `window.__harness.mount(${JSON.stringify(synthetic)}, 800, 800)`,
+      );
+      await evalJson(`window.__harness.set("k", ${k})`);
+      return evalJson(
+        `window.__harness.hits(${JSON.stringify(points.map(css))})`,
+      );
+    };
+
+    it("hits the topmost part above the alpha threshold, inside the clip mask only, and the occluder where it hides a part", async () => {
+      const at0: [[number, number], string | null][] = [
+        [[60, 60], "top"],
+        [[-60, -90], "low"],
+        [[-50, 50], "low"], // faint: alpha 0.05 is under the threshold
+        [[-50, -50], "ghost"], // 0.1 is over it
+        [[270, 200], null], // inside clipped's geometry, outside its mask
+        [[220, 200], "clipped"],
+        [[200, 230], "mask"],
+        [[-150, -200], "part"],
+        [[-250, -200], "part"],
+        [[350, 350], null],
+      ];
+      expect(
+        await hitsAt(
+          0,
+          at0.map(([point]) => point),
+        ),
+      ).toEqual(at0.map(([, id]) => id));
+
+      expect(
+        await hitsAt(1, [
+          [-150, -200],
+          [-250, -200],
+        ]),
+      ).toEqual(["occ", "part"]);
+    });
+  });
+
+  describe("hitTest on mint", () => {
+    const mintJson = fs.readFileSync(MINT, "utf8");
+    // Model points (rest pose) and the part drawn on top there. Each was
+    // checked at plan time against a CPU reading of mint's meshes and atlas.
+    const table: [string, number, number, string | null][] = [
+      ["the face, with body and hair_back beneath", 0, 1290, "face"],
+      ["the bangs over the forehead", 0, 1600, "hair_front"],
+      ["behind the head", -190, 1250, "hair_back"],
+      ["the torso", 0, 600, "body"],
+      ["the left hand", 470, 20, "forearm_L"],
+      ["the upper arm over the torso", 250, 700, "arm_L"],
+      ["an iris inside its eye mask", 83, 1377, "iris_L"],
+      ["between the legs, inside the box", 0, -1000, null],
+    ];
+    const toCss = (
+      view: IkiView,
+      css: { width: number; height: number },
+      mx: number,
+      my: number,
+    ): [number, number] => {
+      const fit = Math.min(css.width / view.width, css.height / view.height);
+      return [
+        css.width / 2 + (mx - view.x) * fit,
+        css.height / 2 - (my - view.y) * fit,
+      ];
+    };
+    const css = { width: 400, height: 800 };
+    const full: IkiView = { x: 0, y: 0, width: 1100, height: 3692 };
+    const crop: IkiView = { x: 0, y: 1400, width: 900, height: 1000 };
+    const pointsUnder = (view: IkiView): [number, number][] =>
+      table.map(([, mx, my]) => toCss(view, css, mx, my));
+
+    it("returns the part on top at each point, and nothing over the empty ones", async () => {
+      await evalJson(`window.__harness.mount(${mintJson}, 400, 800)`);
+      const points = [...pointsUnder(full), [2, 2]];
+      const ids = await evalJson<(string | null)[]>(
+        `window.__harness.hits(${JSON.stringify(points)})`,
+      );
+      expect(ids).toEqual([...table.map(([, , , id]) => id), null]);
+
+      // The canvas copy is clear at the two empty points.
+      const empties = [points[7], points[8]].map(([x, y]) => [
+        Math.floor(x),
+        Math.floor(y),
+      ]);
+      const frame = (await evalJson(
+        `window.__harness.frame(${JSON.stringify(empties)})`,
+      )) as { alphas: number[] };
+      expect(frame.alphas).toEqual([0, 0]);
+    });
+
+    it("returns the same ids under a head crop, undefined where the point leaves the canvas", async () => {
+      await evalJson(`window.__harness.mount(${mintJson}, 400, 800)`);
+      await evalJson(`window.__harness.setView(${JSON.stringify(crop)})`);
+      const ids = await evalJson<(string | null)[]>(
+        `window.__harness.hits(${JSON.stringify(pointsUnder(crop))})`,
+      );
+      const offCanvas = new Set(["forearm_L", null]);
+      expect(ids).toEqual(
+        table.map(([, , , id]) => (offCanvas.has(id) ? null : id)),
+      );
+    });
+
+    it("returns the same ids at the same CSS points with a doubled devicePixelRatio", async () => {
+      await evalJson(`window.__harness.mount(${mintJson}, 400, 800)`);
+      await evalJson("window.__harness.devicePixelRatio(2)");
+      try {
+        const points = [...pointsUnder(full), [2, 2]];
+        const ids = await evalJson<(string | null)[]>(
+          `window.__harness.hits(${JSON.stringify(points)})`,
+        );
+        expect(ids).toEqual([...table.map(([, , , id]) => id), null]);
+      } finally {
+        await evalJson("window.__harness.devicePixelRatio(1)");
+      }
+    });
+
+    it("leaves the canvas as it was", async () => {
+      await evalJson(`window.__harness.mount(${mintJson}, 400, 800)`);
+      const [x, y] = toCss(full, css, 0, 600);
+      expect(
+        await evalJson(`window.__harness.untouchedHit(${x}, ${y})`),
+      ).toEqual({ same: true, id: "body" });
+    });
+
+    it("is undefined before load() and after destroy(), raising no GL error", async () => {
+      expect(await evalJson("window.__harness.unloadedHit(400, 800)")).toEqual({
+        id: null,
+        error: 0,
+      });
+      await evalJson(`window.__harness.mount(${mintJson}, 400, 800)`);
+      expect(await evalJson("window.__harness.destroyedHit()")).toEqual({
+        id: null,
+        error: 0,
+      });
     });
   });
 });

@@ -63,11 +63,25 @@ and `setView()` with no argument restores the default. Unlike `setParameter`,
 which ignores bad values, `setView` throws on a non-finite centre or a
 non-positive size.
 
+**Hit testing.** `player.hitTest(x, y)` takes CSS pixels from the canvas's
+top-left (a pointer event's `offsetX` / `offsetY`) and returns the id of the
+topmost part drawn there, or `undefined` over nothing. A part counts where its
+own alpha is above about 6 %, in the current pose and view, clip masks and
+occlusion respected. The model carries no hit areas, so the host maps ids to
+its own. An auto-rigged model's ids are its roles: `body`; the arm parts
+(`arm_L` / `arm_R`, `elbow_*`, `forearm_*`, with the hand on the forearm);
+every other role is on the head (`face`, `hair_*`, `eye_*`, `iris_*`,
+`brow_*`, `mouth*` and so on); a custom part keeps the id its author gave. It
+costs about a frame's CPU work plus a readback that is small but synchronous (on
+a GPU it waits for the queued GL work, the frame just drawn included, and can
+stall the main thread for several milliseconds), so on pointer move call it at
+most once per frame.
+
 ## API
 
 | Export                                           | What it is                                                                                                                                                                                                                                                                          |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IkiPlayer`                                      | The renderer: `load` / `cancelLoad` / `start` / `stop` / `renderFrame` / `getContentBounds` / `setParameter` / `setView` / `getParameter` / `getParameters` / `destroy`                                                                                                             |
+| `IkiPlayer`                                      | The renderer: `load` / `cancelLoad` / `start` / `stop` / `renderFrame` / `getContentBounds` / `hitTest` / `setParameter` / `setView` / `getParameter` / `getParameters` / `destroy`                                                                                                 |
 | `IkiView`                                        | `{ x, y, width, height }`: the framing `setView` takes, centre and size in model units                                                                                                                                                                                              |
 | `IkiLoadResult`                                  | `{ failedTextures, superseded }` returned by `load()`                                                                                                                                                                                                                               |
 | `ParameterStore`                                 | The clamped parameter map the player drives                                                                                                                                                                                                                                         |

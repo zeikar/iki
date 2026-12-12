@@ -483,3 +483,242 @@ describe("IkiPlayer.getContentBounds", () => {
     expect(count(calls, "readPixels")).toBe(1);
   });
 });
+
+describe("IkiPlayer.hitTest", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Solid quads with these ids, in draw order. */
+  const stripModel = (...partIds: string[]): IkiModel => ({
+    ...model("A"),
+    parts: partIds.map((id, order) => ({
+      id,
+      color: [1, 0, 0, 1],
+      width: 50,
+      height: 50,
+      transform: { x: 0, y: 0 },
+      order,
+    })),
+  });
+  /** A readback whose pixel `i` has alpha `alphas[i]`. */
+  const alphas =
+    (...values: number[]) =>
+    (...args: unknown[]): void => {
+      const pixels = args[6] as Uint8Array;
+      values.forEach((alpha, i) => (pixels[i * 4 + 3] = alpha));
+    };
+  const lastBind = (calls: GlCall[]): unknown[] | undefined =>
+    calls.filter((c) => c.name === "bindFramebuffer").at(-1)?.args;
+  const glWork = (calls: GlCall[]): number =>
+    calls.filter((c) =>
+      ["drawArrays", "drawElements", "readPixels"].includes(c.name),
+    ).length;
+
+  it("is undefined with no GL call before a load, after destroy(), and for a point outside the canvas or not finite", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const answers: GlAnswers = { readPixels: alphas(255, 255, 255) };
+    const { player } = newSizedPlayer(40, 20, calls, answers);
+    calls.length = 0;
+    expect(player.hitTest(5, 5)).toBeUndefined();
+    expect(calls).toEqual([]);
+
+    await player.load(stripModel("a", "b", "c"));
+    calls.length = 0;
+    for (const [x, y] of [
+      [-1, 5],
+      [40, 5],
+      [5, 20],
+      [5, -0.5],
+      [Number.NaN, 5],
+      [5, Number.NaN],
+      [Number.POSITIVE_INFINITY, 5],
+    ]) {
+      expect(player.hitTest(x, y)).toBeUndefined();
+    }
+    expect(calls).toEqual([]);
+    expect(player.hitTest(39.9, 19.9)).toBe("c");
+
+    player.destroy();
+    calls.length = 0;
+    expect(player.hitTest(5, 5)).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it("is undefined for a model with no parts, with no GL call", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const { player } = newSizedPlayer(40, 20, calls);
+    await player.load(model("A"));
+    calls.length = 0;
+    expect(player.hitTest(5, 5)).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it("returns the highest part above the threshold, and undefined when none is", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const answers: GlAnswers = { readPixels: alphas(255, 17, 16) };
+    const { player } = newSizedPlayer(40, 20, calls, answers);
+    await player.load(stripModel("a", "b", "c"));
+    expect(player.hitTest(5, 5)).toBe("b");
+
+    answers.readPixels = alphas(0, 0, 0);
+    expect(player.hitTest(5, 5)).toBeUndefined();
+  });
+
+  it("draws each part through the viewport of its own pixel in a 3 x 1 target, then rebinds the canvas", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const { player, canvas } = newSizedPlayer(40, 20, calls);
+    await player.load(stripModel("a", "b", "c"));
+    calls.length = 0;
+    player.hitTest(5, 5);
+
+    const read = calls.findIndex((c) => c.name === "readPixels");
+    expect(calls[read].args.slice(0, 4)).toEqual([0, 0, 3, 1]);
+    const views = calls
+      .slice(0, read)
+      .filter((c) => c.name === "viewport")
+      .map((c) => c.args);
+    expect(views).toEqual([
+      [0, 0, 3, 1],
+      [0, 0, 1, 1],
+      [1, 0, 1, 1],
+      [2, 0, 1, 1],
+    ]);
+    // The drawing of each part follows its own viewport.
+    const draws = calls
+      .slice(0, read)
+      .filter((c) => c.name === "viewport" || c.name === "drawArrays")
+      .map((c) => c.name);
+    expect(draws.slice(1)).toEqual([
+      "viewport",
+      "drawArrays",
+      "viewport",
+      "drawArrays",
+      "viewport",
+      "drawArrays",
+    ]);
+    expect(lastBind(calls)).toEqual([1, null]);
+    expect([canvas.width, canvas.height]).toEqual([300, 150]);
+  });
+
+  it("returns the topmost part's id for a model that repeats one", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const answers: GlAnswers = { readPixels: alphas(255, 255, 0) };
+    const { player } = newSizedPlayer(40, 20, [], answers);
+    await player.load(stripModel("same", "same", "other"));
+    expect(player.hitTest(5, 5)).toBe("same");
+  });
+
+  it("targets the device pixel under the point: floor(x * dpr), floor(y * dpr), y down", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 2 });
+    const calls: GlCall[] = [];
+    const { player } = newSizedPlayer(40, 20, calls);
+    await player.load(stripModel("a"));
+    calls.length = 0;
+    player.hitTest(0, 0);
+    const first = calls.filter((c) => c.name === "uniformMatrix3fv").at(-1)!;
+    calls.length = 0;
+    player.hitTest(39.9, 19.9);
+    const last = calls.filter((c) => c.name === "uniformMatrix3fv").at(-1)!;
+    // Pixel (0, 0) and pixel (79, 39) of an 80 x 40 buffer are 79 pixels
+    // apart: 158 clip units, so the same point of the part sits that far apart
+    // in x, and in y the top-left pixel has the higher clip y (down is lower).
+    const m = (c: GlCall): Float32Array => c.args[2] as Float32Array;
+    expect(m(first)[6] - m(last)[6]).toBeCloseTo(158, 3);
+    expect(m(last)[7] - m(first)[7]).toBeCloseTo(78, 3);
+  });
+
+  it("refuses a model with more parts than the context's renderbuffer size, binding and drawing nothing", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls: GlCall[] = [];
+    const { player } = newSizedPlayer(40, 20, calls, {
+      getParameter: () => 2,
+      readPixels: alphas(255, 255, 255),
+    });
+    await player.load(stripModel("a", "b", "c"));
+    calls.length = 0;
+
+    expect(player.hitTest(5, 5)).toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
+    for (const name of [
+      "bindFramebuffer",
+      "renderbufferStorage",
+      "drawArrays",
+      "readPixels",
+    ]) {
+      expect(count(calls, name)).toBe(0);
+    }
+  });
+
+  it("on an incomplete framebuffer, reports and returns undefined without drawing", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls: GlCall[] = [];
+    const { player } = newSizedPlayer(40, 20, calls, {
+      checkFramebufferStatus: () => 0,
+      readPixels: alphas(255, 255, 255),
+    });
+    await player.load(stripModel("a", "b", "c"));
+    calls.length = 0;
+
+    expect(player.hitTest(5, 5)).toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0][0]).toContain("hitTest()");
+    expect(glWork(calls)).toBe(0);
+    expect(lastBind(calls)).toEqual([1, null]);
+  });
+
+  it("on a lost context, returns undefined silently", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls: GlCall[] = [];
+    const answers: GlAnswers = { readPixels: alphas(255, 255, 255) };
+    const { player } = newSizedPlayer(40, 20, calls, answers);
+    await player.load(stripModel("a", "b", "c"));
+    answers.isContextLost = () => true;
+    answers.getParameter = () => null;
+    calls.length = 0;
+
+    expect(player.hitTest(5, 5)).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+    expect(glWork(calls)).toBe(0);
+  });
+
+  it("rebinds the default framebuffer when a draw throws", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const answers: GlAnswers = {};
+    const { player } = newSizedPlayer(40, 20, calls, answers);
+    await player.load(stripModel("a", "b", "c"));
+    answers.drawArrays = () => {
+      throw new Error("draw failed");
+    };
+
+    expect(() => player.hitTest(5, 5)).toThrow("draw failed");
+    expect(lastBind(calls)).toEqual([1, null]);
+  });
+
+  it("specifies the storage again at parts x 1 after getContentBounds() sized the target", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const { player } = newSizedPlayer(40, 20, calls, {
+      readPixels: alphas(255, 255, 255),
+    });
+    await player.load(stripModel("a", "b", "c"));
+    player.getContentBounds();
+    calls.length = 0;
+
+    expect(player.hitTest(5, 5)).toBe("c");
+    const storage = calls.filter((c) => c.name === "renderbufferStorage");
+    expect(storage.map((c) => c.args.slice(2))).toEqual([
+      [3, 1],
+      [3, 1],
+    ]);
+  });
+});
