@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { viewIllustrationGrid } from "../src/illustration-grid";
+import { pictureView, viewIllustrationGrid } from "../src/illustration-grid";
+import { readPictureOnCanvas } from "../src/illustration";
 
 // Temp dirs live UNDER cwd (node_modules is gitignored) so they satisfy the
 // working-directory confinement of the output path.
@@ -112,6 +113,88 @@ describe("viewIllustrationGrid", () => {
       }
     }
     expect(ink).toBeGreaterThan(20);
+  });
+
+  it("writes the crop alone with grid: false, the pixels pictureView gives, over an opaque picture and one with real transparency", async () => {
+    const dir = tmpDir();
+    // 1100 wide, so the canvas is the picture's own pixels: a colour ramp, and
+    // in the transparent one a left half that is clear.
+    const make = async (name: string, channels: 3 | 4) => {
+      const buf = Buffer.alloc(1100 * 60 * channels);
+      for (let y = 0; y < 60; y++) {
+        for (let x = 0; x < 1100; x++) {
+          const i = (y * 1100 + x) * channels;
+          buf[i] = x % 256;
+          buf[i + 1] = (y * 4) % 256;
+          buf[i + 2] = 90;
+          if (channels === 4) buf[i + 3] = x < 550 ? 0 : x < 560 ? 128 : 255;
+        }
+      }
+      const file = path.join(dir, name);
+      await sharp(buf, { raw: { width: 1100, height: 60, channels } })
+        .png()
+        .toFile(file);
+      return file;
+    };
+    const crop = { x: 530, y: 10, w: 40, h: 30 };
+    for (const [name, channels] of [
+      ["opaque.png", 3],
+      ["clear.png", 4],
+    ] as const) {
+      const imagePath = await make(name, channels);
+      for (const zoom of [1, 3]) {
+        const outputPath = path.join(dir, `view-${name}-${zoom}.png`);
+        const r = await viewIllustrationGrid({
+          imagePath,
+          outputPath,
+          crop,
+          zoom,
+          grid: false,
+        });
+        expect(r).toMatchObject({ ok: true, crop, zoom });
+        const written = await sharp(outputPath)
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        expect([written.info.width, written.info.height]).toEqual([
+          crop.w * zoom,
+          crop.h * zoom,
+        ]);
+        const want = pictureView(
+          await readPictureOnCanvas(imagePath),
+          crop,
+          zoom,
+        );
+        expect(written.data.equals(want.rgb)).toBe(true);
+      }
+    }
+    // The clear half shows the view's backdrop, the opaque half its paint.
+    const clear = await pixels(path.join(dir, "view-clear.png-1.png"));
+    expect(clear.at(0, 0)).toEqual([64, 160, 96]);
+    expect(clear.at(39, 0)).toEqual([(530 + 39) % 256, 40, 90]);
+    // The same crop with the grid draws lines on it.
+    const gridded = path.join(dir, "gridded.png");
+    await viewIllustrationGrid({
+      imagePath: path.join(dir, "clear.png"),
+      outputPath: gridded,
+      crop,
+      step: 10,
+    });
+    expect((await pixels(gridded)).at(0, 20)).not.toEqual([64, 160, 96]);
+  });
+
+  it("refuses landmarks with grid: false, writing nothing", async () => {
+    const dir = tmpDir();
+    const imagePath = await writePicture(dir);
+    const outputPath = path.join(dir, "never.png");
+    const r = await viewIllustrationGrid({
+      imagePath,
+      outputPath,
+      grid: false,
+      landmarks: { nose: [10, 10, 20, 20] },
+    });
+    expect(r).toMatchObject({ ok: false });
+    expect(r.ok === false && r.error).toMatch(/grid: false .* landmarks/);
+    expect(fs.existsSync(outputPath)).toBe(false);
   });
 
   it("clamps a crop that runs off the canvas", async () => {

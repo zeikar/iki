@@ -100,6 +100,13 @@ export {
   type ViewIllustrationGridResult,
 } from "./illustration-grid";
 export {
+  liftEyeSet,
+  formatLiftReport,
+  type EyeSetSideReport,
+  type LiftEyeSetInput,
+  type LiftEyeSetResult,
+} from "./eye-set-lift";
+export {
   cutLayersFromIllustration,
   formatCutReport,
   type CutCheck,

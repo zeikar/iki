@@ -673,7 +673,7 @@ function correlation(
   };
 }
 
-interface PaintCandidate extends Registration {
+export interface PaintCandidate extends Registration {
   z: number;
   n: number;
 }
@@ -723,7 +723,7 @@ function bestCorrelated(
  * when the region is under {@link MIN_PAINT_SHARE} of the canvas or the best
  * correlation under {@link MIN_PAINT_CORRELATION}.
  */
-function registerOnPaint(
+export function registerOnPaint(
   drawing: RgbaImage,
   canvas: CanvasSize,
   region: Mask,

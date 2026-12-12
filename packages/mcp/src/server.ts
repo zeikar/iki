@@ -35,6 +35,7 @@ import { measureTurnReference, formatTurnReport } from "./measure-turn";
 import { renderPoses } from "./render-poses";
 import { probeRig, type ProbeInput } from "./probe";
 import { viewIllustrationGrid } from "./illustration-grid";
+import { formatLiftReport, liftEyeSet } from "./eye-set-lift";
 import { cutLayersFromIllustration, formatCutReport } from "./illustration-cut";
 import {
   COARSE_FACTOR,
@@ -945,7 +946,13 @@ export function createIkiMcpServer(): McpServer {
           .record(z.string(), z.unknown())
           .optional()
           .describe(
-            "Shapes to draw over the picture, by shape (see the description); unknown shapes are skipped.",
+            "Shapes to draw over the picture, by shape (see the description); unknown shapes are skipped. Refused with `grid: false`.",
+          ),
+        grid: z
+          .boolean()
+          .optional()
+          .describe(
+            "False writes the crop alone, as the picture is (a transparent part over the view's backdrop): no grid lines, labels or landmarks. It is the crop to hand an image model for `lift_eye_set`. True when omitted.",
           ),
       },
     },
@@ -1240,6 +1247,64 @@ export function createIkiMcpServer(): McpServer {
         const region = args.region as [number, number][][] | undefined;
         const r = await mergeGeneratedLayer({ ...args, region });
         const text = r.ok ? formatMergeReport(r) : `INVALID: ${r.error}`;
+        return { content: [{ type: "text", text }], structuredContent: r };
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        return {
+          content: [{ type: "text", text: `Unexpected error: ${error}` }],
+          structuredContent: { ok: false, error },
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "lift_eye_set",
+    {
+      description: `Lifts the four layers of one \`eyeSets\` entry for auto_rig_from_layers from an image model's redraw of the face with only the eyes changed: eyes drawn for an expression (\`squeeze\`, \`laugh\`, \`surprised\`) that the rig shows instead of the normal eyes while it plays. FRAME: canvas px, origin top-left, x right, y down, the layers' frame. THE CROP: write it with \`view_illustration_grid\` and \`grid: false\` (the picture alone, no lines or labels; a transparent part shows the view's backdrop), hand THAT image to the image model, and pass \`crop\` as the view returned it (whole pixels inside the canvas); the redraw is compared with those same pixels. Method (no ML, deterministic): the redraw is resampled onto the crop's place and registered to the picture outside the two eye windows by the same luma search \`merge_generated_layer\` uses (a scale about the canvas centre and a shift), and its colour moved by the median per channel offset there. A side's window is the cut's eye-family layers' box (eye, iris, lash, lash_lower of that side in \`layersDir\`) grown by 0.4 of its height. Per side, the changed region is the old eye's footprint plus the changed pieces that touch it (the lid crease and lash tips the cut leaves on the face), holes filled; changed pieces that touch nothing of the old eye (a brow the redraw nudged) are left alone and counted as \`dropped\`. The eye layer is the redraw's own paint in that region (a line eye, or a filled eye with its white, iris and lash), canvas-sized, to ride the eye lattice; the cover layer is the redraw's skin over the region, its shade kept (skin is read locally from the picture's bare skin round the region (where the cut's face.png is opaque and equals the picture: hair, lashes and brows over the face drop out), so a shade across the lids or a blush is carried through, not averaged to one colour), with the new eye filled in from around it, to ride the face plate and hide what the old eye left. Writes \`eyes_L.png\`, \`eyes_R.png\`, \`cover_L.png\` and \`cover_R.png\` into a NEW \`<outputDir>/eyes_<expression>/\` (a new attempt names another directory, an existing one is refused and left as it is). Text result: the directory, \`LIFT <expression>: registration scale <s> shift (<dx>, <dy>), correlation <z>, colour offset (<r>, <g>, <b>), changed outside the windows <n>%\`, per side \`LIFT <side>: window …, region <n> px, dropped <n> px, eye <n> px box <x0>,<y0>,<x1>,<y1>, cover <n> px, region on the window's edge <n> px, changed at the old eye <n>% of the window (the share the 5% refusal reads)\`, \`WARN …\` lines (a high share changed outside the windows, region pixels on a window's edge, many dropped pixels), and \`EYESET {…}\`: the entry to pass as \`eyeSets[i]\` (the structured result's \`entry\`), printed only once all four files are written. A WARN does not refuse: judge the lift from the numbers and the layers. A refusal writes nothing and comes back as \`INVALID: …\`: an \`expression\` that is none of squeeze, laugh, surprised (checked first), an \`outputDir\` that is missing or outside the working directory, an existing \`eyes_<expression>\`, a \`crop\` that is not a rectangle of whole pixels inside the picture's canvas, an eye-family layer that is not the picture's canvas size or no \`eye_L\`/\`eye_R\` in \`layersDir\`, a redraw of another aspect than the crop, a crop that does not hold both windows or a redraw that does not cover them once registered, a redraw that cannot be registered (too little paint outside the eyes, or not the picture's), a side whose redraw differs from the picture at the old eye in under 5% of its window (the crop passed back as it was, or resampled or compressed; a thin-outlined line-art eye redrawn as a thin stroke can change under 5% and is refused: redraw it with heavier strokes, there is no override), a redraw file that cannot be read, a side with no bare skin round the old eye, no face.png in layersDir, and a side whose eye layer would hold no paint (an eye wiped to skin). A write that fails once writing has begun comes back as \`INVALID: write: …\` with no entry; the new directory is left part written, so name another.`,
+      inputSchema: {
+        imagePath: z
+          .string()
+          .describe(
+            "The picture the cut was made from (PNG, JPEG or WebP; resolved against cwd).",
+          ),
+        layersDir: z
+          .string()
+          .describe(
+            "The cut's directory (resolved against cwd): `eye_L.png`, `eye_R.png` and `face.png` are required, `iris_`, `lash_` and `lash_lower_` layers of each side are read when present; each the size of the picture's canvas.",
+          ),
+        redrawPath: z
+          .string()
+          .describe(
+            "The image model's redraw of the crop (PNG, JPEG or WebP; resolved against cwd), the crop's aspect, only the eyes changed.",
+          ),
+        crop: z
+          .object({
+            x: z.number(),
+            y: z.number(),
+            w: z.number(),
+            h: z.number(),
+          })
+          .describe(
+            "The crop the redraw was made of, in canvas px, as `view_illustration_grid` returned it (whole pixels inside the canvas, holding both eyes with room round them).",
+          ),
+        expression: z
+          .string()
+          .describe(
+            "The expression the set is for: `squeeze`, `laugh` or `surprised` (anything else is refused).",
+          ),
+        outputDir: z
+          .string()
+          .describe(
+            "An existing directory (resolved against cwd, under it); the layers go into a new `eyes_<expression>/` in it.",
+          ),
+      },
+    },
+    async (args) => {
+      try {
+        const r = await liftEyeSet(args);
+        const text = r.ok ? formatLiftReport(r) : `INVALID: ${r.error}`;
         return { content: [{ type: "text", text }], structuredContent: r };
       } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
