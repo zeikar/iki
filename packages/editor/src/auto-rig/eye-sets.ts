@@ -186,10 +186,16 @@ export function buildEyeSetParts(
   };
 }
 
-/** What the normal eyes take on for one set: faded out by its parameter,
+/** What a normal eye part takes on for one set: faded out by its parameter,
  *  twice, as the mouth pair's are, so the old eye is gone before the new one
- *  is half there. */
-export const hideBindings = (expression: string): IkiBinding[] => [
-  fade(eyeSetParameter(expression), 1, 0),
-  fade(eyeSetParameter(expression), 1, 0),
-];
+ *  is half there. The white (`eye_L`, `eye_R`) is hidden once: it is the clip
+ *  mask of the iris, pupil and highlight, and a mask under opacity 0.5 writes
+ *  no coverage, so a mask hidden as fast as its clipped parts would cut them
+ *  while the white is still half there, an empty pale eye. */
+export const hideBindings = (
+  expression: string,
+  partId: string,
+): IkiBinding[] =>
+  Array.from({ length: partId === "eye_L" || partId === "eye_R" ? 1 : 2 }, () =>
+    fade(eyeSetParameter(expression), 1, 0),
+  );

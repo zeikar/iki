@@ -270,14 +270,15 @@ describe("the rig of an eye set", () => {
     }
   });
 
-  it("hides every eye-family part by each parameter, twice", () => {
+  it("hides every eye-family part by each parameter, the white once and the rest twice", () => {
     for (const id of EYE_FAMILY) {
       const p = part(m, id);
       for (const name of ["ParamEyeSetSqueeze", "ParamEyeSetSurprised"]) {
-        expect(opacity(p, name), `${id} ${name}`).toEqual([
-          { parameter: name, channel: "opacity", from: 1, to: 0 },
-          { parameter: name, channel: "opacity", from: 1, to: 0 },
-        ]);
+        const hide = { parameter: name, channel: "opacity", from: 1, to: 0 };
+        // The white is the clip mask of the iris, pupil and highlight.
+        expect(opacity(p, name), `${id} ${name}`).toEqual(
+          id.startsWith("eye_") ? [hide] : [hide, hide],
+        );
       }
       // What the part had before is kept, in front.
       const before = part(base, id).bindings ?? [];
