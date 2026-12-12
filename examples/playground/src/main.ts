@@ -150,6 +150,8 @@ panel.insertBefore(idleRow, controls);
 // twin-tails, a bust with two baked custom-part tails, the far one going
 // behind the head on a turn; twin-picture, the same character cut from one
 // finished picture, beside it so the two ways of making a character compare;
+// twin-decomposed, that cut again with an image model's layer decomposition
+// of the picture;
 // mint, mint with side locks and silver-hood, full bodies that declare a Wave;
 // bob, a bust on the lip set), the vector sample, and a local .iki file. Hero
 // leads so the select's default already names the model the page starts on.
@@ -168,6 +170,11 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       value: "twin-picture",
       text: "Twin — cut from one picture",
       file: "twin-picture.iki",
+    },
+    {
+      value: "twin-decomposed",
+      text: "Twin — cut with a layer decomposition",
+      file: "twin-decomposed.iki",
     },
     { value: "mint", text: "Mint — full body", file: "mint.iki" },
     { value: "mint-locks", text: "Mint — side locks", file: "mint-locks.iki" },
