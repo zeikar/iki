@@ -62,6 +62,64 @@ export interface LoadIllustrationOptions {
  *  (an SVG that might pull in other files, a PDF) is refused. */
 export const PICTURE_FORMATS = new Set(["png", "jpeg", "webp"]);
 
+/** An image file's upright size, after the checks a picture and a layer of
+ *  one share: it opens, it is a PNG, JPEG or WebP, and it is within
+ *  MAX_INPUT_PIXELS. `what` names it in the refusals. */
+export async function readImageSize(
+  imagePath: string,
+  what: string,
+): Promise<{ file: string; width: number; height: number }> {
+  const file = resolveInputPath(imagePath, what);
+  let meta: sharp.Metadata;
+  try {
+    meta = await sharp(file).metadata();
+  } catch (e) {
+    throw new AutoRigInputError(
+      `failed to read ${what} ${file}: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+  if (!PICTURE_FORMATS.has(meta.format ?? "")) {
+    throw new AutoRigInputError(
+      `${what} must be a PNG, JPEG or WebP, not ${meta.format ?? "unknown"}: ${file}`,
+    );
+  }
+  // EXIF orientations 5 to 8 turn the picture a quarter: its upright width is
+  // the stored height.
+  const quarter = (meta.orientation ?? 1) >= 5;
+  const width = (quarter ? meta.height : meta.width) ?? 0;
+  const height = (quarter ? meta.width : meta.height) ?? 0;
+  if (width * height > MAX_INPUT_PIXELS) {
+    throw new AutoRigInputError(
+      `${what} is ${width}x${height} = ${width * height} px, over the ${MAX_INPUT_PIXELS} px limit: ${file}`,
+    );
+  }
+  return { file, width, height };
+}
+
+/** A layer file scaled to `canvas` (Lanczos3 on premultiplied colour, as the
+ *  picture is), upright, straight-alpha RGBA. Holds no native-resolution
+ *  buffer past the call; the caller has checked the layer's aspect. */
+export async function readLayerOnCanvas(
+  file: string,
+  canvas: CanvasSize,
+): Promise<Buffer> {
+  try {
+    return await sharp(file, { limitInputPixels: MAX_INPUT_PIXELS })
+      .rotate()
+      .ensureAlpha()
+      .resize(canvas.width, canvas.height, {
+        fit: "fill",
+        kernel: "lanczos3",
+      })
+      .raw()
+      .toBuffer();
+  } catch (e) {
+    throw new AutoRigInputError(
+      `failed to decode layer ${file}: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+}
+
 /**
  * Decode `imagePath`, turn it upright by its EXIF orientation and scale it to
  * CANVAS wide (Lanczos), its height by the picture's aspect, keeping the
@@ -72,30 +130,11 @@ export const PICTURE_FORMATS = new Set(["png", "jpeg", "webp"]);
 export async function readPictureOnCanvas(
   imagePath: string,
 ): Promise<CanvasPicture> {
-  const file = resolveInputPath(imagePath, "picture");
-  let meta: sharp.Metadata;
-  try {
-    meta = await sharp(file).metadata();
-  } catch (e) {
-    throw new AutoRigInputError(
-      `failed to read picture ${file}: ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-  if (!PICTURE_FORMATS.has(meta.format ?? "")) {
-    throw new AutoRigInputError(
-      `picture must be a PNG, JPEG or WebP, not ${meta.format ?? "unknown"}: ${file}`,
-    );
-  }
-  // EXIF orientations 5 to 8 turn the picture a quarter: its upright width is
-  // the stored height.
-  const quarter = (meta.orientation ?? 1) >= 5;
-  const w = (quarter ? meta.height : meta.width) ?? 0;
-  const h = (quarter ? meta.width : meta.height) ?? 0;
-  if (w * h > MAX_INPUT_PIXELS) {
-    throw new AutoRigInputError(
-      `picture is ${w}x${h} = ${w * h} px, over the ${MAX_INPUT_PIXELS} px limit: ${file}`,
-    );
-  }
+  const {
+    file,
+    width: w,
+    height: h,
+  } = await readImageSize(imagePath, "picture");
   const height = Math.max(1, Math.round((h * CANVAS) / w));
   if (height > MAX_CANVAS_DIM) {
     throw new AutoRigInputError(
