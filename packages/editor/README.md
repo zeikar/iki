@@ -68,7 +68,7 @@ Flinch, Bounce and Droop (the last three also move the body, where there is
 one), the loops Listening and Thinking (switched with the engine's
 `IkiMotion.setLoop`) and up to eight default expressions (smile, laugh, angry, sad,
 surprised, shy, nervous, relieved; shy needs a blush, angry and sad need
-brows, nervous brows or the gaze), each with a description a host picks by (`AUTO-RIG.md`).
+brows, nervous brows or the gaze), plus `squeeze` with a drawn eye set, each with a description a host picks by (`AUTO-RIG.md`).
 
 The rig turns the head by parallax, not a reshaped face, with values of our
 own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
@@ -109,7 +109,13 @@ parameter), unrigged on `headDeformer` with a plain mesh and drawn after the
 `after` role's last part; the rest of the model is as without them but for
 the `order` of every part after an inserted one (a set rigged without
 `customParts` is byte-identical), and a malformed entry throws
-`CustomPartError`. `options.bakes` (`RigBakes`: control lattices per
+`CustomPartError`. `options.eyeSets` (`EyeSet`: an `expression` of
+`squeeze`, `laugh` or `surprised`, drawn `eyes` per side and optional
+`covers`) puts eyes an image model drew beside the normal ones, shown instead
+of them while that expression plays (the parameter and the fade's frames are
+in `AUTO-RIG.md`, "Eye sets"); absent or `[]` is byte-identical, a malformed
+entry throws `EyeSetError`, and `options.onEyeSetsApplied` reports what each
+set added. `options.bakes` (`RigBakes`: control lattices per
 parameter stop, `meshes` to re-mesh) writes warps on those parts that
 land them where the lattice asks, solved in closed form through the
 head's frame; a `rigid` custom part refuses a bend over 0.0025 face

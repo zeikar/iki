@@ -41,6 +41,40 @@ const RESERVED = new Set(
   ROLE_TABLE.flatMap((r) => [r.role, ...partIdsOfRole(r.role)]),
 );
 
+/** A `{ fileName, bbox }` layer input at path `at`: a non-empty file name and
+ *  a finite, non-empty box inside the canvas. Throws `Err`. Shared with
+ *  `eyeSets`, whose layers are the same shape. */
+export function checkLayer(
+  at: string,
+  layer: unknown,
+  canvas: { width: number; height: number },
+  Err: new (message: string) => Error,
+): Box {
+  if (!isObject(layer)) {
+    throw new Err(`${at} must be a plain object`);
+  }
+  checkedKeys(at, layer, LAYER_KEYS, Err);
+  if (typeof layer.fileName !== "string" || layer.fileName === "") {
+    throw new Err(`${at}.fileName must be a non-empty string`);
+  }
+  const b = isObject(layer.bbox) ? layer.bbox : {};
+  const { x, y, w, h } = b;
+  if (
+    !(finite(x) && finite(y) && finite(w) && finite(h)) ||
+    w <= 0 ||
+    h <= 0 ||
+    x < 0 ||
+    y < 0 ||
+    x + w > canvas.width ||
+    y + h > canvas.height
+  ) {
+    throw new Err(
+      `${at}.bbox must be a finite, non-empty box inside the ${canvas.width}x${canvas.height} canvas, got ${JSON.stringify(layer.bbox)}`,
+    );
+  }
+  return { x, y, w, h };
+}
+
 export function checkCustomParts(
   customParts: unknown,
   byRole: ReadonlyMap<string, LayerInput>,
@@ -89,31 +123,7 @@ export function checkCustomParts(
     }
     ids.add(id);
 
-    if (!isObject(layer)) {
-      throw new CustomPartError(`${at}.layer must be a plain object`);
-    }
-    checkedKeys(`${at}.layer`, layer, LAYER_KEYS, CustomPartError);
-    if (typeof layer.fileName !== "string" || layer.fileName === "") {
-      throw new CustomPartError(
-        `${at}.layer.fileName must be a non-empty string`,
-      );
-    }
-    const b = isObject(layer.bbox) ? layer.bbox : {};
-    const { x, y, w, h } = b;
-    if (
-      !(finite(x) && finite(y) && finite(w) && finite(h)) ||
-      w <= 0 ||
-      h <= 0 ||
-      x < 0 ||
-      y < 0 ||
-      x + w > canvas.width ||
-      y + h > canvas.height
-    ) {
-      throw new CustomPartError(
-        `${at}.layer.bbox must be a finite, non-empty box inside the ${canvas.width}x${canvas.height} canvas, got ${JSON.stringify(layer.bbox)}`,
-      );
-    }
-    const box: Box = { x, y, w, h };
+    const box = checkLayer(`${at}.layer`, layer, canvas, CustomPartError);
 
     const anchorLayer = roleField(`${at}.anchor`, anchor);
     roleField(`${at}.after`, after);

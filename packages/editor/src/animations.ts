@@ -51,6 +51,28 @@ function cheek(value: number): IkiExpressionParameter {
   return { parameter: P.Cheek, value, blend: "add" };
 }
 
+/** The expressions a drawn eye set can belong to (`options.eyeSets`): every
+ *  rig emits `laugh` and `surprised`, and `squeeze` exists exactly when its set
+ *  does, so a set is never tied to an expression the model lacks. */
+export const EYE_SET_EXPRESSIONS = ["squeeze", "laugh", "surprised"] as const;
+
+/** The parameter that shows an expression's drawn eye set, 0..1. */
+export const eyeSetParameter = (expression: string): string =>
+  `ParamEyeSet${expression.charAt(0).toUpperCase()}${expression.slice(1)}`;
+
+/** The set's overwrite-to-1 term: the same on all three expressions, absent
+ *  from a model that does not declare the parameter (`defaultExpressions`). */
+const eyeSetTerm = (expression: string): IkiExpressionParameter => ({
+  parameter: eyeSetParameter(expression),
+  value: 1,
+  blend: "overwrite",
+});
+
+/** An expression carrying a set swaps the eyes in about seven frames at 60 fps
+ *  rather than dissolving them over the default 0.4 s. */
+const EYE_SET_FADE_IN = 0.12;
+const EYE_SET_FADE_OUT = 0.2;
+
 const BROWS = [P.BrowLeftY, P.BrowRightY, P.BrowLeftAngle, P.BrowRightAngle];
 
 interface DefaultExpression extends IkiExpression {
@@ -62,7 +84,7 @@ interface DefaultExpression extends IkiExpression {
 // A model declares the brows, the gaze and Cheek only with the layers they
 // move, so `defaultExpressions` filters these terms, and leaves out an entry
 // whose look rests on a missing part: shy on the blush, angry and sad on the
-// brows. Every entry keeps a term on EyeOpen, MouthOpenY or MouthForm, which
+// brows, squeeze on its drawn eye set. Every entry keeps a term on EyeOpen, MouthOpenY or MouthForm, which
 // the rig always declares, so a kept one is never emptied (`parseIkiModel`
 // would reject one that was).
 const EXPRESSIONS: DefaultExpression[] = [
@@ -91,6 +113,7 @@ const EXPRESSIONS: DefaultExpression[] = [
       { parameter: P.MouthOpen, value: 0.8, blend: "overwrite" },
       ...browsY(0.4),
       cheek(0.65),
+      eyeSetTerm("laugh"),
     ],
   },
   {
@@ -122,6 +145,7 @@ const EXPRESSIONS: DefaultExpression[] = [
     parameters: [
       ...browsY(0.8),
       { parameter: P.MouthOpen, value: 0.9, blend: "overwrite" },
+      eyeSetTerm("surprised"),
     ],
   },
   {
@@ -169,6 +193,18 @@ const EXPRESSIONS: DefaultExpression[] = [
       cheek(0.2),
     ],
   },
+  {
+    id: "squeeze",
+    description:
+      "Eyes squeezed tightly shut, the (>_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince.",
+    needs: [eyeSetParameter("squeeze")],
+    // The old eye shuts as the drawn one fades in.
+    parameters: [
+      { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
+      { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
+      eyeSetTerm("squeeze"),
+    ],
+  },
 ];
 
 /** The default expressions a model with the `declared` parameters can show,
@@ -180,6 +216,10 @@ export function defaultExpressions(
     (e) => e.needs === undefined || e.needs.some((id) => declared.has(id)),
   ).map(({ needs: _needs, ...e }) => ({
     ...e,
+    ...((EYE_SET_EXPRESSIONS as readonly string[]).includes(e.id) &&
+    declared.has(eyeSetParameter(e.id))
+      ? { fadeIn: EYE_SET_FADE_IN, fadeOut: EYE_SET_FADE_OUT }
+      : {}),
     parameters: e.parameters.filter((t) => declared.has(t.parameter)),
   }));
 }

@@ -79,6 +79,7 @@ export {
   ClosedMouthError,
   CustomPartError,
   DEFAULT_TURN_TARGETS,
+  EyeSetError,
   LayerGeometryError,
   LIP_INSIDE_ROLES,
   LIP_ROLES,
@@ -108,6 +109,8 @@ export {
   type ClosedMouth,
   type ClosedMouthReport,
   type CustomPart,
+  type EyeSet,
+  type EyeSetReport,
   type ForearmPoseGeometry,
   type HairSideRoom,
   type IrisStrand,
@@ -127,4 +130,5 @@ export {
   type TurnSolveReport,
   type TurnTargets,
 } from "./auto-rig";
+export { EYE_SET_EXPRESSIONS, eyeSetParameter } from "./animations";
 export { EDITOR_VERSION } from "./version";
