@@ -196,17 +196,44 @@ export async function decompose({
   }
 
   record.usage = json.usage ?? null;
-  for (const step of Array.isArray(json.steps) ? json.steps : []) {
-    if (step?.type !== "model_output") continue;
-    for (const c of Array.isArray(step.content) ? step.content : []) {
-      if (c?.type !== "image" || typeof c.data !== "string") continue;
-      const bytes = Buffer.from(c.data, "base64");
-      if (mimeOf(bytes) !== "image/png") continue;
-      const file = `layer_${record.files.length}.png`;
-      writeFileSync(join(outDir, file), bytes);
-      record.files.push(file);
+  // The response is billed from here: the record reads `incomplete` until every
+  // layer is written, and a failure on this path reports the bill first, since
+  // the storage that failed may be the record's too.
+  record.outcome = "incomplete";
+  record.message = "the response arrived; its layers are not all written";
+  try {
+    save();
+    for (const step of Array.isArray(json.steps) ? json.steps : []) {
+      if (step?.type !== "model_output") continue;
+      for (const c of Array.isArray(step.content) ? step.content : []) {
+        if (c?.type !== "image" || typeof c.data !== "string") continue;
+        const bytes = Buffer.from(c.data, "base64");
+        if (mimeOf(bytes) !== "image/png") continue;
+        const file = `layer_${record.files.length}.png`;
+        writeFileSync(join(outDir, file), bytes);
+        record.files.push(file);
+      }
     }
+  } catch (e) {
+    record.message = clean(`${e?.name ?? "Error"}: ${e?.message ?? ""}`, key);
+    say(
+      `outcome: incomplete (writing failed: ${record.message}); the request completed and is billed, ${record.files.length} layer(s) saved (${record.files.join(", ") || "none"}); another request is another charge, not retried`,
+    );
+    try {
+      save();
+    } catch {
+      say(
+        `[warn] the attempt record could not be updated and may read ${record.status === null ? "sent" : "incomplete"} in ${recordPath}`,
+      );
+    }
+    return {
+      outcome: "incomplete",
+      status: record.status,
+      files: record.files,
+      lines,
+    };
   }
+  record.message = null;
   if (record.files.length < 2) {
     record.message = `${record.files.length} image(s) returned, fewer than two`;
     return finish(

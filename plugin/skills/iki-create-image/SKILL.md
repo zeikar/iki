@@ -165,7 +165,9 @@ also the last line printed:
   the message is in the record. It counts as an attempt, not as a request known to be billed.
 - `unknown`: a timeout or a network error; whether the request was billed is not
   known.
-- `incomplete`: a 200 with fewer than two images; billed, what came is kept.
+- `incomplete`: a 200 with fewer than two images, or a layer that could not be
+  written (the record's `message` says which); billed, what came is kept, and
+  another request is another charge.
 
 Nothing retries. Report a `refused`, `unknown` or `incomplete` attempt to the
 user and let them decide on another; count attempts apart from the requests known
