@@ -68,8 +68,9 @@ const eyeSetTerm = (expression: string): IkiExpressionParameter => ({
   blend: "overwrite",
 });
 
-/** An expression carrying a set swaps the eyes in about seven frames at 60 fps
- *  rather than dissolving them over the default 0.4 s. */
+/** A rig with a set swaps expressions in about seven frames at 60 fps rather
+ *  than dissolving over the default 0.4 s; the set's own expression also leaves
+ *  quickly. */
 const EYE_SET_FADE_IN = 0.12;
 const EYE_SET_FADE_OUT = 0.2;
 
@@ -212,13 +213,20 @@ const EXPRESSIONS: DefaultExpression[] = [
 export function defaultExpressions(
   declared: ReadonlySet<string>,
 ): IkiExpression[] {
+  // The player fades by the incoming expression's `fadeIn`, so with a set on
+  // the rig every expression takes the short one: leaving drawn eyes for
+  // another expression would otherwise hold them for the default 0.4 s.
+  const hasSet = EYE_SET_EXPRESSIONS.some((id) =>
+    declared.has(eyeSetParameter(id)),
+  );
   return EXPRESSIONS.filter(
     (e) => e.needs === undefined || e.needs.some((id) => declared.has(id)),
   ).map(({ needs: _needs, ...e }) => ({
     ...e,
+    ...(hasSet ? { fadeIn: EYE_SET_FADE_IN } : {}),
     ...((EYE_SET_EXPRESSIONS as readonly string[]).includes(e.id) &&
     declared.has(eyeSetParameter(e.id))
-      ? { fadeIn: EYE_SET_FADE_IN, fadeOut: EYE_SET_FADE_OUT }
+      ? { fadeOut: EYE_SET_FADE_OUT }
       : {}),
     parameters: e.parameters.filter((t) => declared.has(t.parameter)),
   }));

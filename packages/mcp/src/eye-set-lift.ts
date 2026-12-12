@@ -29,6 +29,7 @@ import {
   fillHoles,
   median,
   pushPull,
+  PICTURE_FORMATS,
   readPictureOnCanvas,
   type CanvasPicture,
   type CanvasSize,
@@ -37,6 +38,7 @@ import {
 import { pictureView, VIEW_BACKDROP, type GridCrop } from "./illustration-grid";
 import {
   AutoRigInputError,
+  MAX_INPUT_PIXELS,
   resolveInputDir,
   resolveInputPath,
   resolveOutputDir,
@@ -47,6 +49,7 @@ import {
   warpDrawing,
   type RgbaImage,
 } from "./merge-generated";
+import { decodePng } from "./node-images";
 import type { AutoRigEyeSetInput } from "./tools";
 import { luma } from "./trim";
 
@@ -235,20 +238,6 @@ interface Raw extends CanvasSize {
   rgba: Buffer;
 }
 
-async function readLayer(file: string, what: string): Promise<Raw> {
-  try {
-    const { data, info } = await sharp(file)
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    return { width: info.width, height: info.height, rgba: data };
-  } catch (e) {
-    throw new AutoRigInputError(
-      `${what}: failed to read ${file}: ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-}
-
 /** A side's old eye: where its layers have paint, and the box of that. */
 interface Footprint {
   mask: Mask;
@@ -277,7 +266,7 @@ async function readFootprints(
         }
         continue;
       }
-      const layer = await readLayer(file, "layersDir");
+      const layer = await decodePng(file);
       if (layer.width !== canvas.width || layer.height !== canvas.height) {
         throw new AutoRigInputError(
           `layersDir/${name} is ${layer.width}x${layer.height}, not the picture's ${canvas.width}x${canvas.height} canvas: layers of another cut`,
@@ -320,7 +309,7 @@ async function readFace(layersDir: string, canvas: CanvasSize): Promise<Raw> {
       "layersDir has no face.png: the cut's face layer says where the picture shows bare skin round the eyes",
     );
   }
-  const layer = await readLayer(file, "layersDir");
+  const layer = await decodePng(file);
   if (layer.width !== canvas.width || layer.height !== canvas.height) {
     throw new AutoRigInputError(
       `layersDir/face.png is ${layer.width}x${layer.height}, not the picture's ${canvas.width}x${canvas.height} canvas: layers of another cut`,
@@ -407,11 +396,21 @@ async function placeRedraw(
       `failed to read redraw ${file}: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
+  if (!PICTURE_FORMATS.has(meta.format ?? "")) {
+    throw new AutoRigInputError(
+      `redraw must be a PNG, JPEG or WebP, not ${meta.format ?? "unknown"}: ${file}`,
+    );
+  }
   const quarter = (meta.orientation ?? 1) >= 5;
   const w = (quarter ? meta.height : meta.width) ?? 0;
   const h = (quarter ? meta.width : meta.height) ?? 0;
   if (w < 1 || h < 1) {
     throw new AutoRigInputError(`redraw is empty: ${file}`);
+  }
+  if (w * h > MAX_INPUT_PIXELS) {
+    throw new AutoRigInputError(
+      `redraw is ${w}x${h} = ${w * h} px, over the ${MAX_INPUT_PIXELS} px limit: ${file}`,
+    );
   }
   const want = crop.w / crop.h;
   if (Math.abs(w / h - want) > ASPECT_TOLERANCE * want) {
@@ -424,7 +423,7 @@ async function placeRedraw(
   const [r, g, bl] = VIEW_BACKDROP;
   let data: Buffer;
   try {
-    ({ data } = await sharp(file)
+    ({ data } = await sharp(file, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate()
       .flatten({ background: { r, g, b: bl } })
       .resize(crop.w, crop.h, { fit: "fill", kernel: "lanczos3" })

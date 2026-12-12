@@ -1041,7 +1041,8 @@ three images per expression, billed, and up to two more batches for an
 expression whose first do not lift clean. Ask in plain words, for example: "I
 can also have eyes drawn for three expressions: squeezed shut (`> <`), laughing
 (`^^`) and shocked. That sends the face of your picture to the image service,
-two or three tries per expression, and may cost money; your picture at rest
+two or three tries per expression, and up to two more batches of those for
+an expression that does not lift clean, so it may cost money; your picture at rest
 stays exactly as it is. The drawn eyes show while that expression plays and do
 not blink or follow the gaze. Which of the three do you want, if any?" If they
 decline or do not answer, go to Step 12.
@@ -1132,7 +1133,7 @@ are part of the picture and must stay exactly as drawn, pixel for pixel.").
 
 Run the **iki-create-image** skill's `gen-images.sh` from the project root,
 with the crop as `--ref`, two or three candidates per expression in one
-batch:
+batch. List only the expressions the user chose (all three shown here):
 
 ```bash
 gen-images.sh --ref iki-char/eyes/crop.png iki-char/eyes/gen \
@@ -1166,11 +1167,12 @@ and every attempt in a new `outputDir` (`mkdir -p` it; the tool writes
 
 Read its report. A redraw that kept the framing prints `registration scale 1
 shift (0, 0), correlation 0.98` to `0.99` and `changed outside the windows`
-under 0.2%; per side, `changed at the old eye` was 17 to 21% of the window
-(the tool refuses under 5%: a thin-lined eye redrawn as a thin stroke can fall
-there, so ask for heavier strokes) and `region on the window's edge` 0. A
-`WARN` refuses nothing, but each one is a redraw, not a thing to carry on
-with: a high share `changed outside the windows` (the face was redrawn), a
+a few tenths of a percent (it warns over 1.3%); per side, `changed at the old
+eye` was 17 to 21% of the window (the tool refuses under 5%: a thin-lined eye
+redrawn as a thin stroke can fall there, or be refused as having drawn only
+skin, so ask for heavier strokes) and `region on the window's edge` 0. A
+`WARN` refuses nothing: look at the layers below for what it names, and redraw
+when they show it: a high share `changed outside the windows` (the face was redrawn), a
 `region on the window's edge` (the eye or its cover is cut off where the window
 ends: the new eye is bigger than the old one's room), many `dropped` pixels
 (the redraw moved more than the eyes) and a `cover edge step mean` over 4 (the
@@ -1196,7 +1198,7 @@ its parts, the eyes' boxes and how far the eye lattice grew); a refusal
 (`INVALID: eyeSets[i]…`) names the entry. A new `FOLD` line naming
 `eyes_<expression>_L`/`_R` is a finding to look at (Step 8). Then render each
 set with its parameter at 1, at rest, at turn ±30 and nod ±30, in the lift's
-crop:
+crop (`mkdir -p iki-char/renders/eyes` first):
 
 <!-- prettier-ignore -->
 ```jsonc
