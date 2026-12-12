@@ -8,11 +8,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import sharp from "sharp";
-import { cutLayersFromIllustration } from "../src/illustration-cut";
+import {
+  cutLayersFromIllustration,
+  formatCutReport,
+} from "../src/illustration-cut";
 import {
   characterLandmarks,
   DECOMPOSITION_HOLE,
   DECOMPOSITION_STRIP,
+  BLACK_ON_PEACH,
   PINK_ON_PEACH,
   sideLockLandmarks,
   writeDecomposition,
@@ -40,6 +44,13 @@ afterAll(removeCutDirs);
 vi.setConfig({ testTimeout: CUT_HOOK_TIMEOUT });
 
 const colours = PINK_ON_PEACH;
+const DECOMPOSITION_CHECKS = [
+  "decomposition.registration",
+  "decomposition.coverage",
+  "decomposition.hair_back.hole",
+  "decomposition.hair_back.below",
+  "decomposition.face.features",
+];
 const N = W * W;
 /** Behind the head, under the face and the bangs: where the back hair's
  *  layer has its hole and the sliver has nothing, less the few px of soft
@@ -108,6 +119,52 @@ describe("cutting from a decomposition", () => {
     const back = r.decomposition!.layers[0];
     expect(back.generated).toBeGreaterThan(back.fill);
     expect(plain.decomposition).toBeUndefined();
+  });
+
+  it("prints the registration and one line per layer after the MEASURE lines and before the verdict, and none without a decomposition", () => {
+    const lines = formatCutReport(r).split("\n");
+    const first = lines.findIndex((l) => l.startsWith("DECOMPOSITION "));
+    const reg = r.decomposition!.registration;
+    const gone = (r.decomposition!.uncovered * 100).toFixed(1);
+    expect(lines[first]).toBe(
+      `DECOMPOSITION registration scale ${reg.scale} shift (${reg.dx}, ${reg.dy}), correlation ${reg.correlation.toFixed(3)}, uncovered ${gone}%`,
+    );
+    const entries = lines
+      .filter((l) => l.startsWith("DECOMPOSITION "))
+      .slice(1);
+    expect(entries).toHaveLength(r.decomposition!.layers.length);
+    r.decomposition!.layers.forEach((l, k) => {
+      expect(entries[k]).toBe(
+        `DECOMPOSITION ${l.id}: picture ${l.picture} px, generated ${l.generated} px, cut fill ${l.fill} px, colour offset (${l.offset.join(", ")})`,
+      );
+    });
+    const measure = lines
+      .map((l) => l.startsWith("MEASURE: "))
+      .lastIndexOf(true);
+    expect(first).toBeGreaterThan(measure);
+    expect(lines.at(-1)).toBe("CUT pass");
+    expect(lines.indexOf(entries.at(-1)!)).toBe(lines.length - 2);
+    expect(
+      formatCutReport(plain)
+        .split("\n")
+        .some((l) => l.startsWith("DECOMPOSITION")),
+    ).toBe(false);
+  });
+
+  it("raises none of the decomposition's checks on a clean decomposition, after the cut's own, and never changes passed", () => {
+    const ids = r.checks.map((c) => c.id);
+    expect(ids.slice(-5)).toEqual(DECOMPOSITION_CHECKS);
+    expect(ids.indexOf("pockets")).toBe(ids.length - 6);
+    for (const id of DECOMPOSITION_CHECKS) {
+      expect(check(r, id), id).toMatchObject({ level: "warn", pass: true });
+    }
+    expect(check(r, "decomposition.registration").value).toBeGreaterThan(0.95);
+    expect(check(r, "decomposition.registration").limit).toBe(0.8);
+    expect(check(r, "decomposition.hair_back.hole").value).toBe(0);
+    expect(check(r, "decomposition.face.features").value).toBe(0);
+    expect(plain.checks.map((c) => c.id)).not.toContain(
+      "decomposition.registration",
+    );
   });
 
   it("puts every figure pixel in the stack once: the layers paint where the cut without a decomposition paints, in the picture's colours", async () => {
@@ -284,6 +341,46 @@ describe("cutting from layers with faults", () => {
     expect(off(eye, colours.skin)).toBeLessThan(NEAR);
   });
 
+  it("warns on the hole in the back hair and on the features left on the face, and leaves passed alone", () => {
+    expect(check(faulty, "decomposition.hair_back.hole")).toMatchObject({
+      level: "warn",
+      pass: false,
+      limit: 0.1,
+    });
+    expect(check(faulty, "decomposition.hair_back.hole").value).toBeGreaterThan(
+      0.1,
+    );
+    expect(check(faulty, "decomposition.hair_back.hole").hint).toMatch(
+      /cut's own fill stands there/,
+    );
+    expect(check(faulty, "decomposition.face.features")).toMatchObject({
+      level: "warn",
+      pass: false,
+      limit: 0.1,
+    });
+    expect(check(faulty, "decomposition.face.features").hint).toMatch(
+      /face\.png/,
+    );
+    expect(check(faulty, "decomposition.hair_back.below").pass).toBe(true);
+    expect(faulty.passed).toBe(true);
+  });
+
+  it("reads the uncovered strip as the share of the figure no layer covers, under its limit, and names it", () => {
+    const c = check(faulty, "decomposition.coverage");
+    expect(c).toMatchObject({ level: "warn", pass: true, limit: 0.05 });
+    expect(c.value).toBeGreaterThan(0.005);
+    expect(c.value).toBeLessThan(0.05);
+    const piece = /largest piece is (\d+) px, at \[(\d+), (\d+)\]/.exec(
+      c.hint,
+    )!;
+    const s = DECOMPOSITION_STRIP;
+    expect(Number(piece[1])).toBeGreaterThan(2000);
+    expect(Number(piece[2])).toBeGreaterThanOrEqual(s.x0);
+    expect(Number(piece[2])).toBeLessThanOrEqual(s.x1);
+    expect(Number(piece[3])).toBeGreaterThanOrEqual(s.y0);
+    expect(Number(piece[3])).toBeLessThanOrEqual(s.y1);
+  });
+
   it("leaves a strip no layer covers to the landmark cut's own layer, the picture's pixels", async () => {
     const s = DECOMPOSITION_STRIP;
     const a = await stackOf(plain);
@@ -439,5 +536,71 @@ describe("refusing a decomposition", () => {
       error: "decomposition.layers must be a non-empty list",
     });
     expect(fs.readdirSync(out)).toEqual([]);
+  });
+});
+
+describe("the registration check", () => {
+  it("passes a stack laid a few px off, which the registration found and undid", async () => {
+    const { r } = await decomposed(await picture(colours), { shift: [3, 2] });
+    expect(r.decomposition!.registration).toMatchObject({ dx: -6, dy: -4 });
+    expect(check(r, "decomposition.registration").pass).toBe(true);
+  });
+
+  it("warns when the layers are not the picture's colours, and passed stays true", async () => {
+    const input = await writeDecomposition(tmpDir(), BLACK_ON_PEACH, {});
+    const r = await cut(await picture(colours), characterLandmarks(), input);
+    const c = check(r, "decomposition.registration");
+    expect(c).toMatchObject({ level: "warn", pass: false, limit: 0.8 });
+    expect(c.value).toBeLessThan(0.8);
+    expect(c.hint).toMatch(/reframed or restyled/);
+    expect(r.passed).toBe(true);
+  });
+
+  it("warns when the registration ended on the edge of the search, whatever the correlation", async () => {
+    const { r } = await decomposed(await picture(colours), { shift: [14, 0] });
+    const c = check(r, "decomposition.registration");
+    expect(Math.abs(r.decomposition!.registration.dx)).toBeGreaterThanOrEqual(
+      28,
+    );
+    expect(c.pass).toBe(false);
+    expect(c.hint).toMatch(/edge of the search/);
+  });
+});
+
+describe("the back hair's check below the head", () => {
+  it("warns when the back hair's layer runs on below shellLower and was left out", async () => {
+    const lm = characterLandmarks();
+    // Higher than the face's chin, so the hair beside and below it is left out.
+    lm.shellLower = [
+      [300, 420],
+      [330, 500],
+      [420, 540],
+      [550, 560],
+      [680, 540],
+      [770, 500],
+      [800, 420],
+    ];
+    const { r } = await decomposed(
+      await picture(colours),
+      { longBack: true },
+      lm,
+    );
+    const c = check(r, "decomposition.hair_back.below");
+    expect(c).toMatchObject({ level: "warn", pass: false, limit: 0.1 });
+    expect(c.value).toBeGreaterThan(0.1);
+    expect(c.hint).toMatch(/lower landmarks\.shellLower/);
+    expect(check(r, "decomposition.hair_back.hole").pass).toBe(true);
+    expect(r.passed).toBe(true);
+  });
+});
+
+describe("a decomposed cut whose seeds fail", () => {
+  it("still ends CUT FAIL: the decomposition's checks never mask a fail-level one", async () => {
+    const lm = characterLandmarks();
+    lm.skinSeeds.push([550, 230]);
+    const { r } = await decomposed(await picture(colours), {}, lm);
+    expect(check(r, "seeds").pass).toBe(false);
+    expect(r.passed).toBe(false);
+    expect(r.checks.map((c) => c.id).slice(-5)).toEqual(DECOMPOSITION_CHECKS);
   });
 });

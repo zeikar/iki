@@ -1366,6 +1366,35 @@ describe("MCP server integration", () => {
     // pixel loops past the config's 30 s on a CI runner.
   }, 180_000);
 
+  it("cut_layers_from_illustration lists a decomposition input, and refuses a bad entry as INVALID: decomposition.layers[0] before writing anything", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const tool = tools.find((t) => t.name === "cut_layers_from_illustration")!;
+    expect(Object.keys(tool.inputSchema.properties!)).toContain(
+      "decomposition",
+    );
+    expect(tool.description).toMatch(/decomposition/);
+    const dir = tmpDir();
+    const imagePath = path.join(dir, "character.png");
+    await writeCharacter(imagePath, PINK_ON_PEACH);
+    const outputDir = path.join(dir, "layers");
+    fs.mkdirSync(outputDir);
+    const refused = await pair.client.callTool({
+      name: "cut_layers_from_illustration",
+      arguments: {
+        imagePath,
+        outputDir,
+        landmarks: characterLandmarks(),
+        decomposition: { layers: [{ path: "a.png", role: "tail" }] },
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect(refused.structuredContent).toMatchObject({ ok: false });
+    const [msg] = refused.content as { type: string; text: string }[];
+    expect(msg.text).toMatch(/^INVALID: decomposition\.layers\[0\]\.role /);
+    expect(fs.readdirSync(outputDir)).toEqual([]);
+  });
+
   it("lift_eye_set is registered, lifts a redraw into a new directory and prints the LIFT lines and the EYESET entry, and refuses an expression that is no set's as INVALID", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();
