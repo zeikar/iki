@@ -115,6 +115,38 @@ loop's first clip's fades time a switch, without the half-clip cap. Every
 name `Idle`: it goes under `loops`. For a seamless loop, start and end a smooth curve at a
 turning point (where the motion naturally slows), or mark it `linear`.
 
+### Writing a warp deformer by hand
+
+A warp deformer (`kind: "warp"`) bends the parts that name it as their
+`deformer` through a grid of control points. When writing one by hand:
+
+- **Row 0 is the top.** `grid.points` is a flat `[x0,y0, x1,y1, …]` list of
+  `(cols+1)*(rows+1)` points (`cols` and `rows` count cells), row by row, in
+  model space (origin at the canvas centre, +y up). Row 0 has the largest y
+  and column 0 the smallest x, on a regular axis-aligned lattice; a grid
+  written bottom row first is rejected. One cell over a 200 × 200 square:
+  `{ "cols": 1, "rows": 1, "points": [-100, 100, 100, 100, -100, -100, 100, -100] }`.
+- **A keyform's `value` is in the parameter's own range, not normalized.** The
+  live value is clamped to the first and last keyform and interpolated linearly
+  between neighbours. On a parameter declared `-8..8`, keyforms at `-1` and `1`
+  pass validation, and the warp then reaches its full bend at ±1 and holds it
+  out to ±8.
+- **`offsets` are deltas, not positions.** Each keyform's `offsets` has the
+  length and order of `grid.points` and is added to the rest grid, so all zeros
+  is the rest pose.
+- **A coarse grid bends in straight segments.** A cell is sampled bilinearly
+  from its four corners, so a line along the grid's rows or columns stays
+  straight inside a cell and turns only where it crosses a cell edge. A part
+  under a warp must carry a `mesh`, and it moves only at that mesh's vertices,
+  so the mesh needs to be fine enough too. In one report a skirt 749 px wide
+  looked angular on a 4×4 grid and smooth on 10×10; that is one case, not a
+  rule.
+- **A warp cannot hang directly from a warp.** A warp's `parent` is a matrix
+  deformer or absent. A matrix deformer may hang from a warp, with its `pivot`
+  inside the warp's rest grid, and a warp may hang from that one.
+- **The order of `deformers` does not matter.** A child may be listed before
+  its parent; the hierarchy is resolved by id.
+
 ### Side convention
 
 `Left`/`Right` in `StandardParameter` name the **character's** own side, not the
