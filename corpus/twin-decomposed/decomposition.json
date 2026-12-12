@@ -1,0 +1,12 @@
+{
+  "picture": "twin-picture",
+  "decomposition": {
+    "layers": [
+      { "file": "decomposition/hair_back.png", "role": "hair_back" },
+      { "file": "decomposition/tails.png", "parts": ["tail_R", "tail_L"] },
+      { "file": "decomposition/body.png", "role": "body" },
+      { "file": "decomposition/face.png", "role": "face" },
+      { "file": "decomposition/hair_front.png", "role": "hair_front" }
+    ]
+  }
+}

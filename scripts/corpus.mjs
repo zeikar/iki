@@ -13,7 +13,12 @@
  * and the cut's layers are rigged with the custom parts its landmarks declare
  * and the bakes `pictureBakes` computes. With an `eye-sets.json` its redraws
  * of the face are lifted from the cut with `liftEyeSet` into the same scratch
- * directory and rigged as `eyeSets`. A custom-part gate line that fails
+ * directory and rigged as `eyeSets`. A directory with a `decomposition.json`
+ * instead is the same picture cut with an image model's layer decomposition:
+ * `{ "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } |
+ * { "file", "parts" }] } }`. It holds only its layers (each `file` under the
+ * entry), its metrics and its gate acceptance; every other input is read from
+ * `corpus/<picture>/`. A custom-part gate line that fails
  * fails the run unless the character's `accept-gate.json` names it, with the
  * reason. Update mode writes the model to
  * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`: it is
@@ -170,7 +175,8 @@ async function characterNames() {
     if (
       entry.isDirectory() &&
       ((await isDirectory(path.join(corpusDir, entry.name, "layers"))) ||
-        (await isFile(path.join(corpusDir, entry.name, "picture.png"))))
+        (await isFile(path.join(corpusDir, entry.name, "picture.png"))) ||
+        (await isFile(path.join(corpusDir, entry.name, "decomposition.json"))))
     ) {
       names.push(entry.name);
     }
@@ -179,7 +185,13 @@ async function characterNames() {
 }
 
 async function rig(name, outputPath) {
-  const characterDir = path.join(corpusDir, name);
+  const entryDir = path.join(corpusDir, name);
+  const decomposition = await readDecomposition(name, entryDir);
+  // A decomposed entry reads the inputs of the picture it names.
+  const characterDir =
+    decomposition === undefined
+      ? entryDir
+      : path.join(corpusDir, decomposition.picture);
   const rigPlan = JSON.parse(
     await readFile(path.join(characterDir, "rig-plan.json"), "utf8"),
   );
@@ -199,7 +211,7 @@ async function rig(name, outputPath) {
   }
 
   const acceptFile = await readIfExists(
-    path.join(characterDir, "accept-gate.json"),
+    path.join(entryDir, "accept-gate.json"),
   );
   const acceptGate =
     acceptFile === null ? {} : JSON.parse(acceptFile.toString()).acceptGate;
@@ -224,7 +236,7 @@ async function rig(name, outputPath) {
   const { layers, customParts, bakes, cut, eyeSets, lifts } = (await isFile(
     picture,
   ))
-    ? await pictureInputs(name, characterDir, picture, rigPlan)
+    ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
     : await layeredInputs(name, characterDir);
 
   const result = await autoRigFromLayers({
@@ -319,6 +331,51 @@ async function rig(name, outputPath) {
   return { metrics, modelFile, gate: result.customParts?.gate, acceptGate };
 }
 
+/**
+ * The entry's `decomposition.json`, or undefined without one: the picture it
+ * names and the `decomposition` input for the cut, each layer's `file`
+ * resolved under the entry as a `path`. A misshapen file, or a picture that is
+ * no entry with a `picture.png`, would otherwise cut without the layers.
+ */
+async function readDecomposition(name, entryDir) {
+  const file = await readIfExists(path.join(entryDir, "decomposition.json"));
+  if (file === null) {
+    return undefined;
+  }
+  const { picture, decomposition } = JSON.parse(file.toString());
+  const layers = decomposition?.layers;
+  if (
+    typeof picture !== "string" ||
+    !Array.isArray(layers) ||
+    layers.length === 0 ||
+    !layers.every(
+      (layer) =>
+        layer !== null &&
+        typeof layer === "object" &&
+        typeof layer.file === "string" &&
+        (typeof layer.role === "string" ||
+          (Array.isArray(layer.parts) &&
+            layer.parts.every((part) => typeof part === "string"))),
+    )
+  ) {
+    throw new Error(
+      `corpus/${name}/decomposition.json: expected { "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } | { "file", "parts" }] } }`,
+    );
+  }
+  if (!(await isFile(path.join(corpusDir, picture, "picture.png")))) {
+    throw new Error(
+      `corpus/${name}/decomposition.json: picture ${JSON.stringify(picture)} is no corpus entry with a picture.png`,
+    );
+  }
+  return {
+    picture,
+    layers: layers.map(({ file, ...layer }) => ({
+      ...layer,
+      path: path.join(entryDir, file),
+    })),
+  };
+}
+
 /** A layered entry's rig inputs: its committed layers, custom parts and bakes. */
 async function layeredInputs(name, characterDir) {
   const layersDir = path.join(characterDir, "layers");
@@ -370,7 +427,13 @@ async function layeredInputs(name, characterDir) {
  * and their bakes from `pictureBakes`. A cut that fails stops the run: there
  * is nothing to rig. `part.box` is `[x0, y0, x1, y1]`, both corners inside.
  */
-async function pictureInputs(name, characterDir, picture, rigPlan) {
+async function pictureInputs(
+  name,
+  characterDir,
+  picture,
+  rigPlan,
+  decomposition,
+) {
   const scratch = path.join(cutDir, name);
   await mkdir(scratch, { recursive: true });
   const mouth = {};
@@ -389,6 +452,9 @@ async function pictureInputs(name, characterDir, picture, rigPlan) {
     ),
     outputDir: scratch,
     ...mouth,
+    ...(decomposition === undefined
+      ? {}
+      : { decomposition: { layers: decomposition.layers } }),
   });
   if (!cut.ok) {
     console.error(`${name}: ${cut.error}`);
@@ -567,6 +633,19 @@ function round3(value) {
   return value === null ? null : Math.round(value * 1000) / 1000;
 }
 
+/** Every number in `value` (however nested) to four significant digits. */
+function round(value) {
+  return typeof value === "number"
+    ? Number(value.toPrecision(4))
+    : Array.isArray(value)
+      ? value.map(round)
+      : value !== null && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value).map(([key, v]) => [key, round(v)]),
+          )
+        : value;
+}
+
 /** The cut's verdict and each check by its id (so a diff names the check),
  *  values to four significant digits: they run from fractions of a percent
  *  to pixel counts. */
@@ -584,21 +663,15 @@ function cutMetrics(cut) {
         },
       ]),
     ),
+    // Only a cut made with a decomposition has the key.
+    ...(cut.decomposition === undefined
+      ? {}
+      : { decomposition: round(cut.decomposition) }),
   };
 }
 
 /** The lift's numbers to four significant digits, like the cut's checks. */
 function liftMetrics({ expression, lift }) {
-  const round = (value) =>
-    typeof value === "number"
-      ? Number(value.toPrecision(4))
-      : Array.isArray(value)
-        ? value.map(round)
-        : value !== null && typeof value === "object"
-          ? Object.fromEntries(
-              Object.entries(value).map(([key, v]) => [key, round(v)]),
-            )
-          : value;
   return {
     expression,
     registration: round(lift.registration),
