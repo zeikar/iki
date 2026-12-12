@@ -116,6 +116,14 @@ export {
   type CutLayersFromIllustrationInput,
   type CutLayersFromIllustrationResult,
 } from "./illustration-cut";
+export type {
+  DecompositionEntry,
+  DecompositionInput,
+  DecompositionLayerReport,
+  DecompositionRegistration,
+  DecompositionReport,
+  DecompositionRole,
+} from "./illustration-decomposition";
 export {
   mergeGeneratedLayer,
   formatMergeReport,

@@ -79,12 +79,14 @@ import {
   shellArea,
   sideLocks,
   SOURCE_INSET,
+  STACK_LEVELS,
   type CutCheck,
   type CutContext,
   type LayerPaint,
 } from "./illustration-context";
 import {
   composeDecomposition,
+  decompositionChecks,
   readDecomposition,
   registerDecomposition,
   validateDecomposition,
@@ -255,9 +257,6 @@ const FILL_REACH = 40;
 /** Share of a fill that may be made up before the check warns: past it,
  *  what shows when the layer above moves is mostly one flat colour. */
 const FILL_LIMIT = 0.25;
-/** A channel off by more than this many levels counts as off: past the
- *  rounding of a soft edge, short of a visible change. */
-const STACK_LEVELS = 24;
 /** Share of the canvas the stacked layers may get wrong, about a short
  *  stroke's worth at the canvas size. */
 const STACK_LIMIT = 0.003;
@@ -2139,6 +2138,14 @@ export async function cutLayersFromIllustration(
         .filter((side) => lm.sideHair?.[side])
         .map((side) => sideHairCheck(ctx, built, side)),
       pocketsCheck(ctx),
+      ...(registered && composed
+        ? decompositionChecks(
+            ctx,
+            composed,
+            registered.layers,
+            registered.registration,
+          )
+        : []),
     ];
 
     // Encode everything before writing anything.
@@ -2319,11 +2326,24 @@ function coverage(
   return { box: maskBox(size, on), pixels: count(on) };
 }
 
+/** How the stack lay on the picture, then what each layer took. */
+function decompositionLines(d: DecompositionReport): string[] {
+  const { scale, dx, dy, correlation } = d.registration;
+  return [
+    `DECOMPOSITION registration scale ${scale} shift (${dx}, ${dy}), correlation ${correlation.toFixed(3)}, uncovered ${(d.uncovered * 100).toFixed(1)}%`,
+    ...d.layers.map(
+      (l) =>
+        `DECOMPOSITION ${l.id}: picture ${l.picture} px, generated ${l.generated} px, cut fill ${l.fill} px, colour offset (${l.offset.join(", ")})`,
+    ),
+  ];
+}
+
 /**
  * A cut as the tool's text: the written files one per line, a `CHECK` line
  * per check (`WARN` a warn-level check that did not pass, `FAIL` a
  * fail-level one), the `MEASURE:` lines, with `keepDrawnLine` the
- * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, and last `CUT pass` or
+ * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, with a `decomposition` its
+ * `DECOMPOSITION` lines, and last `CUT pass` or
  * `CUT FAIL:` with the failed fail-level checks.
  */
 export function formatCutReport(
@@ -2360,6 +2380,7 @@ export function formatCutReport(
           `CLOSEDMOUTH ${JSON.stringify(r.closedMouth)}`,
         ]
       : []),
+    ...(r.decomposition ? decompositionLines(r.decomposition) : []),
     failed.length === 0 ? "CUT pass" : `CUT FAIL: ${failed.join(", ")}`,
   ].join("\n");
 }

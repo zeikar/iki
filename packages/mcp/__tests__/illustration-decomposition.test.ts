@@ -11,8 +11,10 @@ import sharp from "sharp";
 import {
   assignOwners,
   composeLayer,
+  coverageCheck,
   readDecomposition,
   registerDecomposition,
+  registrationCheck,
   splitByPiece,
   splitOutParts,
   validateDecomposition,
@@ -716,5 +718,87 @@ describe("composeLayer", () => {
   it("reports the mean colour offset, picture minus layer, over owned opaque pixels", () => {
     const c = run([2, 2, 3, 3, 3, 3, 3, 3]);
     expect(c.offset).toEqual([90, 81, 72]);
+  });
+});
+
+describe("registrationCheck", () => {
+  const at = (over: object) =>
+    registrationCheck({ scale: 1, dx: 0, dy: 0, correlation: 0.93, ...over });
+
+  it("passes a correlation of 0.8 or over inside the search", () => {
+    expect(at({})).toMatchObject({
+      id: "decomposition.registration",
+      level: "warn",
+      pass: true,
+      value: 0.93,
+      limit: 0.8,
+    });
+    expect(at({ correlation: 0.8 }).pass).toBe(true);
+    expect(at({ correlation: 0.79 }).pass).toBe(false);
+  });
+
+  it("fails a registration on the edge of the search, whatever its correlation", () => {
+    for (const over of [
+      { scale: 0.95 },
+      { scale: 1.05 },
+      { dx: 28 },
+      { dy: -28 },
+    ]) {
+      const c = at(over);
+      expect(c.pass, JSON.stringify(over)).toBe(false);
+      expect(c.hint).toMatch(/edge of the search/);
+    }
+    expect(at({ dx: 27, scale: 1.04 }).pass).toBe(true);
+  });
+});
+
+describe("coverageCheck", () => {
+  const size = { width: 100, height: 100 };
+  const inside = new Uint8Array(10000).fill(1);
+  const uncovered = (...boxes: [number, number, number, number][]) => {
+    const m = new Uint8Array(10000);
+    for (const [x0, y0, x1, y1] of boxes) {
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) m[y * 100 + x] = 1;
+    }
+    return m;
+  };
+
+  it("reads the share of the pixels inside that no layer covers, and passes up to 0.05", () => {
+    const c = coverageCheck(size, uncovered([0, 0, 50, 10]), inside);
+    expect(c).toMatchObject({
+      id: "decomposition.coverage",
+      level: "warn",
+      pass: true,
+      value: 0.05,
+      limit: 0.05,
+    });
+    expect(coverageCheck(size, uncovered([0, 0, 51, 10]), inside).pass).toBe(
+      false,
+    );
+  });
+
+  it("names the largest uncovered piece, its px and a point inside it", () => {
+    const c = coverageCheck(
+      size,
+      uncovered([0, 0, 10, 10], [40, 40, 70, 60]),
+      inside,
+    );
+    expect(c.hint).toMatch(/largest piece is 600 px, at \[(\d+), (\d+)\]/);
+    const [, x, y] = /at \[(\d+), (\d+)\]/.exec(c.hint)!;
+    expect(Number(x)).toBeGreaterThanOrEqual(40);
+    expect(Number(x)).toBeLessThan(70);
+    expect(Number(y)).toBeGreaterThanOrEqual(40);
+    expect(Number(y)).toBeLessThan(60);
+  });
+
+  it("counts only the pixels inside, so the features and the side locks leave the share", () => {
+    const within = uncovered([0, 0, 100, 50]).map((v) => 1 - v) as Uint8Array;
+    const c = coverageCheck(
+      size,
+      uncovered([0, 0, 100, 5], [0, 50, 100, 55]),
+      within,
+    );
+    expect(c.value).toBe(0.1);
   });
 });

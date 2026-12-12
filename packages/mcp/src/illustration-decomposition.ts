@@ -13,6 +13,7 @@ import { ASPECT_TOLERANCE } from "./eye-set-lift";
 import {
   and,
   andNot,
+  count,
   or,
   readImageSize,
   readLayerOnCanvas,
@@ -25,6 +26,8 @@ import type { BuiltLayers } from "./illustration-cut";
 import {
   shellArea,
   sideLocks,
+  type CutCheck,
+  STACK_LEVELS,
   type CutContext,
   type LayerPaint,
 } from "./illustration-context";
@@ -40,6 +43,8 @@ import {
 } from "./limits";
 import {
   registerOnPaint,
+  SEARCH_SCALES,
+  SEARCH_SHIFT,
   warpDrawing,
   type RgbaImage,
 } from "./merge-generated";
@@ -79,6 +84,7 @@ export interface CheckedDecomposition {
 export const LAYER_OPAQUE = 128;
 
 const at = "decomposition";
+
 const ENTRY_KEYS = ["path", "role", "parts"];
 
 function fail(message: string): never {
@@ -683,6 +689,17 @@ export interface ComposedDecomposition {
 const union = (masks: Mask[], n: number): Mask =>
   masks.reduce((all, m) => or(all, m), new Uint8Array(n));
 
+/** What the head covers, and the part of it that lies below `shellLower`. */
+function headMasks(ctx: CutContext): { head: Mask; below: Mask } {
+  const { labels, lm, pic } = ctx;
+  const locks = sideLocks(labels) ?? new Uint8Array(pic.width * pic.height);
+  const head = or(
+    or(or(labels.face, labels.hairFront), labels.skullArea),
+    locks,
+  );
+  return { head, below: andNot(head, shellArea(pic, lm)) };
+}
+
 /**
  * Compose the large layers of `built` (the landmark cut) from the
  * decomposition's `layers`, registered to the picture and in the order
@@ -698,7 +715,7 @@ export function composeDecomposition(
   built: BuiltLayers,
   layers: DecompositionLayer[],
 ): ComposedDecomposition {
-  const { pic, labels, lm } = ctx;
+  const { pic, labels } = ctx;
   const size: CanvasSize = { width: pic.width, height: pic.height };
   const n = size.width * size.height;
 
@@ -778,11 +795,7 @@ export function composeDecomposition(
     ],
   });
 
-  const locks = sideLocks(labels) ?? new Uint8Array(n);
-  const behindHead = andNot(
-    or(or(or(labels.face, labels.hairFront), labels.skullArea), locks),
-    shellArea(size, lm),
-  );
+  const { below: behindHead } = headMasks(ctx);
   const composed = new Map<string, ComposedLayer>();
   const ids = [
     "hair_back",
@@ -843,4 +856,219 @@ export function composeDecomposition(
     }),
     uncovered,
   };
+}
+
+// ---- the checks ----
+
+const fmt = (v: number, digits = 4) => Number(v.toFixed(digits));
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+
+// The limits below are provisional, read off two pictures and seven requests:
+// a reading is a warning to look at the layers, never a reason to refuse a
+// cut (the cut's own fill stands where a layer is faulty), so they stay
+// warn-level and `passed` ignores them.
+
+/** The luma correlation of the registered stack with the picture's figure:
+ *  0.93 on twin's decomposition, the spike's second picture 0.88; a stack
+ *  reframed or restyled by the model reads well under. */
+const REGISTRATION_MIN = 0.8;
+/** The share of the figure's pixels no layer covers: the spike read 0.027 on
+ *  twin, so a stack leaving twice that has dropped a part of the figure. */
+const COVERAGE_MAX = 0.05;
+/** The share of the head's region above `shellLower` where the back hair's
+ *  layer is clear, of the share of its paint below `shellLower`, and of the
+ *  face layer's feature pixels: under 0.1 a layer's soft edges and seams, over
+ *  it a fault a person sees. */
+const SHARE_MAX = 0.1;
+
+/** A registration found on the edge of the search was cut off by it. */
+export function registrationCheck(r: DecompositionRegistration): CutCheck {
+  const edges = [
+    ...(SEARCH_SCALES.includes(r.scale) ? [`scale ${r.scale}`] : []),
+    ...(Math.abs(r.dx) >= SEARCH_SHIFT ? [`dx ${r.dx}`] : []),
+    ...(Math.abs(r.dy) >= SEARCH_SHIFT ? [`dy ${r.dy}`] : []),
+  ];
+  const pass = r.correlation >= REGISTRATION_MIN && edges.length === 0;
+  return {
+    id: "decomposition.registration",
+    level: "warn",
+    pass,
+    value: fmt(r.correlation, 3),
+    limit: REGISTRATION_MIN,
+    hint: pass
+      ? "the layers lie on the picture"
+      : `the layers flattened correlate ${fmt(r.correlation, 3)} with the picture's luma at scale ${r.scale}, shift (${r.dx}, ${r.dy})${edges.length > 0 ? `, on the edge of the search (${edges.join(", ")})` : ""}: the model reframed or restyled the picture, so ask for the layers again at the picture's framing`,
+  };
+}
+
+/** The pieces of `mask` (4-connected), the largest first as a pixel count and
+ *  a pixel of it nearest its centroid. */
+export function largestPiece(
+  size: CanvasSize,
+  mask: Mask,
+): { px: number; at: Point } | null {
+  const { width, height } = size;
+  const n = width * height;
+  const seen = new Uint8Array(n);
+  let best: { px: number; at: Point } | null = null;
+  for (let s = 0; s < n; s++) {
+    if (!mask[s] || seen[s]) continue;
+    const piece: number[] = [s];
+    seen[s] = 1;
+    for (let k = 0; k < piece.length; k++) {
+      const i = piece[k];
+      const x = i % width;
+      for (const j of [
+        x > 0 ? i - 1 : -1,
+        x < width - 1 ? i + 1 : -1,
+        i >= width ? i - width : -1,
+        i < n - width ? i + width : -1,
+      ]) {
+        if (j < 0 || !mask[j] || seen[j]) continue;
+        seen[j] = 1;
+        piece.push(j);
+      }
+    }
+    if (best !== null && piece.length <= best.px) continue;
+    let cx = 0;
+    let cy = 0;
+    for (const i of piece) {
+      cx += i % width;
+      cy += Math.floor(i / width);
+    }
+    cx /= piece.length;
+    cy /= piece.length;
+    // The centroid of a bent piece may lie outside it.
+    let near = piece[0];
+    let d = Infinity;
+    for (const i of piece) {
+      const e = ((i % width) - cx) ** 2 + (Math.floor(i / width) - cy) ** 2;
+      if (e < d) {
+        d = e;
+        near = i;
+      }
+    }
+    best = { px: piece.length, at: [near % width, Math.floor(near / width)] };
+  }
+  return best;
+}
+
+/** The share of `within` no layer covers, `uncovered` being the figure's
+ *  pixels the landmark cut's owner decided. */
+export function coverageCheck(
+  size: CanvasSize,
+  uncovered: Mask,
+  within: Mask,
+): CutCheck {
+  const left = and(uncovered, within);
+  const value = count(left) / Math.max(1, count(within));
+  const pass = value <= COVERAGE_MAX;
+  const piece = largestPiece(size, left);
+  return {
+    id: "decomposition.coverage",
+    level: "warn",
+    pass,
+    value: fmt(value),
+    limit: COVERAGE_MAX,
+    hint:
+      piece === null
+        ? "the layers cover the figure"
+        : `${pct(value)} of the figure outside the features and the side locks is in no layer; the largest piece is ${piece.px} px, at [${piece.at[0]}, ${piece.at[1]}]: such pixels keep the landmark cut's layer${pass ? "" : ", so look there for a part the model left out"}`,
+  };
+}
+
+/**
+ * The decomposition's five checks, all warn-level: the registration, the
+ * coverage, then what the back hair's and the face's layers show. The
+ * `layers` are the registered ones; `composed` the cut's composition.
+ */
+export function decompositionChecks(
+  ctx: CutContext,
+  composed: ComposedDecomposition,
+  layers: DecompositionLayer[],
+  registration: DecompositionRegistration,
+): CutCheck[] {
+  const { pic, labels } = ctx;
+  const size: CanvasSize = { width: pic.width, height: pic.height };
+  const n = size.width * size.height;
+  const { features } = composed.built;
+  const role = (r: DecompositionRole) =>
+    layers.find((l) => "role" in l.entry && l.entry.role === r)!.rgba;
+
+  const locks = sideLocks(labels) ?? new Uint8Array(n);
+  const within = andNot(andNot(labels.fg, features.holes), locks);
+
+  const { head, below } = headMasks(ctx);
+  const under = and(head, composed.built.opaque);
+  const shell = andNot(under, below);
+  const back = role("hair_back");
+  let shellPx = 0;
+  let clear = 0;
+  let paint = 0;
+  let left = 0;
+  for (let i = 0; i < n; i++) {
+    const painted = back[i * 4 + 3] >= LAYER_OPAQUE;
+    if (shell[i]) {
+      shellPx++;
+      if (!painted) clear++;
+    }
+    if (under[i] && painted) {
+      paint++;
+      if (below[i]) left++;
+    }
+  }
+  const hole = clear / Math.max(1, shellPx);
+  const hung = left / Math.max(1, paint);
+
+  const face = role("face");
+  const skin = features.skin;
+  let holes = 0;
+  let carried = 0;
+  for (let i = 0; i < n; i++) {
+    if (!features.holes[i]) continue;
+    holes++;
+    if (face[i * 4 + 3] < LAYER_OPAQUE) continue;
+    let worst = 0;
+    for (let c = 0; c < 3; c++) {
+      worst = Math.max(worst, Math.abs(face[i * 4 + c] - skin[i * 3 + c]));
+    }
+    if (worst > STACK_LEVELS) carried++;
+  }
+  const marked = carried / Math.max(1, holes);
+
+  const share = (
+    id: string,
+    value: number,
+    ok: string,
+    problem: string,
+  ): CutCheck => ({
+    id,
+    level: "warn",
+    pass: value <= SHARE_MAX,
+    value: fmt(value),
+    limit: SHARE_MAX,
+    hint: value <= SHARE_MAX ? ok : problem,
+  });
+  return [
+    registrationCheck(registration),
+    coverageCheck(size, composed.uncovered, within),
+    share(
+      "decomposition.hair_back.hole",
+      hole,
+      "the back hair's layer fills the head's shell",
+      `the back hair's layer is clear on ${pct(hole)} of what the head covers above landmarks.shellLower: the cut's own fill stands there, and a new request may draw it`,
+    ),
+    share(
+      "decomposition.hair_back.below",
+      hung,
+      "the back hair's layer ends at landmarks.shellLower",
+      `${pct(hung)} of the back hair's layer under the head lies below landmarks.shellLower and was left out: lower landmarks.shellLower if the picture's hair does hang there`,
+    ),
+    share(
+      "decomposition.face.features",
+      marked,
+      "the face's layer is bare under the features",
+      `the face's layer is off the cut's skin on ${pct(marked)} of the pixels the features take off the face: the layer asked for as the bare face still carries features; the cut's skin is used under them, and look at face.png round them`,
+    ),
+  ];
 }

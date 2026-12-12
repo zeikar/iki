@@ -23,6 +23,10 @@ import {
 import type { IllustrationLabels } from "./illustration-labels";
 import type { IllustrationLandmarks } from "./illustration-landmarks";
 
+/** A channel off by more than this many levels counts as off: past the
+ *  rounding of a soft edge, short of a visible change. */
+export const STACK_LEVELS = 24;
+
 /** One number an agent acts on. */
 export interface CutCheck {
   id: string;
