@@ -138,7 +138,9 @@ picture. What the picture hides (the hair behind the shoulders, the clothes
 under the hair) can be drawn by an image model and merged in only where other
 layers cover it, so the rest pose stays your picture. A closed mouth is
 stretched open to talk, and a generated mouth talks more cleanly, resting on
-the drawn mouth's own line (the skill asks before drawing anything).
+the drawn mouth's own line (the skill asks before drawing anything). An image
+model can also draw the eyes for the `squeeze` (`> <`), `laugh` and `surprised`
+expressions, shown instead of the picture's eyes while that expression plays.
 
 <p align="center">
   <img src="./.github/assets/import-picture.png" width="260" alt="A finished front-facing picture of a twin-tailed girl." />
