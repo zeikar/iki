@@ -913,8 +913,9 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
   cover off the crease.
 - **The old eyes** — every eye-family part (`eye`, `iris`, `pupil`,
   `highlight`, `lash` with its closed and smiling parts, `lash_lower`) gains
-  two 1 to 0 opacity bindings per set parameter. Bindings multiply, so one set
-  hides them twice over.
+  1 to 0 opacity bindings per set parameter: one on the white (`eye_L`,
+  `eye_R`, the clip mask of the iris, pupil and highlight), two on every other
+  part. Bindings multiply, so the rest are hidden twice over.
 - **The eye lattice** takes each set's eye box plus `GRID_PAD`: a warp clamps a
   point outside its rest grid, and a drawn eye can be larger than the
   picture's. `onEyeSetsApplied` gets an `EyeSetReport` per set: the parameter,
@@ -932,20 +933,25 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
 The cross-fade. At fade weight 0.25, 0.5, 0.75 the old eye and the new one are
 at (strength each):
 
-| Bindings each | 0.25        | 0.5           | 0.75        |
-| ------------- | ----------- | ------------- | ----------- |
-| one           | 0.75 / 0.25 | 0.5 / 0.5     | 0.25 / 0.75 |
-| two (chosen)  | 0.56 / 0.06 | 0.25 / 0.25   | 0.06 / 0.56 |
-| three         | 0.42 / 0.02 | 0.125 / 0.125 | 0.02 / 0.42 |
+| Bindings each                   | 0.25                                    | 0.5                                    | 0.75                                    |
+| ------------------------------- | --------------------------------------- | -------------------------------------- | --------------------------------------- |
+| one                             | 0.75 / 0.25                             | 0.5 / 0.5                              | 0.25 / 0.75                             |
+| two                             | 0.56 / 0.06                             | 0.25 / 0.25                            | 0.06 / 0.56                             |
+| three                           | 0.42 / 0.02                             | 0.125 / 0.125                          | 0.02 / 0.42                             |
+| white one, the rest two (built) | old white 0.75, old rest 0.56, new 0.06 | old white 0.5, old rest 0.25, new 0.25 | old white 0.25, old rest 0.06, new 0.56 |
 
-One each is a double image; three cut the old iris early (weight 0.21); two is
-the mouth pair's own answer (`case "mouth"` in `generate.ts`). The cost: a clip
-mask under opacity 0.5 writes no coverage (`MASK_ALPHA_CUTOFF`,
-`packages/engine/src/player.ts`), so with two bindings the old iris, pupil and
-highlight are cut at weight 0.29, where the old white is still at half
-strength and the new eye at 0.09. An open set (`surprised`) passes through
-that bare white; a shut one does not show it, because the old eye is closing
-as it fades.
+One each on every part is a double image; three cut the old iris early (weight
+0.21); two is the mouth pair's own answer (`case "mouth"` in `generate.ts`). A
+clip mask under opacity 0.5 writes no coverage (`MASK_ALPHA_CUTOFF`,
+`packages/engine/src/player.ts`), so with two bindings on the white too (the
+rejected variant) the old iris, pupil and highlight are cut at weight 0.29,
+where the white is still at half strength and the new eye at 0.09: through
+the engine's own player, `surprised` showed an empty pale eye with no iris,
+one frame going in and about three coming out. With one on the white the iris
+stays clipped in until weight 0.5, and the frames read as a cross-dissolve of
+the two eyes, the old white lingering a little longer under the new one. A
+shut set (`squeeze`, `laugh`) does not show the white either way, because the
+old eye is closing as it fades.
 
 ## Everything else
 
@@ -1458,11 +1464,12 @@ Keys are `[t s, value]`.
 - A drawn eye set's eyes do not blink or look around while shown (no fold,
   smile bend or gaze on them), so a blink procedurally running under
   `squeeze` or `laugh` shows nothing of it: the old eyes are hidden. The
-  swap's frames are the fade table's (`Eye sets`): the open `surprised` set
-  passes through the bare old white around weight 0.29, and two sets
+  swap's frames are the fade table's (`Eye sets`): the old iris stays clipped
+  in until weight 0.5 and the frames read as a cross-dissolve. Two sets
   written to 1 by hand, not by an expression, both show, because nothing hides
-  one by the other's parameter. A direct set-to-set change by the player
-  passes through both faintly.
+  one by the other's parameter. In real playback a direct `squeeze` to `laugh`
+  change shows both sets faintly for about four frames at 60 fps, and never
+  an eyeless face.
 - A custom part is drawn at one fixed order, right after its `after` role's
   last part. What hides it on a turn is its `occlusion` (see Custom parts),
   and that has limits. The part is hidden only where the named roles are drawn

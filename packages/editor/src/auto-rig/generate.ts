@@ -579,7 +579,7 @@ export function generateIkiFromLayerSet(
     for (const part of parts.filter(eyeFamily)) {
       part.bindings = [
         ...(part.bindings ?? []),
-        ...eyeSets.flatMap((set) => hideBindings(set.expression)),
+        ...eyeSets.flatMap((set) => hideBindings(set.expression, part.id)),
       ];
     }
     // The eyes go after the last eye-family part: under the brows, the side
