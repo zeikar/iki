@@ -11,7 +11,9 @@
  * `cutLayersFromIllustration` and its `landmarks.json` (and the lip set's
  * `mouth_keyed.png` and `mouth_interior.png`), into `.corpus-check/cut/<name>/`,
  * and the cut's layers are rigged with the custom parts its landmarks declare
- * and the bakes `pictureBakes` computes. A custom-part gate line that fails
+ * and the bakes `pictureBakes` computes. With an `eye-sets.json` its redraws
+ * of the face are lifted from the cut with `liftEyeSet` into the same scratch
+ * directory and rigged as `eyeSets`. A custom-part gate line that fails
  * fails the run unless the character's `accept-gate.json` names it, with the
  * reason. Update mode writes the model to
  * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`: it is
@@ -29,7 +31,14 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -37,6 +46,7 @@ import {
   autoRigFromLayers,
   cutLayersFromIllustration,
   formatCustomGate,
+  liftEyeSet,
   probeRig,
 } from "../packages/mcp/dist/index.mjs";
 
@@ -210,7 +220,9 @@ async function rig(name, outputPath) {
   }
 
   const picture = path.join(characterDir, "picture.png");
-  const { layers, customParts, bakes, cut } = (await isFile(picture))
+  const { layers, customParts, bakes, cut, eyeSets, lifts } = (await isFile(
+    picture,
+  ))
     ? await pictureInputs(name, characterDir, picture, rigPlan)
     : await layeredInputs(name, characterDir);
 
@@ -222,6 +234,7 @@ async function rig(name, outputPath) {
     ...(patches === undefined ? {} : { patches }),
     ...(customParts === undefined ? {} : { customParts }),
     ...(bakes === undefined ? {} : { bakes }),
+    ...(eyeSets === undefined ? {} : { eyeSets }),
   });
   if (!result.ok) {
     console.error(`${name}: ${result.error}`);
@@ -296,6 +309,11 @@ async function rig(name, outputPath) {
       : { customParts: customPartMetrics(result.customParts.gate) }),
     // Only a picture entry has the key: what guards the cut on real art.
     ...(cut === undefined ? {} : { cut: cutMetrics(cut) }),
+    // Only an entry with `eye-sets.json` has the key: the lift's numbers and
+    // what the rig made of the sets.
+    ...(eyeSets === undefined
+      ? {}
+      : { eyeSets: { lifts: lifts.map(liftMetrics), rig: result.eyeSets } }),
   };
   return { metrics, modelFile, gate: result.customParts?.gate, acceptGate };
 }
@@ -401,7 +419,51 @@ async function pictureInputs(name, characterDir, picture, rigPlan) {
           { layers, quantizeColors: 256, rigPlan, customParts },
           cut.customParts.map((part) => part.box[3] - part.box[1] + 1),
         );
-  return { layers, customParts, bakes, cut };
+  const { eyeSets, lifts } = await liftEyeSets(name, characterDir, scratch);
+  return { layers, customParts, bakes, cut, eyeSets, lifts };
+}
+
+/**
+ * The entry's drawn expression eyes, when it has `eye-sets.json`: each redraw
+ * is lifted from the cut's layers into `eyes_<expression>/` of the scratch
+ * directory (cleared first: the lift refuses an existing directory), as the
+ * import skill's Step 11 does. A lift that is refused stops the run, as a
+ * failed cut does.
+ */
+async function liftEyeSets(name, characterDir, scratch) {
+  const file = await readIfExists(path.join(characterDir, "eye-sets.json"));
+  if (file === null) {
+    return {};
+  }
+  const entries = JSON.parse(file.toString()).eyeSets;
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new Error(
+      `corpus/${name}/eye-sets.json: expected { "eyeSets": [{ "expression", "redraw", "crop": { x, y, w, h } }] }`,
+    );
+  }
+  const eyeSets = [];
+  const lifts = [];
+  for (const { expression, redraw, crop } of entries) {
+    await rm(path.join(scratch, `eyes_${expression}`), {
+      recursive: true,
+      force: true,
+    });
+    const lift = await liftEyeSet({
+      imagePath: path.join(characterDir, "picture.png"),
+      layersDir: scratch,
+      redrawPath: path.join(characterDir, redraw),
+      crop,
+      expression,
+      outputDir: scratch,
+    });
+    if (!lift.ok) {
+      console.error(`${name}: lift ${expression}: ${lift.error}`);
+      process.exit(1);
+    }
+    eyeSets.push(lift.entry);
+    lifts.push({ expression, lift });
+  }
+  return { eyeSets, lifts };
 }
 
 /**
@@ -515,6 +577,28 @@ function cutMetrics(cut) {
         },
       ]),
     ),
+  };
+}
+
+/** The lift's numbers to four significant digits, like the cut's checks. */
+function liftMetrics({ expression, lift }) {
+  const round = (value) =>
+    typeof value === "number"
+      ? Number(value.toPrecision(4))
+      : Array.isArray(value)
+        ? value.map(round)
+        : value !== null && typeof value === "object"
+          ? Object.fromEntries(
+              Object.entries(value).map(([key, v]) => [key, round(v)]),
+            )
+          : value;
+  return {
+    expression,
+    registration: round(lift.registration),
+    colourOffset: round(lift.colourOffset),
+    outsideChangedShare: round(lift.outsideChangedShare),
+    sides: round(lift.sides),
+    warnings: lift.warnings,
   };
 }
 

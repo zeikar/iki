@@ -3,15 +3,15 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 26,
-  "parameterCount": 23,
-  "atlasBytes": 761890,
-  "modelBytes": 1801021,
-  "modelSha256": "764def20da58bf1de4780ba877072d6ed9bd964180da0388581934d71920fbf0",
+  "partCount": 30,
+  "parameterCount": 24,
+  "atlasBytes": 851434,
+  "modelBytes": 1938789,
+  "modelSha256": "6f6d40d4fb5692a07d261a94df6e7cf7e407c0fc55781d32297387d9ef8b63e9",
   "turn": {
     "achieved": {
-      "eyeShift": 0.1592,
-      "farEyeRatio": 0.7269,
+      "eyeShift": 0.1593,
+      "farEyeRatio": 0.727,
       "silhouetteRatio": 1.0094
     },
     "clamped": [],
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 759,
+    "poses": 761,
     "offenders": [
       {
         "id": "face",
@@ -130,11 +130,12 @@
     "sad",
     "surprised",
     "nervous",
-    "relieved"
+    "relieved",
+    "squeeze"
   ],
   "customParts": {
     "ok": false,
-    "poses": 859,
+    "poses": 861,
     "parts": [
       {
         "id": "tail_R",
@@ -371,5 +372,129 @@
         "value": 29
       }
     }
+  },
+  "eyeSets": {
+    "lifts": [
+      {
+        "expression": "squeeze",
+        "registration": {
+          "scale": 1,
+          "dx": 0,
+          "dy": 0,
+          "correlation": 0.9789
+        },
+        "colourOffset": [
+          -1,
+          1,
+          -1
+        ],
+        "outsideChangedShare": 0.002931,
+        "sides": {
+          "L": {
+            "window": [
+              561,
+              305,
+              787,
+              516
+            ],
+            "region": 13210,
+            "dropped": 15,
+            "eyePx": 2789,
+            "coverPx": 18520,
+            "eyeBox": [
+              605,
+              369,
+              708,
+              445
+            ],
+            "regionOnWindowEdge": 0,
+            "changedShare": 0.1775,
+            "edgeStep": {
+              "mean": 0.2552,
+              "max": 89.58
+            }
+          },
+          "R": {
+            "window": [
+              308,
+              306,
+              539,
+              516
+            ],
+            "region": 13110,
+            "dropped": 158,
+            "eyePx": 2842,
+            "coverPx": 18480,
+            "eyeBox": [
+              388,
+              370,
+              494,
+              446
+            ],
+            "regionOnWindowEdge": 0,
+            "changedShare": 0.1702,
+            "edgeStep": {
+              "mean": 0.4576,
+              "max": 88.86
+            }
+          }
+        },
+        "warnings": []
+      }
+    ],
+    "rig": [
+      {
+        "expression": "squeeze",
+        "parameter": "ParamEyeSetSqueeze",
+        "parts": [
+          "eyes_squeeze_L",
+          "eyes_squeeze_R",
+          "eyes_squeeze_cover_L",
+          "eyes_squeeze_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 604,
+            "y": 368,
+            "w": 106,
+            "h": 79
+          },
+          "R": {
+            "x": 387,
+            "y": 369,
+            "w": 109,
+            "h": 79
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 596,
+            "y": 340,
+            "w": 170,
+            "h": 142
+          },
+          "R": {
+            "x": 335,
+            "y": 341,
+            "w": 170,
+            "h": 141
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 0.2,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          },
+          "R": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          }
+        }
+      }
+    ]
   }
 }
