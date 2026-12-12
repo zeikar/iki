@@ -9,8 +9,12 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import {
+  assignOwners,
+  composeLayer,
   readDecomposition,
   registerDecomposition,
+  splitByPiece,
+  splitOutParts,
   validateDecomposition,
   type CheckedDecomposition,
   type CheckedEntry,
@@ -405,4 +409,284 @@ describe("readDecomposition", () => {
       `decomposition: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
     );
   }, 60_000);
+});
+
+// ---- the owners and the composition, on strips and small canvases ----
+
+/** An RGBA canvas of `w` x `h`, clear. */
+const blank = (w: number, h: number) => Buffer.alloc(w * h * 4);
+function box(
+  img: Buffer,
+  w: number,
+  [x0, y0, x1, y1]: number[],
+  rgba: number[],
+): Buffer {
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) img.set(rgba, (y * w + x) * 4);
+  }
+  return img;
+}
+const alphaAt = (img: Buffer, x: number, y: number, w: number) =>
+  img[(y * w + x) * 4 + 3];
+
+describe("splitByPiece", () => {
+  const w = 40;
+  const h = 10;
+  const parts = [
+    { id: "left", tie: [0, 5] as [number, number] },
+    { id: "right", tie: [39, 5] as [number, number] },
+  ];
+
+  it("gives each connected piece to the part whose tie is nearest it, soft edge with it", () => {
+    const img = blank(w, h);
+    box(img, w, [2, 3, 10, 6], [200, 0, 0, 255]);
+    box(img, w, [28, 3, 36, 6], [0, 200, 0, 255]);
+    // A soft edge pixel beside the right piece, under the paint's alpha.
+    box(img, w, [37, 3, 37, 6], [0, 200, 0, 60]);
+    const out = splitByPiece(img, { width: w, height: h }, parts, "where");
+    const left = out.get("left")!;
+    const right = out.get("right")!;
+    expect(alphaAt(left, 5, 4, w)).toBe(255);
+    expect(alphaAt(left, 30, 4, w)).toBe(0);
+    expect(alphaAt(right, 30, 4, w)).toBe(255);
+    expect(alphaAt(right, 5, 4, w)).toBe(0);
+    expect(alphaAt(right, 37, 4, w)).toBe(60);
+    expect(alphaAt(left, 37, 4, w)).toBe(0);
+  });
+
+  it("refuses a part that gets no piece, naming the entry and the part", () => {
+    const img = blank(w, h);
+    box(img, w, [2, 3, 10, 6], [200, 0, 0, 255]);
+    box(img, w, [14, 3, 20, 6], [200, 0, 0, 255]);
+    expect(() =>
+      splitByPiece(
+        img,
+        { width: w, height: h },
+        parts,
+        "decomposition.layers[2]",
+      ),
+    ).toThrow(/^decomposition\.layers\[2\]: right gets no piece/);
+  });
+});
+
+describe("splitOutParts", () => {
+  it("moves a part's share of the paint, a pixel under the body included, out of the back hair", () => {
+    const w = 30;
+    const h = 20;
+    const img = blank(w, h);
+    box(img, w, [0, 0, 29, 3], [150, 60, 220, 255]); // the head's hair
+    box(img, w, [2, 4, 8, 17], [90, 40, 160, 255]); // a tail, down under the body
+    const cut = {
+      id: "tail",
+      tie: [4, 6] as [number, number],
+      polygon: [
+        [0, 4],
+        [10, 4],
+        [10, 19],
+        [0, 19],
+      ] as [number, number][],
+    };
+    const { rest, parts } = splitOutParts(
+      img,
+      { width: w, height: h },
+      [cut],
+      new Uint8Array(w * h),
+    );
+    const tail = parts.get("tail")!;
+    expect(alphaAt(tail, 5, 15, w)).toBe(255);
+    expect(tail.subarray((15 * w + 5) * 4, (15 * w + 5) * 4 + 3)).toEqual(
+      Buffer.from([90, 40, 160]),
+    );
+    expect(alphaAt(rest, 5, 15, w)).toBe(0);
+    expect(alphaAt(rest, 5, 1, w)).toBe(255);
+    expect(alphaAt(tail, 5, 1, w)).toBe(0);
+  });
+});
+
+describe("assignOwners", () => {
+  const w = 12;
+  const order = ["back", "tail", "body", "face", "features", "front"];
+  const size = w;
+  const mask = (...xs: number[]) => {
+    const m = new Uint8Array(size);
+    for (const x of xs) m[x] = 1;
+    return m;
+  };
+  const gen = (id: string, ...xs: number[]) => {
+    const img = blank(size, 1);
+    for (const x of xs) img.set([10, 20, 30, 255], x * 4);
+    return { id, rgba: img };
+  };
+
+  it("gives a pixel to the topmost layer drawn there, at alpha 128 or over only", () => {
+    const faint = blank(size, 1);
+    faint.set([1, 2, 3, 127], 2 * 4);
+    const { owner, uncovered } = assignOwners({
+      fg: mask(0, 1, 2, 3),
+      order,
+      fixed: [],
+      generated: [
+        gen("back", 0, 1, 2, 3),
+        gen("face", 1),
+        { id: "front", rgba: faint },
+      ],
+      landmark: [],
+    });
+    expect([...owner.subarray(0, 4)]).toEqual([0, 3, 0, 0]);
+    expect([...uncovered.subarray(0, 4)]).toEqual([0, 0, 0, 0]);
+  });
+
+  it("keeps a fixed owner over any layer, the earlier fixed entry first", () => {
+    const { owner } = assignOwners({
+      fg: mask(0, 1, 2),
+      order,
+      fixed: [
+        { id: "front", mask: mask(0) },
+        { id: "features", mask: mask(0, 1) },
+      ],
+      generated: [gen("face", 0, 1, 2)],
+      landmark: [],
+    });
+    expect([...owner.subarray(0, 3)]).toEqual([5, 4, 3]);
+  });
+
+  it("leaves a pixel no layer covers to the landmark cut's owner, and a piece nothing touches with it", () => {
+    const { owner, uncovered } = assignOwners({
+      fg: mask(0, 1, 9, 10),
+      order,
+      fixed: [],
+      generated: [gen("face", 0, 1)],
+      landmark: [
+        { id: "back", mask: mask(9) },
+        { id: "body", mask: mask(1, 10) },
+      ],
+    });
+    // 1 is covered, so the landmark's body does not take it; 9 and 10, far
+    // from any covered pixel, keep the landmark's owner.
+    expect([...owner.subarray(0, 2)]).toEqual([3, 3]);
+    expect(owner[9]).toBe(0);
+    expect(owner[10]).toBe(2);
+    expect([...uncovered]).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]);
+  });
+
+  it("leaves a figure pixel with no owner at all as -1", () => {
+    const { owner, uncovered } = assignOwners({
+      fg: mask(5),
+      order,
+      fixed: [],
+      generated: [],
+      landmark: [],
+    });
+    expect(owner[5]).toBe(-1);
+    expect(uncovered[5]).toBe(1);
+    expect(owner[4]).toBe(-1);
+    expect(uncovered[4]).toBe(0);
+  });
+});
+
+describe("composeLayer", () => {
+  // Eight pixels in a row; the layer is drawn third (index 2) of four.
+  const n = 8;
+  const pic = {
+    rgb: Float32Array.from({ length: n * 3 }, (_, k) => 100 + (k % 3)),
+    alpha: Float32Array.from({ length: n }, (_, i) => (i === 7 ? 0.5 : 1)),
+  };
+  const opaque = Uint8Array.from(pic.alpha, (a) => (a === 1 ? 1 : 0));
+  const generated = (): Buffer => {
+    const g = blank(n, 1);
+    for (let i = 0; i < n; i++) g.set([10, 20, 30, 255], i * 4);
+    return g;
+  };
+  const today = () => ({
+    rgb: Float32Array.from({ length: n * 3 }, () => 77),
+    alpha: new Float32Array(n).fill(1),
+  });
+  const run = (
+    owner: number[],
+    extra: Partial<Parameters<typeof composeLayer>[3]> = {},
+  ) =>
+    composeLayer(pic, opaque, Int16Array.from(owner), {
+      index: 2,
+      generated: generated(),
+      today: today(),
+      filled: new Uint8Array(n),
+      ...extra,
+    });
+
+  it("takes the picture's pixel where the layer owns it", () => {
+    const c = run([2, 2, 3, 3, 3, 3, 3, 3]);
+    expect([...c.paint.rgb.subarray(0, 3)]).toEqual([100, 101, 102]);
+    expect(c.paint.alpha[0]).toBe(1);
+    expect(c.picture).toBe(2);
+  });
+
+  it("takes the generated pixel, colour and alpha, where a later layer owns an opaque pixel", () => {
+    const g = generated();
+    g[2 * 4 + 3] = 200;
+    const c = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g });
+    expect([...c.paint.rgb.subarray(0, 3)]).toEqual([10, 20, 30]);
+    expect(c.paint.alpha[0]).toBe(1);
+    expect(c.paint.alpha[2]).toBeCloseTo(200 / 255);
+    expect(c.generated).toBe(7);
+  });
+
+  it("takes today's fill where the layer's paint is only a soft residue under alpha 128", () => {
+    const g = generated();
+    g[1 * 4 + 3] = 127;
+    g[1 * 4] = 255;
+    const filled = new Uint8Array(n);
+    filled[1] = 1;
+    const c = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g, filled });
+    expect([...c.paint.rgb.subarray(3, 6)]).toEqual([77, 77, 77]);
+    expect(c.paint.alpha[1]).toBe(1);
+  });
+
+  it("takes today's fill where the layer drew nothing, and nothing where there is no fill either", () => {
+    const g = blank(n, 1);
+    const filled = new Uint8Array(n);
+    filled[1] = 1;
+    const c = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g, filled });
+    expect([...c.paint.alpha]).toEqual([0, 1, 0, 0, 0, 0, 0, 0]);
+    expect([...c.paint.rgb.subarray(3, 6)]).toEqual([77, 77, 77]);
+    expect(c.fill).toBe(1);
+    expect(c.kept[1]).toBe(1);
+    expect(c.kept[0]).toBe(0);
+  });
+
+  it("paints nothing where the picture is not opaque or the owner is drawn before the layer", () => {
+    const c = run([3, 3, 3, 3, 3, 3, 0, 3]);
+    expect(c.paint.alpha[7]).toBe(0);
+    expect(c.paint.alpha[6]).toBe(0);
+    expect(c.paint.alpha[5]).toBe(1);
+  });
+
+  it("falls back to today's fill where keepOff bars the generated pixel", () => {
+    const keepOff = new Uint8Array(n);
+    keepOff[0] = 1;
+    keepOff[1] = 1;
+    const filled = new Uint8Array(n);
+    filled[0] = 1;
+    const c = run([3, 3, 3, 3, 3, 3, 3, 3], { keepOff, filled });
+    expect([...c.paint.rgb.subarray(0, 3)]).toEqual([77, 77, 77]);
+    expect(c.paint.alpha[1]).toBe(0);
+    expect([...c.paint.rgb.subarray(6, 9)]).toEqual([10, 20, 30]);
+  });
+
+  it("takes today's pixel on an owned strand, counting it as a fill where one painted it", () => {
+    const strand = new Uint8Array(n);
+    strand[0] = 1;
+    strand[1] = 1;
+    const filled = new Uint8Array(n);
+    filled[0] = 1;
+    const c = run([2, 2, 2, 3, 3, 3, 3, 3], { strand, filled });
+    expect([...c.paint.rgb.subarray(0, 3)]).toEqual([77, 77, 77]);
+    expect(c.fill).toBe(1);
+    expect(c.picture).toBe(2);
+    expect(c.kept[0]).toBe(1);
+  });
+
+  it("reports the mean colour offset, picture minus layer, over owned opaque pixels", () => {
+    const c = run([2, 2, 3, 3, 3, 3, 3, 3]);
+    expect(c.offset).toEqual([90, 81, 72]);
+  });
 });

@@ -5,8 +5,11 @@
 
 import {
   erode,
+  or,
+  polygonMask,
   pushPull,
   type CanvasPicture,
+  type CanvasSize,
   type Illustration,
   type Mask,
   type Point,
@@ -58,6 +61,28 @@ export interface CutContext {
   labels: IllustrationLabels;
   /** Pockets keyed as backdrop on their own, a point inside each. */
   keyed: Point[];
+}
+
+/** The head's shell: everything above the `shellLower` line, edge to edge. */
+export function shellArea(
+  size: CanvasSize,
+  { shellLower }: Pick<IllustrationLandmarks, "shellLower">,
+): Mask {
+  const first = shellLower[0];
+  const last = shellLower.at(-1)!;
+  return polygonMask(size, [
+    [0, 0],
+    [size.width - 1, 0],
+    [size.width - 1, last[1]],
+    ...[...shellLower].reverse(),
+    [0, first[1]],
+  ]);
+}
+
+/** Every side lock's hair, or null with no `sideHair` polygon. */
+export function sideLocks(labels: IllustrationLabels): Mask | null {
+  const { L, R } = labels.hairSide;
+  return L && R ? or(L, R) : (L ?? R ?? null);
 }
 
 /** A fill's sources stay this far inside their paint: a pixel beside a line

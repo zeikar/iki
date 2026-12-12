@@ -1,3 +1,4 @@
+import path from "node:path";
 import sharp from "sharp";
 import { dilate, type Mask } from "../../src/illustration";
 
@@ -1015,3 +1016,218 @@ export const TORSO_BODY_ONLY: [number, number][] = [
   [830, 1099],
   [270, 1099],
 ];
+
+// ---- the character as an image model's layer decomposition ----
+
+/** What `writeDecomposition` draws besides the plain character's layers. */
+export interface DecompositionOptions {
+  /** The side locks, drawn in the front hair's layer. */
+  sideLocks?: boolean;
+  /** No entry names the tails: they are drawn in the back hair's layer. */
+  tailsInBack?: boolean;
+  /** Faults a model's layers have: a hole in the back hair behind the
+   *  head. */
+  hole?: boolean;
+  /** The back hair reduced to a thin strip of its rim. */
+  sliver?: boolean;
+  /** The back hair running on below the jaw. */
+  longBack?: boolean;
+  /** The eyes, brows, nose and mouth left on the face. */
+  eyesOnFace?: boolean;
+  /** A strip of the torso drawn in no layer. */
+  strip?: boolean;
+  /** Every layer laid this many of its own px (2 canvas px each) right and
+   *  down from the picture's. */
+  shift?: [number, number];
+  /** The two tails joined by a band of hair. */
+  tailsJoined?: boolean;
+  /** The front hair stops short of the side locks' roots, the face layer
+   *  painted there. */
+  shortFront?: boolean;
+}
+
+/** The back hair's hole and the torso's uncovered strip, canvas px. */
+export const DECOMPOSITION_HOLE = { cx: 550, cy: 420, rx: 120, ry: 150 };
+export const DECOMPOSITION_STRIP = { x0: 520, y0: 820, x1: 600, y1: 860 };
+/** The band that joins the tails, and the hair `longBack` adds. */
+const TAILS_BAND = { x0: 190, y0: 770, x1: 910, y1: 790 };
+const LONG_BACK = ellipse(550, 640, 190, 120);
+/** Where `shortFront` leaves the lock roots to the face layer: each lock's
+ *  root: the rows above its top and 5 px beyond its sides. */
+const SHORT_FRONT: Inside[] = [
+  rect(340, 330, 400, 350),
+  rect(700, 330, 760, 350),
+];
+
+/** The shapes painted alone, hard-edged, on a clear canvas drawn at the
+ *  picture's own size, as `writeCharacter` draws it: the loader scales the
+ *  layer to the canvas as it scales the picture, so the stack lies on it
+ *  without a shift. */
+function paintLayer(shapes: [Inside, RGB, boolean][], ink: RGB): Buffer {
+  const size = { width: SOURCE, height: SOURCE };
+  const n = SOURCE * SOURCE;
+  const out = Buffer.alloc(n * 4);
+  for (const [inside, colour, outlined] of shapes) {
+    const m: Mask = new Uint8Array(n);
+    for (let i = 0; i < n; i++) m[i] = inside(...sourcePoint(i)) ? 1 : 0;
+    const ring = outlined ? dilate(size, m, OUTLINE) : m;
+    for (let i = 0; i < n; i++) {
+      if (ring[i]) out.set([...ink, 255], i * 4);
+      if (m[i]) out.set([...colour, 255], i * 4);
+    }
+  }
+  return out;
+}
+
+/** A source pixel's centre in canvas px. */
+const sourcePoint = (i: number): [number, number] => [
+  ((i % SOURCE) + 0.5) * SCALE,
+  (Math.floor(i / SOURCE) + 0.5) * SCALE,
+];
+
+function clearWhere(img: Buffer, inside: Inside): Buffer {
+  for (let i = 0; i < SOURCE * SOURCE; i++) {
+    if (inside(...sourcePoint(i))) img.fill(0, i * 4, i * 4 + 4);
+  }
+  return img;
+}
+
+/** `img` laid `dx`, `dy` of the layer's own px right and down. */
+function shifted(img: Buffer, [dx, dy]: [number, number]): Buffer {
+  const out = Buffer.alloc(img.length);
+  for (let y = 0; y < SOURCE; y++) {
+    for (let x = 0; x < SOURCE; x++) {
+      const from = ((y - dy) * SOURCE + (x - dx)) * 4;
+      if (x - dx < 0 || y - dy < 0 || x - dx >= SOURCE || y - dy >= SOURCE) {
+        continue;
+      }
+      img.copy(out, (y * SOURCE + x) * 4, from, from + 4);
+    }
+  }
+  return out;
+}
+
+/**
+ * Write the character's decomposition into `dir` as an image model might
+ * answer a request for its layers: the back hair, the two tails in one
+ * layer, the body, the bare face and the front hair, each shape drawn alone
+ * and whole on a clear canvas at the picture's own size, from the shapes `writeCharacter`
+ * draws. The plain character and `sideLocks` only; `options` adds a fault.
+ * Returns the `decomposition` input that names the files.
+ */
+export async function writeDecomposition(
+  dir: string,
+  colours: CharacterColours,
+  options: DecompositionOptions = {},
+): Promise<{
+  layers: (
+    | { path: string; role: string }
+    | { path: string; parts: string[] }
+  )[];
+}> {
+  const c = colours;
+  const lock = SIDE_LOCK.R;
+  const tails: [Inside, RGB, boolean][] = [
+    [polygon(TAIL_LEFT), c.hair, true],
+    [polygon(mirror(TAIL_LEFT)), c.hair, true],
+    ...(options.tailsJoined
+      ? [
+          [
+            rect(TAILS_BAND.x0, TAILS_BAND.y0, TAILS_BAND.x1, TAILS_BAND.y1),
+            c.hair,
+            true,
+          ] as [Inside, RGB, boolean],
+        ]
+      : []),
+    [ellipse(262, 280, 30, 30), c.ribbon, true],
+    [ellipse(838, 280, 30, 30), c.ribbon, true],
+  ];
+  const head: [Inside, RGB, boolean][] = [
+    [ellipse(550, 400, 290, 310), c.hairShadow, true],
+    ...(options.longBack
+      ? [[LONG_BACK, c.hairShadow, true] as [Inside, RGB, boolean]]
+      : []),
+  ];
+  const hairBack = paintLayer(
+    options.tailsInBack ? [...head, ...tails] : head,
+    c.ink,
+  );
+  if (options.hole) {
+    const h = DECOMPOSITION_HOLE;
+    clearWhere(hairBack, ellipse(h.cx, h.cy, h.rx, h.ry));
+  }
+  if (options.sliver) {
+    // Its left rim only, a strip a few px wide.
+    clearWhere(hairBack, (x) => x > 266);
+  }
+  const tailsLayer = paintLayer(tails, c.ink);
+  const body = paintLayer(
+    [
+      [rect(495, 560, 605, 800), c.skinShadow, true],
+      [TORSO, c.torso, true],
+    ],
+    c.ink,
+  );
+  if (options.strip) {
+    const s = DECOMPOSITION_STRIP;
+    clearWhere(body, rect(s.x0, s.y0, s.x1, s.y1));
+  }
+  const face = paintLayer(
+    [
+      [ellipse(345, 450, 32, 48), c.skin, true],
+      [ellipse(755, 450, 32, 48), c.skin, true],
+      [ellipse(550, 430, 200, 230), c.skin, true],
+      ...(options.eyesOnFace ? features(c, {}) : []),
+      ...(options.shortFront
+        ? SHORT_FRONT.map((r) => [r, c.skin, false] as [Inside, RGB, boolean])
+        : []),
+    ],
+    c.ink,
+  );
+  const front = paintLayer(
+    [
+      ...(options.sideLocks
+        ? [
+            [polygon(lock), c.hair, true] as [Inside, RGB, boolean],
+            [polygon(mirror(lock)), c.hair, true] as [Inside, RGB, boolean],
+          ]
+        : []),
+      [capInside, c.hair, true],
+      [highlightBand, c.hairHighlight, false],
+      ...strand(c),
+    ],
+    c.ink,
+  );
+  if (options.shortFront) {
+    for (const r of SHORT_FRONT) clearWhere(front, r);
+  }
+
+  const files: [string, Buffer][] = [
+    ["hair_back", hairBack],
+    ...(options.tailsInBack ? [] : [["tails", tailsLayer] as [string, Buffer]]),
+    ["body", body],
+    ["face", face],
+    ["hair_front", front],
+  ];
+  const named: Record<string, string> = {};
+  for (const [name, img] of files) {
+    const file = path.join(dir, `${name}.png`);
+    named[name] = file;
+    await sharp(options.shift ? shifted(img, options.shift) : img, {
+      raw: { width: SOURCE, height: SOURCE, channels: 4 },
+    })
+      .png()
+      .toFile(file);
+  }
+  return {
+    layers: [
+      { path: named.hair_back, role: "hair_back" },
+      ...(options.tailsInBack
+        ? []
+        : [{ path: named.tails, parts: ["tail_R", "tail_L"] }]),
+      { path: named.body, role: "body" },
+      { path: named.face, role: "face" },
+      { path: named.hair_front, role: "hair_front" },
+    ],
+  };
+}

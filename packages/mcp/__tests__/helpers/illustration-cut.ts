@@ -56,11 +56,13 @@ export async function picture(
 export async function cut(
   imagePath: string,
   landmarks: Record<string, any> = characterLandmarks(),
+  decomposition?: unknown,
 ): Promise<Ok> {
   const r = await cutLayersFromIllustration({
     imagePath,
     landmarks,
     outputDir: outDir(),
+    decomposition,
   });
   if (!r.ok) throw new Error(r.error);
   return r;
