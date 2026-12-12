@@ -49,16 +49,15 @@ canvas. `player.setView({ x, y, width, height })` frames something else: the
 view's centre and size in model units (origin at the model's centre, +y up). A
 full body whose raised arms leave the box passes a wider view, e.g.
 `{ x: 0, y: 0, width: 2.5 * model.canvas.width, height: model.canvas.height }`; a face
-crop passes a smaller one. How much room is the host's call, because a combined
-pose sets the reach and the host knows its pose set; the playground's 2.5 × the
-width is the worked example. `player.getContentBounds()` returns the box of what
+crop passes a smaller one. `player.getContentBounds()` returns the box of what
 the current pose draws as an `IkiView` (alpha above about 6 %, clip masks and
 occlusion respected, whatever the view and the canvas's size, to about 1/1024
 of the pose's geometry box), which a host widens by its own margin and passes
 to `setView`. It measures one pose, renders offscreen and reads pixels back, so
-measure once at rest, not every frame; the room a set of poses needs is still
-the host's call (measure the poses that matter and take their union, or keep a
-factor such as the playground's 2.5 × the width). The view survives `load()`,
+measure once at rest, not every frame. How much room a set of poses needs is
+the host's call, because a combined pose sets the reach and the host knows its
+pose set: measure the poses that matter and take their union, or keep a factor
+such as the playground's 2.5 × the width. The view survives `load()`,
 and `setView()` with no argument restores the default. Unlike `setParameter`,
 which ignores bad values, `setView` throws on a non-finite centre or a
 non-positive size.
@@ -71,7 +70,8 @@ occlusion respected. The model carries no hit areas, so the host maps ids to
 its own. An auto-rigged model's ids are its roles: `body`; the arm parts
 (`arm_L` / `arm_R`, `elbow_*`, `forearm_*`, with the hand on the forearm);
 every other role is on the head (`face`, `hair_*`, `eye_*`, `iris_*`,
-`brow_*`, `mouth*` and so on); a custom part keeps the id its author gave. It
+`brow_*`, `mouth*` and so on; `face` is the face plate, which can include the
+ears and the neck under the jaw); a custom part keeps the id its author gave. It
 costs about a frame's CPU work plus a readback that is small but synchronous (on
 a GPU it waits for the queued GL work, the frame just drawn included, and can
 stall the main thread for several milliseconds), so on pointer move call it at
