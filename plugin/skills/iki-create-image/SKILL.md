@@ -1,6 +1,6 @@
 ---
 name: iki-create-image
-description: Draw the images an Iki character is built from — the front reference, the role-separated part PNGs drawn against it, the 30° turned reference, and for a full-body character the full-body reference drawn from the front one and the waving reference drawn from that, and for a picture the user already has, the eye redraw of a face crop for an expression — with the Codex CLI's image tool on a model the plugin pins, or hand the user the prompts to run in another image tool when Codex is not set up. Used by the iki-character, iki-character-loop and iki-import-illustration skills; not for general image requests.
+description: Draw the images an Iki character is built from — the front reference, the role-separated part PNGs drawn against it, the 30° turned reference, and for a full-body character the full-body reference drawn from the front one and the waving reference drawn from that, and for a picture the user already has, the eye redraw of a face crop for an expression — with the Codex CLI's image tool on a model the plugin pins, or hand the user the prompts to run in another image tool when Codex is not set up; and, through Google's Gemini API instead of Codex, the layer decomposition of a picture the user already has. Used by the iki-character, iki-character-loop and iki-import-illustration skills; not for general image requests.
 user-invocable: false
 ---
 
@@ -17,15 +17,17 @@ They sit beside this `SKILL.md`. Resolve their absolute paths from the loaded
 skill's directory; Claude Code also exposes that directory as
 `${CLAUDE_SKILL_DIR}`. Codex does not need that environment variable.
 
-| Command                                                            | Draws                                                                                                                                                                                                |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gen-images.sh --check`                                            | nothing — runs the preflight alone and prints the model the jobs would use                                                                                                                           |
-| `gen-images.sh [--ref <png>] <work_dir> "<prompt>::<out.png>" ...` | a batch, up to five jobs at once. Without `--ref`, from the prompt alone: the front reference. With it, every job sees it: the parts, or the face crop an expression's eyes are redrawn on           |
-| `gen-turn-reference.sh <reference.png> <work_dir>`                 | `<work_dir>/reference-30.png`: the same character with the head turned 30° (the **iki-character-loop**'s style check)                                                                                |
-| `gen-full-reference.sh <reference.png> <work_dir> [outfit]`        | `<work_dir>/reference-full.png`: the same character drawn full body, head to toe, from the bust — only for a full-body character; `[outfit]` names the bottoms, socks and shoes the bust cannot show |
-| `gen-wave-reference.sh <reference-full.png> <work_dir>`            | `<work_dir>/reference-wave.png`: the full-body reference with the right hand raised in a wave — only for a full body that gets a pose forearm; what `forearm_pose.png` is drawn against              |
+| Command                                                                   | Draws                                                                                                                                                                                                |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gen-images.sh --check`                                                   | nothing — runs the preflight alone and prints the model the jobs would use                                                                                                                           |
+| `gen-images.sh [--ref <png>] <work_dir> "<prompt>::<out.png>" ...`        | a batch, up to five jobs at once. Without `--ref`, from the prompt alone: the front reference. With it, every job sees it: the parts, or the face crop an expression's eyes are redrawn on           |
+| `gen-turn-reference.sh <reference.png> <work_dir>`                        | `<work_dir>/reference-30.png`: the same character with the head turned 30° (the **iki-character-loop**'s style check)                                                                                |
+| `gen-full-reference.sh <reference.png> <work_dir> [outfit]`               | `<work_dir>/reference-full.png`: the same character drawn full body, head to toe, from the bust — only for a full-body character; `[outfit]` names the bottoms, socks and shoes the bust cannot show |
+| `gen-wave-reference.sh <reference-full.png> <work_dir>`                   | `<work_dir>/reference-wave.png`: the full-body reference with the right hand raised in a wave — only for a full body that gets a pose forearm; what `forearm_pose.png` is drawn against              |
+| `decompose-layers.mjs --check`                                            | nothing — reports that `GEMINI_API_KEY` is set and prints the model the request would use                                                                                                            |
+| `decompose-layers.mjs <picture> <out_dir> <prompt_file> [--aspect <w:h>]` | `<out_dir>/layer_0.png`, `layer_1.png`, …: the picture split into full-canvas layers by one Gemini request, and the attempt's record `<out_dir>/decomposition.json` (see "The layer decomposition")  |
 
-All four shell out to `codex exec` with Codex's built-in `image_generation`
+The four `gen-*.sh` scripts shell out to `codex exec` with Codex's built-in `image_generation`
 tool, write into `<work_dir>` (which must already exist) and keep each job's
 transcript in `<work_dir>/.gen-logs/`: `gen-images.sh` under the job's output
 path (`.gen-logs/variants/face-b.png.stdout`), so two batches may run in one
@@ -134,6 +136,44 @@ Draw it again if the raised hand's thumb faces out (away from the body), the
 upper arm left the torso, or the outfit drifted from `reference-full.png`.
 When it does not come back usable, `reference-full.png` stands in as the
 pose forearm's reference.
+
+## The layer decomposition
+
+For a picture the user already has: `decompose-layers.mjs` sends it with a
+prompt file (the layout the import skill asks for) in ONE request and writes the
+layers it gets back, which the import skill's cut reads as its `decomposition`.
+Unlike every script above it calls **Google's Gemini API**, a different service
+from the Codex jobs, with its own key: `GEMINI_API_KEY` is read from the
+environment and sent as a header only. Never print it, write it to a file or
+put it on a command line. Run `decompose-layers.mjs --check` first; it names the
+variable when it is missing.
+
+**Billed, and slow**: about US$0.40 and 2 to 3 minutes per request, as measured
+2026-12-12. The picture leaves the machine for the second service, so confirm
+with the user before the first request. Run it as a background Bash job with a
+timeout of 600 s or more (the script waits up to 600 s).
+
+Each attempt takes a NEW, EMPTY directory you make beforehand (`mkdir` it; the
+script refuses one that does not exist, or that holds an earlier attempt's
+record or layers). The record `decomposition.json` is written before the request
+is sent and stays whatever happens, so every attempt is counted. Its `outcome`,
+also the last line printed:
+
+- `returned`: the layers are written. Usable only once they are counted and
+  viewed against what the prompt asked for; the script cannot know that count.
+- `refused`: the service answered with an error (a 503 when it is overloaded);
+  the message is in the record. It counts as an attempt, not as a request known to be billed.
+- `unknown`: a timeout or a network error; whether the request was billed is not
+  known.
+- `incomplete`: a 200 with fewer than two images; billed, what came is kept.
+
+Nothing retries. Report a `refused`, `unknown` or `incomplete` attempt to the
+user and let them decide on another; count attempts apart from the requests known
+to be billed.
+
+Without a key, any tool that returns the picture as in-place transparent layers
+serves: put its files where the import skill's cut reads them, as `layer_N.png`
+in a directory of their own.
 
 ## Failed jobs and quota
 
