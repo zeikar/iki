@@ -1304,6 +1304,30 @@ describe("warp deformers — happy path", () => {
     const model = parseIkiModel(input);
     expect(model.deformers![1].parent).toBe("headDeformer");
   });
+
+  it("(f) a deformer listed before its parent parses: array order is free", () => {
+    const input = {
+      ...validModel(),
+      deformers: [
+        makeDeformer("jaw", { parent: "faceWarp" }),
+        makeWarpDeformer("faceWarp", { parent: "headDeformer" }),
+        makeDeformer("headDeformer"),
+      ],
+      parts: [
+        {
+          ...validModel().parts[0],
+          deformer: "faceWarp",
+          mesh: warpChildMesh(),
+        },
+      ],
+    };
+    const model = parseIkiModel(input);
+    expect(model.deformers!.map((d) => d.id)).toEqual([
+      "jaw",
+      "faceWarp",
+      "headDeformer",
+    ]);
+  });
 });
 
 describe("warp deformers — kind dispatch errors", () => {
