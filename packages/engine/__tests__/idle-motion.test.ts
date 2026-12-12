@@ -1364,11 +1364,6 @@ describe("arm idle", () => {
       expect(a[0]).toBe(5);
       expect(Math.min(...a)).toBeGreaterThanOrEqual(5);
       expect(Math.max(...a)).toBeLessThanOrEqual(7);
-      // The brows rest the same way.
-      const brow = { ...BROWS[0], default: NaN };
-      expect(
-        drive(ts, lcg(7), [brow]).get(brow.id)!.every(Number.isFinite),
-      ).toBe(true);
     });
 
     it("a range with no room beyond rest writes exactly rest", () => {

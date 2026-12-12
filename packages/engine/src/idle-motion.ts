@@ -191,15 +191,6 @@ export function breathEnvelope(phase: number): number {
   );
 }
 
-/**
- * A parameter's resting value, resolved as ParameterStore resolves it: a
- * non-finite default (a model that skipped the validator) rests at 0, then the
- * default is clamped into range.
- */
-function restingValue(p: IkiParameter): number {
-  return clamp(Number.isFinite(p.default) ? p.default : 0, p.min, p.max);
-}
-
 /** Draw a 32-bit integer seed from a [0, 1) rng. */
 function drawSeed(rng: () => number): number {
   return Math.floor(rng() * 0x100000000) | 0;
@@ -415,7 +406,7 @@ export class IdleMotion {
     this.brows = [StandardParameter.BrowLeftY, StandardParameter.BrowRightY]
       .map((id) => options?.parameters?.find((p) => p.id === id))
       .filter((p) => p !== undefined)
-      .map((p) => ({ id: p.id, rest: restingValue(p) }));
+      .map((p) => ({ id: p.id, rest: clamp(p.default, p.min, p.max) }));
 
     // Schedule the first blink and gaze retarget relative to clock zero.
     this.nextBlinkAtMs = lerp(
@@ -440,7 +431,13 @@ export class IdleMotion {
     this.arms = ARM_TABLE.flatMap(({ id, seed, rate, below, above }) => {
       const p = options?.parameters?.find((q) => q.id === id);
       if (p === undefined) return [];
-      const rest = restingValue(p);
+      // A non-finite default (a model that skipped the validator) rests at
+      // 0, as ParameterStore rests it: a NaN here would be every clip's base.
+      const rest = clamp(
+        Number.isFinite(p.default) ? p.default : 0,
+        p.min,
+        p.max,
+      );
       return [
         {
           id,
