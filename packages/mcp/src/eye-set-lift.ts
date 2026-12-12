@@ -191,7 +191,7 @@ const REDRAW_READ = 250;
 /** A redraw's aspect may differ from the crop's by this share: a model
  *  returns whole pixels, a crop's width over its height is not always a
  *  ratio it keeps exactly. */
-const ASPECT_TOLERANCE = 0.01;
+export const ASPECT_TOLERANCE = 0.01;
 
 /** A side is refused when the redraw changed less than this share of its window
  *  within the region. The crop passed back, resampled (a 1024 px Lanczos copy)

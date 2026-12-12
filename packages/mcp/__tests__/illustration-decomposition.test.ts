@@ -1,0 +1,408 @@
+/**
+ * The decomposition's input check, the layers' read onto the picture's canvas
+ * and their registration to the picture (`illustration-decomposition.ts`), on
+ * small synthetic layers: no model, no network.
+ */
+
+import { afterAll, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import {
+  readDecomposition,
+  registerDecomposition,
+  validateDecomposition,
+  type CheckedDecomposition,
+  type CheckedEntry,
+  type DecompositionLayer,
+} from "../src/illustration-decomposition";
+import type { IllustrationLandmarks } from "../src/illustration-landmarks";
+import { MAX_TOTAL_PIXELS } from "../src/limits";
+
+const createdDirs: string[] = [];
+function tmpDir(): string {
+  const d = fs.mkdtempSync(
+    path.join(process.cwd(), "node_modules", ".iki-mcp-decomposition-"),
+  );
+  createdDirs.push(d);
+  return d;
+}
+afterAll(() => {
+  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+type Parts = Pick<IllustrationLandmarks, "customParts">;
+const landmarks = (...cuts: { id: string; over?: "body" }[]): Parts => ({
+  customParts: cuts.map((c) => ({
+    id: c.id,
+    tie: [0, 0],
+    polygon: [],
+    ...(c.over ? { over: c.over } : {}),
+  })),
+});
+const ROLES = ["hair_back", "body", "face", "hair_front"] as const;
+const fourRoles = () => ROLES.map((role) => ({ path: `${role}.png`, role }));
+
+function refusal(input: unknown, parts: Parts = landmarks()): string {
+  try {
+    validateDecomposition(input, parts);
+  } catch (e) {
+    return (e as Error).message;
+  }
+  throw new Error("expected a refusal");
+}
+
+describe("validateDecomposition", () => {
+  it("accepts the four roles and returns each parts entry's draw position", () => {
+    const checked = validateDecomposition(
+      {
+        layers: [
+          ...fourRoles(),
+          { path: "tails.png", parts: ["tail_L", "tail_R"] },
+          { path: "scarf.png", parts: ["scarf"] },
+        ],
+      },
+      landmarks(
+        { id: "tail_L" },
+        { id: "tail_R" },
+        { id: "scarf", over: "body" },
+      ),
+    );
+    expect(checked.layers.slice(4)).toEqual([
+      { path: "tails.png", parts: ["tail_L", "tail_R"], over: false },
+      { path: "scarf.png", parts: ["scarf"], over: true },
+    ]);
+  });
+
+  it("refuses an input that is no layers list", () => {
+    expect(refusal(undefined)).toMatch(/^decomposition must be an object/);
+    expect(refusal([])).toMatch(/^decomposition must be an object/);
+    expect(refusal({})).toMatch(/^decomposition\.layers must be a non-empty/);
+    expect(refusal({ layers: [] })).toMatch(/^decomposition\.layers must be/);
+    expect(refusal({ layers: "x" })).toMatch(/^decomposition\.layers must be/);
+  });
+
+  it("refuses more entries than four roles and the custom parts' limit", () => {
+    const layers = Array.from({ length: 21 }, (_, i) => ({
+      path: `${i}.png`,
+      role: "body",
+    }));
+    expect(refusal({ layers })).toMatch(
+      /^decomposition\.layers has 21 entries/,
+    );
+  });
+
+  it("refuses an entry with neither or both of role and parts", () => {
+    expect(refusal({ layers: [{ path: "a.png" }] })).toMatch(
+      /^decomposition\.layers\[0\] must have exactly one of role and parts/,
+    );
+    expect(
+      refusal(
+        { layers: [{ path: "a.png", role: "body", parts: ["t"] }] },
+        landmarks({ id: "t" }),
+      ),
+    ).toMatch(/^decomposition\.layers\[0\] must have exactly one/);
+  });
+
+  it("refuses an entry that is not an object or has no path", () => {
+    expect(refusal({ layers: [3] })).toMatch(
+      /^decomposition\.layers\[0\] must be an object/,
+    );
+    expect(refusal({ layers: [{ role: "body" }] })).toMatch(
+      /^decomposition\.layers\[0\]\.path must be a non-empty string/,
+    );
+  });
+
+  it("refuses an unknown role", () => {
+    expect(refusal({ layers: [{ path: "a.png", role: "hat" }] })).toMatch(
+      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, got "hat"/,
+    );
+  });
+
+  it("refuses a role named twice", () => {
+    const layers = [...fourRoles(), { path: "again.png", role: "face" }];
+    expect(refusal({ layers })).toMatch(
+      /^decomposition\.layers\[4\]\.role face is named twice/,
+    );
+  });
+
+  it("refuses a missing role", () => {
+    expect(refusal({ layers: fourRoles().slice(1) })).toMatch(
+      /^decomposition\.layers has no entry with role hair_back/,
+    );
+  });
+
+  it("refuses empty parts, an unknown id and an id named twice", () => {
+    const lm = landmarks({ id: "tail_L" }, { id: "tail_R" });
+    const withParts = (parts: unknown[]) => ({
+      layers: [...fourRoles(), { path: "t.png", parts }],
+    });
+    expect(refusal(withParts([]), lm)).toMatch(
+      /^decomposition\.layers\[4\]\.parts must be a non-empty list/,
+    );
+    expect(refusal(withParts(["ponytail"]), lm)).toMatch(
+      /^decomposition\.layers\[4\]\.parts\[0\] "ponytail" is no landmarks\.customParts id/,
+    );
+    expect(refusal(withParts(["tail_L", "tail_L"]), lm)).toMatch(
+      /^decomposition\.layers\[4\]\.parts\[1\] tail_L is named twice/,
+    );
+    expect(
+      refusal(
+        {
+          layers: [
+            ...fourRoles(),
+            { path: "t.png", parts: ["tail_L"] },
+            { path: "u.png", parts: ["tail_L"] },
+          ],
+        },
+        lm,
+      ),
+    ).toMatch(/^decomposition\.layers\[5\]\.parts\[0\] tail_L is named twice/);
+  });
+
+  it("refuses parts of one entry that differ in draw position", () => {
+    expect(
+      refusal(
+        { layers: [...fourRoles(), { path: "t.png", parts: ["a", "b"] }] },
+        landmarks({ id: "a" }, { id: "b", over: "body" }),
+      ),
+    ).toMatch(/^decomposition\.layers\[4\]\.parts mix parts cut over the body/);
+  });
+
+  it("refuses a part cut over the body that no entry names", () => {
+    expect(
+      refusal(
+        { layers: fourRoles() },
+        landmarks({ id: "scarf", over: "body" }),
+      ),
+    ).toMatch(/^decomposition\.layers: scarf is cut over the body/);
+  });
+
+  it("refuses one path given twice", () => {
+    const layers = fourRoles();
+    layers[2] = { path: "./body.png", role: "face" };
+    expect(refusal({ layers })).toMatch(
+      /^decomposition\.layers\[2\]\.path names a file an earlier entry names/,
+    );
+  });
+});
+
+// A picture on a 1100 wide canvas, as the cut reads one.
+const W = 1100;
+const H = 1100;
+const SIZE = { width: W, height: H };
+
+/** Blocky luma texture, a different one per `seed`: what a registration is
+ *  matched on. */
+function texture(x: number, y: number, seed: number): number {
+  let h =
+    (Math.floor(x / 14) * 73856093) ^
+    (Math.floor(y / 14) * 19349663) ^
+    (seed * 83492791);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return 40 + ((h ^ (h >>> 16)) & 0xff) * 0.7;
+}
+
+const FIGURE = { x0: 300, y0: 200, x1: 800, y1: 900 };
+
+/** The figure's rectangle painted `seed`'s texture, shifted by (sx, sy),
+ *  restricted to columns [from, to) of the figure: the rest clear. */
+function paint(
+  seed: number,
+  sx = 0,
+  sy = 0,
+  from = FIGURE.x0,
+  to = FIGURE.x1,
+): Buffer {
+  const rgba = Buffer.alloc(W * H * 4);
+  for (let y = FIGURE.y0; y < FIGURE.y1; y++) {
+    for (let x = from; x < to; x++) {
+      const px = x + sx;
+      const py = y + sy;
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const v = texture(x, y, seed);
+      const i = (py * W + px) * 4;
+      rgba[i] = v;
+      rgba[i + 1] = v * 0.9;
+      rgba[i + 2] = v * 0.8;
+      rgba[i + 3] = 255;
+    }
+  }
+  return rgba;
+}
+
+const figure = (): Uint8Array => {
+  const m = new Uint8Array(W * H);
+  for (let y = FIGURE.y0; y < FIGURE.y1; y++) {
+    for (let x = FIGURE.x0; x < FIGURE.x1; x++) m[y * W + x] = 1;
+  }
+  return m;
+};
+
+/** The picture, split into the four roles by column. */
+function stack(seed: number, sx = 0, sy = 0): DecompositionLayer[] {
+  const cuts = [300, 425, 550, 675, 800];
+  return ROLES.map((role, k) => ({
+    entry: { path: `${role}.png`, role } as CheckedEntry,
+    rgba: paint(seed, sx, sy, cuts[k], cuts[k + 1]),
+  }));
+}
+
+const pictureOf = (seed: number) => ({ ...SIZE, rgba: paint(seed) });
+
+describe("registerDecomposition", () => {
+  it("finds a stack laid 4 px right of its picture and lays it back", () => {
+    const { layers, registration } = registerDecomposition(
+      stack(1, 4, 0),
+      pictureOf(1),
+      figure(),
+    );
+    expect(registration).toMatchObject({ scale: 1, dx: -4, dy: 0 });
+    expect(registration.correlation).toBeGreaterThan(0.9);
+    // Back where the picture has it, away from the layer's edges.
+    const at = (x: number, y: number) => (y * W + x) * 4;
+    const l = layers[1].rgba;
+    expect(l[at(500, 500) + 3]).toBe(255);
+    expect(
+      Math.abs(l[at(500, 500)] - texture(500, 500, 1)),
+    ).toBeLessThanOrEqual(8);
+  });
+
+  it("reads an unshifted stack as scale 1, shift (0, 0), bytes untouched", () => {
+    const given = stack(1);
+    const { layers, registration } = registerDecomposition(
+      given,
+      pictureOf(1),
+      figure(),
+    );
+    expect(registration).toMatchObject({ scale: 1, dx: 0, dy: 0 });
+    expect(layers[2].rgba).toBe(given[2].rgba);
+  });
+
+  it("refuses a stack that is not the picture's", () => {
+    expect(() =>
+      registerDecomposition(stack(2), pictureOf(1), figure()),
+    ).toThrow(
+      /^decomposition: the layers could not be registered to the picture/,
+    );
+  });
+});
+
+describe("readDecomposition", () => {
+  const entryOf = (file: string): CheckedDecomposition => ({
+    layers: [{ path: file, role: "body" }],
+  });
+
+  async function png(
+    dir: string,
+    name: string,
+    width: number,
+    height: number,
+    paintBox: [number, number, number, number] | "all" | "none" = [2, 2, 8, 8],
+  ): Promise<string> {
+    const raw = Buffer.alloc(width * height * 4);
+    if (paintBox !== "none") {
+      const [x0, y0, x1, y1] =
+        paintBox === "all" ? [0, 0, width, height] : paintBox;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++)
+          raw.writeUInt32LE(0xff3080c0, (y * width + x) * 4);
+      }
+    }
+    const file = path.join(dir, name);
+    await sharp(raw, { raw: { width, height, channels: 4 } })
+      .png()
+      .toFile(file);
+    return file;
+  }
+
+  const refused = async (input: CheckedDecomposition, canvas = SIZE) => {
+    try {
+      await readDecomposition(input, canvas);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    throw new Error("expected a refusal");
+  };
+
+  it("refuses a missing file, naming the entry", async () => {
+    const dir = tmpDir();
+    expect(await refused(entryOf(path.join(dir, "gone.png")))).toMatch(
+      /^decomposition\.layers\[0\]\.path: layer file not found/,
+    );
+  });
+
+  it("refuses a format outside PNG, JPEG and WebP", async () => {
+    const dir = tmpDir();
+    const file = path.join(dir, "l.gif");
+    await sharp({
+      create: { width: 10, height: 10, channels: 3, background: "#fff" },
+    })
+      .gif()
+      .toFile(file);
+    expect(await refused(entryOf(file))).toMatch(
+      /^decomposition\.layers\[0\]\.path: layer must be a PNG, JPEG or WebP, not gif/,
+    );
+  });
+
+  it("refuses a file over MAX_INPUT_PIXELS", async () => {
+    const dir = tmpDir();
+    const file = await png(dir, "big.png", 4200, 4200, "none");
+    expect(await refused(entryOf(file), { width: W, height: W })).toMatch(
+      /^decomposition\.layers\[0\]\.path: layer is 4200x4200 = \d+ px, over the \d+ px limit/,
+    );
+  });
+
+  it("refuses a layer whose aspect is not the picture's", async () => {
+    const dir = tmpDir();
+    const file = await png(dir, "wide.png", 120, 80);
+    expect(await refused(entryOf(file))).toMatch(
+      /^decomposition\.layers\[0\]\.path: the layer is 120x80 \(aspect 1\.500\), not the picture's 1100x1100/,
+    );
+  });
+
+  it("takes a layer of the picture's aspect at another size, on its exact canvas", async () => {
+    // The spike's second picture: 338x406, canvas heights 1322 and 1321.
+    const dir = tmpDir();
+    const file = await png(dir, "l.png", 1855, 2229, [200, 300, 900, 1200]);
+    const [layer] = await readDecomposition(entryOf(file), {
+      width: W,
+      height: 1322,
+    });
+    expect(layer.rgba.length).toBe(W * 1322 * 4);
+    expect(layer.rgba[(700 * W + 500) * 4 + 3]).toBe(255);
+    expect(layer.rgba[3]).toBe(0);
+  });
+
+  it("refuses a layer with no clear pixel", async () => {
+    const dir = tmpDir();
+    const file = await png(dir, "flat.png", 100, 100, "all");
+    expect(await refused(entryOf(file))).toMatch(
+      /^decomposition\.layers\[0\]\.path: the layer has no clear pixel/,
+    );
+  });
+
+  it("refuses a layer with no pixel at alpha 128 or over", async () => {
+    const dir = tmpDir();
+    const file = await png(dir, "empty.png", 100, 100, "none");
+    expect(await refused(entryOf(file))).toMatch(
+      /^decomposition\.layers\[0\]\.path: the layer has no pixel at alpha 128 or over/,
+    );
+  });
+
+  it("refuses layers whose native pixels exceed the total, before decoding the one that crosses", async () => {
+    const dir = tmpDir();
+    const side = 4096;
+    const file = await png(dir, "huge.png", side, side, [10, 10, 20, 20]);
+    const each = side * side;
+    const count = Math.floor(MAX_TOTAL_PIXELS / each) + 1;
+    // Reads the first layers (slow), then refuses on the count's metadata.
+    const layers = Array.from({ length: count }, () => ({
+      path: file,
+      role: "body" as const,
+    }));
+    expect(await refused({ layers }, { width: W, height: W })).toBe(
+      `decomposition: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
+    );
+  }, 60_000);
+});
