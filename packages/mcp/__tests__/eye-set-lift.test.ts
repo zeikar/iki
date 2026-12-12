@@ -21,6 +21,7 @@ import {
   W,
   both,
   FRINGE,
+  STRAND,
   FRINGE_X,
   FRINGE_Y,
   leftovers,
@@ -674,5 +675,76 @@ describe("liftEyeSet under a light fringe", () => {
       expect(wrong).toBeLessThan(0.02 * checked);
       expect(sum / checked).toBeLessThan(1);
     }
+  }, 60_000);
+});
+
+describe("liftEyeSet's cover and eye layer against the face round them", () => {
+  it("meets a swell in the skin the redraw flattened: no step at the cover's edge", async () => {
+    const swell = await makeFixture(tmpDir(), { swell: true });
+    const r = await ok(
+      input(await redrawOf(LINE), {
+        imagePath: swell.opaque,
+        layersDir: swell.layers,
+      }),
+    );
+    expect(r.warnings).toEqual([]);
+    for (const side of ["L", "R"] as const) {
+      // The step as the report states it, and as the layers show it: where the
+      // cover fades out, against the picture's own skin.
+      expect(r.sides[side].edgeStep.mean).toBeLessThan(2);
+      const cover = await layer(r.entry.covers[side]);
+      let n = 0;
+      let sum = 0;
+      for (let y = EYE_Y - 60; y <= EYE_Y + 60; y++) {
+        for (let x = EYE_X[side] - 90; x <= EYE_X[side] + 90; x++) {
+          const [cr, cg, cb, ca] = cover.at(x, y);
+          if (ca === 0 || ca === 255) continue;
+          const skin = scene(x + 0.5, y + 0.5, {
+            ...OLD,
+            eyes: both("skin"),
+            swell: true,
+          })!;
+          // Where the picture has no paint: the brows and the hair band are
+          // not bare skin.
+          if (Math.abs(y - (EYE_Y - 38)) < 5 || y < 236) continue;
+          sum += Math.max(
+            Math.abs(cr - skin[0]),
+            Math.abs(cg - skin[1]),
+            Math.abs(cb - skin[2]),
+          );
+          n++;
+        }
+      }
+      expect(n).toBeGreaterThan(200);
+      // The uncorrected cover is 5 to 12 levels off here (the swell's size).
+      expect(sum / n).toBeLessThan(2);
+    }
+  }, 60_000);
+
+  it("leaves a strand of hair the redraw moved out of the eye layer", async () => {
+    const withStrand = await makeFixture(tmpDir(), { strand: 0 });
+    const strandInput = (redraw: string) =>
+      input(redraw, {
+        imagePath: withStrand.opaque,
+        layersDir: withStrand.layers,
+      });
+    const plain = await ok(strandInput(await redrawOf({ ...LINE, strand: 0 })));
+    const moved = await ok(strandInput(await redrawOf({ ...LINE, strand: 4 })));
+    for (const side of ["L", "R"] as const) {
+      const eyes = await layer(moved.entry.eyes[side]);
+      const out = side === "L" ? 1 : -1;
+      let onStrand = 0;
+      for (let y = EYE_Y - 30; y <= EYE_Y + 30; y++) {
+        for (let sx = 33; sx < 46; sx++) {
+          if (eyes.at(EYE_X[side] + out * sx, y)[3] > 0) onStrand++;
+        }
+      }
+      expect(onStrand).toBe(0);
+      expect(
+        Math.abs(moved.sides[side].eyePx - plain.sides[side].eyePx),
+      ).toBeLessThanOrEqual(0.03 * plain.sides[side].eyePx);
+      expect(moved.sides[side].dropped).toBeLessThan(moved.sides[side].region);
+    }
+    expect(STRAND[2]).toBeGreaterThan(200);
   }, 60_000);
 });

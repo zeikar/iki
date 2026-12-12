@@ -93,6 +93,10 @@ export interface EyeSetSideReport {
   regionOnWindowEdge: number;
   /** The share of the window the redraw changed. */
   changedShare: number;
+  /** The cover's edge step: over the bare-skin pixels where the cover fades
+   *  out, the mean and largest channel difference between the cover and the
+   *  picture. */
+  edgeStep: { mean: number; max: number };
 }
 
 export type LiftEyeSetResult =
@@ -213,6 +217,10 @@ const MAX_OUTSIDE_CHANGED = 0.013;
  *  region ran past the window, so the cover or the eye is cut off there. The
  *  six lifts had none. */
 const MAX_REGION_ON_EDGE = 0;
+/** WARN when the cover's edge step (the mean channel difference between the
+ *  cover and the picture where the cover fades out, on bare skin) is over this
+ *  many levels: the cover would show as a patch. Measured: Stella 4.3 to 6.7 before the correction (a visible patch), 0.8 to 2.7 after; the twin 2.1 to 3.1 before, 0.1 to 0.4 after. */
+const MAX_EDGE_STEP = 4;
 /** WARN when more than this share of a side's region was dropped as touching
  *  no part of the old eye. The six lifts dropped 0.1 to 2.1 % (a brow, a
  *  strand); this is about five times that. */
@@ -244,6 +252,8 @@ async function readLayer(file: string, what: string): Promise<Raw> {
 /** A side's old eye: where its layers have paint, and the box of that. */
 interface Footprint {
   mask: Mask;
+  /** The side's eye-family layers (RGBA, canvas sized). */
+  layers: Buffer[];
   box: [number, number, number, number];
 }
 
@@ -255,6 +265,7 @@ async function readFootprints(
   const out = {} as Record<Side, Footprint>;
   for (const side of SIDES) {
     const mask = new Uint8Array(canvas.width * canvas.height);
+    const layers: Buffer[] = [];
     for (const role of EYE_ROLES) {
       const name = `${role}_${side}.png`;
       const file = path.join(dir, name);
@@ -272,6 +283,7 @@ async function readFootprints(
           `layersDir/${name} is ${layer.width}x${layer.height}, not the picture's ${canvas.width}x${canvas.height} canvas: layers of another cut`,
         );
       }
+      layers.push(layer.rgba);
       for (let i = 0; i < mask.length; i++) {
         if (layer.rgba[i * 4 + 3] >= ALPHA_OPAQUE) mask[i] = 1;
       }
@@ -294,7 +306,7 @@ async function readFootprints(
         `layersDir/eye_${side}.png has no paint: the old eye cannot be found`,
       );
     }
-    out[side] = { mask, box: [x0, y0, x1, y1] };
+    out[side] = { mask, layers, box: [x0, y0, x1, y1] };
   }
   return out;
 }
@@ -520,6 +532,9 @@ interface Window {
   changed: Mask;
   /** Bare skin: the face layer is opaque and is what the picture shows. */
   bare: Mask;
+  /** The old eye as the picture shows it: an eye-family layer is opaque and
+   *  is what the picture shows there. */
+  seen: Mask;
 }
 
 interface SideLift {
@@ -784,6 +799,16 @@ function liftSide(side: Side, win: Window, canvas: CanvasSize): SideLift {
     );
   }
 
+  // What the picture shows over the face that is not the eye: not bare skin
+  // (the picture is not the face layer) and no part of this side's old eye as
+  // the picture shows it (an eye layer is opaque there and is the colour the
+  // picture has, grown by its soft edge: under hair that covers the eye the
+  // layer is opaque too, but the picture is not its colour). Hair and brows
+  // the model redrew a little differently touch the old eye's changed region,
+  // but the rig draws them over the eye anyway, so none of it is the new eye's
+  // paint.
+  const oldEye = dilate(size, win.seen, FOOTPRINT_GROW);
+
   // The new eye: the redraw where it is not the skin estimate, inside the
   // region and where the redraw changed the picture or the old eye lay. Specks
   // dropped, outline gaps bridged, what the outline encloses kept (a white
@@ -792,6 +817,7 @@ function liftSide(side: Side, win: Window, canvas: CanvasSize): SideLift {
   for (let i = 0; i < n; i++) {
     if (
       region[i] &&
+      (win.bare[i] || oldEye[i]) &&
       (changed[i] || footprint[i]) &&
       skinDistance(skin, redraw, i) > PAINT_LEVELS
     ) {
@@ -802,8 +828,20 @@ function liftSide(side: Side, win: Window, canvas: CanvasSize): SideLift {
   core = close(size, core, CLOSE_RADIUS);
   const found = pieces(size, core);
   const largest = Math.max(0, ...found.sizes);
+  // A piece of paint that overlaps none of the old eye is not the eye: a lock
+  // of hair the redraw drew a little further over the skin, joined to the eye's
+  // region only by the changed pieces round it. The new eye overlaps the old
+  // one (it replaces it); detached decoration beside the eye is lost.
+  const overlaps = new Array<boolean>(found.sizes.length).fill(false);
   for (let i = 0; i < n; i++) {
-    if (core[i] && found.sizes[found.label[i]] < SMALL_PIECE * largest) {
+    if (core[i] && oldEye[i]) overlaps[found.label[i]] = true;
+  }
+  for (let i = 0; i < n; i++) {
+    if (
+      core[i] &&
+      (found.sizes[found.label[i]] < SMALL_PIECE * largest ||
+        !overlaps[found.label[i]])
+    ) {
       core[i] = 0;
     }
   }
@@ -836,11 +874,42 @@ function liftSide(side: Side, win: Window, canvas: CanvasSize): SideLift {
       !notEye[i] && skinDistance(skin, redraw, i) <= PAINT_LEVELS ? 1 : 0;
   }
   const coverRgb = pushPull(size, redraw, skinPx);
+  // The redraw's skin never has the picture's low-frequency shading exactly,
+  // and the cover's edge would show as a step. Where the ring's bare skin and
+  // the cover agree to within PAINT_LEVELS (a crease or a speck is not skin, and
+  // a faint one still differs by more),
+  // the difference picture - cover is diffused inward (push-pull) and added:
+  // at the edge the cover is the face, inside it keeps the redraw's detail plus
+  // a smooth correction.
+  const gap = new Float32Array(n * 3);
+  const sample = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!ring[i]) continue;
+    let small = true;
+    for (let c = 0; c < 3; c++) {
+      gap[i * 3 + c] = picture[i * 3 + c] - coverRgb[i * 3 + c];
+      if (Math.abs(gap[i * 3 + c]) > PAINT_LEVELS) small = false;
+    }
+    sample[i] = small ? 1 : 0;
+  }
+  const fix = pushPull(size, gap, sample);
+  for (let i = 0; i < n * 3; i++) coverRgb[i] += fix[i];
   const coverAlpha = feather(
     size,
     dilate(size, region, COVER_GROW + COVER_FEATHER),
     COVER_FEATHER,
   );
+
+  let stepSum = 0;
+  let stepMax = 0;
+  let stepN = 0;
+  for (let i = 0; i < n; i++) {
+    if (!win.bare[i] || coverAlpha[i] <= 0 || coverAlpha[i] >= 1) continue;
+    const d = levels(picture, i, coverRgb, i);
+    stepSum += d;
+    stepMax = Math.max(stepMax, d);
+    stepN++;
+  }
 
   const eye = Buffer.alloc(canvas.width * canvas.height * 4);
   const cover = Buffer.alloc(canvas.width * canvas.height * 4);
@@ -882,6 +951,7 @@ function liftSide(side: Side, win: Window, canvas: CanvasSize): SideLift {
       eyeBox: [minX, minY, maxX, maxY],
       regionOnWindowEdge: onEdge,
       changedShare: kept / n,
+      edgeStep: { mean: stepN > 0 ? stepSum / stepN : 0, max: stepMax },
     },
   };
 }
@@ -1020,6 +1090,7 @@ export async function liftEyeSet(
         footprint: new Uint8Array(size.width * size.height),
         changed: new Uint8Array(size.width * size.height),
         bare: new Uint8Array(size.width * size.height),
+        seen: new Uint8Array(size.width * size.height),
       };
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
@@ -1033,6 +1104,16 @@ export async function liftEyeSet(
           win.footprint[i] = feet[side].mask[y * canvas.width + x];
           win.changed[i] = changed[j];
           const f = (y * canvas.width + x) * 4;
+          for (const l of feet[side].layers) {
+            if (
+              l[f + 3] >= ALPHA_OPAQUE &&
+              [0, 1, 2].every(
+                (c) => Math.abs(picture[j * 3 + c] - l[f + c]) <= FACE_MATCH,
+              )
+            ) {
+              win.seen[i] = 1;
+            }
+          }
           win.bare[i] =
             face.rgba[f + 3] >= ALPHA_OPAQUE &&
             [0, 1, 2].every(
@@ -1110,6 +1191,11 @@ function warningsOf(
         `${side}: ${r.regionOnWindowEdge} region px lie on the window's edge: the change runs past the eye (a cover cut off there); crop wider or check the redraw`,
       );
     }
+    if (r.edgeStep.mean > MAX_EDGE_STEP) {
+      out.push(
+        `${side}: the cover's edge is ${r.edgeStep.mean.toFixed(1)} levels off the face on average (over ${MAX_EDGE_STEP}): it may show as a patch`,
+      );
+    }
     if (r.dropped > MAX_DROPPED_SHARE * r.region) {
       out.push(
         `${side}: ${r.dropped} changed px touch no part of the old eye and were left alone (the region is ${r.region}): the redraw moved something besides the eyes`,
@@ -1134,7 +1220,7 @@ export function formatLiftReport(
   for (const side of SIDES) {
     const s = r.sides[side];
     lines.push(
-      `LIFT ${side}: window x ${s.window[0]}..${s.window[2]} y ${s.window[1]}..${s.window[3]}, region ${s.region} px, dropped ${s.dropped} px, eye ${s.eyePx} px box ${s.eyeBox.join(",")}, cover ${s.coverPx} px, region on the window's edge ${s.regionOnWindowEdge} px, changed at the old eye ${(s.changedShare * 100).toFixed(1)}% of the window (refused under ${MIN_CHANGED_SHARE * 100}%)`,
+      `LIFT ${side}: window x ${s.window[0]}..${s.window[2]} y ${s.window[1]}..${s.window[3]}, region ${s.region} px, dropped ${s.dropped} px, eye ${s.eyePx} px box ${s.eyeBox.join(",")}, cover ${s.coverPx} px, region on the window's edge ${s.regionOnWindowEdge} px, changed at the old eye ${(s.changedShare * 100).toFixed(1)}% of the window (refused under ${MIN_CHANGED_SHARE * 100}%), cover edge step mean ${s.edgeStep.mean.toFixed(1)} max ${s.edgeStep.max.toFixed(0)}`,
     );
   }
   for (const w of r.warnings) lines.push(`WARN ${w}`);

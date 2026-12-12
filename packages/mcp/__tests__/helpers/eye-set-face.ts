@@ -59,6 +59,12 @@ export interface Look {
   /** The cut's face layer: bare skin everywhere in the head (what the cut
    *  fills under hair and brows), the old eye's leftovers on it. */
   face?: boolean;
+  /** A soft pink swell round each eye in the skin: the picture has it, the
+   *  image model's redraw flattens it. */
+  swell?: boolean;
+  /** A strand of hair beside each eye, over everything, moved this many px
+   *  outward (0 is where the picture has it). */
+  strand?: number;
 }
 export const both = (kind: EyeKind): Record<Side, EyeKind> => ({
   L: kind,
@@ -91,6 +97,7 @@ function shaded(c: RGB, x: number, y: number, shade: Look["shade"]): RGB {
 
 /** Pink hair, lighter than the lash and within 45 levels of the skin on every
  *  channel (21, 12 and 35 off it). */
+export const STRAND: RGB = [170, 150, 215];
 export const FRINGE: RGB = [235, 160, 185];
 export const FRINGE_Y = [EYE_Y - 30, EYE_Y - 12];
 export const FRINGE_X = [EYE_X.R - 70, EYE_X.L + 70];
@@ -143,6 +150,13 @@ for (let k = 0; k < 26; k++) {
 export function scene(x: number, y: number, look: Look): RGB | null {
   if (!inHead(x, y)) return null;
   let c = shaded(skinAt(x, y), x, y, look.shade);
+  if (look.swell) {
+    for (const cx of Object.values(EYE_X)) {
+      const g =
+        12 * Math.exp(-((x - cx) ** 2 + (y - EYE_Y) ** 2) / (2 * 55 ** 2));
+      c = [c[0] + g, c[1], c[2] - g];
+    }
+  }
   if (y < 235 && !look.face)
     c = Math.floor(x / 9) % 4 === 0 ? [40, 30, 40] : [70, 50, 60];
   // Freckles and moles: small marks away from the eyes that pin a
@@ -208,6 +222,19 @@ export function scene(x: number, y: number, look: Look): RGB | null {
   ) {
     c = FRINGE;
   }
+  if (look.strand !== undefined && !look.face) {
+    for (const side of ["L", "R"] as const) {
+      const out = side === "L" ? 1 : -1;
+      const sx = (x - EYE_X[side]) * out;
+      if (
+        sx >= 33 + look.strand &&
+        sx < 41 + look.strand &&
+        Math.abs(y - EYE_Y) <= 30
+      ) {
+        c = STRAND;
+      }
+    }
+  }
   return c;
 }
 
@@ -268,7 +295,7 @@ export async function writeRaw(
 
 export async function makeFixture(
   dir: string,
-  extra: Pick<Look, "shade" | "fringe"> = {},
+  extra: Pick<Look, "shade" | "fringe" | "swell" | "strand"> = {},
 ): Promise<Fixture> {
   const at = (x: number, y: number) => scene(x, y, { ...OLD, ...extra });
   const opaque = path.join(dir, "opaque.png");
