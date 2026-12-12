@@ -6,6 +6,7 @@ import { Inspector } from "./Inspector";
 import { PartsTree } from "./PartsTree";
 import { Preview } from "./Preview";
 import { sampleRequested } from "./sample-layers";
+import { editsText, undoRedoShortcut } from "./shortcuts";
 import { useEditorStore } from "./store";
 import { useReloadPreview } from "./useReloadPreview";
 
@@ -31,6 +32,23 @@ export function App() {
   // second run of this effect is a no-op, since an import is already in flight.
   useEffect(() => {
     if (sampleRequested()) void useEditorStore.getState().importSampleLayers();
+  }, []);
+
+  // Undo/redo from the keyboard, doing what the Inspector's buttons do: a
+  // press with nothing to undo is the disabled button, so it must not reach
+  // the store (whose undo would still abandon a capture session).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const action = undoRedoShortcut(e);
+      if (action === null) return;
+      if (e.target instanceof HTMLElement && editsText(e.target)) return;
+      e.preventDefault();
+      const { doc, undo, redo } = useEditorStore.getState();
+      if (action === "undo" && doc.canUndo()) undo();
+      if (action === "redo" && doc.canRedo()) redo();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const doc = useEditorStore((s) => s.doc);
