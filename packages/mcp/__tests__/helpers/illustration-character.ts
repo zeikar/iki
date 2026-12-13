@@ -612,6 +612,48 @@ export interface CharacterOptions {
    *  the hair, as an antialiased outline whose colour sits between the two
    *  breaks up. */
   bodyInk?: RGB;
+  /** ARMS: the character's right arm hanging beside the torso, its top over
+   *  the shoulder, and its left arm bent across the chest, ending in a skin
+   *  coloured hand. */
+  arms?: boolean;
+}
+
+/** The two arms `arms` draws, canvas px: each side's shoulder (a point on the
+ *  round of its arm's top, as `landmarks.arms` takes it), a point on the
+ *  hanging arm beside the torso, one under the chest arm's forearm, and the
+ *  hand. */
+export const ARMS = {
+  shoulder: { L: [740, 868], R: [335, 870] } as Record<
+    "L" | "R",
+    [number, number]
+  >,
+  hanging: [320, 880] as [number, number],
+  chest: [667, 967] as [number, number],
+  hand: [575, 945] as [number, number],
+};
+
+/** The arms' sleeve: lighter than the torso. */
+const sleeveOf = (c: CharacterColours): RGB => mix(c.torso, WHITE, 0.4);
+
+/** The arms' shapes: a sleeve, a hand in skin. */
+function armShapes(c: CharacterColours): [Inside, RGB, boolean][] {
+  const sleeve = sleeveOf(c);
+  return [
+    [rect(300, 850, 372, 1060), sleeve, true],
+    [
+      thickLine(
+        [
+          [745, 860],
+          [725, 985],
+          [610, 950],
+        ],
+        32,
+      ),
+      sleeve,
+      true,
+    ],
+    [ellipse(575, 945, 36, 32), c.skin, true],
+  ];
 }
 
 /** Within `half` of a polyline, on its dashes: `dash` px of every
@@ -698,6 +740,7 @@ function shapes(
         )
       : []),
     [TORSO, c.torso, true],
+    ...(o.arms ? armShapes(c) : []),
     ...(o.overBodyStrand
       ? [
           [
@@ -892,7 +935,9 @@ function capOutline(): [number, number][] {
 }
 
 /** Landmarks for the character, read off its shapes; a fresh copy. */
-export function characterLandmarks(): Record<string, any> {
+export function characterLandmarks(
+  options: CharacterOptions = {},
+): Record<string, any> {
   return {
     samples: {
       hair: {
@@ -990,6 +1035,12 @@ export function characterLandmarks(): Record<string, any> {
         ],
       },
     ],
+    ...(options.arms && {
+      arms: {
+        L: { shoulder: [...ARMS.shoulder.L] },
+        R: { shoulder: [...ARMS.shoulder.R] },
+      },
+    }),
   };
 }
 
@@ -1044,7 +1095,25 @@ export interface DecompositionOptions {
   /** The front hair stops short of the side locks' roots, the face layer
    *  painted there. */
   shortFront?: boolean;
+  /** The picture's ARMS drawn whole in a layer of their own, each with a soft
+   *  edge a pixel wide; the body layer stays the torso, drawn complete under
+   *  the chest arm. Without it no layer holds an arm. */
+  arms?: boolean;
+  /** With `arms`: the two arms joined by a bridge of sleeve. */
+  armsJoined?: boolean;
+  /** With `arms`: a hole in the body layer under the chest arm. */
+  bodyHole?: boolean;
+  /** With `arms`: the body layer half opaque (BODY_SOFT_ALPHA) in a patch
+   *  under the chest arm. */
+  bodySoft?: boolean;
 }
+
+/** The body layer's half-opaque patch under the chest arm, canvas px. */
+export const BODY_SOFT = { cx: 630, cy: 960, r: 14 };
+export const BODY_SOFT_ALPHA = 180;
+
+/** The body layer's hole under the chest arm, canvas px. */
+export const BODY_HOLE = { cx: ARMS.chest[0], cy: ARMS.chest[1], r: 14 };
 
 /** The back hair's hole and the torso's uncovered strip, canvas px. */
 export const DECOMPOSITION_HOLE = { cx: 550, cy: 420, rx: 120, ry: 150 };
@@ -1077,6 +1146,22 @@ function paintLayer(shapes: [Inside, RGB, boolean][], ink: RGB): Buffer {
     }
   }
   return out;
+}
+
+/** Alpha of the soft ring `softEdge` puts round a layer's paint: under the
+ *  128 at which paint is a layer's own. */
+const SOFT_ALPHA = 90;
+
+/** `img` with a ring one px wide round its painted pixels, in `ink`. */
+function softEdge(img: Buffer, ink: RGB): Buffer {
+  const n = SOURCE * SOURCE;
+  const painted: Mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) painted[i] = img[i * 4 + 3] > 0 ? 1 : 0;
+  const ring = dilate({ width: SOURCE, height: SOURCE }, painted, 1);
+  for (let i = 0; i < n; i++) {
+    if (ring[i] && !painted[i]) img.set([...ink, SOFT_ALPHA], i * 4);
+  }
+  return img;
 }
 
 /** A source pixel's centre in canvas px. */
@@ -1202,10 +1287,41 @@ export async function writeDecomposition(
     for (const r of SHORT_FRONT) clearWhere(front, r);
   }
 
+  if (options.arms && options.bodyHole) {
+    const h = BODY_HOLE;
+    clearWhere(body, ellipse(h.cx, h.cy, h.r, h.r));
+  }
+  if (options.arms && options.bodySoft) {
+    const p = BODY_SOFT;
+    const inside = ellipse(p.cx, p.cy, p.r, p.r);
+    for (let i = 0; i < SOURCE * SOURCE; i++) {
+      if (inside(...sourcePoint(i))) body[i * 4 + 3] = BODY_SOFT_ALPHA;
+    }
+  }
+  const armsLayer = softEdge(
+    paintLayer(
+      [
+        ...armShapes(c),
+        ...(options.armsJoined
+          ? [
+              [rect(372, 950, 540, 990), sleeveOf(c), true] as [
+                Inside,
+                RGB,
+                boolean,
+              ],
+            ]
+          : []),
+      ],
+      c.ink,
+    ),
+    c.ink,
+  );
+
   const files: [string, Buffer][] = [
     ["hair_back", hairBack],
     ...(options.tailsInBack ? [] : [["tails", tailsLayer] as [string, Buffer]]),
     ["body", body],
+    ...(options.arms ? [["arms", armsLayer] as [string, Buffer]] : []),
     ["face", face],
     ["hair_front", front],
   ];
@@ -1226,6 +1342,7 @@ export async function writeDecomposition(
         ? []
         : [{ path: named.tails, parts: ["tail_R", "tail_L"] }]),
       { path: named.body, role: "body" },
+      ...(options.arms ? [{ path: named.arms, role: "arms" }] : []),
       { path: named.face, role: "face" },
       { path: named.hair_front, role: "hair_front" },
     ],

@@ -59,11 +59,15 @@ export const DECOMPOSITION_ROLES = [
   "hair_front",
 ] as const;
 export type DecompositionRole = (typeof DECOMPOSITION_ROLES)[number];
+/** The entry's role: the four above, and `arms`, one layer that holds both
+ *  arms (told apart by connected piece after the read, each rigged as a part
+ *  of its own). Optional, unlike the four. */
+export type EntryRole = DecompositionRole | "arms";
 
 /** One layer file: a role's whole layer, or the paint of the custom parts
  *  that share it (told apart by connected piece after the read). */
 export type DecompositionEntry =
-  | { path: string; role: DecompositionRole }
+  | { path: string; role: EntryRole }
   | { path: string; parts: string[] };
 
 export interface DecompositionInput {
@@ -73,7 +77,7 @@ export interface DecompositionInput {
 /** A `parts` entry once checked: whether its parts are cut `over: "body"`,
  *  which says where the layer sits in the draw order. */
 export type CheckedEntry =
-  | { path: string; role: DecompositionRole }
+  | { path: string; role: EntryRole }
   | { path: string; parts: string[]; over: boolean };
 
 export interface CheckedDecomposition {
@@ -92,13 +96,14 @@ function fail(message: string): never {
 }
 
 /**
- * Check `input` against the decomposition schema and the landmarks' custom
- * parts. Throws `AutoRigInputError` at the first fault, its message starting
- * at that field's path.
+ * Check `input` against the decomposition schema, the landmarks' custom
+ * parts and, for an `arms` entry, their shoulders. Throws
+ * `AutoRigInputError` at the first fault, its message starting at that
+ * field's path.
  */
 export function validateDecomposition(
   input: unknown,
-  landmarks: Pick<IllustrationLandmarks, "customParts">,
+  landmarks: Pick<IllustrationLandmarks, "customParts" | "arms">,
 ): CheckedDecomposition {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return fail(`${at} must be an object with a layers list`);
@@ -110,7 +115,8 @@ export function validateDecomposition(
   if (!Array.isArray(list) || list.length === 0) {
     return fail(`${at}.layers must be a non-empty list`);
   }
-  const most = DECOMPOSITION_ROLES.length + MAX_LANDMARK_CUSTOM_PARTS;
+  // The four roles, the optional arms entry, the custom parts.
+  const most = DECOMPOSITION_ROLES.length + 1 + MAX_LANDMARK_CUSTOM_PARTS;
   if (list.length > most) {
     return fail(
       `${at}.layers has ${list.length} entries, over the ${most} one picture may hold`,
@@ -145,13 +151,21 @@ export function validateDecomposition(
       fail(`${where} must have exactly one of role and parts`);
     }
     if (e.role !== undefined) {
-      if (!(DECOMPOSITION_ROLES as readonly unknown[]).includes(e.role)) {
+      if (
+        e.role !== "arms" &&
+        !(DECOMPOSITION_ROLES as readonly unknown[]).includes(e.role)
+      ) {
         fail(
-          `${where}.role must be one of ${DECOMPOSITION_ROLES.join(", ")}, got ${JSON.stringify(e.role)}`,
+          `${where}.role must be one of ${DECOMPOSITION_ROLES.join(", ")}, or the optional arms, got ${JSON.stringify(e.role)}`,
         );
       }
-      const role = e.role as DecompositionRole;
+      const role = e.role as EntryRole;
       if (roles.has(role)) fail(`${where}.role ${role} is named twice`);
+      if (role === "arms" && landmarks.arms === undefined) {
+        fail(
+          `${where}.role arms needs landmarks.arms.L.shoulder or landmarks.arms.R.shoulder: the layer's arms are told apart by their shoulders`,
+        );
+      }
       roles.add(role);
       layers.push({ path: e.path as string, role });
       return;
@@ -276,9 +290,10 @@ export interface DecompositionRegistration {
 }
 
 /** The layers in the rig's draw order: a `parts` entry right after
- *  `hair_back`, or right after `body` when its parts are cut over it. */
+ *  `hair_back`, or right after `body` when its parts are cut over it, the
+ *  arms after those. */
 function drawOrder(layers: DecompositionLayer[]): DecompositionLayer[] {
-  const role = (r: DecompositionRole) =>
+  const role = (r: EntryRole) =>
     layers.filter((l) => "role" in l.entry && l.entry.role === r);
   const parts = (over: boolean) =>
     layers.filter((l) => "parts" in l.entry && l.entry.over === over);
@@ -287,6 +302,7 @@ function drawOrder(layers: DecompositionLayer[]): DecompositionLayer[] {
     ...parts(false),
     ...role("body"),
     ...parts(true),
+    ...role("arms"),
     ...role("face"),
     ...role("hair_front"),
   ];
@@ -356,18 +372,24 @@ export function registerDecomposition(
 
 // ---- the owners ----
 
+/** Why a custom part's layer would not split, and the way out. */
+const PARTS_JOINED =
+  "the parts were drawn joined, or a piece lies nearer another part's tie; ask for each part drawn apart, and check landmarks.customParts' tie points";
+
 /**
  * Split one `parts` entry's layer among its parts: the connected pieces of
  * its paint (alpha at LAYER_OPAQUE or over), each to the part whose `tie` is
  * nearest the piece, a softer edge pixel with the piece it touches. A part no
  * piece goes to is refused (the model drew the parts joined, or a piece lies
- * nearer another part's tie, or the piece nearest its tie is another's); `where` starts the message.
+ * nearer another part's tie, or the piece nearest its tie is another's);
+ * `where` starts the message, `why` ends it.
  */
 export function splitByPiece(
   rgba: Buffer,
   canvas: CanvasSize,
   parts: { id: string; tie: Point }[],
   where: string,
+  why = PARTS_JOINED,
 ): Map<string, Buffer> {
   const { width, height } = canvas;
   const n = width * height;
@@ -445,7 +467,7 @@ export function splitByPiece(
     }
     if (takes[anchor] !== p) {
       throw new AutoRigInputError(
-        `${where}: ${id} gets no piece of the layer's paint: the parts were drawn joined, or a piece lies nearer another part's tie; ask for each part drawn apart, and check landmarks.customParts' tie points`,
+        `${where}: ${id} gets no piece of the layer's paint: ${why}`,
       );
     }
   });
@@ -457,6 +479,37 @@ export function splitByPiece(
       .set(rgba.subarray(i * 4, i * 4 + 4), i * 4);
   }
   return out;
+}
+
+/** Why the arms' layer would not split. The way out is never the same layers
+ *  without the `arms` entry: the body was drawn without arms, so an arm's
+ *  paint would fall to whichever layer has paint there and move with it. */
+const ARMS_JOINED =
+  "the two arms touch or cross in the layer, or a shoulder lies nearer the other arm's paint, and arms that touch or cross are not cut apart; cut again without decomposition (the landmark cut leaves the arms on body.png), since the same layers without the arms entry would leave each arm's paint to whichever layer has paint there";
+
+/**
+ * Split the arms entry's layer between the declared sides, as `arm_L` and
+ * `arm_R`: by connected piece to the nearest shoulder (`splitByPiece`), or
+ * whole to the one side declared. `where` starts a refusal's message.
+ */
+export function splitArms(
+  rgba: Buffer,
+  canvas: CanvasSize,
+  arms: NonNullable<IllustrationLandmarks["arms"]>,
+  where: string,
+): Map<string, Buffer> {
+  const sides = (["L", "R"] as const).filter((side) => arms[side]);
+  if (sides.length === 1) return new Map([[`arm_${sides[0]}`, rgba]]);
+  return splitByPiece(
+    rgba,
+    canvas,
+    sides.map((side) => ({
+      id: `arm_${side}`,
+      tie: arms[side]!.shoulder,
+    })),
+    where,
+    ARMS_JOINED,
+  );
 }
 
 /**
@@ -501,14 +554,52 @@ export interface OwnerInput {
   generated: { id: string; rgba: Buffer }[];
   /** The landmark cut's own owners, for a pixel no layer covers. */
   landmark: { id: string; mask: Mask }[];
+  /** Ids whose layer owns an otherwise uncovered pixel it has any paint on
+   *  (alpha over 0) within SOFT_REACH px of its own paint at LAYER_OPAQUE or
+   *  over: an arm has no landmark owner, and its soft edge left to the body
+   *  would stay behind as the arm's outline when it turns. `width` is the
+   *  canvas's. */
+  soft?: { ids: string[]; width: number };
+}
+
+/** How far from an arm's own paint its soft pixels are still its edge, px
+ *  (Chebyshev): the width of a resampled edge. Measured on a real request:
+ *  of about 600 uncovered figure pixels within 2 px of the arms, about 570
+ *  were such edge pixels; past it, faint haze is a strand or ribbon the
+ *  model left out of its layer, not the arm. */
+const SOFT_REACH = 2;
+
+/** The pixels within SOFT_REACH px (a square) of `rgba`'s paint at
+ *  LAYER_OPAQUE or over. */
+function nearPaint(rgba: Buffer, width: number): Mask {
+  const n = rgba.length / 4;
+  const height = n / width;
+  const across = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (rgba[i * 4 + 3] < LAYER_OPAQUE) continue;
+    const x = i % width;
+    for (let d = -SOFT_REACH; d <= SOFT_REACH; d++) {
+      if (x + d >= 0 && x + d < width) across[i + d] = 1;
+    }
+  }
+  const near = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!across[i]) continue;
+    const y = Math.floor(i / width);
+    for (let d = -SOFT_REACH; d <= SOFT_REACH; d++) {
+      if (y + d >= 0 && y + d < height) near[i + d * width] = 1;
+    }
+  }
+  return near;
 }
 
 /**
  * Per figure pixel, its owner as an index into `order`, -1 for none: a fixed
  * owner; else the topmost generated layer (in `order`) whose alpha there is
- * LAYER_OPAQUE or over; else the landmark cut's owner. `uncovered` marks the
- * pixels that last rule decided. A pixel is judged alone: a piece no layer
- * touches keeps its landmark owner.
+ * LAYER_OPAQUE or over; else the topmost `soft` layer with any paint there
+ * and its own paint near; else the landmark cut's owner. `uncovered` marks
+ * the pixels that last rule decided. A pixel is judged alone: a piece no
+ * layer touches keeps its landmark owner.
  */
 export function assignOwners(input: OwnerInput): {
   owner: Int16Array;
@@ -521,6 +612,11 @@ export function assignOwners(input: OwnerInput): {
   const generated = input.generated
     .map((g) => ({ k: index(g.id), rgba: g.rgba }))
     .sort((a, b) => b.k - a.k);
+  const soft = input.soft
+    ? generated
+        .filter((g) => input.soft!.ids.includes(input.order[g.k]))
+        .map((g) => ({ ...g, near: nearPaint(g.rgba, input.soft!.width) }))
+    : [];
   const landmark = input.landmark.map((l) => ({
     k: index(l.id),
     mask: l.mask,
@@ -537,6 +633,11 @@ export function assignOwners(input: OwnerInput): {
     const top = generated.find((g) => g.rgba[i * 4 + 3] >= LAYER_OPAQUE);
     if (top) {
       owner[i] = top.k;
+      continue;
+    }
+    const edge = soft.find((g) => g.near[i] && g.rgba[i * 4 + 3] > 0);
+    if (edge) {
+      owner[i] = edge.k;
       continue;
     }
     uncovered[i] = 1;
@@ -562,6 +663,11 @@ export interface LayerSources {
   keepOff?: Mask;
   /** Owned pixels that stay today's (the front hair's refilled strand). */
   strand?: Mask;
+  /** Opaque pixels where today's layer does not stand in (the body's, under
+   *  an arm: today's holds the arm's paint there): the generated pixel goes
+   *  in as given when it has paint, and nothing otherwise, no blend over
+   *  today's pixel and no fill. */
+  todayOff?: Mask;
 }
 
 export interface ComposedLayer {
@@ -582,7 +688,8 @@ export interface ComposedLayer {
  * picture is opaque and the owner is drawn after the layer, the generated
  * pixel if it has paint there (alpha at LAYER_OPAQUE or over; colour and
  * alpha as given: under that is the soft residue of a scaled edge, whose
- * colour is noise), else today's fill; else nothing.
+ * colour is noise), else today's fill; else nothing. On `todayOff` there is
+ * no today's fill or pixel to fall back on or to lie over.
  */
 export function composeLayer(
   pic: Pick<Illustration, "rgb" | "alpha">,
@@ -632,7 +739,7 @@ export function composeLayer(
         // A soft edge lies over what today's layer holds there (its fill,
         // or the picture's pixel the landmark cut gave it), not in place of
         // it: the pixel stays as opaque as the cut made it.
-        const t = s.today.alpha[i];
+        const t = s.todayOff?.[i] ? 0 : s.today.alpha[i];
         if (a < 255 && t > 0) {
           const g = a / 255;
           const total = g + t * (1 - g);
@@ -645,7 +752,7 @@ export function composeLayer(
           paint.alpha[i] = total;
         }
         generated++;
-      } else if (s.filled[i]) {
+      } else if (s.filled[i] && !s.todayOff?.[i]) {
         take(i, s.today);
         kept[i] = 1;
         fill++;
@@ -734,7 +841,15 @@ export function composeDecomposition(
 
   const generated = new Map<string, Buffer>();
   const ties = new Map(built.parts.map((p) => [p.id, p.tie]));
+  // The arms' ids, in the rig's order, when an entry holds them.
+  let armIds: string[] = [];
   layers.forEach(({ entry, rgba }, k) => {
+    if ("role" in entry && entry.role === "arms") {
+      const split = splitArms(rgba, size, ctx.lm.arms!, `${at}.layers[${k}]`);
+      armIds = [...split.keys()];
+      for (const [id, img] of split) generated.set(id, img);
+      return;
+    }
     if ("role" in entry) {
       generated.set(entry.role, rgba);
       return;
@@ -769,6 +884,7 @@ export function composeDecomposition(
     ...partsAfter("hair_back"),
     "body",
     ...partsAfter("body"),
+    ...armIds,
     "face",
     FEATURES_OWNER,
     "hair_side_L",
@@ -806,7 +922,25 @@ export function composeDecomposition(
       { id: "hair_back", mask: labels.hairBack },
       ...labels.parts.map((p) => ({ id: p.cut.id, mask: p.mask })),
     ],
+    soft: { ids: armIds, width: size.width },
   });
+  const owned = new Map(
+    order.map((id, k) => [
+      id,
+      Uint8Array.from(owner, (o) => (o === k ? 1 : 0)),
+    ]),
+  );
+  // The landmark cut's body holds the arms' paint: under an arm the body is
+  // its own layer's pixel or nothing.
+  const underArms = union(
+    armIds.map((id) => owned.get(id)!),
+    n,
+  );
+  const empty: LayerPaint = {
+    rgb: new Float32Array(n * 3),
+    alpha: new Float32Array(n),
+  };
+  const noFill = new Uint8Array(n);
 
   const { below: behindHead } = headMasks(ctx);
   const composed = new Map<string, ComposedLayer>();
@@ -815,21 +949,28 @@ export function composeDecomposition(
     ...partsAfter("hair_back"),
     "body",
     ...partsAfter("body"),
+    ...armIds,
     "face",
     "hair_front",
   ];
   for (const id of ids) {
+    // An arm has no layer of the landmark cut's and no fill.
+    const arm = armIds.includes(id);
     composed.set(
       id,
       composeLayer(pic, built.opaque, owner, {
         index: order.indexOf(id),
         generated: generated.get(id)!,
-        today:
-          built.roles.get(id) ?? built.parts.find((p) => p.id === id)!.paint,
-        filled: union(
-          built.fills.filter((f) => f.layer === id).map((f) => f.region),
-          n,
-        ),
+        today: arm
+          ? empty
+          : (built.roles.get(id) ??
+            built.parts.find((p) => p.id === id)!.paint),
+        filled: arm
+          ? noFill
+          : union(
+              built.fills.filter((f) => f.layer === id).map((f) => f.region),
+              n,
+            ),
         keepOff:
           id === "hair_back"
             ? behindHead
@@ -837,25 +978,21 @@ export function composeDecomposition(
               ? built.features.holes
               : undefined,
         strand: id === "hair_front" ? strand : undefined,
+        todayOff: id === "body" ? underArms : undefined,
       }),
     );
   }
 
-  const owned = new Map(
-    order.map((id, k) => [
-      id,
-      Uint8Array.from(owner, (o) => (o === k ? 1 : 0)),
-    ]),
-  );
   return {
     built: {
       ...built,
-      roles: new Map(
-        [...built.roles].map(([role, paint]) => [
-          role,
-          composed.get(role)?.paint ?? paint,
-        ]),
-      ),
+      roles: new Map([
+        ...[...built.roles].map(
+          ([role, paint]) =>
+            [role, composed.get(role)?.paint ?? paint] as const,
+        ),
+        ...armIds.map((id) => [id, composed.get(id)!.paint] as const),
+      ]),
       parts: built.parts.map((p) => ({
         ...p,
         paint: composed.get(p.id)!.paint,

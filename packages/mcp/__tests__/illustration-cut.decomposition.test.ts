@@ -13,6 +13,10 @@ import {
   formatCutReport,
 } from "../src/illustration-cut";
 import {
+  ARMS,
+  BODY_HOLE,
+  BODY_SOFT,
+  BODY_SOFT_ALPHA,
   characterLandmarks,
   DECOMPOSITION_HOLE,
   DECOMPOSITION_STRIP,
@@ -501,6 +505,385 @@ describe("cutting from a decomposition with side locks", () => {
         check(plain, `sideHair.${side}`),
       );
     }
+  });
+});
+
+describe("cutting from a decomposition with an arms layer", () => {
+  const BODY_AT = 2;
+  const ARMS_AT = 3;
+  let file: string;
+  let lm: Record<string, any>;
+  let input: Awaited<ReturnType<typeof writeDecomposition>>;
+  let r: Ok;
+  let again: Ok;
+  let without: Ok;
+  beforeAll(async () => {
+    file = await picture(colours, { arms: true });
+    lm = characterLandmarks({ arms: true });
+    input = await writeDecomposition(tmpDir(), colours, { arms: true });
+    r = await cut(file, lm, input);
+    again = await cut(file, lm, input);
+    without = await cut(await picture(colours), characterLandmarks());
+  }, CUT_HOOK_TIMEOUT);
+
+  /** The picture's RGB as the canvas holds it. */
+  const source = async () =>
+    sharp(file).resize(W, W).removeAlpha().raw().toBuffer();
+
+  it("passes the checks, writes arm_L and arm_R after the body and reports what each took", () => {
+    expect(r.passed).toBe(true);
+    expect(check(r, "stack")).toMatchObject({ level: "fail", pass: true });
+    expect(check(r, "stack").value).toBeLessThan(0.003);
+    expect(r.layers.map((l) => l.role).slice(0, 5)).toEqual([
+      "hair_back",
+      "body",
+      "arm_L",
+      "arm_R",
+      "face",
+    ]);
+    expect(fs.existsSync(layer(r, "arm_L").path)).toBe(true);
+    expect(r.decomposition!.layers.map((l) => l.id)).toEqual([
+      "hair_back",
+      "tail_R",
+      "tail_L",
+      "body",
+      "arm_L",
+      "arm_R",
+      "face",
+      "hair_front",
+    ]);
+    for (const id of ["arm_L", "arm_R"]) {
+      expect(r.decomposition!.layers.find((l) => l.id === id)).toMatchObject({
+        generated: 0,
+        fill: 0,
+      });
+    }
+    expect(r.decomposition!.uncovered).toBeLessThan(0.05);
+  });
+
+  it("hands on the landmarks' shoulders as drawnArms", () => {
+    expect(r.drawnArms).toEqual({
+      L: { shoulder: ARMS.shoulder.L },
+      R: { shoulder: ARMS.shoulder.R },
+    });
+    expect(without.drawnArms).toBeUndefined();
+  });
+
+  it("puts each arm on its own layer: the hanging arm on arm_R, the chest arm and its hand on arm_L", async () => {
+    const [L, R] = await Promise.all(
+      ["arm_L", "arm_R"].map((role) => pixelsOf(layer(r, role).path)),
+    );
+    expect(R.at(...ARMS.hanging)[3]).toBe(255);
+    expect(L.at(...ARMS.hanging)[3]).toBe(0);
+    for (const at of [ARMS.chest, ARMS.hand]) {
+      expect(L.at(...at)[3], `${at}`).toBe(255);
+      expect(R.at(...at)[3], `${at}`).toBe(0);
+    }
+    // The hand is skin, as the picture draws it, and the arm's.
+    expect(off(L.at(...ARMS.hand), colours.skin)).toBeLessThan(NEAR);
+  });
+
+  it("gives each arm the picture's pixels it owns, and no pixel to both arms", async () => {
+    const pic = await source();
+    const [body, L, R] = await Promise.all(
+      ["body", "arm_L", "arm_R"].map(async (role) => raw(layer(r, role).path)),
+    );
+    let owned = 0;
+    for (let i = 0; i < N; i++) {
+      expect(
+        L[i * 4 + 3] > 0 && R[i * 4 + 3] > 0,
+        `${i % W},${Math.floor(i / W)}`,
+      ).toBe(false);
+      for (const arm of [L, R]) {
+        if (arm[i * 4 + 3] !== 255) continue;
+        owned++;
+        expect(
+          off(arm.subarray(i * 4), [...pic.subarray(i * 3, i * 3 + 3)]),
+        ).toBeLessThan(3);
+      }
+    }
+    expect(owned).toBeGreaterThan(20000);
+    // Beside the torso the arm is alone: no body paint under the hanging arm.
+    for (const [x, y] of [ARMS.hanging, [315, 860], [305, 870]]) {
+      expect(body[(y * W + x) * 4 + 3], `${x},${y}`).toBe(0);
+    }
+  });
+
+  it("takes the body's paint under an arm from the body layer's pixel as it is, the arm's colour in none of it", async () => {
+    const layerPixel = (await pixelsOf(input.layers[BODY_AT].path)).at(
+      ARMS.chest[0] >> 1,
+      ARMS.chest[1] >> 1,
+    );
+    const body = await pixelsOf(layer(r, "body").path);
+    expect(body.at(...ARMS.chest)).toEqual(layerPixel);
+    expect(layerPixel[3]).toBe(255);
+    // Not the sleeve the picture shows there.
+    expect(
+      off(
+        body.at(...ARMS.chest),
+        (await pixelsOf(layer(r, "arm_L").path)).at(...ARMS.chest),
+      ),
+    ).toBeGreaterThan(40);
+  });
+
+  it("keeps a half-opaque pixel of the body layer under an arm as the layer drew it, colour and alpha", async () => {
+    const soft = await decomposedArms({ bodySoft: true });
+    const layerFile = (
+      await pixelsOf(soft.layers.find((l) => l.role === "body")!.path)
+    ).at(BODY_SOFT.cx, BODY_SOFT.cy);
+    expect(layerFile[3]).toBe(BODY_SOFT_ALPHA);
+    // Under the chest arm, so the arm's sleeve is what the picture shows.
+    const arm = (await pixelsOf(layer(soft, "arm_L").path)).at(
+      BODY_SOFT.cx,
+      BODY_SOFT.cy,
+    );
+    expect(arm[3]).toBe(255);
+    expect(off(layerFile, arm)).toBeGreaterThan(40);
+    expect(off(layerFile, colours.torso)).toBeLessThan(4);
+  });
+
+  it("leaves the body clear on an arm's soft edge over the backdrop", async () => {
+    const body = await raw(layer(r, "body").path);
+    const R = await raw(layer(r, "arm_R").path);
+    let soft = 0;
+    for (let x = 270; x < 330; x++) {
+      const a = R[(880 * W + x) * 4 + 3];
+      if (a > 0 && a < 255) {
+        soft++;
+        expect(body[(880 * W + x) * 4 + 3], `${x}`).toBe(0);
+      }
+    }
+    expect(soft).toBeGreaterThan(0);
+  });
+
+  it("paints every figure pixel in the stack, in the picture's colours", async () => {
+    const pic = await source();
+    const stack = await stackOf(r);
+    let missing = 0;
+    let wrong = 0;
+    for (let i = 0; i < N; i++) {
+      const rgb = [...pic.subarray(i * 3, i * 3 + 3)];
+      const q = topmost(stack, i);
+      if (off(rgb, [...colours.backdrop]) < 40) continue;
+      if (!q) missing++;
+      // A soft edge is the picture's colour blended with the backdrop.
+      else if (q[3] === 255 && off(q, rgb) > 24) wrong++;
+    }
+    expect(missing).toBe(0);
+    expect(wrong / N).toBeLessThan(0.0005);
+  });
+
+  it("tints the arms apart from the body in the labels preview, both alike", async () => {
+    const labels = await raw(r.previews.labels);
+    const pic = await source();
+    const tint = (x: number, y: number) => [
+      ...labels.subarray((y * W + x) * 4, (y * W + x) * 4 + 3),
+    ];
+    const hanging = tint(...ARMS.hanging);
+    const chest = tint(...ARMS.chest);
+    // The same label colour over the picture: 0.6 of it, 0.4 the picture's.
+    const unmixed = (t: number[], [x, y]: number[]) =>
+      t.map((v, k) => (v - 0.4 * pic[(y * W + x) * 3 + k]) / 0.6);
+    const a = unmixed(hanging, ARMS.hanging);
+    const b = unmixed(chest, ARMS.chest);
+    expect(off(a, b)).toBeLessThan(4);
+    expect(off(a, [40, 100, 240])).toBeGreaterThan(60);
+  });
+
+  it("draws the shoulders on the landmarks preview", async () => {
+    const [x, y] = ARMS.shoulder.L;
+    const a = await raw(r.previews.landmarks);
+    const b = await raw(without.previews.landmarks);
+    expect(
+      Buffer.compare(
+        a.subarray((y * W + x) * 4, (y * W + x) * 4 + 4),
+        b.subarray((y * W + x) * 4, (y * W + x) * 4 + 4),
+      ),
+    ).not.toBe(0);
+  });
+
+  it("writes identical bytes on a second run", () => {
+    const files = (x: Ok) => [
+      ...x.layers.map((l) => l.path),
+      ...x.customParts.map((p) => p.path),
+      x.previews.labels,
+    ];
+    const a = files(r);
+    const b = files(again);
+    expect(a.length).toBe(b.length);
+    a.forEach((f, k) => {
+      expect(fs.readFileSync(f).equals(fs.readFileSync(b[k])), f).toBe(true);
+    });
+    expect(again.drawnArms).toEqual(r.drawnArms);
+  });
+
+  it("leaves a clear pixel of the body layer under an arm clear", async () => {
+    const holed = await decomposedArms({ bodyHole: true });
+    const body = await pixelsOf(layer(holed, "body").path);
+    expect(body.at(BODY_HOLE.cx, BODY_HOLE.cy)[3]).toBe(0);
+    expect(body.at(BODY_HOLE.cx + 3, BODY_HOLE.cy - 3)[3]).toBe(0);
+    // Round it the body layer's paint stands.
+    expect(body.at(BODY_HOLE.cx + 40, BODY_HOLE.cy)[3]).toBe(255);
+  });
+
+  /** The arms character's decomposed cut, `options` more. */
+  async function decomposedArms(options: DecompositionOptions) {
+    const layers = await writeDecomposition(tmpDir(), colours, {
+      arms: true,
+      ...options,
+    });
+    return cut(file, lm, layers);
+  }
+});
+
+describe("cutting a picture with arms without the arms layer", () => {
+  it("moves nothing with landmarks.arms alone: no arm file, no drawnArms, the same bytes as without it", async () => {
+    const file = await picture(colours, { arms: true });
+    const input = await writeDecomposition(tmpDir(), colours);
+    const [a, b] = [
+      await cut(file, characterLandmarks({ arms: true }), input),
+      await cut(file, characterLandmarks(), input),
+    ];
+    expect(a.layers.map((l) => l.role)).toEqual(b.layers.map((l) => l.role));
+    expect(a.layers.some((l) => l.role.startsWith("arm_"))).toBe(false);
+    expect(a.drawnArms).toBeUndefined();
+    for (const l of a.layers) {
+      const twin = b.layers.find((m) => m.role === l.role)!;
+      expect(fs.readFileSync(l.path).equals(fs.readFileSync(twin.path))).toBe(
+        true,
+      );
+    }
+  });
+
+  it("falls back to the landmark cut, the arms on body.png and an earlier cut's arm files removed", async () => {
+    const file = await picture(colours, { arms: true });
+    const lm = characterLandmarks({ arms: true });
+    const out = outDir();
+    const input = await writeDecomposition(tmpDir(), colours, { arms: true });
+    const first = await cutLayersFromIllustration({
+      imagePath: file,
+      landmarks: lm,
+      outputDir: out,
+      decomposition: input,
+    });
+    expect(first.ok).toBe(true);
+    expect(fs.existsSync(`${out}/arm_L.png`)).toBe(true);
+    const second = await cutLayersFromIllustration({
+      imagePath: file,
+      landmarks: lm,
+      outputDir: out,
+    });
+    if (!second.ok) throw new Error(second.error);
+    expect(second.drawnArms).toBeUndefined();
+    expect(second.layers.some((l) => l.role.startsWith("arm_"))).toBe(false);
+    expect(fs.existsSync(`${out}/arm_L.png`)).toBe(false);
+    expect(fs.existsSync(`${out}/arm_R.png`)).toBe(false);
+    const body = await pixelsOf(layer(second, "body").path);
+    expect(body.at(...ARMS.hanging)[3]).toBe(255);
+  });
+});
+
+describe("refusing an arms layer", () => {
+  const nothingNew = (out: string, before: string[]) =>
+    expect(fs.readdirSync(out).sort()).toEqual(before);
+
+  it("refuses arms drawn joined, naming the entry and the way back, and writes nothing", async () => {
+    const file = await picture(colours, { arms: true });
+    const input = await writeDecomposition(tmpDir(), colours, {
+      arms: true,
+      armsJoined: true,
+    });
+    const out = outDir();
+    const r = await cutLayersFromIllustration({
+      imagePath: file,
+      landmarks: characterLandmarks({ arms: true }),
+      outputDir: out,
+      decomposition: input,
+    });
+    expect(r).toMatchObject({ ok: false });
+    const { error } = r as { error: string };
+    expect(error).toMatch(
+      /^decomposition\.layers\[3\]: arm_[LR] gets no piece/,
+    );
+    expect(error).toMatch(/cut again without decomposition/);
+    expect(fs.readdirSync(out)).toEqual([]);
+  });
+
+  /** A cut into a directory an earlier decomposed cut wrote, whose files
+   *  must be as they were. */
+  async function refusedOver(
+    landmarks: Record<string, any>,
+    decomposition?: unknown,
+  ) {
+    const file = await picture(colours, { arms: true });
+    const out = outDir();
+    const good = await writeDecomposition(tmpDir(), colours, { arms: true });
+    const args = { imagePath: file, outputDir: out };
+    const first = await cutLayersFromIllustration({
+      ...args,
+      landmarks: characterLandmarks({ arms: true }),
+      decomposition: good,
+    });
+    expect(first.ok).toBe(true);
+    const names = fs.readdirSync(out).sort();
+    const bytes = names
+      .filter((f) => f.endsWith(".png"))
+      .map((f) => fs.readFileSync(`${out}/${f}`));
+    const r = await cutLayersFromIllustration({
+      ...args,
+      landmarks,
+      decomposition: decomposition ?? good,
+    });
+    expect(r.ok).toBe(false);
+    nothingNew(out, names);
+    names
+      .filter((f) => f.endsWith(".png"))
+      .forEach((f, k) => {
+        expect(fs.readFileSync(`${out}/${f}`).equals(bytes[k]), f).toBe(true);
+      });
+    return (r as { error: string }).error;
+  }
+
+  it("refuses a shoulder on the canvas and outside its composed arm's box, naming the box, and leaves an earlier cut's files", async () => {
+    const lm = characterLandmarks({ arms: true });
+    lm.arms.R.shoulder = [100, 870];
+    const error = await refusedOver(lm);
+    expect(error).toMatch(
+      /^landmarks\.arms\.R\.shoulder \[100, 870\] is outside the box of the composed arm_R layer \(x 29\d\.\.3\d\d, y 84\d\.\.10\d\d\)/,
+    );
+    expect(error).toMatch(/move the point onto the shoulder's round/);
+  });
+
+  it("refuses an arm whose layer lies wholly off the figure, naming the entry", async () => {
+    const input = await writeDecomposition(tmpDir(), colours, { arms: true });
+    // A speck in the backdrop's corner, the only paint of the arms layer.
+    const speck = Buffer.alloc(550 * 550 * 4);
+    for (let y = 20; y < 60; y++) {
+      for (let x = 20; x < 60; x++) {
+        speck.set([10, 20, 30, 255], (y * 550 + x) * 4);
+      }
+    }
+    const file = `${tmpDir()}/arms.png`;
+    await sharp(speck, { raw: { width: 550, height: 550, channels: 4 } })
+      .png()
+      .toFile(file);
+    const layers = input.layers.map((l) =>
+      "role" in l && l.role === "arms" ? { ...l, path: file } : l,
+    );
+    const lm = characterLandmarks({ arms: true });
+    delete lm.arms.L;
+    const error = await refusedOver(lm, { layers });
+    expect(error).toMatch(/^decomposition\.layers\[3\]: arm_R has no paint/);
+  });
+
+  it("does not refuse a shoulder inside the box and off the arm's paint", async () => {
+    const lm = characterLandmarks({ arms: true });
+    // Above the forearm, in the chest arm's box.
+    lm.arms.L.shoulder = [545, 830];
+    const file = await picture(colours, { arms: true });
+    const input = await writeDecomposition(tmpDir(), colours, { arms: true });
+    const r = await cut(file, lm, input);
+    expect(r.drawnArms!.L).toEqual({ shoulder: [545, 830] });
   });
 });
 
