@@ -7,6 +7,7 @@ import {
   type IkiModel,
 } from "@ikijs/format";
 import {
+  DrawnArmError,
   LayerGeometryError,
   generateIkiFromLayerSet,
   partIdsOfRole,
@@ -20,11 +21,13 @@ import {
   capInset,
   CAP_RIM,
   CAP_SEGMENTS,
+  DRAWN_ARM_RANGE,
   ELBOW_AT,
   ELBOW_RANGE,
   armDeformers,
   armGeometry,
   armParts,
+  checkDrawnArms,
   type ArmGeometry,
   type ArmRole,
 } from "../src/auto-rig/arms";
@@ -849,5 +852,235 @@ describe("arms on the full body", () => {
         dist(shoulder(params), bottomOf(role, params));
       expect(Math.abs(length(turn) - length({}))).toBeLessThan(0.01);
     }
+  });
+});
+
+describe("a drawn arm", () => {
+  const byRole = new Map(layers.map((l) => [l.role, l]));
+  const poses = fullBody({ arms: true, poses: true });
+  const withPoses = new Map(poses.layers.map((l) => [l.role, l]));
+  // Inside arm_L's crop (x 701..800, y 780..1479) and arm_R's (200..299).
+  const SHOULDER_L: [number, number] = [750, 800];
+  const SHOULDER_R: [number, number] = [250, 800];
+  const check = (v: unknown, map = byRole) => checkDrawnArms(v, map, canvas);
+  const refusal = (v: unknown, path: string, map = byRole) => {
+    expect(() => check(v, map)).toThrow(DrawnArmError);
+    // The message starts at the field's path.
+    expect(() => check(v, map)).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          new RegExp(`^${path.replace(/[.[\]]/g, "\\$&")}`),
+        ),
+      }),
+    );
+  };
+
+  describe("checkDrawnArms", () => {
+    it("reads the shoulders by role, and nothing from {} or undefined", () => {
+      expect(check(undefined).size).toBe(0);
+      expect(check({}).size).toBe(0);
+      expect(check({ L: { shoulder: SHOULDER_L } })).toEqual(
+        new Map([["arm_L", SHOULDER_L]]),
+      );
+    });
+
+    it("refuses what is not a plain object, and a side other than L and R", () => {
+      for (const v of [null, 3, "L", []]) refusal(v, "drawnArms must");
+      refusal({ X: { shoulder: SHOULDER_L } }, "drawnArms.X");
+    });
+
+    it("refuses a side that is not a plain object or has another key", () => {
+      for (const v of [null, 3, []]) refusal({ L: v }, "drawnArms.L must");
+      refusal(
+        { L: { shoulder: SHOULDER_L, elbow: [1, 2] } },
+        "drawnArms.L.elbow",
+      );
+    });
+
+    it("refuses a shoulder that is not two finite numbers", () => {
+      for (const v of [
+        undefined,
+        [1],
+        [1, 2, 3],
+        ["1", 2],
+        [NaN, 2],
+        [1, Infinity],
+        { x: 1, y: 2 },
+      ]) {
+        refusal({ L: { shoulder: v } }, "drawnArms.L.shoulder must");
+      }
+    });
+
+    it("refuses a pixel off the canvas", () => {
+      for (const v of [
+        [-1, 800],
+        [canvas.width, 800],
+        [750, -1],
+        [750, canvas.height],
+      ]) {
+        refusal({ L: { shoulder: v } }, "drawnArms.L.shoulder [");
+      }
+    });
+
+    it("refuses a side without its arm layer", () => {
+      const noArm = new Map(byRole);
+      noArm.delete("arm_R");
+      refusal(
+        { R: { shoulder: SHOULDER_R } },
+        "drawnArms.R needs an arm_R",
+        noArm,
+      );
+    });
+
+    it("refuses a shoulder outside the arm's box", () => {
+      for (const v of [
+        [700, 800],
+        [801, 800],
+        [750, 779],
+        [750, 1480],
+        SHOULDER_R,
+      ]) {
+        refusal({ L: { shoulder: v } }, "drawnArms.L.shoulder [");
+      }
+    });
+
+    it("refuses a drawn side with a pose forearm", () => {
+      refusal(
+        { L: { shoulder: SHOULDER_L } },
+        "drawnArms.L cannot have a forearm_pose_L",
+        withPoses,
+      );
+      // The side without a pose forearm is not refused.
+      const leftPose = new Map(byRole);
+      leftPose.set("forearm_pose_L", withPoses.get("forearm_pose_L")!);
+      expect(
+        check({ R: { shoulder: SHOULDER_R } }, leftPose).has("arm_R"),
+      ).toBe(true);
+    });
+
+    it("rigs nothing: generate throws it before any rigging", () => {
+      expect(() =>
+        generateIkiFromLayerSet(layers, canvas, {
+          ...options,
+          drawnArms: { L: { shoulder: [0, 0] } },
+        }),
+      ).toThrow(/^drawnArms\.L\.shoulder/);
+    });
+  });
+
+  describe("on the full body, arm_L drawn", () => {
+    const model = generateIkiFromLayerSet(layers, canvas, {
+      ...options,
+      drawnArms: { L: { shoulder: SHOULDER_L } },
+    });
+    const part = (id: string) => model.parts.find((p) => p.id === id);
+    const deformer = (id: string) => model.deformers!.find((d) => d.id === id);
+    const pivot = {
+      x: roundTo(SHOULDER_L[0] + 0.5 - canvas.width / 2, 0.01),
+      y: roundTo(canvas.height / 2 - (SHOULDER_L[1] + 0.5), 0.01),
+    };
+    const hh = buildHeadFrame(layers, {}).hh;
+
+    it("makes one meshless part of the crop on armDeformer_L, and no forearm or elbow", () => {
+      const b = boxOfLayer(layerOf("arm_L"));
+      const arm = part("arm_L")!;
+      expect(arm.mesh).toBeUndefined();
+      expect(arm).toMatchObject({
+        width: bw(b),
+        height: bh(b),
+        transform: { x: cx(b), y: cy(b) },
+        deformer: "armDeformer_L",
+      });
+      expect(part("forearm_L")).toBeUndefined();
+      expect(part("elbow_L")).toBeUndefined();
+      expect(deformer("forearmDeformer_L")).toBeUndefined();
+      model.parts.forEach((p, i) => expect(p.order).toBe(i));
+    });
+
+    it("hangs armDeformer_L from the body warp at the pixel's centre, turning over DRAWN_ARM_RANGE", () => {
+      expect(deformer("armDeformer_L")).toEqual({
+        id: "armDeformer_L",
+        parent: BODY_WARP_ID,
+        pivot,
+        bindings: [
+          {
+            parameter: P.ArmLeft,
+            channel: "rotate",
+            from: DRAWN_ARM_RANGE[0],
+            to: DRAWN_ARM_RANGE[1],
+          },
+        ],
+      });
+    });
+
+    it("turns CCW right of the body's axis and CW left of it", () => {
+      expect(pivot.x).toBeGreaterThan(AXIS);
+      const world = (id: string, v: number) =>
+        oracle.deformerWorld(model, id, { [P.ArmLeft]: v });
+      const deg = DRAWN_ARM_RANGE[1];
+      const w = world("armDeformer_L", deg);
+      expect((Math.atan2(w[1], w[0]) * 180) / Math.PI).toBeCloseTo(deg, 3);
+      expectAt(apply(w, pivot), pivot, 1e-3);
+
+      const right = generateIkiFromLayerSet(layers, canvas, {
+        ...options,
+        drawnArms: { R: { shoulder: SHOULDER_R } },
+      });
+      const wr = oracle.deformerWorld(right, "armDeformer_R", {
+        [P.ArmRight]: deg,
+      });
+      expect((Math.atan2(wr[1], wr[0]) * 180) / Math.PI).toBeCloseTo(-deg, 3);
+    });
+
+    it("declares ParamArmL over DRAWN_ARM_RANGE after the body angles, and no ParamElbowL", () => {
+      const ids = model.parameters.map((p) => p.id);
+      const z = ids.indexOf(P.BodyAngleZ);
+      expect(ids.slice(z + 1, z + 4)).toEqual([
+        P.ArmLeft,
+        P.ArmRight,
+        P.ElbowRight,
+      ]);
+      expect(model.parameters.find((p) => p.id === P.ArmLeft)).toEqual({
+        id: P.ArmLeft,
+        name: "Arm L",
+        min: DRAWN_ARM_RANGE[0],
+        max: DRAWN_ARM_RANGE[1],
+        default: 0,
+      });
+      expect(ids).not.toContain(P.ElbowLeft);
+    });
+
+    it("hangs the shoulder on an all-weight-1 cell of the body warp: it breathes and rolls rigidly", () => {
+      const shoulder = (params: oracle.ParamValues) =>
+        apply(oracle.deformerWorld(model, "armDeformer_L", params), pivot);
+      expectAt(
+        shoulder({ [P.Breath]: 1 }),
+        { x: pivot.x, y: pivot.y + AMPLITUDE.breathBody * hh },
+        0.02,
+      );
+      const w = oracle.deformerWorld(model, "armDeformer_L", {
+        [P.BodyAngleZ]: 10,
+      });
+      const roll = (Math.atan2(w[1], w[0]) * 180) / Math.PI;
+      expect(Math.abs(roll + BODY.rollDeg)).toBeLessThan(0.05);
+      expect(Math.abs(Math.hypot(w[0], w[1]) - 1)).toBeLessThan(1e-3);
+    });
+
+    it("rigs the other side as the hanging arm, with its elbow", () => {
+      expect(
+        model.parts
+          .map((p) => p.id)
+          .filter((id) => /arm_R|_R$/.test(id) && /arm|elbow/.test(id)),
+      ).toEqual(["elbow_R", "forearm_R", "arm_R"]);
+      expect(deformer("forearmDeformer_R")).toBeDefined();
+      expect(model.parameters.map((p) => p.id)).toContain(P.ElbowRight);
+      const armR = model.parameters.find((p) => p.id === P.ArmRight)!;
+      expect([armR.min, armR.max]).toEqual([...ARM_RANGE]);
+    });
+
+    it("validates and holds no Wave", () => {
+      expect(() => parseIkiModel(model)).not.toThrow();
+      expect(Object.keys(model.motions ?? {})).not.toContain("Wave");
+    });
   });
 });

@@ -288,6 +288,22 @@ describe("createLayerSetMeasurer", () => {
     expect(pose.rowRuns).toEqual([[], ...Array(10).fill([0, 100]), []]);
   });
 
+  it("leaves an arm out of the head's span and edges but records its runs", () => {
+    const without = measure(strandLayers());
+    // An arm raised across the eye band (rows 29..49), wider than the bangs.
+    const measurer = createLayerSetMeasurer({ width: CANVAS, height: CANVAS });
+    const inputs = [
+      ...strandLayers(),
+      layer("arm_L", [{ x: 0, y: 30, w: 100, h: 10 }]),
+    ].map((l) => measurer.add(l)!);
+    const result = measurer.finish();
+    expect(result.headHalfWidth).toBe(without.headHalfWidth);
+    expect(result.headHalfWidthApplied).toBe(without.headHalfWidthApplied);
+    expect(result.turnOptions.headEdges).toEqual(without.turnOptions.headEdges);
+    const arm = inputs.find((l) => l.role === "arm_L")!;
+    expect(arm.rowRuns).toEqual([[], ...Array(10).fill([0, 100]), []]);
+  });
+
   it("measures each iris against the side strand outward of it, as @ikijs/mcp reports it", () => {
     // tools.test.ts' "measures each iris against the side strand outward of
     // it" values: the iris on 33..38 spans −17…−11, the strand on 10..27

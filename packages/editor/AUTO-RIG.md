@@ -14,7 +14,7 @@ each constant is what it is.
 | `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut                           |
 | `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                        |
 | `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                             |
-| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop                 |
+| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm    |
 | `forearm-pose.ts` | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                           |
 | `mouth.ts`        | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor |
 | `fields.ts`       | one displacement field per family, off the profile                                                            |
@@ -533,10 +533,11 @@ Both constants are our own.
 `bodyWarp` at the shoulder; `forearmDeformer_X` hangs from it at the elbow.
 Each has one `rotate` binding on its parameter:
 
-| Parameter                     | Name              | Range, default | Turns                                    |
-| ----------------------------- | ----------------- | -------------- | ---------------------------------------- |
-| `ParamArmL` / `ParamArmR`     | Arm L / Arm R     | −8..32, 0      | the arm about the shoulder, 1° per unit  |
-| `ParamElbowL` / `ParamElbowR` | Elbow L / Elbow R | −10..90, 0     | the forearm about the elbow, 1° per unit |
+| Parameter                        | Name              | Range, default | Turns                                                                     |
+| -------------------------------- | ----------------- | -------------- | ------------------------------------------------------------------------- |
+| `ParamArmL` / `ParamArmR`        | Arm L / Arm R     | −8..32, 0      | the arm about the shoulder, 1° per unit                                   |
+| `ParamElbowL` / `ParamElbowR`    | Elbow L / Elbow R | −10..90, 0     | the forearm about the elbow, 1° per unit                                  |
+| `ParamArmL` / `ParamArmR`, drawn | Arm L / Arm R     | −8..12, 0      | a drawn arm (`drawnArms`) about its given shoulder, 1° per unit; no elbow |
 
 A positive value raises the arm outward on either side: a rotation is
 CCW-positive, so an arm whose shoulder lies right of the body's axis (+x, the
@@ -586,7 +587,42 @@ picked by eye on street, the span 30 putting 0, ±7.5 and ±15 on the slider's 0
 steps. The pair is declared only with the layer, right after that side's
 Elbow. It is measured out of the head: a rest render does not show it, so
 `createLayerSetMeasurer` keeps it out of the opaque union and the per-role
-edges, while recording its `rowRuns`.
+edges, while recording its `rowRuns` (as it does an arm's: see The drawn
+arm).
+
+**The drawn arm.** A picture can draw an arm away from the body, so no
+shoulder-to-hand reading of its rows would find a shoulder or an elbow. The
+generator input `options.drawnArms` (`DrawnArms`, `{ L?: { shoulder }, R?: {
+shoulder } }`) gives each such side its shoulder, a canvas pixel `[column,
+row]` inside that arm layer's `bbox`. It is an input, not a role: the layer
+keeps its role (`arm_L` / `arm_R`: its draw order after the body, the body
+requirement, the parameter ids), and a drawn arm is not told from a hanging
+one by its shape. A given side rigs as one rigid meshless part `arm_X` (the
+role's own id alone: no `forearm_X`, no `elbow_X`) on `armDeformer_X`, as the
+pose forearm is one meshless part; the engine draws it as its full-box quad.
+`armDeformer_X` hangs from `bodyWarp` with its pivot at the given pixel's
+centre, on the 0.01 grid, and that pivot joins the body warp's, so the arm
+rides the upper body as a hanging one. It has the one `rotate` binding on
+`ParamArmL` / `ParamArmR`, with the hanging arm's sign (CCW-positive right of
+the body's axis, CW left of it), over a range of its own, `DRAWN_ARM_RANGE`:
+−8..12. There is no elbow, so `ParamElbowL` / `ParamElbowR` is not declared
+for the side, and a `forearm_pose_X` layer on it is refused (it hangs from an
+elbow a drawn arm has not). The range is provisional: it sits inside the
+−8..16 a spike swung without a gap and puts 0 on a slider step, and it is to
+be picked by eye on real pictures. Every input is checked before any rigging
+(`checkDrawnArms`) and a refusal throws `DrawnArmError`, its message starting
+at the field's path (`drawnArms.L.shoulder`): not a plain object, a key but
+`L` / `R` or `shoulder`, a shoulder that is not two finite numbers, a pixel
+off the canvas or outside the arm's `bbox`, a side without its arm layer, a
+pose forearm on the side. `{}` and absent change nothing. A hanging arm and a
+drawn one can share a model, one on each side.
+
+The measurer keeps an arm out of the head's width: `createLayerSetMeasurer`
+folds neither `arm_L` / `arm_R` nor the pose forearms into the opaque union
+the head's half-width is read off at the eye row, nor into the per-role
+edges, while recording their `rowRuns`. A hand raised beside the head would
+be read as head; a hanging arm never reaches the eye band, so it moves
+nothing there.
 
 ## The rig plan and the fit
 
@@ -1296,6 +1332,12 @@ Keys are `[t s, value]`.
 
 ## Known limits
 
+- A drawn arm (`drawnArms`) has no elbow: it turns rigidly about its shoulder
+  within `DRAWN_ARM_RANGE`, and a bent arm is one drawing that does not bend.
+  Two drawn arms that cross, or one that crosses the body, do not know of each
+  other: each is drawn after the body and turns alone. An arm is drawn under
+  the face and the hair (its draw order is the hanging arm's), so one raised
+  beside the head is covered where it overlaps them.
 - A stop patch fades linearly to rest and reaches neighbouring poses by the
   bilinear blend: half strength at 15°, none at the opposite corner. The fold
   check samples rest, the singles and the corners, not between stops. The

@@ -124,7 +124,10 @@ widths (`rigidResidual`), a refused input throws `BakeError`, and
 `options.closedMouth` (`ClosedMouth`: a picture's drawn closed mouth line)
 shuts a lip set onto that line, its corners held while it talks, reported
 through `options.onClosedMouthApplied`; a refused input throws
-`ClosedMouthError`. The turn
+`ClosedMouthError`.
+`options.drawnArms` (`DrawnArms`: a shoulder pixel per side) rigs an arm a
+picture drew away from the body as one rigid part turning about that
+shoulder, with no elbow; a refused input throws `DrawnArmError`. The turn
 is bounded by the art: the far eye stays inside the plate's outline and, given
 `options.strandEdges`, the far iris may not slide under the bangs' side strand
 any further than it is painted — best effort, never a refusal. The report's
