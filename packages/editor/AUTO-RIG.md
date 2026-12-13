@@ -537,7 +537,7 @@ Each has one `rotate` binding on its parameter:
 | -------------------------------- | ----------------- | -------------- | ------------------------------------------------------------------------- |
 | `ParamArmL` / `ParamArmR`        | Arm L / Arm R     | −8..32, 0      | the arm about the shoulder, 1° per unit                                   |
 | `ParamElbowL` / `ParamElbowR`    | Elbow L / Elbow R | −10..90, 0     | the forearm about the elbow, 1° per unit                                  |
-| `ParamArmL` / `ParamArmR`, drawn | Arm L / Arm R     | −8..12, 0      | a drawn arm (`drawnArms`) about its given shoulder, 1° per unit; no elbow |
+| `ParamArmL` / `ParamArmR`, drawn | Arm L / Arm R     | −12..12, 0     | a drawn arm (`drawnArms`) about its given shoulder, 1° per unit; no elbow |
 
 A positive value raises the arm outward on either side: a rotation is
 CCW-positive, so an arm whose shoulder lies right of the body's axis (+x, the
@@ -605,11 +605,17 @@ centre, on the 0.01 grid, and that pivot joins the body warp's, so the arm
 rides the upper body as a hanging one. It has the one `rotate` binding on
 `ParamArmL` / `ParamArmR`, with the hanging arm's sign (CCW-positive right of
 the body's axis, CW left of it), over a range of its own, `DRAWN_ARM_RANGE`:
-−8..12. There is no elbow, so `ParamElbowL` / `ParamElbowR` is not declared
+−12..12. There is no elbow, so `ParamElbowL` / `ParamElbowR` is not declared
 for the side, and a `forearm_pose_X` layer on it is refused (it hangs from an
-elbow a drawn arm has not). The range is provisional: it sits inside the
-−8..16 a spike swung without a gap and puts 0 on a slider step, and it is to
-be picked by eye on real pictures. Every input is checked before any rigging
+elbow a drawn arm has not). The range was picked by eye on 2026-12-13
+from stills of a demo picture (one hand raised in a wave, one on the chest)
+rendered at −16..32: at the upper end a thin second line begins to show
+along the top of either shoulder (the body's own outline beside the arm's);
+from +16 it is plain and the arm resting on the chest lifts clear of the
+torso, and at +32 the raised hand reaches the hair. The lower end stops
+where the hand on the chest climbs to the collar (−12 to −16). Neither
+shoulder opened a gap or a step anywhere on the ladder. The span 24 puts 0
+and both ends on slider steps (0.24 each). Every input is checked before any rigging
 (`checkDrawnArms`) and a refusal throws `DrawnArmError`, its message starting
 at the field's path (`drawnArms.L.shoulder`): not a plain object, a key but
 `L` / `R` or `shoulder`, a shoulder that is not two finite numbers, a pixel
