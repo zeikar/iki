@@ -173,9 +173,10 @@ Nothing retries. Report a `refused`, `unknown` or `incomplete` attempt to the
 user and let them decide on another; count attempts apart from the requests known
 to be billed.
 
-Without a key, any tool that returns the picture as in-place transparent layers
-serves: put its files where the import skill's cut reads them, as `layer_N.png`
-in a directory of their own.
+Without a key, or to avoid the charge, the user can draw the layers in the
+Gemini web app by hand, one prompt per layer: the import skill's Step 1b has the
+prompts. Any other tool that returns the picture as in-place transparent layers
+serves too, its files in a directory of their own.
 
 ## Failed jobs and quota
 

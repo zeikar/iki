@@ -97,6 +97,17 @@ const UNDER_ARM_ALPHA = 240 / 255;
 /** An alpha at or over this is paint a layer owns (the spike's rule). */
 export const LAYER_OPAQUE = 128;
 
+/** The visible mark the Gemini web app stamps on every image: a four-pointed
+ *  star in a square, as shares of the image's short side. Measured on four
+ *  2048 px layers of one picture: side 96 px, 64 px off the right and the
+ *  bottom edge, the star over 37 % of its square. The ranges leave room for a
+ *  resize and for an image that is not square. */
+const MARK = {
+  side: [0.035, 0.075],
+  gapPerSide: [0.5, 0.85],
+  fill: [0.2, 0.55],
+} as const;
+
 const at = "decomposition";
 
 const ENTRY_KEYS = ["path", "role", "parts"];
@@ -232,13 +243,90 @@ export function validateDecomposition(
 export interface DecompositionLayer {
   entry: CheckedEntry;
   rgba: Buffer;
+  /** The read cleared the web app's mark off this layer ({@link clearMark}). */
+  markCleared?: true;
+}
+
+/**
+ * Clear the Gemini web app's mark off a layer, in place, and say whether it
+ * was there: a piece of paint of its own (nothing else of the layer touches
+ * it) with the mark's size, place and fill. Left in, it stretches the layer's
+ * box to the canvas's corner, and the rig's face with it. A mark that touches
+ * the layer's paint stays: it cannot be told from it, and where the layer is
+ * the visible one the picture's own pixels are used.
+ */
+function clearMark(rgba: Buffer, { width, height }: CanvasSize): boolean {
+  const short = Math.min(width, height);
+  const within = (v: number, [lo, hi]: readonly [number, number]) =>
+    v >= lo && v <= hi;
+  // Under this a pixel joins nothing: a faint haze is no paint of the layer's.
+  const on = (i: number) => rgba[i * 4 + 3] >= 16;
+  // The farthest from the corner the mark's square may reach.
+  const reach = Math.ceil(short * MARK.side[1] * (1 + MARK.gapPerSide[1]));
+  const left = width - reach;
+  const top = height - reach;
+  const seen = new Set<number>();
+  for (let start = top * width + left; start < width * height; start++) {
+    if (start % width < left || !on(start) || seen.has(start)) {
+      continue;
+    }
+    const piece = [start];
+    seen.add(start);
+    let [x0, y0, x1, y1] = [width, height, -1, -1];
+    let leaves = false;
+    for (const i of piece) {
+      const x = i % width;
+      const y = (i - x) / width;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+      for (let ny = y - 1; ny <= y + 1; ny++) {
+        for (let nx = x - 1; nx <= x + 1; nx++) {
+          if (nx >= width || ny >= height) continue;
+          const j = ny * width + nx;
+          if (!on(j) || seen.has(j)) continue;
+          if (nx < left || ny < top) {
+            leaves = true;
+            continue;
+          }
+          seen.add(j);
+          piece.push(j);
+        }
+      }
+    }
+    const w = x1 - x0 + 1;
+    const h = y1 - y0 + 1;
+    const side = (w + h) / 2;
+    if (
+      !leaves &&
+      Math.abs(w - h) <= 0.1 * side &&
+      within(side / short, MARK.side) &&
+      within((width - 1 - x1) / side, MARK.gapPerSide) &&
+      within((height - 1 - y1) / side, MARK.gapPerSide) &&
+      within(piece.length / (w * h), MARK.fill)
+    ) {
+      for (const i of piece) rgba.fill(0, i * 4, i * 4 + 4);
+      // Its soft rim, and the specks the resize leaves off the star's tips.
+      const rim = Math.ceil(0.1 * side);
+      for (let y = y0 - rim; y <= y1 + rim; y++) {
+        for (let x = x0 - rim; x <= x1 + rim; x++) {
+          const i = (y * width + x) * 4;
+          if (rgba[i + 3] < LAYER_OPAQUE) rgba.fill(0, i, i + 4);
+        }
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
  * Read every layer onto `canvas`, one at a time against the running total of
  * native pixels: a layer whose aspect is not the picture's, with no clear
  * pixel (a background, a flattened export) or no paint is refused, each
- * message starting `decomposition.layers[k].path:`.
+ * message starting `decomposition.layers[k].path:`. The web app's mark is
+ * cleared first, so a layer holding nothing else counts as empty.
  */
 export async function readDecomposition(
   input: CheckedDecomposition,
@@ -275,6 +363,7 @@ export async function readDecomposition(
       );
     }
     const rgba = await named(() => readLayerOnCanvas(file, canvas));
+    const markCleared = clearMark(rgba, canvas);
     let clear = false;
     let paint = false;
     for (let i = 3; i < rgba.length; i += 4) {
@@ -292,7 +381,7 @@ export async function readDecomposition(
         `${where}: the layer has no pixel at alpha ${LAYER_OPAQUE} or over, it is empty: ${file}`,
       );
     }
-    out.push({ entry, rgba });
+    out.push({ entry, rgba, ...(markCleared && { markCleared }) });
   }
   return out;
 }
@@ -904,6 +993,9 @@ export interface DecompositionReport {
   /** Share of the figure's pixels no layer covers. */
   uncovered: number;
   layers: DecompositionLayerReport[];
+  /** The layers the web app's mark was cleared off, by role or part ids;
+   *  absent when none had it. */
+  markCleared?: string[];
 }
 
 /** The owner of the features' pixels. Not a plain identifier, so no custom

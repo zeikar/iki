@@ -1,6 +1,6 @@
 ---
 name: iki-import-illustration
-description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing) into an animated Iki character (`.iki`) that keeps the picture's own pixels — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by one request to Google's Gemini API (a second service, billed to the user's own key). Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
+description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing) into an animated Iki character (`.iki`) that keeps the picture's own pixels — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key). Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
 ---
 
 # Iki Import Illustration (one finished picture → rigged `.iki`)
@@ -20,8 +20,9 @@ what a layer hides when the rig moves it (the forehead under the bangs, the hair
 behind the face, the neck behind the chin, the skin under each feature) is
 filled in from the paint around it. Four things can be generated, each only
 after asking the user: the picture's layers, one request that draws what they
-hide instead of the fill and, from `@ikijs/mcp` 0.45.0, the arms apart from the
-body so that each turns about its shoulder (Step 1b); an open mouth for talking (Step 7);
+hide instead of the fill (or the user draws them in the Gemini web app) and, from
+`@ikijs/mcp` 0.45.0, the arms apart from the body so that each turns about its
+shoulder (Step 1b); an open mouth for talking (Step 7);
 drawings of the hair and the clothes the picture hides, merged in under the
 layers that cover them (Step 10), where a tilt or a swing uncovers more than
 the fill can make up; and eyes drawn for the expressions `squeeze`, `laugh` and
@@ -98,19 +99,22 @@ hips … would fold …`), and nothing in the landmarks fixes it. Ask for a
   `pnpm --filter @ikijs/mcp build` and drive `packages/mcp/dist/cli.js` over
   stdio as the **iki-character** skill's Prerequisites show). Do not try to cut
   the picture by other means.
-- **For Step 1b only**, three gates: the first two checked before the option is
-  offered and before any request, the third before the arms layer is asked for.
+- **For Step 1b only**, three gates, all checked before the option is offered
+  and before any request.
   (1) `cut_layers_from_illustration`'s listed input schema
   has a `decomposition` property (**0.44.0** or later). Without it the bundled
   server is older: do not offer the step, make no request, tell the user the
   plugin's server needs updating for it, and go on with the landmark cut. (2)
   `GEMINI_API_KEY` is set: run the **iki-create-image** skill's
   `decompose-layers.mjs --check` (it names the variable when it is missing). No
-  key: say the option exists and go on without it. Never print the key or put
-  it on a command line. (3) For the arms layer only: `cut_layers_from_illustration`'s
+  key: the API request is out, and Step 1b's web app route, which needs the
+  third gate's release, is the one to offer. Never print the key or put
+  it on a command line. (3) For the arms layer and the web app route only: `cut_layers_from_illustration`'s
   listed `landmarks` schema has an `arms` key (**0.45.0** or later, the release
   that also brings `auto_rig_from_layers`' `drawnArms`). Without it, ask for
-  today's layers, no arms layer, and tell the user the arms stay on the body.
+  today's layers, no arms layer, tell the user the arms stay on the body, and do
+  not offer the web app route (that release also clears the web app's mark off
+  the layers).
 - **A browser** (Chrome, Edge or Chromium) for `render_poses` (Step 9); set
   `CHROME_PATH` for a non-standard install.
 - **A working directory of your choice under the project**, for example
@@ -170,9 +174,13 @@ parts are custom parts (`customParts`).
 ### Step 1b — Ask for the picture's layers (optional, only after asking)
 
 The first two gates of Prerequisites first: the `decomposition` input and the
-key. A gate that fails ends this step (and the option is not offered): the
-landmark cut, which every other step describes, is the path. The third gate
-only keeps the arms layer out of the request. Do not offer the step either when
+key. Without the first this step ends (and is not offered): the landmark cut,
+which every other step describes, is the path. Without a key only "By hand in
+the Gemini web app", at this step's end, is left, and without the third gate
+that is out too: with neither way open the step ends the same. Where both are,
+name both and recommend the web app, which costs nothing more, unless the arms
+are to move or the picture has custom parts: only the API request asks for
+layers of those. Do not offer the step either when
 the survey shows hair that will be cut as a part lying over the clothes (Step
 10's "Hair over the body"): this version's request covers custom parts drawn
 behind the body only.
@@ -187,7 +195,8 @@ your picture to Google's Gemini API, a second service besides the image tool,
 with your own key: one request costs about US$0.40 (measured 2026-12-12) and
 takes 2 to 3 minutes. Your picture at rest stays exactly as it is. Or I cut it
 from the landmarks alone, which is free. If a request comes back faulty I will
-ask before each further one, three at most. Shall I make the request?" If they
+ask before each further one, three at most. Shall I make the request?" (The web
+app's own question is in its section.) If they
 decline or do not answer, go on with Step 2.
 
 **The layers asked for**, bottom to top: the background (flat backdrop only,
@@ -310,7 +319,8 @@ fault, the cost and the time again, at most two more (three requests in all
 for the import), each into its own new directory (`b`, `c`). A `refused` or
 `unknown` attempt counts toward the three: tell the user how it ended, as
 recorded, and let them decide. The cut takes ONE attempt's layers, all of them,
-never a mix of two.
+never a mix of two (layers from the web app are drawn one by one, so there a
+single one is replaced).
 
 **The way back from an arms request.** An attempt asked for with the arms goes
 to the cut with its `arms` entry or not at all: its body was drawn without
@@ -321,6 +331,54 @@ that matters, a refusal no landmark fixes) the remedy is the cut without
 `decomposition`: the landmark cut, the arms staying on the body, said so in
 Step 12; or, with the user's word, a further request under the rule above.
 Steps 5 and 6 and the checks point here.
+
+**By hand in the Gemini web app** (needs the third gate's 0.45.0). The user
+pastes one prompt per layer at https://gemini.google.com, the picture attached,
+and downloads each result. **They do this themselves: never drive the site with
+a browser tool.** Google's terms forbid automated access where a site's
+`robots.txt` disallows it, as this one's does for the app, and it is their
+account that is at risk. Ask in plain words: "You can have Gemini draw
+what your picture's layers hide, at no extra charge within your account's
+limits: I give you four prompts, you paste them one by one with your picture and
+send me the downloads, the first one before you draw the rest. Your picture goes to Google under your own account.
+The arms stay still, painted on the body. Or I cut it from the landmarks alone."
+
+Tried on one picture (2026-12-13, four layers, no limit met): real alpha, every
+layer in place, 2048 px square. Four layers only: the arms stay on the body, and
+tails behind the body stay in the back hair's layer, where the cut splits them
+off by their `polygon` / `line` (untried on this route: say so). Give the four prompts,
+each complete, with the layer's two entries filled in. Have the first one's
+download back before the other three are drawn: the cut refuses a layer whose
+aspect is over 1% off the picture's, and only a square picture was tried. If it
+is off, ask once more with the picture's width and height in the prompt; off
+again, drop this route for the picture: the API request if it is open, else the
+landmark cut.
+
+```text
+Extract only <LAYER> of this character as one layer for an animation rig.
+Keep the exact canvas size, position and scale of the original picture. Do not re-center, enlarge, crop or restyle.
+<COMPLETE>
+Output a PNG with a real transparent background.
+```
+
+| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. No face, no body, no bangs.                                   |
+| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it, and the whole neck up to behind the chin, its top edge straight, with no line or notch of the jaw. No head, no hair. |
+| `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                     |
+| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep every strand, and any hairpin on it, exactly as in the picture. No back hair, no face, no body.                                                                        |
+
+The downloads' names say nothing of the layer: copy each to
+`iki-char/decomp/web/` under its name above after looking at it, and check it as
+an attempt is checked (above). One that came back wrong (white instead of clear,
+another framing, two layers as one) is asked for again on its own; three rounds
+at most, then the landmark cut. What the cut makes up for ("A further request",
+above: a hole in the back hair, a face that kept its features) is not asked for
+again. The four go to the cut together, each `{ "path": …, "role": … }`. The
+app's mark, a small star at the bottom right, is cleared by the cut where
+nothing of the layer touches it and named in a `DECOMPOSITION mark cleared:`
+line. Do not edit it out yourself. On the body it usually lies on the clothes,
+where the cut uses the picture's own pixels.
 
 ### Step 2 — One zoomed view per part
 
@@ -588,8 +646,9 @@ columns it was fitted to and how far the fit lies from them on average; the
 picture) and, per layer, `DECOMPOSITION <role or part id>: picture <n> px,
 generated <n> px, cut fill <n> px, colour offset (<r>, <g>, <b>)` (the pixels
 the layer took from the picture, from the request and from the cut's own fill,
-and the mean colour of the picture minus the request's over the pixels it owns)
-come before that last line, after the `MEASURE:` lines and any `MOUTHLINE` and
+and the mean colour of the picture minus the request's over the pixels it owns),
+and `DECOMPOSITION mark cleared: <layers>` when the Gemini web app's star was
+taken off any, come before that last line, after the `MEASURE:` lines and any `MOUTHLINE` and
 `CLOSEDMOUTH`. With an `arms` entry, `arm_L.png` and `arm_R.png` follow
 `body.png` in the files, the `DECOMPOSITION arm_L:` and `arm_R:` lines follow
 `body`'s and the parts cut over it, and after the `DECOMPOSITION` lines comes `DRAWNARMS
@@ -1602,19 +1661,20 @@ the redraws and the rig's inputs; never edit the written `.iki`.
   for; `character.iki` is then the same model without them), and that it plays
   in the Iki playground (https://zeikar.dev/iki/playground/, Model picker →
   "Load a .iki file…").
-- With Step 1b: the service used (Google's Gemini API), the attempts made and
+- With Step 1b: the way used (the Gemini web app by the user's hand, with the
+  layers asked for again, or Google's Gemini API), for the API the attempts made and
   how each ended, how many are known to be billed (`returned`, `incomplete`) and
   how many are unknown (`unknown`; a `refused` is not known to be billed), which
   attempt the cut took, each `decomposition.*` line that warned, and any return
   to the landmark cut with its reason (a wrong owner, Step 10's hair over the
-  body). If the server was older than 0.44.0 or there was no key (or the user
+  body). If the server was older than 0.44.0 or neither way was open (or the user
   declined), say the step was skipped and the landmark cut was used.
 - With the arms: say whether they move or stayed on the body, and why. Moving:
   the `DRAWNARMS:` line (each side's parameter and range), each
   `decomposition.arm_<side>.shoulder` or `decomposition.body.underArms` line
   that warned, and what Step 9's arm renders showed at the range's ends. On the
-  body: no arms layer was asked for (the third gate failed, a custom part was
-  declared, the arms touch or cross, or the user declined) or the way back was
+  body: no arms layer was asked for (the third gate failed, the layers came from
+  the web app, a custom part was declared, the arms touch or cross, or the user declined) or the way back was
   taken (Step 1b), with its reason.
 - What was cut from their picture and what was generated: everything is theirs,
   except the lip set if they agreed to one, with Step 1b the regions of the
