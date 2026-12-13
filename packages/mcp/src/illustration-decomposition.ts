@@ -14,6 +14,7 @@ import {
   and,
   andNot,
   count,
+  fillHoles,
   or,
   readImageSize,
   readLayerOnCanvas,
@@ -689,7 +690,9 @@ export interface ComposedLayer {
  * pixel if it has paint there (alpha at LAYER_OPAQUE or over; colour and
  * alpha as given: under that is the soft residue of a scaled edge, whose
  * colour is noise), else today's fill; else nothing. On `todayOff` there is
- * no today's fill or pixel to fall back on or to lie over.
+ * no today's fill or pixel to fall back on or to lie over, and the layer's
+ * pixel stands whatever the picture's opacity there (a rim pixel at alpha 254
+ * would otherwise be left a pinhole).
  */
 export function composeLayer(
   pic: Pick<Illustration, "rgb" | "alpha">,
@@ -731,7 +734,7 @@ export function composeLayer(
           sum[c] += pic.rgb[i * 3 + c] - s.generated[i * 4 + c];
         }
       }
-    } else if (owner[i] > s.index && opaque[i]) {
+    } else if (owner[i] > s.index && (opaque[i] || s.todayOff?.[i])) {
       if (a >= LAYER_OPAQUE && !s.keepOff?.[i]) {
         for (let c = 0; c < 3; c++)
           paint.rgb[i * 3 + c] = s.generated[i * 4 + c];
@@ -1129,7 +1132,8 @@ export function coverageCheck(
 
 /**
  * The decomposition's five checks, all warn-level: the registration, the
- * coverage, then what the back hair's and the face's layers show. The
+ * coverage, then what the back hair's and the face's layers show; with an
+ * `arms` entry, the arms' three after them. The
  * `layers` are the registered ones; `composed` the cut's composition.
  */
 export function decompositionChecks(
@@ -1185,6 +1189,9 @@ export function decompositionChecks(
     if (worst > STACK_LEVELS) carried++;
   }
   const marked = carried / Math.max(1, holes);
+  const hasArms = layers.some(
+    (l) => "role" in l.entry && l.entry.role === "arms",
+  );
 
   const share = (
     id: string,
@@ -1220,5 +1227,109 @@ export function decompositionChecks(
       "the face's layer is bare under the features",
       `the face's layer is off the cut's skin on ${pct(marked)} of the pixels the features take off the face: the layer asked for as the bare face still carries features; the cut's skin is used under them, and look at face.png round them`,
     ),
+    ...(hasArms
+      ? [...shoulderChecks(ctx, composed), underArmsCheck(size, composed)]
+      : []),
   ];
+}
+
+/** The pixel a shoulder landmark lies in: each coordinate floored, the pixel
+ *  p covering [p, p + 1), as the cut's half-open box test reads the point. */
+const shoulderPixel = ([x, y]: Point, width: number) =>
+  Math.floor(y) * width + Math.floor(x);
+
+/** Paint as the layer's PNG writes it: alpha 128 or over. */
+const writtenPaint = (paint: LayerPaint, i: number) =>
+  Math.round(paint.alpha[i] * 255) >= LAYER_OPAQUE;
+
+/**
+ * One check per declared arm: of the two paints the shoulder's pixel should
+ * have, the arm's own and the body's, how many it misses. The arm's layer is
+ * the composed one as written: the file `drawnArmsOf` boxes and the rig turns
+ * (it differs from the split model layer only at the arm's soft rim and off
+ * the figure), so a pivot off its paint is a point the arm does not cover. The
+ * body is the composed body as written; its paint under an arm is the model's
+ * own pixel or nothing.
+ */
+function shoulderChecks(ctx: CutContext, composed: ComposedDecomposition) {
+  const { roles } = composed.built;
+  const width = ctx.pic.width;
+  const body = roles.get("body")!;
+  return (["L", "R"] as const).flatMap((side) => {
+    const arm = roles.get(`arm_${side}`);
+    if (!arm) return [];
+    const shoulder = ctx.lm.arms![side]!.shoulder;
+    const i = shoulderPixel(shoulder, width);
+    const offArm = !writtenPaint(arm, i);
+    const offBody = !writtenPaint(body, i);
+    const value = Number(offArm) + Number(offBody);
+    const where = `landmarks.arms.${side}.shoulder`;
+    const misses = [
+      ...(offArm
+        ? [
+            `${where} is not on arm_${side}'s paint: move ${where} onto the shoulder's round, a pixel of the arm's own paint, or the arm turns about a point it does not cover`,
+          ]
+        : []),
+      ...(offBody
+        ? [
+            `${where} is not on the body's paint: the body's shoulder stops short of the pivot, and a turn of the arm may open a gap there, so look at the arm poses in the renders`,
+          ]
+        : []),
+    ];
+    return [
+      {
+        id: `decomposition.arm_${side}.shoulder`,
+        level: "warn" as const,
+        pass: value === 0,
+        value,
+        limit: 0,
+        hint:
+          value === 0
+            ? `${where} is on the arm's paint and on the body's`
+            : misses.join("; "),
+      },
+    ];
+  });
+}
+
+/**
+ * The share of the pixels the arms own where the body is clear, though its
+ * own paint encloses the pixel: a hole in the model's body layer, which an
+ * arm's turn bares. An arm beside the torso over the backdrop is clear too,
+ * but open to the canvas's edge, and reads 0.
+ */
+function underArmsCheck(
+  size: CanvasSize,
+  composed: ComposedDecomposition,
+): CutCheck {
+  const n = size.width * size.height;
+  const body = composed.built.roles.get("body")!;
+  const paint = new Uint8Array(n);
+  for (let i = 0; i < n; i++) paint[i] = writtenPaint(body, i) ? 1 : 0;
+  const hole = andNot(fillHoles(size, paint), paint);
+  const arms = union(
+    ["arm_L", "arm_R"].flatMap((id) => composed.owned.get(id) ?? []),
+    n,
+  );
+  const bare = and(arms, hole);
+  const px = count(bare);
+  const value = px / Math.max(1, count(arms));
+  const piece = largestPiece(size, bare);
+  const found =
+    piece === null
+      ? ""
+      : ` (${px} px, the largest piece ${piece.px} px at [${piece.at[0]}, ${piece.at[1]}])`;
+  return {
+    id: "decomposition.body.underArms",
+    level: "warn",
+    pass: value <= SHARE_MAX,
+    value: fmt(value),
+    limit: SHARE_MAX,
+    hint:
+      value <= SHARE_MAX
+        ? piece === null
+          ? "the body's layer is whole under the arms"
+          : `the body's layer is clear under the arms only on ${px} px, the largest piece ${piece.px} px at [${piece.at[0]}, ${piece.at[1]}]`
+        : `the body's layer has a hole under ${pct(value)} of the arms' pixels${found}: an arm's turn bares it, and nothing stands in for it; ask for the layers again under the skill's rule for the body's layer, or cut again without decomposition (the arms then stay on the body)`,
+  };
 }

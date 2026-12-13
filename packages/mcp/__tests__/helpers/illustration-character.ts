@@ -1101,8 +1101,9 @@ export interface DecompositionOptions {
   arms?: boolean;
   /** With `arms`: the two arms joined by a bridge of sleeve. */
   armsJoined?: boolean;
-  /** With `arms`: a hole in the body layer under the chest arm. */
-  bodyHole?: boolean;
+  /** With `arms`: a hole in the body layer under the chest arm; "forearm"
+   *  one the length of the forearm. */
+  bodyHole?: boolean | "forearm";
   /** With `arms`: the body layer half opaque (BODY_SOFT_ALPHA) in a patch
    *  under the chest arm. */
   bodySoft?: boolean;
@@ -1289,7 +1290,18 @@ export async function writeDecomposition(
 
   if (options.arms && options.bodyHole) {
     const h = BODY_HOLE;
-    clearWhere(body, ellipse(h.cx, h.cy, h.r, h.r));
+    clearWhere(
+      body,
+      options.bodyHole === "forearm"
+        ? thickLine(
+            [
+              [725, 985],
+              [610, 950],
+            ],
+            28,
+          )
+        : ellipse(h.cx, h.cy, h.r, h.r),
+    );
   }
   if (options.arms && options.bodySoft) {
     const p = BODY_SOFT;
