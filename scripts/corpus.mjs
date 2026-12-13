@@ -19,10 +19,12 @@
  * `{ "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } |
  * { "file", "parts" }] } }`. It holds only its layers (each `file` under the
  * entry), its metrics and its gate acceptance; every other input is read from
- * `corpus/<picture>/`. An entry's `animations.json` replaces expressions (by id)
- * and motion groups (by name) of the rigged model. A custom-part gate line that
- * fails fails the run unless the character's `accept-gate.json` names it, with the
- * reason. Update mode writes the model to
+ * `corpus/<picture>/`. An entry may hold its own `picture.png` and name itself
+ * as the `picture`: its landmarks and rig plan are then its own. An entry's
+ * `animations.json` replaces expressions (by id) and motion groups (by name) of
+ * the rigged model. A custom-part gate line that fails fails the run unless
+ * the character's `accept-gate.json` names it, with the reason. Update mode
+ * writes the model to
  * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`: it is
  * the site's hero) and its metrics to
  * `corpus/<name>/metrics.json`; check mode rigs into `.corpus-check/` and
@@ -236,11 +238,10 @@ async function rig(name, outputPath) {
   }
 
   const picture = path.join(characterDir, "picture.png");
-  const { layers, customParts, bakes, cut, eyeSets, lifts } = (await isFile(
-    picture,
-  ))
-    ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
-    : await layeredInputs(name, characterDir);
+  const { layers, customParts, bakes, cut, eyeSets, lifts, drawnArms } =
+    (await isFile(picture))
+      ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
+      : await layeredInputs(name, characterDir);
 
   const result = await autoRigFromLayers({
     layers,
@@ -251,6 +252,7 @@ async function rig(name, outputPath) {
     ...(customParts === undefined ? {} : { customParts }),
     ...(bakes === undefined ? {} : { bakes }),
     ...(eyeSets === undefined ? {} : { eyeSets }),
+    ...(drawnArms === undefined ? {} : { drawnArms }),
   });
   if (!result.ok) {
     console.error(`${name}: ${result.error}`);
@@ -575,7 +577,15 @@ async function pictureInputs(
           cut.customParts.map((part) => part.box[3] - part.box[1] + 1),
         );
   const { eyeSets, lifts } = await liftEyeSets(name, characterDir, scratch);
-  return { layers, customParts, bakes, cut, eyeSets, lifts };
+  return {
+    layers,
+    customParts,
+    bakes,
+    cut,
+    eyeSets,
+    lifts,
+    drawnArms: cut.drawnArms,
+  };
 }
 
 /**

@@ -154,8 +154,10 @@ panel.insertBefore(idleRow, controls);
 // a turn; twin-picture, the same character cut from one finished picture,
 // beside it so the two ways of making a character compare; twin-decomposed,
 // that cut again with an image model's layer decomposition of the picture;
-// mint, mint with side locks and silver-hood, full bodies that declare a Wave;
-// bob, a bust on the lip set), the vector sample, and a local .iki file.
+// wave-arms, another picture cut with a decomposition whose arms turn on
+// Arm L and Arm R; mint, mint with side locks and silver-hood, full bodies
+// that declare a Wave; bob, a bust on the lip set), the vector sample, and a
+// local .iki file.
 // Stella leads so the select's default already names the model the page starts
 // on. Built once, like the Idle row, so it survives the per-model control
 // rebuilds.
@@ -183,6 +185,11 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       value: "twin-decomposed",
       text: "Twin — cut with a layer decomposition",
       file: "twin-decomposed.iki",
+    },
+    {
+      value: "wave-arms",
+      text: "Wave — cut with drawn arms",
+      file: "wave-arms.iki",
     },
     { value: "mint", text: "Mint — full body", file: "mint.iki" },
     { value: "mint-locks", text: "Mint — side locks", file: "mint-locks.iki" },

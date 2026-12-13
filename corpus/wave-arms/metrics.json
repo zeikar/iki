@@ -1,0 +1,336 @@
+{
+  "canvas": {
+    "width": 1100,
+    "height": 1100
+  },
+  "partCount": 20,
+  "parameterCount": 21,
+  "atlasBytes": 488156,
+  "modelBytes": 688208,
+  "modelSha256": "747ce363a19ff86a850509202a5885afcadfd2fad2196063fa9dd961728d1040",
+  "turn": {
+    "achieved": {
+      "eyeShift": 0.1122,
+      "farEyeRatio": 0.7274,
+      "silhouetteRatio": 1
+    },
+    "clamped": [],
+    "strandOverlap": null
+  },
+  "patches": null,
+  "folds": {
+    "poses": 1267,
+    "offenders": []
+  },
+  "physics": [
+    {
+      "id": "hairSway",
+      "input": [
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairSwayX",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -13.701,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.606
+      },
+      "idle": {
+        "peak": 3.697,
+        "displacementPx": 5.021
+      }
+    },
+    {
+      "id": "hairTilt",
+      "input": [
+        "ParamAngleZ"
+      ],
+      "output": "ParamHairSwayZ",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleZ": 30
+        },
+        "peak": -8.807,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 11.961
+      },
+      "idle": {
+        "peak": 0.015,
+        "displacementPx": 0.021
+      }
+    },
+    {
+      "id": "hairBack",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -12.002,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 16.307
+      },
+      "idle": {
+        "peak": 4.026,
+        "displacementPx": 5.469
+      }
+    }
+  ],
+  "motions": [
+    "Nod",
+    "Shake",
+    "Tilt",
+    "Flinch",
+    "Bounce",
+    "Droop"
+  ],
+  "loops": [
+    "Listening",
+    "Thinking"
+  ],
+  "expressions": [
+    "smile",
+    "laugh",
+    "surprised",
+    "nervous",
+    "relieved"
+  ],
+  "customParts": {
+    "ok": true,
+    "poses": 0,
+    "parts": []
+  },
+  "cut": {
+    "passed": true,
+    "checks": {
+      "stack": {
+        "level": "fail",
+        "pass": true,
+        "value": 0.00008
+      },
+      "seeds": {
+        "level": "fail",
+        "pass": true,
+        "value": 0
+      },
+      "opening.L": {
+        "level": "warn",
+        "pass": false,
+        "value": 0
+      },
+      "eye.L": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.164
+      },
+      "iris.L": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.825
+      },
+      "opening.R": {
+        "level": "warn",
+        "pass": false,
+        "value": 0
+      },
+      "eye.R": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.133
+      },
+      "iris.R": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.86
+      },
+      "mouth": {
+        "level": "fail",
+        "pass": true,
+        "value": 526
+      },
+      "fills.face.features": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "fills.face.forehead": {
+        "level": "warn",
+        "pass": false,
+        "value": 1
+      },
+      "fills.hair_back.shell": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.32
+      },
+      "fills.hair_back.underBody": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "fills.body.neck": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.444
+      },
+      "fills.hair_front.strands": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "frontHairWidth": {
+        "level": "warn",
+        "pass": false,
+        "value": 1.82
+      },
+      "pockets": {
+        "level": "warn",
+        "pass": false,
+        "value": 18
+      },
+      "decomposition.registration": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.972
+      },
+      "decomposition.coverage": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.0143
+      },
+      "decomposition.hair_back.hole": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.0042
+      },
+      "decomposition.hair_back.below": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "decomposition.face.features": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "decomposition.arm_L.shoulder": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "decomposition.arm_R.shoulder": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "decomposition.body.underArms": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      }
+    },
+    "decomposition": {
+      "registration": {
+        "scale": 1,
+        "dx": 0,
+        "dy": 0,
+        "correlation": 0.9725
+      },
+      "uncovered": 0.0142,
+      "layers": [
+        {
+          "id": "hair_back",
+          "picture": 14140,
+          "generated": 95000,
+          "fill": 5515,
+          "offset": [
+            0.58,
+            1.36,
+            1.27
+          ]
+        },
+        {
+          "id": "body",
+          "picture": 220400,
+          "generated": 43600,
+          "fill": 4440,
+          "offset": [
+            -0.35,
+            -0.43,
+            -0.38
+          ]
+        },
+        {
+          "id": "arm_L",
+          "picture": 52860,
+          "generated": 40,
+          "fill": 0,
+          "offset": [
+            0.19,
+            0.19,
+            0.41
+          ]
+        },
+        {
+          "id": "arm_R",
+          "picture": 59830,
+          "generated": 133,
+          "fill": 0,
+          "offset": [
+            0.03,
+            -0.04,
+            0.09
+          ]
+        },
+        {
+          "id": "face",
+          "picture": 16920,
+          "generated": 25780,
+          "fill": 6341,
+          "offset": [
+            -8.59,
+            -13.67,
+            -12.98
+          ]
+        },
+        {
+          "id": "hair_front",
+          "picture": 74470,
+          "generated": 0,
+          "fill": 0,
+          "offset": [
+            -0.14,
+            0.68,
+            0.57
+          ]
+        }
+      ]
+    }
+  }
+}
