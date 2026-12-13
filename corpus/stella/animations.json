@@ -1,0 +1,45 @@
+{
+  "expressions": [
+    {
+      "id": "smile",
+      "description": "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness.",
+      "parameters": [
+        {
+          "parameter": "ParamMouthForm",
+          "value": 0.4,
+          "blend": "add"
+        },
+        {
+          "parameter": "ParamBrowLY",
+          "value": 0.25,
+          "blend": "add"
+        },
+        {
+          "parameter": "ParamBrowRY",
+          "value": 0.25,
+          "blend": "add"
+        }
+      ],
+      "fadeIn": 0.12
+    }
+  ],
+  "motions": {
+    "Tilt": [
+      {
+        "description": "Tilts the head to one side and back: curiosity, puzzlement, a question.",
+        "duration": 1.4,
+        "curves": [
+          {
+            "parameter": "ParamAngleZ",
+            "keys": [
+              [0, 0],
+              [0.35, 12],
+              [1, 12],
+              [1.4, 0]
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

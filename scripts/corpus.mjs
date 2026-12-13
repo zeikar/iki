@@ -6,7 +6,8 @@
  * rigged with the options the plugin's character artist rigs with:
  * `quantizeColors` 256, `rig-plan.json` verbatim, the whole `patches.json` list,
  * the `custom-parts.json` entries (their layers under the character's
- * `custom/`), `bakes.json` and no `turnTargets`. A directory with a
+ * `custom/`), `bakes.json`, the drawn eyes its `eye-sets.json` lists (already
+ * lifted, one directory per expression) and no `turnTargets`. A directory with a
  * `picture.png` instead is one finished picture: it is cut first, with
  * `cutLayersFromIllustration` and its `landmarks.json` (and the lip set's
  * `mouth_keyed.png` and `mouth_interior.png`), into `.corpus-check/cut/<name>/`,
@@ -18,8 +19,9 @@
  * `{ "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } |
  * { "file", "parts" }] } }`. It holds only its layers (each `file` under the
  * entry), its metrics and its gate acceptance; every other input is read from
- * `corpus/<picture>/`. A custom-part gate line that fails
- * fails the run unless the character's `accept-gate.json` names it, with the
+ * `corpus/<picture>/`. An entry's `animations.json` replaces expressions (by id)
+ * and motion groups (by name) of the rigged model. A custom-part gate line that
+ * fails fails the run unless the character's `accept-gate.json` names it, with the
  * reason. Update mode writes the model to
  * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`: it is
  * the site's hero) and its metrics to
@@ -55,6 +57,7 @@ import {
   probeRig,
 } from "../packages/mcp/dist/index.mjs";
 import { EYE_SET_EXPRESSIONS } from "../packages/editor/dist/index.mjs";
+import { parseIkiModel } from "../packages/format/dist/index.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, "..");
@@ -254,6 +257,7 @@ async function rig(name, outputPath) {
     process.exit(1);
   }
 
+  await replaceAnimations(name, characterDir, result.path);
   const modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
   const metrics = {
@@ -326,9 +330,69 @@ async function rig(name, outputPath) {
     // what the rig made of the sets.
     ...(eyeSets === undefined
       ? {}
-      : { eyeSets: { lifts: lifts.map(liftMetrics), rig: result.eyeSets } }),
+      : {
+          eyeSets: {
+            // Absent on a layered entry: its eyes are committed already lifted.
+            ...(lifts === undefined ? {} : { lifts: lifts.map(liftMetrics) }),
+            rig: result.eyeSets,
+          },
+        }),
   };
   return { metrics, modelFile, gate: result.customParts?.gate, acceptGate };
+}
+
+/**
+ * Writes the entry's `animations.json` over the rigged model's own animations:
+ * hand-tuned values no rig input carries. One that names an expression or a
+ * motion group the rig no longer makes stops the run, so it cannot go stale
+ * unseen.
+ */
+async function replaceAnimations(name, characterDir, modelPath) {
+  const file = await readIfExists(path.join(characterDir, "animations.json"));
+  if (file === null) {
+    return;
+  }
+  const {
+    expressions = [],
+    motions = {},
+    ...unknown
+  } = JSON.parse(file.toString());
+  // A misspelt key would replace nothing and quietly re-baseline on the
+  // default animations.
+  if (
+    Object.keys(unknown).length > 0 ||
+    !Array.isArray(expressions) ||
+    motions === null ||
+    typeof motions !== "object" ||
+    Array.isArray(motions) ||
+    expressions.length + Object.keys(motions).length === 0
+  ) {
+    throw new Error(
+      `corpus/${name}/animations.json: expected { "expressions": [...], "motions": { "<group>": [...] } }, at least one replaced`,
+    );
+  }
+  const model = JSON.parse(await readFile(modelPath, "utf8"));
+  for (const expression of expressions) {
+    const at = (model.expressions ?? []).findIndex(
+      (made) => made.id === expression.id,
+    );
+    if (at === -1) {
+      throw new Error(
+        `corpus/${name}/animations.json: the rig makes no expression ${JSON.stringify(expression.id)}`,
+      );
+    }
+    model.expressions[at] = expression;
+  }
+  for (const [group, clips] of Object.entries(motions)) {
+    if (!Object.hasOwn(model.motions ?? {}, group)) {
+      throw new Error(
+        `corpus/${name}/animations.json: the rig makes no motion ${JSON.stringify(group)}`,
+      );
+    }
+    model.motions[group] = clips;
+  }
+  parseIkiModel(model);
+  await writeFile(modelPath, JSON.stringify(model));
 }
 
 /**
@@ -376,7 +440,10 @@ async function readDecomposition(name, entryDir) {
   };
 }
 
-/** A layered entry's rig inputs: its committed layers, custom parts and bakes. */
+/**
+ * A layered entry's rig inputs: its committed layers, custom parts, bakes and
+ * drawn expression eyes.
+ */
 async function layeredInputs(name, characterDir) {
   const layersDir = path.join(characterDir, "layers");
   const layers = (await readdir(layersDir))
@@ -418,7 +485,28 @@ async function layeredInputs(name, characterDir) {
     throw new Error(`corpus/${name}/bakes.json: expected { "bakes": {...} }`);
   }
 
-  return { layers, customParts, bakes };
+  const eyesFile = await readIfExists(path.join(characterDir, "eye-sets.json"));
+  const eyeEntries =
+    eyesFile === null ? undefined : JSON.parse(eyesFile.toString()).eyeSets;
+  if (
+    eyesFile !== null &&
+    (!Array.isArray(eyeEntries) ||
+      eyeEntries.length === 0 ||
+      !eyeEntries.every((entry) => typeof entry?.dir === "string"))
+  ) {
+    throw new Error(
+      `corpus/${name}/eye-sets.json: expected { "eyeSets": [{ "expression", "dir" }] }`,
+    );
+  }
+  const eyeSets = eyeEntries?.map(({ expression, dir }) => {
+    const pair = (kind) => ({
+      L: path.join(characterDir, dir, `${kind}_L.png`),
+      R: path.join(characterDir, dir, `${kind}_R.png`),
+    });
+    return { expression, eyes: pair("eyes"), covers: pair("cover") };
+  });
+
+  return { layers, customParts, bakes, eyeSets };
 }
 
 /**

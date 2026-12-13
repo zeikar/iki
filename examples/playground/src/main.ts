@@ -148,13 +148,12 @@ idleLabel.append(idleLabelText, idleCheckbox);
 idleRow.append(idleLabel);
 panel.insertBefore(idleRow, controls);
 
-// Model picker for the models in public/: Stella, cut from one finished picture
-// (a copy of Charivo's, not in the corpus), then the regression corpus (the
-// hero, twin-tails, a bust with two baked custom-part tails, the far one going
-// behind the head on a turn; twin-picture, the same character cut from one
-// finished picture, beside it so the two ways of making a character compare;
-// twin-decomposed, that cut again with an image model's layer decomposition
-// of the picture;
+// Model picker for the regression corpus models in public/ (Stella, cut from
+// one finished picture, with drawn expression eyes; the hero, twin-tails, a
+// bust with two baked custom-part tails, the far one going behind the head on
+// a turn; twin-picture, the same character cut from one finished picture,
+// beside it so the two ways of making a character compare; twin-decomposed,
+// that cut again with an image model's layer decomposition of the picture;
 // mint, mint with side locks and silver-hood, full bodies that declare a Wave;
 // bob, a bust on the lip set), the vector sample, and a local .iki file.
 // Stella leads so the select's default already names the model the page starts

@@ -1,0 +1,323 @@
+{
+  "canvas": {
+    "width": 1100,
+    "height": 1100
+  },
+  "partCount": 38,
+  "parameterCount": 26,
+  "atlasBytes": 1084800,
+  "modelBytes": 1570688,
+  "modelSha256": "562119b136f74cc92638f46e0c640543de0e2af5cae7aaeafdb33f6e05c1bfbd",
+  "turn": {
+    "achieved": {
+      "eyeShift": 0.1233,
+      "farEyeRatio": 0.7272,
+      "silhouetteRatio": 1
+    },
+    "clamped": [],
+    "strandOverlap": null,
+    "hairSide": {
+      "right": {
+        "role": "hair_side_L",
+        "cover": {
+          "deg": 15,
+          "px": 19.334,
+          "y": 207.5,
+          "rest": 19.333
+        },
+        "tail": {
+          "deg": 30,
+          "eyeToLock": -4.585,
+          "lashToLock": -4.585,
+          "eyeToPlate": -3.487
+        }
+      },
+      "left": {
+        "role": "hair_side_R",
+        "cover": {
+          "deg": -15,
+          "px": 22.929,
+          "y": 165.5,
+          "rest": 22.924
+        },
+        "tail": {
+          "deg": -30,
+          "eyeToLock": -4.881,
+          "lashToLock": -4.082,
+          "eyeToPlate": -6.783
+        }
+      }
+    }
+  },
+  "patches": null,
+  "folds": {
+    "poses": 765,
+    "offenders": []
+  },
+  "physics": [
+    {
+      "id": "hairSway",
+      "input": [
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairSwayX",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_side_L",
+        "hair_side_R",
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -13.701,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 32.102
+      },
+      "idle": {
+        "peak": 3.697,
+        "displacementPx": 8.662
+      }
+    },
+    {
+      "id": "hairTilt",
+      "input": [
+        "ParamAngleZ"
+      ],
+      "output": "ParamHairSwayZ",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_side_L",
+        "hair_side_R",
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleZ": 30
+        },
+        "peak": -8.807,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 20.637
+      },
+      "idle": {
+        "peak": 0.015,
+        "displacementPx": 0.036
+      }
+    },
+    {
+      "id": "hairBack",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -12.002,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 28.114
+      },
+      "idle": {
+        "peak": 4.026,
+        "displacementPx": 9.429
+      }
+    }
+  ],
+  "motions": [
+    "Nod",
+    "Shake",
+    "Tilt",
+    "Flinch",
+    "Bounce",
+    "Droop"
+  ],
+  "loops": [
+    "Listening",
+    "Thinking"
+  ],
+  "expressions": [
+    "smile",
+    "laugh",
+    "angry",
+    "sad",
+    "surprised",
+    "nervous",
+    "relieved",
+    "squeeze"
+  ],
+  "eyeSets": {
+    "rig": [
+      {
+        "expression": "squeeze",
+        "parameter": "ParamEyeSetSqueeze",
+        "parts": [
+          "eyes_squeeze_L",
+          "eyes_squeeze_R",
+          "eyes_squeeze_cover_L",
+          "eyes_squeeze_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 596,
+            "y": 327,
+            "w": 82,
+            "h": 62
+          },
+          "R": {
+            "x": 420,
+            "y": 327,
+            "w": 84,
+            "h": 62
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 580,
+            "y": 300,
+            "w": 141,
+            "h": 107
+          },
+          "R": {
+            "x": 372,
+            "y": 301,
+            "w": 151,
+            "h": 105
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          },
+          "R": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          }
+        }
+      },
+      {
+        "expression": "laugh",
+        "parameter": "ParamEyeSetLaugh",
+        "parts": [
+          "eyes_laugh_L",
+          "eyes_laugh_R",
+          "eyes_laugh_cover_L",
+          "eyes_laugh_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 594,
+            "y": 334,
+            "w": 100,
+            "h": 37
+          },
+          "R": {
+            "x": 406,
+            "y": 334,
+            "w": 104,
+            "h": 40
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 579,
+            "y": 300,
+            "w": 150,
+            "h": 107
+          },
+          "R": {
+            "x": 372,
+            "y": 301,
+            "w": 152,
+            "h": 105
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          },
+          "R": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          }
+        }
+      },
+      {
+        "expression": "surprised",
+        "parameter": "ParamEyeSetSurprised",
+        "parts": [
+          "eyes_surprised_L",
+          "eyes_surprised_R",
+          "eyes_surprised_cover_L",
+          "eyes_surprised_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 595,
+            "y": 302,
+            "w": 108,
+            "h": 98
+          },
+          "R": {
+            "x": 394,
+            "y": 307,
+            "w": 113,
+            "h": 93
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 580,
+            "y": 293,
+            "w": 135,
+            "h": 116
+          },
+          "R": {
+            "x": 373,
+            "y": 294,
+            "w": 150,
+            "h": 115
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 0,
+            "right": 2,
+            "up": 9,
+            "down": 1.1
+          },
+          "R": {
+            "left": 1,
+            "right": 0,
+            "up": 5,
+            "down": 1
+          }
+        }
+      }
+    ]
+  }
+}

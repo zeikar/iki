@@ -1,0 +1,16 @@
+{
+  "eyeSets": [
+    {
+      "expression": "squeeze",
+      "dir": "eyes_squeeze"
+    },
+    {
+      "expression": "laugh",
+      "dir": "eyes_laugh"
+    },
+    {
+      "expression": "surprised",
+      "dir": "eyes_surprised"
+    }
+  ]
+}
