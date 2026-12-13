@@ -108,6 +108,8 @@ before each:
 
 - **The hair and body that other parts hide**: Gemini's Nano Banana 3 separates the picture into layers in one request (the picture is sent to Google), or the Codex image tool draws them part
   by part. Either is used only where another layer covers it.
+  On a picture that allows it (below), the Gemini request also separates the
+  arms, so they move.
 - **An open mouth** to talk with, resting on the drawn mouth's own line.
   Without it the closed mouth is stretched open.
 - **Expression eyes** for `squeeze` (`> <`), `laugh` and `surprised`, shown
@@ -128,8 +130,12 @@ It needs a front-facing bust on a plain background, with both eyes showing.
 
 Precisely: a transparent or one-colour background, both eyes uncovered, and the
 face at least about a quarter of the picture's width. A three-quarter view, a
-hand or a prop over the face, or a busy background is turned away. In a full-body picture the arms stay painted on the
-body and the face comes out too small, so crop it to a bust first, keeping a
+hand or a prop over the face, or a busy background is turned away. Arms stay
+painted on the body unless the Gemini request separates them, which it does
+only when they are drawn apart (not touching or crossing, not behind the body,
+no hand over the hair) and the picture has no tails or ponytails; each arm then
+turns at the shoulder as one piece, with no elbow. A full-body picture still
+leaves the face too small, so crop it to a bust first, keeping a
 little more below the chin than there is from the eyes to the chin: a crop that
 ends just under the chin is turned away too.
 
@@ -286,7 +292,7 @@ and which one fits which job.
 | [`@ikijs/editor`](./packages/editor)             | The auto-rigger and an editing core with no screen of its own (commands, undo and redo), for building tools |
 | [`@ikijs/mcp`](./packages/mcp)                   | The tool server an AI assistant calls (MCP): compose and check parts, cut a picture, rig, render poses      |
 | [`plugin/`](./plugin)                            | The Claude Code / Codex plugin: the character skills and the tool server in one install                     |
-| [Playground](https://zeikar.dev/iki/playground/) | Nine sample models to pose with sliders, or a `.iki` file of your own ([source](./examples/playground))     |
+| [Playground](https://zeikar.dev/iki/playground/) | Ten sample models to pose with sliders, or a `.iki` file of your own ([source](./examples/playground))      |
 | [Editor](https://zeikar.dev/iki/editor/)         | Auto-rig layers, edit parts, deformers and physics, export a `.iki` ([source](./examples/editor))           |
 
 To work on this repo: Node 22.13 or later and pnpm 11, then `pnpm install`,
