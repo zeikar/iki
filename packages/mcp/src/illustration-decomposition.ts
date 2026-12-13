@@ -1429,6 +1429,6 @@ function underArmsCheck(
         ? piece === null
           ? "the body's layer is whole under the arms"
           : `the body's layer is clear under the arms only on ${px} px, the largest piece ${piece.px} px at [${piece.at[0]}, ${piece.at[1]}]`
-        : `the body's layer has a hole under ${pct(value)} of the arms' pixels${found}: an arm's turn bares it, and nothing stands in for it; ask for the layers again under the skill's rule for the body's layer, or cut again without decomposition (the arms then stay on the body)`,
+        : `the body's layer has a hole under ${pct(value)} of the arms' pixels${found}: an arm's turn bares it, and nothing stands in for it; a further request for the layers, with the user's word, or cut again without decomposition (the arms then stay on the body)`,
   };
 }

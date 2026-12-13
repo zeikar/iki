@@ -570,6 +570,29 @@ describe("cutting from a decomposition with an arms layer", () => {
     expect(without.drawnArms).toBeUndefined();
   });
 
+  it("prints the arms' lines after the body's and a DRAWNARMS line after the DECOMPOSITION lines, before the verdict, and none without an arms entry", () => {
+    const lines = formatCutReport(r).split("\n");
+    const ids = lines
+      .filter((l) => l.startsWith("DECOMPOSITION ") && l.includes(": picture"))
+      .map((l) => l.slice("DECOMPOSITION ".length).split(":")[0]);
+    expect(ids.slice(ids.indexOf("body"), ids.indexOf("body") + 3)).toEqual([
+      "body",
+      "arm_L",
+      "arm_R",
+    ]);
+    const last = lines
+      .map((l) => l.startsWith("DECOMPOSITION "))
+      .lastIndexOf(true);
+    expect(lines[last + 1]).toBe(`DRAWNARMS ${JSON.stringify(r.drawnArms)}`);
+    expect(lines.at(-1)).toBe("CUT pass");
+    expect(lines).toHaveLength(last + 3);
+    expect(
+      formatCutReport(without)
+        .split("\n")
+        .some((l) => l.startsWith("DRAWNARMS")),
+    ).toBe(false);
+  });
+
   it("puts each arm on its own layer: the hanging arm on arm_R, the chest arm and its hand on arm_L", async () => {
     const [L, R] = await Promise.all(
       ["arm_L", "arm_R"].map((role) => pixelsOf(layer(r, role).path)),

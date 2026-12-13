@@ -1421,6 +1421,44 @@ describe("MCP server integration", () => {
     expect(fs.readdirSync(outputDir)).toEqual([]);
   });
 
+  it("cut_layers_from_illustration lists landmarks.arms, and refuses an arms entry without it as INVALID: decomposition.layers[1] before writing anything", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const tool = tools.find((t) => t.name === "cut_layers_from_illustration")!;
+    const landmarksSchema = tool.inputSchema.properties!.landmarks as {
+      properties: Record<string, { description?: string }>;
+    };
+    expect(Object.keys(landmarksSchema.properties)).toContain("arms");
+    expect(landmarksSchema.properties.arms.description).toMatch(/shoulder/);
+    expect(tool.description).toMatch(/DRAWNARMS/);
+    const dir = tmpDir();
+    const imagePath = path.join(dir, "character.png");
+    await writeCharacter(imagePath, PINK_ON_PEACH);
+    const outputDir = path.join(dir, "layers");
+    fs.mkdirSync(outputDir);
+    const refused = await pair.client.callTool({
+      name: "cut_layers_from_illustration",
+      arguments: {
+        imagePath,
+        outputDir,
+        landmarks: characterLandmarks(),
+        decomposition: {
+          layers: [
+            { path: "a.png", role: "hair_back" },
+            { path: "b.png", role: "arms" },
+          ],
+        },
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect(refused.structuredContent).toMatchObject({ ok: false });
+    const [msg] = refused.content as { type: string; text: string }[];
+    expect(msg.text).toMatch(
+      /^INVALID: decomposition\.layers\[1\]\.role arms needs landmarks\.arms/,
+    );
+    expect(fs.readdirSync(outputDir)).toEqual([]);
+  });
+
   it("lift_eye_set is registered, lifts a redraw into a new directory and prints the LIFT lines and the EYESET entry, and refuses an expression that is no set's as INVALID", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();

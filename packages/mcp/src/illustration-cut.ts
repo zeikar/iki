@@ -2399,7 +2399,8 @@ function decompositionLines(d: DecompositionReport): string[] {
  * per check (`WARN` a warn-level check that did not pass, `FAIL` a
  * fail-level one), the `MEASURE:` lines, with `keepDrawnLine` the
  * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, with a `decomposition` its
- * `DECOMPOSITION` lines, and last `CUT pass` or
+ * `DECOMPOSITION` lines, with `drawnArms` the `DRAWNARMS {…}` line after
+ * them, and last `CUT pass` or
  * `CUT FAIL:` with the failed fail-level checks.
  */
 export function formatCutReport(
@@ -2437,6 +2438,7 @@ export function formatCutReport(
         ]
       : []),
     ...(r.decomposition ? decompositionLines(r.decomposition) : []),
+    ...(r.drawnArms ? [`DRAWNARMS ${JSON.stringify(r.drawnArms)}`] : []),
     failed.length === 0 ? "CUT pass" : `CUT FAIL: ${failed.join(", ")}`,
   ].join("\n");
 }

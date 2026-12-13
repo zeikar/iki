@@ -20,7 +20,8 @@ what a layer hides when the rig moves it (the forehead under the bangs, the hair
 behind the face, the neck behind the chin, the skin under each feature) is
 filled in from the paint around it. Four things can be generated, each only
 after asking the user: the picture's layers, one request that draws what they
-hide instead of the fill (Step 1b); an open mouth for talking (Step 7);
+hide instead of the fill and, from `@ikijs/mcp` 0.45.0, the arms apart from the
+body so that each turns about its shoulder (Step 1b); an open mouth for talking (Step 7);
 drawings of the hair and the clothes the picture hides, merged in under the
 layers that cover them (Step 10), where a tilt or a swing uncovers more than
 the fill can make up; and eyes drawn for the expressions `squeeze`, `laugh` and
@@ -57,9 +58,15 @@ picture would work, before reading a single landmark:
   (`… backdrop is not one flat colour …`). The user can give the same picture
   with a transparent background.
 - **Arms and a full body**: the cut writes a bust (head, hair, neck and torso as
-  one `body`). Arms raised or in front of the body stay painted on the torso and
-  never move; a full-body picture leaves the face small (next point). A bust
-  crop of the picture is what works.
+  one `body`). Without Step 1b's layers, or with them but no arms layer asked
+  for, the arms stay painted on the torso and never move, raised or in front of
+  the body as they are. With the arms layer (Step 1b, `@ikijs/mcp` 0.45.0) each
+  arm turns about its shoulder as one piece, with no elbow. Arms that touch or
+  cross each other, an arm behind the body and a hand over the face or the hair
+  (the face and the front hair are drawn over the arms) are not cut apart: that
+  picture takes today's layers, its arms stay on the body, and the user is told
+  so. A full-body picture leaves the face small (next point), arms or none; a
+  bust crop of the picture is what works.
 - **A small face**: the picture is scaled to a canvas 1100 px wide. A face under
   about 250 px wide on that canvas gives each eye only a few pixels to cut, and
   the blink and the gaze come out as smudges.
@@ -91,15 +98,19 @@ hips … would fold …`), and nothing in the landmarks fixes it. Ask for a
   `pnpm --filter @ikijs/mcp build` and drive `packages/mcp/dist/cli.js` over
   stdio as the **iki-character** skill's Prerequisites show). Do not try to cut
   the picture by other means.
-- **For Step 1b only**, two gates, both checked before the option is offered and
-  before any request. (1) `cut_layers_from_illustration`'s listed input schema
+- **For Step 1b only**, three gates: the first two checked before the option is
+  offered and before any request, the third before the arms layer is asked for.
+  (1) `cut_layers_from_illustration`'s listed input schema
   has a `decomposition` property (**0.44.0** or later). Without it the bundled
   server is older: do not offer the step, make no request, tell the user the
   plugin's server needs updating for it, and go on with the landmark cut. (2)
   `GEMINI_API_KEY` is set: run the **iki-create-image** skill's
   `decompose-layers.mjs --check` (it names the variable when it is missing). No
   key: say the option exists and go on without it. Never print the key or put
-  it on a command line.
+  it on a command line. (3) For the arms layer only: `cut_layers_from_illustration`'s
+  listed `landmarks` schema has an `arms` key (**0.45.0** or later, the release
+  that also brings `auto_rig_from_layers`' `drawnArms`). Without it, ask for
+  today's layers, no arms layer, and tell the user the arms stay on the body.
 - **A browser** (Chrome, Edge or Chromium) for `render_poses` (Step 9); set
   `CHROME_PATH` for a non-standard install.
 - **A working directory of your choice under the project**, for example
@@ -158,9 +169,10 @@ parts are custom parts (`customParts`).
 
 ### Step 1b — Ask for the picture's layers (optional, only after asking)
 
-Both gates of Prerequisites first: the `decomposition` input and the key. A
-gate that fails ends this step (and the option is not offered): the landmark
-cut, which every other step describes, is the path. Do not offer it either when
+The first two gates of Prerequisites first: the `decomposition` input and the
+key. A gate that fails ends this step (and the option is not offered): the
+landmark cut, which every other step describes, is the path. The third gate
+only keeps the arms layer out of the request. Do not offer the step either when
 the survey shows hair that will be cut as a part lying over the clothes (Step
 10's "Hair over the body"): this version's request covers custom parts drawn
 behind the body only.
@@ -185,6 +197,18 @@ custom part drawn behind the body when there are any (all tails in one layer),
 **body**, **face** (the bare face with the ears) and **hair_front**. That is
 five layers with the background, six with a custom-parts layer.
 
+**With the arms**, the request also draws the arms apart from the body, so that
+each arm turns about its shoulder as one piece (no elbow; `drawnArms`, Step 8). Ask for them only
+when the third gate passed, the survey shows the two arms apart from each other
+(neither crossing the other, nor lying behind the body, nor a hand over the
+face or the hair), and no custom part is declared: the arms layer takes the
+sixth place, so a picture with custom parts (twin tails, say) asks for today's
+layers and its arms stay on the body. The layers are then the background,
+**hair_back**, **body** (drawn without the arms), **arms** (both, in one
+layer), **face** and **hair_front**: six with the background, so `<N>` is 6. Add to
+the question to the user that the same request draws the arms apart, so that
+each moves about its shoulder.
+
 **The prompt**, filled in for this picture, saved to `iki-char/decomp/prompt.txt`
 (outside the attempt's directory). Keep the rest word for word; drop the
 bracketed lines and `<…>` words that do not apply, and set `<N>` to the layer
@@ -196,8 +220,8 @@ an animation rig, in this order from bottom to top. Every layer keeps the
 original position, scale and framing: do not re-center, enlarge, shrink, crop
 or restyle anything, and keep the original line art and colours exactly where
 a part is visible. Layers 1 to <N-1> are on a fully transparent background.
-When the rig turns the head, the layers slide over each other and what a layer
-hides becomes visible, so every layer must be painted complete underneath the
+When the rig turns the head[ and rotates each arm about its shoulder], the
+layers slide over each other and what a layer hides becomes visible, so every layer must be painted complete underneath the
 layers above it.
 
 Layer 0 - background: the flat backdrop only, with the character removed.
@@ -213,17 +237,28 @@ HAIR ENDS>, and its outer outline is the head's hair outline of the picture.
 to its tips, with its <RIBBON>, and nothing else. Draw each complete,
 including what the head's hair, the body and the shoulders hide.]
 Layer <K> - body: the neck, shoulders and clothes, everything from the neck
-down. Draw it complete: also paint what the hair[ and the <CUSTOM PARTS>] hide,
-and the whole neck up to behind the chin (the neck's top edge is a straight or
-rounded edge hidden behind the jaw, not a V-shaped notch). No head, no hair.
-Layer <K+1> - bare face plate: the skin of the head with both ears, complete,
+down[, WITHOUT the two arms]. Draw it complete: also paint what the hair[ and
+the <CUSTOM PARTS>] hide[, the clothes where an arm or a hand covers them in the
+picture (the side of the body behind each arm, the chest under a hand)], and the
+whole neck up to behind the chin (the neck's top edge is a straight or rounded
+edge hidden behind the jaw, not a V-shaped notch).[ End each shoulder in a
+smooth rounded edge where the sleeve was attached. No arms, no sleeves, no
+hands.] No head, no hair.
+[Layer <K+1> - arms: the two arms, each whole with its sleeve and its hand, as
+one piece from the shoulder joint to the fingertips, in exactly the pose of the
+picture, and nothing else. Each arm's upper end is a rounded shoulder cap that
+continues a little under the body's shoulder line, so the arm can rotate about
+the shoulder without opening a gap. Draw each complete, including what the
+body, the hair or the other arm hide.]
+Layer <F> - bare face plate: the skin of the head with both ears, complete,
 including the forehead and temples that the bangs hide. Keep the cheek blush.
 No eyes, no eyebrows, no nose, no mouth, no hair, no neck.
 Layer <N-1> - front hair: the bangs and the strands that fall in front of the
 face and in front of the ears, and nothing else.[ No <CUSTOM PARTS>.]
 ```
 
-`<K>` is 2, or 3 with a custom-parts layer. `<WHERE THE HEAD'S HAIR ENDS>` is
+`<K>` is 2, or 3 with a custom-parts layer; `<F>` is `<K>`+1, or `<K>`+2 with the
+arms layer (a request holds no custom-parts layer then). `<WHERE THE HEAD'S HAIR ENDS>` is
 where the picture's own hair on the head ends ("the nape at about chin
 level"; for hair that hangs behind the neck, say so): a request that was not
 told invented a wig below the head.
@@ -248,12 +283,18 @@ node <plugin>/skills/iki-create-image/decompose-layers.mjs iki-char/picture.png 
 `returned` goes on: the number of `layer_*.png` is the number asked for, and
 each file, viewed, shows the role or the parts it was asked for rather than the
 one its position suggests (a layer holding the face with its features, or two
-of the asked layers drawn as one, is a fault). An attempt that is short of a
-layer, or has two asked layers drawn as one, is not passed to the cut: its files
+of the asked layers drawn as one, is a fault). With the arms layer: the arms
+layer shows the arms alone, each whole from its cap to its fingertips and apart
+from the other, and the body layer shows no arm, sleeve or hand; an attempt
+that fails either is a faulty attempt (below). An attempt that is short of a
+layer, has two asked layers drawn as one, or has an arm, sleeve or hand left in
+the body layer (it would show as a ghost when the arm turns) is not passed to
+the cut, with its `arms` entry or without (the way back, below): its files
 and record stay, it counts toward the three, and it is reported. Layer 0 is the
 background; the others go to the cut in Step 5 as
 `{ "path": "iki-char/decomp/a/layer_1.png", "role": "hair_back" }` and so on,
-the custom-parts layer as `{ "path": …, "parts": ["tail_R", "tail_L"] }`.
+the custom-parts layer as `{ "path": …, "parts": ["tail_R", "tail_L"] }` and
+the arms layer as `{ "path": …, "role": "arms" }`.
 
 **A further request.** The back hair is the layer that varies between requests:
 of five requests it was whole once, had a hole twice, was a flat fill once and
@@ -261,13 +302,24 @@ was an invented wig once (readings seen, not limits). A hole in it, or hair
 below `shellLower`, costs nothing: the cut's own fill or clip stands in and
 Step 5's checks say so. A request is worth repeating only for a fault the cut
 cannot make up for (a layer missing, two drawn as one, the framing changed, a
-defect still visible after the cut's composition). A face that kept its
-features is not one: the cut fills the skin under them. Ask the user before each further request, naming the
+defect still visible after the cut's composition, with the arms layer the arms
+drawn joined or a hole in the body under an arm that shows). A face that kept
+its features is not one: the cut fills the skin under them. Ask the user before each further request, naming the
 fault, the cost and the time again, at most two more (three requests in all
 for the import), each into its own new directory (`b`, `c`). A `refused` or
 `unknown` attempt counts toward the three: tell the user how it ended, as
 recorded, and let them decide. The cut takes ONE attempt's layers, all of them,
 never a mix of two.
+
+**The way back from an arms request.** An attempt asked for with the arms goes
+to the cut with its `arms` entry or not at all: its body was drawn without
+arms, so the same layers without the entry leave each arm's pixels to whichever
+other layer has paint there (the back hair, on a stored request), and the arm
+moves with that. When the arms cannot be cut (drawn joined, a hole under them
+that matters, a refusal no landmark fixes) the remedy is the cut without
+`decomposition`: the landmark cut, the arms staying on the body, said so in
+Step 12; or, with the user's word, a further request under the rule above.
+Steps 5 and 6 and the checks point here.
 
 ### Step 2 — One zoomed view per part
 
@@ -284,6 +336,7 @@ a zoomed view of its own part:
 | each lock in front of an ear | 3 to 4 | 10      | the lock from the bangs to its tip    |
 | each tail or ponytail root   | 3 to 4 | 10      | the knot or ribbon and the hair round |
 | the neck and the clothes     | 2      | 20      | the chin down to the canvas's bottom  |
+| each shoulder (arms layer)   | 4      | 10      | the shoulder's round, 30 px around it |
 
 ```jsonc
 // view_illustration_grid
@@ -431,12 +484,13 @@ default — replace each one with what you read off the grid.
 Optional keys: `brows` (each side optional), `nose`, `sideHair` (each side
 optional; drop it when there is no side lock), `customParts` (leave `[]` or
 drop it when there is none), and `backgroundSeeds`, `paintSeeds` and
-`bodyOnly`, which you add only when a check asks for them (Step 6). Any other
-key is refused.
+`bodyOnly`, which you add only when a check asks for them (Step 6), and `arms`,
+which you add only with Step 1b's arms layer. Any other key is refused.
 
 With Step 1b's layers, every landmark is still read: the feature cut, the side
 locks and the pixels no layer covers use them, and a custom part a layer
-supplies still needs its `polygon` or `line` and its `tie`.
+supplies still needs its `polygon` or `line` and its `tie`. With the arms layer
+`arms.L` and `arms.R`, the two shoulders, are read too (Landmark reference).
 
 ### Step 4 — Check the landmarks drawn over the picture, before cutting
 
@@ -460,7 +514,8 @@ disc, does each brow line run along its brow's middle, are the mouth corners
 on the line's ends, does `frontHair` run along the parting and the strands'
 own edges, does each `sideHair` polygon hug its lock from inside `frontHair`
 down to its tip, does `skull` stay inside the ears, does every seed
-and sample sit on flat paint of its class? Then one whole-head view (zoom 2,
+and sample sit on flat paint of its class, does each `arms.<side>.shoulder`
+marker sit at the centre of its shoulder's round? Then one whole-head view (zoom 2,
 step 20) for the polygons. Fix what is off now: this costs nothing and catches
 most errors before a cut.
 
@@ -489,6 +544,11 @@ most errors before a cut.
 }
 ```
 
+With the arms layer (no custom-parts layer then: layers 1 to 5 are hair_back,
+body, arms, face and hair_front) the `layers` list takes
+`{ "path": "iki-char/decomp/a/layer_3.png", "role": "arms" }` after the body's
+entry and before the face's, and `landmarks` has `arms` (Landmark reference).
+
 `INVALID: landmarks.<path> …` means the landmarks broke a rule (a missing key,
 a point off the canvas, `cornerL` not left of `cornerR`, a swapped eye pair):
 the message names the field; fix it and call again. A refusal writes nothing.
@@ -496,10 +556,21 @@ the message names the field; fix it and call again. A refusal writes nothing.
 unknown, an unknown key or part id, a `parts` entry mixing parts behind the
 body with parts cut `over: "body"`, a layer of another aspect than the
 picture's, with no clear pixel (a background) or no paint, parts drawn joined
-(a part that gets no piece), layers that cannot be registered to the picture.
-It names the field; fix what it names, or call again without `decomposition`
-(the landmark cut). A request is not repeated for it unless Step 1b's rule
-allows one.
+(a part that gets no piece), layers that cannot be registered to the picture,
+and for the arms: an `arms` entry without `landmarks.arms`
+(`decomposition.layers[k].role arms needs landmarks.arms.L.shoulder or …`), arms
+drawn joined (`decomposition.layers[k]: arm_<side> gets no piece …`: they touch
+or cross in the layer, or a shoulder lies nearer the other arm's paint) and an
+arm with no paint once composed. It names the field; fix what it names, or call
+again without `decomposition` (the landmark cut). A request is not repeated for
+it unless Step 1b's rule allows one. The same `arm_<side> gets no piece`
+refusal also comes when a shoulder lies nearer the OTHER arm's paint: first
+check in the arms layer (Step 4's view) that each `arms.<side>.shoulder` lies
+on its own arm's paint, move it if not and cut again; only when both do, the
+arms touch and no landmark helps: the way back (Step 1b). A shoulder outside its arm layer's box is refused as
+`INVALID: landmarks.arms.<side>.shoulder [x, y] is outside the box of the composed
+arm_<side> layer …` before any write: move the point onto the shoulder's round
+(Landmark reference, `arms`).
 
 The text result lists the written files (role layers, then `custom/<id>.png`
 per custom part, then `drawn/mouth_ink.png` with `keepDrawnLine` (Step 7),
@@ -517,7 +588,11 @@ generated <n> px, cut fill <n> px, colour offset (<r>, <g>, <b>)` (the pixels
 the layer took from the picture, from the request and from the cut's own fill,
 and the mean colour of the picture minus the request's over the pixels it owns)
 come before that last line, after the `MEASURE:` lines and any `MOUTHLINE` and
-`CLOSEDMOUTH`.
+`CLOSEDMOUTH`. With an `arms` entry, `arm_L.png` and `arm_R.png` follow
+`body.png` in the files, the `DECOMPOSITION arm_L:` and `arm_R:` lines follow
+`body`'s and the parts cut over it, and after the `DECOMPOSITION` lines comes `DRAWNARMS
+{"L":{"shoulder":[x,y]},"R":{…}}`: each shoulder as given, the JSON Step 8
+passes as `drawnArms`, as it is.
 
 **Reading a cut with a `decomposition`, in this order.** (1) After an
 `INVALID: …` of any kind, the files in `outputDir` are NOT this cut's: they are
@@ -527,7 +602,8 @@ run to its `CUT pass` or `CUT FAIL` line. (2) Only a cut that ended `CUT pass`
 or `CUT FAIL` and printed no `DECOMPOSITION` line had the key dropped, by a
 server older than 0.44.0 that the schema gate missed: say so and treat it as
 the landmark cut it is. (3) Otherwise read the `DECOMPOSITION` lines and the
-five `decomposition.*` checks (The checks, below).
+five `decomposition.*` checks, with an `arms` entry the three of the arms
+(The checks, below).
 
 **On a decomposed cut a layer decides who owns every pixel it covers** (the
 topmost layer in the rig's draw order that has paint there): `bodyOnly`,
@@ -545,13 +621,25 @@ written; report it in Step 12) or, with the user's word, make a further request
 under Step 1b's rule. Do not spend a fix round repeating an edit that changed
 nothing.
 
+**The arms own what their layer covers**, under the face and the hair: an arm
+owns the picture's pixel where its layer is the topmost with paint there, its
+rim (any figure pixel within 2 px of its own paint that no layer drawn after
+the arms covers) and the matte's soft edge round it (up to 6 px beyond), so the
+arm's outline does not stay behind on the body or the backdrop when it turns;
+where the face or the hair hides an arm it holds its layer's pixel. Back hair
+that lies over a shoulder in the picture is printed on whichever of the body
+and the arm has paint there, since both are drawn over it, and moves with that
+layer. Under the arms the body is the model's own pixel or nothing: nothing is
+filled in there, so a hole in the body's layer under an arm stays a hole
+(`decomposition.body.underArms`).
+
 Every round, do all three:
 
 1. **Read every `CHECK` line and the last line** (The checks, below). Every hint
    names the landmark to move, often with the numbers.
 2. **Read `iki-char/layers/preview-labels.png`**: each label tinted over the
    picture at 60 %: peach = face, red = front hair, orange = a side lock,
-   purple = back hair, blue = body, green = the features lifted off the face (eyes, brows, nose, mouth),
+   purple = back hair, blue = body, light grey = an arm (both alike), green = the features lifted off the face (eyes, brows, nose, mouth),
    and the custom parts in order cyan, green, yellow, magenta (a second custom
    part's green is close to the features': tell them apart by where they are).
    Untinted means keyed as backdrop, in no layer. It is canvas-sized, so look
@@ -584,8 +672,12 @@ the changed landmarks (Step 4), and cut again into the same `outputDir` (files
 are overwritten; a role this cut no longer writes is removed). Once Step 10 has
 merged drawings into the layers, every cut is followed by replaying
 `iki-char/merges.json` (Step 10, "Record and replay"). A re-cut after Step 1b
-passes the same `decomposition` again; it needs no new request and no replay of
-its own. A fix marked † in Step 5 does nothing on a decomposed cut: do not count
+passes the same `decomposition` again, its `arms` entry included; it needs no
+new request and no replay of its own. A shoulder the checks ask you to move is a
+round like any other: move `landmarks.arms.<side>.shoulder` and cut again. Arms
+that cannot be cut within the rounds (joined, a hole under them that matters, a
+refusal no landmark fixes) take the way back (Step 1b), never the same layers
+without the `arms` entry. A fix marked † in Step 5 does nothing on a decomposed cut: do not count
 it as a round.
 
 **A hint can chase the wrong thing.** It reads paint, not intent: a hair wisp
@@ -691,6 +783,7 @@ out, and tell the user the same.
   "layers": [
     { "path": "iki-char/layers/hair_back.png" },
     { "path": "iki-char/layers/body.png" },
+    { "path": "iki-char/layers/arm_L.png" }, // with the arms, and arm_R.png
     { "path": "iki-char/layers/face.png" },
     // … every role PNG the cut listed, nothing under custom/ or drawn/, no preview*.png
     { "path": "iki-char/layers/hair_front.png" },
@@ -709,6 +802,11 @@ out, and tell the user the same.
       "after": "hair_back",
     },
   ],
+  // only with the cut's arms: the JSON of its DRAWNARMS line, as it is
+  "drawnArms": {
+    "L": { "shoulder": [740, 868] },
+    "R": { "shoulder": [345, 900] },
+  },
   // only with a lip set cut with "keepDrawnLine": true (Step 7): the JSON of
   // the cut's CLOSEDMOUTH line, as it is
   "closedMouth": {
@@ -724,7 +822,7 @@ out, and tell the user the same.
 ```
 
 Pass exactly the role layers the latest cut listed, the side locks
-(`hair_side_L`, `hair_side_R`) among them: a feature that was not found writes
+(`hair_side_L`, `hair_side_R`) and the arms (`arm_L`, `arm_R`) among them: a feature that was not found writes
 no layer, and passing a stale file is refused or wrong. Leave
 `rigPlan`, `turnTargets` and `patches` out.
 
@@ -735,6 +833,14 @@ painted on the upper lip. It needs `@ikijs/mcp` 0.40.0 or later. An older
 server drops the key without a word and rigs the generated line: a result with
 no `CLOSEDMOUTH:` line is that. Tell the user the mouth at rest is the
 generated line, not theirs.
+
+`drawnArms` is optional too: pass it exactly when the cut wrote arm layers,
+copied from the cut's `DRAWNARMS {…}` line. Each side given rigs its `arm_<side>`
+as ONE rigid part turning about the shoulder on `ParamArmL` / `ParamArmR` over
+-12 to 12 (a degree a unit, positive turning the arm the way a hanging arm is raised (away from the body below the shoulder, toward the head above it),
+default 0), with no elbow parameter; the idle sways it. It needs `@ikijs/mcp`
+0.45.0 (the third gate). Left out, the layer is rigged as a hanging arm, or refused as one (a short or
+raised arm layer).
 
 `eyeSets` is another optional input, filled by Step 11 and left out of this
 call until then: eyes an image model drew for an
@@ -750,7 +856,9 @@ around its eyes. The rig gains the parameters `ParamEyeSetSqueeze`,
 expressions read, so a host only plays the expression.
 
 **What the text result shows**, in order: the `.iki` path; the `RIGPLAN:`
-line; with `closedMouth`, the `CLOSEDMOUTH:` line (how far the corners moved
+line; with `drawnArms`, `DRAWNARMS: L shoulder <x>,<y> turns on ParamArmL over
+-12..12, R …` (the parameter and range each side was rigged with); with
+`closedMouth`, the `CLOSEDMOUTH:` line (how far the corners moved
 onto the drawn line, held at every opening, and the curve eased out by
 `ParamMouthOpenY` 0.3) and, with its `inkPath`, the `MOUTHINK: painted <n>
 texels, <c> of <w> ink px covered` line (how much of the drawn corners' ink
@@ -774,6 +882,10 @@ structured result. What tells you the turn is cut down or the head mis-measured:
   art left the far eye too little room and the turn was cut down. Report it.
   With no `nose` layer no turn is fitted at all;
 - after Step 9, the `SWEEP turn` lines and `turn/sheet.png`.
+
+**No `DRAWNARMS:` line after a cut with arm layers** means `drawnArms` was left
+out (or `{}`): the arm layers were rigged as hanging arms with an elbow, or refused as such. Rig
+again with the cut's `DRAWNARMS` JSON.
 
 **`MOUTHINK`** is report-only. A low covered share (`<c>` well under `<w>`;
 mint's prototype covered 75 of 85) means some of the drawn ink lies where
@@ -948,6 +1060,50 @@ its corners' ink, the curve easing into the open mouth by 0.3 and the corners
 not moving; **gaze**, the iris moving
 inside the white with no ring of its old edge and no white showing at its
 old place. Crop tighter (an eye, the chin) on anything that looks off.
+
+**With arms**, render each arm at both ends of its range on a backdrop that
+does not occur in the character (`"background": "#FF00FF"`: a gap shows
+unmistakably), with a crop round the torso and the arms (from under the chin to
+the lowest of the arms' hands, across both arms). Render the model the rig
+wrote with `poses` inside the declared range: never a hand-edited copy with
+wider ranges (the right arm's binding is mirrored, its `rotate` runs from max to
+min, and an edit that overwrites it flips the sign):
+
+<!-- prettier-ignore -->
+```jsonc
+// render_poses
+{
+  "modelPath": "iki-char/character.iki",
+  "outDir": "iki-char/renders/arms",
+  "background": "#FF00FF",
+  "poses": [
+    { "name": "rest", "values": {}, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
+    { "name": "armL-m12", "values": { "ParamArmL": -12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
+    { "name": "armL-p12", "values": { "ParamArmL": 12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
+    { "name": "armR-m12", "values": { "ParamArmR": -12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
+    { "name": "armR-p12", "values": { "ParamArmR": 12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
+    { "name": "body-p10", "values": { "ParamBodyAngleX": 10 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } }
+  ]
+}
+```
+
+Look for, beside `rest` (which is the picture): **a gap or a step at a
+shoulder** (the backdrop showing between the arm and the body); **a thin second
+line along the top of a shoulder**, the body's own shoulder outline beside the
+arm's, which begins at the range's upper end and is plain beyond it; **a wedge
+of backdrop at the armpit under a raised arm**, from about +12, where the
+torso's edge is the model's drawing and has no ink line; **the arm's own outline
+left behind** where it was drawn, on the body or the backdrop, a faint ghost
+hand (none should show; if one does, look at `body.png` alone on a dark or
+saturated ground and report it with the pose); **the body where an arm used to
+lie**, plain model drawing and no hole (an arm resting on the chest slides off
+it turned up and its hand climbs toward the collar turned down); **a hand drawn
+close to the head**, which nears the hair at the range's positive end; and in
+`body-p10`, the arms riding the body with no split at the shoulders. The second
+line and the armpit wedge come from the model's own drawing at the range's end:
+report them, do not chase them. A gap or a step at a shoulder is what a
+shoulder landmark off its round can open: check it again (Landmark reference,
+`arms`).
 
 ### Step 10 — Generate what the picture hides (optional, only after asking)
 
@@ -1383,8 +1539,8 @@ hold skin and nothing else (no eye, no crease, no speck of lash). Redraw
 lift clean is left out, and Step 12 says so.
 
 **Rig a candidate and look at it.** Rig again with Step 8's arguments as
-they stand (the `customParts`, `bakes` and `closedMouth` of the final rig
-included) plus `eyeSets`, the `entry` of every lift that passed (the JSON
+they stand (the `customParts`, `bakes`, `closedMouth` and `drawnArms` of the
+final rig included) plus `eyeSets`, the `entry` of every lift that passed (the JSON
 after `EYESET` in its report, its paths as printed), and `"outputPath": "iki-char/character-eyes.iki"`:
 a candidate of its own, so the `iki-char/character.iki` you have checked is not
 replaced by a model nobody has looked at. The rig prints one
@@ -1439,6 +1595,13 @@ the redraws and the rig's inputs; never edit the written `.iki`.
   to the landmark cut with its reason (a wrong owner, Step 10's hair over the
   body). If the server was older than 0.44.0 or there was no key (or the user
   declined), say the step was skipped and the landmark cut was used.
+- With the arms: say whether they move or stayed on the body, and why. Moving:
+  the `DRAWNARMS:` line (each side's parameter and range), each
+  `decomposition.arm_<side>.shoulder` or `decomposition.body.underArms` line
+  that warned, and what Step 9's arm renders showed at the range's ends. On the
+  body: no arms layer was asked for (the third gate failed, a custom part was
+  declared, the arms touch or cross, or the user declined) or the way back was
+  taken (Step 1b), with its reason.
 - What was cut from their picture and what was generated: everything is theirs,
   except the lip set if they agreed to one, with Step 1b the regions of the
   layers the cut took from the decomposition (pixels the model generated, hidden
@@ -1779,6 +1942,32 @@ it widens the head); one inside the part leaves its root in the back hair
 (`fills.custom.<id>.root` warns when the hair under the root is made up far
 from any hair).
 
+### `arms.L`, `arms.R` (optional; only with Step 1b's arms layer)
+
+`{ "L": { "shoulder": [x, y] }, "R": { "shoulder": [x, y] } }`: a side per arm
+the arms layer holds (a side given alone takes the whole layer, so give both
+for two arms). `L` is the character's left, on the viewer's right, so it has
+the LARGER x (the cut refuses shoulders the other way round). It moves nothing
+without the `arms` entry in Step 5's `decomposition`, and that entry is refused
+without it.
+
+- `shoulder`: the centre of the shoulder's round, where the arm's rounded top
+  meets the body's shoulder: the point the arm turns about, on the arm's own
+  paint AND on the body's (both are checked). Not at the sleeve's edge, not on
+  the body beside the arm. Read it on the picture at zoom 4 (Step 2), draw it
+  (Step 4), then once the attempt's layers are back view the arms layer and the
+  body layer through `view_illustration_grid` (each as `imagePath`) at the same
+  crop: the point lies on the arm's cap and on the body's shoulder. The attempt's
+  layers are not yet registered to the picture (the cut searches a scale and a
+  shift), so this view can be a few px off: judge finally on `arm_<side>.png`
+  and `body.png` after the cut, the same way, and on the two shoulder checks.
+- Off: a point outside its arm's box is refused
+  (`landmarks.arms.<side>.shoulder … is outside the box of the composed
+arm_<side> layer`): move it onto the shoulder. A point inside the box but off
+  the arm's paint, or off the body's, passes and warns
+  (`decomposition.arm_<side>.shoulder`): the arm turns about a point it does
+  not cover, or a gap may open at the shoulder (Step 9).
+
 ### `backgroundSeeds`, `paintSeeds`, `bodyOnly` (only when a check asks)
 
 - `backgroundSeeds`: points in backdrop the figure encloses (a gap between the
@@ -1861,6 +2050,18 @@ what the cut did about it:
 | `decomposition.hair_back.hole`  | the share of what the head covers above `shellLower`, on opaque paint, where the back hair's layer is clear                     | 0.1   | nothing: the cut's own fill stands there; the back hair varies between requests (Step 1b)                                                        |
 | `decomposition.hair_back.below` | the share of the back hair's layer under the head that lies below `shellLower` and was left out                                 | 0.1   | nothing, unless the picture's hair does hang there: then lower `shellLower`                                                                      |
 | `decomposition.face.features`   | the share of the pixels the features take off the face where the face's layer is off the cut's skin by over 24 levels           | 0.1   | the face layer kept a feature: the cut's skin is used under it; look at `face.png` round the eyes, nose and mouth; do not ask again for it alone |
+
+With an `arms` entry, three more follow those, warn only too, their limits
+provisional: the prompt was answered usably by two requests (one per picture),
+and the readings come from the one of them that was cut:
+
+| id                                  | measures                                                                                                                                                   | limit | on a warning                                                                                                                                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `decomposition.arm_<side>.shoulder` | how many of the two paints the shoulder's pixel should have, the arm's own and the body's, it misses (0, 1 or 2)                                           | 0     | off the arm's paint: move `landmarks.arms.<side>.shoulder` onto the shoulder's round; off the body's: look at that shoulder at the range's ends in Step 9, and move the point only if a gap opens |
+| `decomposition.body.underArms`      | the share of the arms' pixels where the body's layer is clear though its own paint encloses the pixel: a hole an arm's turn bares, with nothing to fill it | 0.1   | the hint reads "a further request for the layers, with the user's word, or cut again without decomposition (the arms then stay on the body)": the way back (Step 1b); it names the largest piece  |
+
+Readings seen (a picture with one hand raised and one on the chest): both
+shoulder checks 0, `underArms` 0.
 
 Readings seen on four stored requests: registration 0.929 to 0.935, coverage
 0.018 to 0.028, `hair_back.hole` 0 to 0.04 (0.906 once), `hair_back.below`
@@ -1946,6 +2147,16 @@ Otherwise:
 - **A face layer that kept a feature** (a highlight on the nose, a brow) is not
   used under the features: the cut keeps its own skin there and
   `decomposition.face.features` warns. Report it; look at `face.png`.
+- **A cut with arms is not cut without them from the same layers.** The body
+  was drawn without arms: drop the `arms` entry and each arm's pixels go to the
+  hair where its layer has paint there, else stay on the body (and then move
+  with whichever holds them). The way back is Step 1b's.
+- **Judge arm poses on the model the rig wrote, inside its declared range.** A
+  hand-edited copy with widened ranges misleads: the right arm's binding is
+  mirrored and an edit that overwrites it flips the sign. Render on a backdrop
+  the character does not use (magenta) so that a gap cannot hide.
+- **A hand drawn close to the head** is the one to watch at the range's
+  positive end: it nears the hair. Report what shows.
 - **Never pad, stretch or repaint the picture** to get past a refusal: tell
   the user what the picture needs.
 - **A brow drawn past the face's paint shows over the side hair on a wide
