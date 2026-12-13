@@ -1,6 +1,5 @@
-// The editor's default model, the initial EditorDocument source. It began as a
-// copy of examples/playground/src/sample-model.ts; the two are now separate
-// models and are edited independently.
+// The editor's default model, the initial EditorDocument source. The playground
+// imports it too, as its "Vector sample", so a change here shows in both.
 import {
   StandardParameter,
   type IkiBinding,

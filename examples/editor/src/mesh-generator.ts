@@ -1,5 +1,3 @@
-// Local copy of examples/playground/src/mesh-generator.ts for editor 5a
-// (no shared example package yet). Dependency of ./sample-model.
 import type {
   IkiGridWarp,
   IkiMesh,

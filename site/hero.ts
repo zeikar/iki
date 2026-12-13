@@ -1,6 +1,6 @@
 /**
- * The landing page's live hero: the model the playground opens, played by the
- * engine over the still render. The eyes go to the mouse and the head follows
+ * The landing page's live hero: Twin, one of the playground's models, played
+ * by the engine over the still render. The eyes go to the mouse and the head follows
  * through the engine's idle (setGazeTarget). The still stays whenever this
  * cannot run — reduced motion, no WebGL2, a failed fetch or texture — so the
  * page never shows an empty frame.

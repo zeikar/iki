@@ -54,7 +54,7 @@ async () => {
 };
 ```
 
-Always read parameter ids/ranges from `__iki.getParams()` — do NOT hardcode them. The current sample model declares `ParamAngleX` (Head Angle, −30..30), `ParamBreath`, `ParamMouthOpenY`, `ParamMouthForm`, `ParamEyeLOpen`, `ParamEyeROpen`, `ParamEyeBallX`, `ParamEyeBallY`, but a swapped-in model (Step 3b) can declare anything.
+Always read parameter ids/ranges from `__iki.getParams()` — do NOT hardcode them. The page opens on Stella; every model in the picker, and a swapped-in one (Step 3b), declares its own set.
 
 ### Step 3a — Drive the demo model by parameter
 

@@ -1,6 +1,8 @@
 import { IkiMotion, IkiPlayer } from "@ikijs/engine";
 import { DEFAULT_LOOP, type IkiModel, parseIkiModel } from "@ikijs/format";
-import { sampleModel } from "./sample-model";
+// The editor's default model, shared rather than copied: it has no textures, so
+// it is bundled with the page and needs no fetch.
+import { sampleModel } from "../../editor/src/sample-model";
 
 const canvas = document.getElementById("iki") as HTMLCanvasElement;
 const controls = document.getElementById("controls") as HTMLDivElement;
@@ -146,16 +148,18 @@ idleLabel.append(idleLabelText, idleCheckbox);
 idleRow.append(idleLabel);
 panel.insertBefore(idleRow, controls);
 
-// Model picker for the regression corpus models in public/ (the hero,
-// twin-tails, a bust with two baked custom-part tails, the far one going
+// Model picker for the models in public/: Stella, cut from one finished picture
+// (a copy of Charivo's, not in the corpus), then the regression corpus (the
+// hero, twin-tails, a bust with two baked custom-part tails, the far one going
 // behind the head on a turn; twin-picture, the same character cut from one
 // finished picture, beside it so the two ways of making a character compare;
 // twin-decomposed, that cut again with an image model's layer decomposition
 // of the picture;
 // mint, mint with side locks and silver-hood, full bodies that declare a Wave;
-// bob, a bust on the lip set), the vector sample, and a local .iki file. Hero
-// leads so the select's default already names the model the page starts on.
-// Built once, like the Idle row, so it survives the per-model control rebuilds.
+// bob, a bust on the lip set), the vector sample, and a local .iki file.
+// Stella leads so the select's default already names the model the page starts
+// on. Built once, like the Idle row, so it survives the per-model control
+// rebuilds.
 const modelRow = document.createElement("div");
 modelRow.className = "control";
 const modelLabel = document.createElement("label");
@@ -165,6 +169,11 @@ const modelSelect = document.createElement("select");
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
+    {
+      value: "stella",
+      text: "Stella — cut from one picture",
+      file: "stella.iki",
+    },
     { value: "hero", text: "Twin (hero) — generated parts", file: "hero.iki" },
     {
       value: "twin-picture",
@@ -241,7 +250,7 @@ panel.insertBefore(animations, controls);
 let modelSwitchSeq = 0;
 // The picker value of the model actually loaded — the failure path rolls the
 // select back to this so the UI never claims a model that didn't load.
-let loadedModelValue = "hero";
+let loadedModelValue = "stella";
 // The raw model of the last successfully loaded local file, so re-selecting
 // "local" (e.g. after switching away and back) doesn't need to reopen the
 // file dialog.
@@ -459,15 +468,14 @@ function note(text: string): HTMLElement {
   return line;
 }
 
-// Start on the hero: it exercises the whole runtime — warp, clipping masks,
-// physics, hair chains — where the vector sample only covers plain quads. It
+// Start on Stella, the character the README and Charivo's playground show. She
 // has to be fetched, and a switch's rollback is no use when nothing is on
 // screen yet, so a failure falls back to the inline sample: the simpler model
 // is a better first frame than an empty canvas.
 try {
-  await loadModel(await fetchModel("hero.iki"));
+  await loadModel(await fetchModel("stella.iki"));
 } catch (err) {
-  console.error("Iki: hero load failed, falling back to the sample", err);
+  console.error("Iki: Stella load failed, falling back to the sample", err);
   loadedModelValue = "vector";
   modelSelect.value = "vector";
   await loadModel(sampleModel);

@@ -226,7 +226,7 @@ Live2D Cubism は業界標準で、Iki よりはるかに成熟しています�
 | [`@ikijs/editor`](./packages/editor)             | 自動リガーと、画面を持たない編集コア（コマンド、元に戻す・やり直し）。ツール開発向け                                              |
 | [`@ikijs/mcp`](./packages/mcp)                   | AI アシスタントが呼び出すツールサーバー（MCP）：パーツの合成とチェック、1 枚絵の切り分け、リギング、ポーズのレンダリング          |
 | [`plugin/`](./plugin)                            | Claude Code / Codex のプラグイン：キャラクター用スキルとツールサーバーを一度にインストール                                        |
-| [Playground](https://zeikar.dev/iki/playground/) | 7 体のサンプルモデルにスライダーでポーズを付けられるほか、自分の `.iki` ファイルも読み込めます（[ソース](./examples/playground)） |
+| [Playground](https://zeikar.dev/iki/playground/) | 9 体のサンプルモデルにスライダーでポーズを付けられるほか、自分の `.iki` ファイルも読み込めます（[ソース](./examples/playground)） |
 | [Editor](https://zeikar.dev/iki/editor/)         | レイヤーの自動リギング、パーツ・デフォーマ・物理演算の編集、`.iki` の書き出し（[ソース](./examples/editor)）                      |
 
 このリポジトリで開発するには、Node 22.13 以降と pnpm 11 を用意し、`pnpm install`、`pnpm build`、`pnpm playground` を実行します。[CONTRIBUTING.md](./CONTRIBUTING.md)、[ロードマップ](./ROADMAP.md)、[リリース](https://github.com/zeikar/iki/releases)も参照してください。
