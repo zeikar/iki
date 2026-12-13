@@ -1103,9 +1103,21 @@ old eye is closing as it fades.
   on a body, the body's follow rolls the chin's cell β (1.2°) about the hips
   and `headDeformer` rolls the rest, 12.8°; without one, `headDeformer` rolls
   all 14°. The neck island undoes the head's own roll, so it stays on the
-  torso. Long hair gives back 35 % of the world roll toward its ends
-  (hanging); hair that ends above the chin (a fringe) rolls with the head;
-  a side lock gives back 45 % about its own root (The side locks, above).
+  torso. Long hair hangs by its depth under the chin: it gives back none of
+  the world roll at the chin and all of it from 2 hh under the chin down
+  (`HAIR_HANG_REACH`, a smoothstep between), so hair lying on the shoulders
+  rides the torso; hair that ends above the chin (a fringe) rolls with the
+  head. The weight reads the row alone, so `hair_front` and `hair_back` hang
+  together whatever their lengths, and hair ending just under the chin gives
+  back little instead of folding. Picked by the user on 2026-12-13 from roll
+  renders of stella, mint and mint-locks (the corpus's only hair under the
+  chin). Before, the share was 35 % at each layer's own end: stella's back
+  hair, 2.5 face widths wide and reaching 2.8 hh under the chin, rolled as
+  one sheet, an end rising about 100 px behind the shoulder. A reach of 1 hh
+  collapsed a cell of that hair at the stress corner (ratio 0.09); all of
+  the roll at the layer's own end read alike on stella but puts a short
+  layer's whole hang on its last rows.
+  A side lock gives back 45 % about its own root (The side locks, above).
   Keyed at AngleZ 0 and ±30. On BodyAngleZ the head and its hair roll with
   the body, unhung.
 - **Hair sway** — with `hair_front`, two springs (`AngleX → HairSwayX`,
