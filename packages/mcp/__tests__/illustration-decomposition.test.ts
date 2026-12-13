@@ -1028,6 +1028,22 @@ describe("composeLayer", () => {
       expect(under(g).paint.alpha[4]).toBe(1);
     });
 
+    it("takes the layer's pixel under an arm whose picture is not fully opaque, and only there", () => {
+      // Pixel 7's picture alpha is 0.5, so `opaque` is clear there: on the
+      // mask the layer's pixel stands, off it nothing does.
+      const g = generated();
+      g.set([200, 150, 100, 255], 7 * 4);
+      const on = run([3, 3, 3, 3, 3, 3, 3, 3], {
+        generated: g,
+        todayOff: Uint8Array.from([1, 1, 1, 1, 0, 0, 0, 1]),
+      });
+      expect([...on.paint.rgb.subarray(21, 24)]).toEqual([200, 150, 100]);
+      expect(on.paint.alpha[7]).toBe(1);
+      expect(on.generated).toBe(8);
+      const off = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g, todayOff });
+      expect(off.paint.alpha[7]).toBe(0);
+    });
+
     it("takes nothing under alpha 128, today's fill and pixel left out", () => {
       const g = generated();
       g.set([200, 150, 100, 127], 4);

@@ -736,6 +736,150 @@ describe("cutting from a decomposition with an arms layer", () => {
   }
 });
 
+describe("the arms' checks", () => {
+  const ARMS_CHECKS = [
+    "decomposition.arm_L.shoulder",
+    "decomposition.arm_R.shoulder",
+    "decomposition.body.underArms",
+  ];
+  let file: string;
+  beforeAll(async () => {
+    file = await picture(colours, { arms: true });
+  }, CUT_HOOK_TIMEOUT);
+
+  /** The arms character's decomposed cut, with the landmarks and layers
+   *  `change` and `options` give. */
+  async function armsCut(
+    change: (lm: Record<string, any>) => void = () => {},
+    options: DecompositionOptions = {},
+  ) {
+    const lm = characterLandmarks({ arms: true });
+    change(lm);
+    const layers = await writeDecomposition(tmpDir(), colours, {
+      arms: true,
+      ...options,
+    });
+    return cut(file, lm, layers);
+  }
+
+  it("lists them after the decomposition's five, only with an arms entry, and leaves passed alone", async () => {
+    const r = await armsCut((lm) => {
+      lm.arms.L.shoulder = [545, 830];
+    });
+    expect(r.checks.map((c) => c.id).slice(-8)).toEqual([
+      ...DECOMPOSITION_CHECKS,
+      ...ARMS_CHECKS,
+    ]);
+    expect(check(r, "decomposition.arm_L.shoulder").pass).toBe(false);
+    expect(check(r, "decomposition.arm_L.shoulder").level).toBe("warn");
+    expect(r.passed).toBe(true);
+    const plain = await decomposed(await picture(colours));
+    for (const id of ARMS_CHECKS) {
+      expect(plain.r.checks.some((c) => c.id === id)).toBe(false);
+    }
+  });
+
+  it("reads 0 for a shoulder on its arm's paint and on the body", async () => {
+    const r = await armsCut((lm) => {
+      lm.arms.R.shoulder = [345.9, 900.9];
+    });
+    for (const side of ["L", "R"]) {
+      expect(check(r, `decomposition.arm_${side}.shoulder`)).toMatchObject({
+        level: "warn",
+        pass: true,
+        value: 0,
+        limit: 0,
+      });
+    }
+  });
+
+  it("misses the arm's paint for a shoulder inside its box and off the arm, and says to move the point", async () => {
+    const r = await armsCut((lm) => {
+      lm.arms.L.shoulder = [545, 830];
+    });
+    const c = check(r, "decomposition.arm_L.shoulder");
+    expect(c).toMatchObject({ pass: false, value: 1, limit: 0 });
+    expect(c.hint).toMatch(
+      /move landmarks\.arms\.L\.shoulder onto the shoulder's round/,
+    );
+    expect(check(r, "decomposition.arm_R.shoulder").value).toBeLessThanOrEqual(
+      1,
+    );
+  });
+
+  it("misses the body for a shoulder on the arm beside the torso, and says to look at the arm poses", async () => {
+    const r = await armsCut((lm) => {
+      lm.arms.R.shoulder = [310, 870];
+    });
+    const c = check(r, "decomposition.arm_R.shoulder");
+    expect(c).toMatchObject({ pass: false, value: 1, limit: 0 });
+    expect(c.hint).toMatch(/stops short of the pivot/);
+    expect(c.hint).toMatch(/arm poses in the renders/);
+    expect(c.hint).not.toMatch(/move landmarks/);
+    expect(r.passed).toBe(true);
+  });
+
+  it("tells a fractional shoulder's pixel by flooring it, not rounding", async () => {
+    // On row 870 the body's paint starts at pixel 329 and the arm's reaches
+    // past it; the point 328.9 lies in 328, which rounding would move to 329.
+    const r = await armsCut((lm) => {
+      lm.arms.R.shoulder = [328.9, 870];
+    });
+    const c = check(r, "decomposition.arm_R.shoulder");
+    expect(c.value).toBe(1);
+    expect(c.hint).toMatch(/not on the body's paint/);
+  });
+
+  it("reads 2 for a shoulder inside the arm's box and off both its paint and the body's, naming both", async () => {
+    const r = await armsCut((lm) => {
+      lm.arms.L.shoulder = [778, 830];
+    });
+    const c = check(r, "decomposition.arm_L.shoulder");
+    expect(c).toMatchObject({ pass: false, value: 2, limit: 0 });
+    expect(c.hint).toMatch(
+      /^landmarks\.arms\.L\.shoulder is not on arm_L's paint: move .*; landmarks\.arms\.L\.shoulder is not on the body's paint: .*arm poses in the renders$/,
+    );
+  });
+
+  it("lists one check for a single declared arm", async () => {
+    const lone = await armsCut((lm) => {
+      delete lm.arms.R;
+    });
+    expect(
+      lone.checks
+        .filter((c) => /^decomposition\.arm_/.test(c.id))
+        .map((c) => c.id),
+    ).toEqual(["decomposition.arm_L.shoulder"]);
+  });
+
+  it("reads the share of the arms' pixels over a hole the body's layer left, and warns when it is over the limit", async () => {
+    const clean = await armsCut();
+    // The hanging arm lies over the backdrop only at its top (from about
+    // y 940 it lies over the torso), open to the canvas's edge there; the body
+    // layer is whole under both arms, so nothing reads as enclosed.
+    expect(check(clean, "decomposition.body.underArms")).toMatchObject({
+      level: "warn",
+      pass: true,
+      limit: 0.1,
+    });
+    expect(check(clean, "decomposition.body.underArms").value).toBe(0);
+    // The helper's small hole reads, under the limit.
+    const small = await armsCut(undefined, { bodyHole: true });
+    expect(check(small, "decomposition.body.underArms").pass).toBe(true);
+    expect(check(small, "decomposition.body.underArms").value).toBeGreaterThan(
+      0.005,
+    );
+    const holed = await armsCut(undefined, { bodyHole: "forearm" });
+    const c = check(holed, "decomposition.body.underArms");
+    expect(c).toMatchObject({ level: "warn", pass: false, limit: 0.1 });
+    expect(c.value).toBeGreaterThan(0.1);
+    expect(c.hint).toMatch(/hole/);
+    expect(c.hint).toMatch(/nothing stands in for it/);
+    expect(c.hint).toMatch(/without decomposition/);
+    expect(holed.passed).toBe(true);
+  });
+});
+
 describe("cutting a picture with arms without the arms layer", () => {
   it("moves nothing with landmarks.arms alone: no arm file, no drawnArms, the same bytes as without it", async () => {
     const file = await picture(colours, { arms: true });
