@@ -300,8 +300,10 @@ async function lashOffSclera(
  * generated part is left out (an edge or straight cut in the art, a sclera's
  * aspect, the iris's size and place, an eyewhite drawn facing the other way,
  * a speck nose, the lip set's art: see `lipWarnings`, and a hair_side.png
- * drawing two locks), and so are the arm and pose forearm checks, whose
- * roles a cut never writes, and the side lock's eye-corner check, which a
+ * drawing two locks), and so are the arm and pose forearm checks, which
+ * read a hanging arm (a cut writes an arm layer only as a drawn arm, one
+ * rigid part turning about its shoulder) and a pose forearm (a cut never
+ * writes one), and the side lock's eye-corner check, which a
  * cut eye (stopping where the lock covers it) cannot feed: the cut checks
  * the lock against the declared eye box itself. What stays is what the rig
  * refuses (a lip set partial, mixed or on another canvas, a lash whose top

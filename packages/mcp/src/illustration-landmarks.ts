@@ -208,6 +208,15 @@ export interface IllustrationLandmarks {
   /** Parts cut out of the back hair (tails, a ponytail); empty when omitted.
    *  A part left in the back hair widens the head the turn is fitted to. */
   customParts: IllustrationCustomCut[];
+  /** Each side optional (`L` the character's left, on the viewer's right):
+   *  where an arm of the picture's `decomposition` turns from, the shoulder's
+   *  round a canvas pixel on the arm's top. Needed, a side each, by the
+   *  decomposition's `arms` layer, which is split between the shoulders by
+   *  piece and rigged as one part per arm, turning about its shoulder; a
+   *  shoulder outside the box of its arm's composed layer is refused (inside
+   *  the box and off the arm's paint it is not). Without an `arms` layer it moves
+   *  nothing. */
+  arms?: { L?: { shoulder: Point }; R?: { shoulder: Point } };
 }
 
 const DEFAULT_BROW_HALF_WIDTH = 8;
@@ -231,6 +240,7 @@ const KEYS = {
     "neckTopY",
     "bodyOnly",
     "customParts",
+    "arms",
   ],
   samples: ["hair", "skin"],
   hair: ["base", "shadow", "highlight"],
@@ -240,6 +250,7 @@ const KEYS = {
   iris: ["cx", "cy", "rx", "ry"],
   brow: ["line", "halfWidth", "tailHalfWidth"],
   nose: ["box"],
+  arm: ["shoulder"],
   mouth: ["box", "cornerL", "cornerR"],
   custom: [
     "id",
@@ -595,6 +606,29 @@ export function validateLandmarks(
     nose = { box: box(`${np}.box`, required(np, n, "box"), canvas) };
   }
 
+  let arms: IllustrationLandmarks["arms"];
+  if (root.arms !== undefined) {
+    const ap = `${at}.arms`;
+    const a = object(ap, root.arms, KEYS.sides);
+    if (a.L === undefined && a.R === undefined) {
+      fail(`${ap} must have L, R or both, each with its shoulder`);
+    }
+    arms = {};
+    for (const side of ["L", "R"] as const) {
+      if (a[side] === undefined) continue;
+      const sp = `${ap}.${side}`;
+      const s = object(sp, a[side], KEYS.arm);
+      arms[side] = {
+        shoulder: point(`${sp}.shoulder`, required(sp, s, "shoulder"), canvas),
+      };
+    }
+    if (arms.L && arms.R && !(arms.L.shoulder[0] > arms.R.shoulder[0])) {
+      fail(
+        `${ap}.L.shoulder x ${arms.L.shoulder[0]} is not right of ${ap}.R.shoulder x ${arms.R.shoulder[0]}: L is the character's left arm, on the viewer's right, so the two look swapped`,
+      );
+    }
+  }
+
   const mp = `${at}.mouth`;
   const m = object(mp, required(at, root, "mouth"), KEYS.mouth);
   const mouthBox = box(`${mp}.box`, required(mp, m, "box"), canvas);
@@ -696,5 +730,6 @@ export function validateLandmarks(
     neckTopY,
     bodyOnly,
     customParts,
+    ...(arms && { arms }),
   };
 }

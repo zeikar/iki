@@ -15,6 +15,7 @@ import {
   readDecomposition,
   registerDecomposition,
   registrationCheck,
+  splitArms,
   splitByPiece,
   splitOutParts,
   validateDecomposition,
@@ -37,7 +38,7 @@ afterAll(() => {
   for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
 });
 
-type Parts = Pick<IllustrationLandmarks, "customParts">;
+type Parts = Pick<IllustrationLandmarks, "customParts" | "arms">;
 const landmarks = (...cuts: { id: string; over?: "body" }[]): Parts => ({
   customParts: cuts.map((c) => ({
     id: c.id,
@@ -47,6 +48,12 @@ const landmarks = (...cuts: { id: string; over?: "body" }[]): Parts => ({
   })),
 });
 const ROLES = ["hair_back", "body", "face", "hair_front"] as const;
+const SHOULDERS = {
+  arms: {
+    L: { shoulder: [700, 600] as [number, number] },
+    R: { shoulder: [400, 600] as [number, number] },
+  },
+};
 const fourRoles = () => ROLES.map((role) => ({ path: `${role}.png`, role }));
 
 function refusal(input: unknown, parts: Parts = landmarks()): string {
@@ -99,13 +106,13 @@ describe("validateDecomposition", () => {
     expect(refusal({ layers: "x" })).toMatch(/^decomposition\.layers must be/);
   });
 
-  it("refuses more entries than four roles and the custom parts' limit", () => {
-    const layers = Array.from({ length: 21 }, (_, i) => ({
+  it("refuses more entries than four roles, the arms and the custom parts' limit", () => {
+    const layers = Array.from({ length: 22 }, (_, i) => ({
       path: `${i}.png`,
       role: "body",
     }));
-    expect(refusal({ layers })).toMatch(
-      /^decomposition\.layers has 21 entries/,
+    expect(refusal({ layers })).toBe(
+      "decomposition.layers has 22 entries, over the 21 one picture may hold",
     );
   });
 
@@ -132,7 +139,7 @@ describe("validateDecomposition", () => {
 
   it("refuses an unknown role", () => {
     expect(refusal({ layers: [{ path: "a.png", role: "hat" }] })).toMatch(
-      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, got "hat"/,
+      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, or the optional arms, got "hat"/,
     );
   });
 
@@ -200,6 +207,66 @@ describe("validateDecomposition", () => {
     layers[2] = { path: "./body.png", role: "face" };
     expect(refusal({ layers })).toMatch(
       /^decomposition\.layers\[2\]\.path names a file an earlier entry names/,
+    );
+  });
+});
+
+describe("validateDecomposition with an arms layer", () => {
+  const ARMED: Parts = { ...landmarks(), ...SHOULDERS };
+  const parts = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `p${i}` }));
+
+  it("accepts an optional arms entry, the plain role entry it is", () => {
+    const layers = [...fourRoles(), { path: "arms.png", role: "arms" }];
+    expect(validateDecomposition({ layers }, ARMED).layers).toEqual(layers);
+    expect(
+      validateDecomposition({ layers: fourRoles() }, ARMED).layers,
+    ).toEqual(fourRoles());
+  });
+
+  it("takes the cap's one more entry: the four roles, the arms and sixteen parts", () => {
+    const lm: Parts = { ...landmarks(...parts(16)), ...SHOULDERS };
+    const layers = [
+      ...fourRoles(),
+      { path: "arms.png", role: "arms" },
+      ...lm.customParts.map(({ id }) => ({ path: `${id}.png`, parts: [id] })),
+    ];
+    expect(validateDecomposition({ layers }, lm).layers).toHaveLength(21);
+  });
+
+  it("refuses it named twice", () => {
+    const layers = [
+      ...fourRoles(),
+      { path: "arms.png", role: "arms" },
+      { path: "again.png", role: "arms" },
+    ];
+    expect(refusal({ layers }, ARMED)).toMatch(
+      /^decomposition\.layers\[5\]\.role arms is named twice/,
+    );
+  });
+
+  it("refuses it without landmarks.arms, naming both shoulders", () => {
+    const layers = [...fourRoles(), { path: "arms.png", role: "arms" }];
+    const message = refusal({ layers });
+    expect(message).toMatch(/^decomposition\.layers\[4\]\.role arms needs /);
+    expect(message).toMatch(/landmarks\.arms\.L\.shoulder/);
+    expect(message).toMatch(/landmarks\.arms\.R\.shoulder/);
+  });
+
+  it("leaves every other refusal as it was, with landmarks.arms given", () => {
+    expect(refusal({ layers: fourRoles().slice(1) }, ARMED)).toMatch(
+      /^decomposition\.layers has no entry with role hair_back/,
+    );
+    expect(
+      refusal({ layers: [{ path: "a.png", role: "hat" }] }, ARMED),
+    ).toMatch(
+      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, or the optional arms/,
+    );
+  });
+
+  it("is moved by landmarks.arms only when an arms entry is there", () => {
+    expect(validateDecomposition({ layers: fourRoles() }, ARMED)).toEqual(
+      validateDecomposition({ layers: fourRoles() }, landmarks()),
     );
   });
 });
@@ -482,6 +549,62 @@ describe("splitByPiece", () => {
   });
 });
 
+describe("splitArms", () => {
+  const w = 40;
+  const h = 10;
+  const size = { width: w, height: h };
+  const both = {
+    L: { shoulder: [30, 4] as [number, number] },
+    R: { shoulder: [8, 4] as [number, number] },
+  };
+  const twoArms = () => {
+    const img = blank(w, h);
+    box(img, w, [2, 3, 12, 6], [200, 0, 0, 255]);
+    box(img, w, [26, 3, 36, 6], [0, 200, 0, 255]);
+    // A soft edge beside the viewer's right arm.
+    box(img, w, [37, 3, 37, 6], [0, 200, 0, 60]);
+    return img;
+  };
+
+  it("gives each piece to the arm whose shoulder is nearest, as arm_L and arm_R", () => {
+    const out = splitArms(twoArms(), size, both, "where");
+    expect([...out.keys()]).toEqual(["arm_L", "arm_R"]);
+    const L = out.get("arm_L")!;
+    const R = out.get("arm_R")!;
+    expect(alphaAt(L, 30, 4, w)).toBe(255);
+    expect(alphaAt(L, 37, 4, w)).toBe(60);
+    expect(alphaAt(L, 5, 4, w)).toBe(0);
+    expect(alphaAt(R, 5, 4, w)).toBe(255);
+    expect(alphaAt(R, 30, 4, w)).toBe(0);
+  });
+
+  it("gives the whole layer to the one side declared", () => {
+    const img = twoArms();
+    for (const side of ["L", "R"] as const) {
+      const out = splitArms(img, size, { [side]: both[side] }, "where");
+      expect([...out.keys()]).toEqual([`arm_${side}`]);
+      expect(out.get(`arm_${side}`)!.equals(img)).toBe(true);
+    }
+  });
+
+  it("refuses arms drawn as one piece, naming the entry and the arm, and the way back", () => {
+    const img = blank(w, h);
+    box(img, w, [2, 3, 36, 6], [200, 0, 0, 255]);
+    let message = "";
+    try {
+      splitArms(img, size, both, "decomposition.layers[4]");
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toMatch(
+      /^decomposition\.layers\[4\]: arm_[LR] gets no piece/,
+    );
+    expect(message).toMatch(/touch or cross are not cut apart/);
+    expect(message).toMatch(/cut again without decomposition/);
+    expect(message).not.toMatch(/customParts/);
+  });
+});
+
 describe("splitByPiece with specks", () => {
   const w = 40;
   const h = 10;
@@ -631,6 +754,124 @@ describe("assignOwners", () => {
     expect([...uncovered]).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]);
   });
 
+  describe("with arms", () => {
+    // The rig's order: the parts over the body, the arms, then the face.
+    const armed = ["back", "body", "arm_L", "arm_R", "face", "front"];
+    const soft = (alpha: number, ...xs: number[]) => {
+      const img = blank(size, 1);
+      for (const x of xs) img.set([10, 20, 30, alpha], x * 4);
+      return img;
+    };
+    /** `soft`'s paint at `alpha` on `xs`, and opaque paint on `opaque`. */
+    const edge = (alpha: number, opaque: number[], ...xs: number[]) => {
+      const img = soft(alpha, ...xs);
+      for (const x of opaque) img.set([10, 20, 30, 255], x * 4);
+      return img;
+    };
+    const run = (generated: { id: string; rgba: Buffer }[], fg: number[]) =>
+      assignOwners({
+        fg: mask(...fg),
+        order: armed,
+        fixed: [],
+        generated,
+        landmark: [{ id: "body", mask: mask(...fg) }],
+        soft: { ids: ["arm_L", "arm_R"], width: size },
+      });
+
+    it("gives a pixel where an arm's layer and the body's both have paint to the arm, and one under the face to the face", () => {
+      const { owner } = run(
+        [
+          gen("body", 0, 1, 2),
+          gen("arm_L", 0, 1),
+          gen("arm_R", 0),
+          gen("face", 1),
+        ],
+        [0, 1, 2],
+      );
+      // 0: both arms and the body, the later arm; 1: the face over the arm;
+      // 2: the body alone.
+      expect([...owner.subarray(0, 3)]).toEqual([3, 4, 1]);
+    });
+
+    it("gives a pixel no layer covers at alpha 128 to the topmost arm whose layer has any paint there, not counting it uncovered", () => {
+      const { owner, uncovered } = run(
+        [
+          { id: "arm_L", rgba: edge(60, [3], 4, 5) },
+          { id: "arm_R", rgba: edge(1, [7], 5) },
+          { id: "face", rgba: soft(127, 4) },
+        ],
+        [4, 5, 6],
+      );
+      // 4: the arm's soft paint, the face's too faint to own it; 5: both
+      // arms', the later one on top; 6: nothing's, so the landmark cut's body.
+      expect([...owner.subarray(4, 7)]).toEqual([2, 3, 1]);
+      expect([...uncovered.subarray(4, 7)]).toEqual([0, 0, 1]);
+    });
+
+    it("lets a layer at alpha 128 or over beat an arm's soft paint, and a clear arm pixel own nothing", () => {
+      const { owner, uncovered } = run(
+        [
+          { id: "arm_L", rgba: edge(60, [3], 4) },
+          gen("face", 4),
+          { id: "arm_R", rgba: edge(0, [7], 6) },
+        ],
+        [4, 6],
+      );
+      expect(owner[4]).toBe(4);
+      expect(owner[6]).toBe(1);
+      expect(uncovered[6]).toBe(1);
+    });
+
+    it("claims a soft pixel only within 2 px of its own opaque paint: far haze keeps its landmark owner, and is uncovered", () => {
+      // A wide strip: opaque at 0, haze (alpha 5) everywhere.
+      const w = 40;
+      const haze = blank(w, 1);
+      for (let x = 0; x < w; x++) haze.set([10, 20, 30, 5], x * 4);
+      haze.set([10, 20, 30, 255], 0);
+      const fg = new Uint8Array(w).fill(1);
+      const { owner, uncovered } = assignOwners({
+        fg,
+        order: armed,
+        fixed: [],
+        generated: [{ id: "arm_L", rgba: haze }],
+        landmark: [{ id: "body", mask: fg }],
+        soft: { ids: ["arm_L"], width: w },
+      });
+      // 0 is opaque, 1 and 2 are within 2 px, 3 and over are haze far off.
+      expect([...owner.subarray(0, 5)]).toEqual([2, 2, 2, 1, 1]);
+      expect([...uncovered.subarray(0, 5)]).toEqual([0, 0, 0, 1, 1]);
+      expect(uncovered.reduce((a, b) => a + b, 0)).toBe(w - 3);
+    });
+
+    it("does not give a soft pixel near the other arm's opaque paint to an arm whose own is far", () => {
+      const { owner, uncovered } = run(
+        [
+          { id: "arm_L", rgba: edge(60, [], 5, 6) },
+          { id: "arm_R", rgba: edge(1, [7], 6) },
+        ],
+        [5, 6],
+      );
+      // 6 is soft in both layers but only arm_R's opaque paint is near it.
+      expect(owner[6]).toBe(3);
+      // 5 is soft in arm_L alone and near no arm's opaque paint.
+      expect(owner[5]).toBe(1);
+      expect(uncovered[5]).toBe(1);
+    });
+
+    it("leaves soft paint of any other layer, and any pixel without a soft list, to the landmark cut's owner", () => {
+      const faint = [{ id: "face", rgba: soft(60, 4) }];
+      expect(run(faint, [4]).owner[4]).toBe(1);
+      const { owner } = assignOwners({
+        fg: mask(4),
+        order: armed,
+        fixed: [],
+        generated: [{ id: "arm_L", rgba: edge(60, [3], 4) }],
+        landmark: [{ id: "body", mask: mask(4) }],
+      });
+      expect(owner[4]).toBe(1);
+    });
+  });
+
   it("leaves a figure pixel with no owner at all as -1", () => {
     const { owner, uncovered } = assignOwners({
       fg: mask(5),
@@ -762,6 +1003,54 @@ describe("composeLayer", () => {
     expect(c.fill).toBe(1);
     expect(c.picture).toBe(2);
     expect(c.kept[0]).toBe(1);
+  });
+
+  describe("on the pixels today's layer does not stand in (todayOff)", () => {
+    const todayOff = Uint8Array.from([1, 1, 1, 1, 0, 0, 0, 0]);
+    // Every pixel owned by a later layer (an arm), the body's layer given.
+    const under = (g: Buffer, filled = new Uint8Array(n)) =>
+      run([3, 3, 3, 3, 3, 3, 3, 3], {
+        generated: g,
+        filled,
+        todayOff,
+      });
+
+    it("takes the layer's pixel as given, colour and alpha, with no blend over today's", () => {
+      const g = generated();
+      g.set([200, 150, 100, 128], 0);
+      const c = under(g);
+      expect([...c.paint.rgb.subarray(0, 3)]).toEqual([200, 150, 100]);
+      expect(c.paint.alpha[0]).toBeCloseTo(128 / 255);
+      // The last pixel's picture is not opaque.
+      expect(c.generated).toBe(7);
+      // Off the mask, the same pixel still lies over today's.
+      g.set([200, 150, 100, 128], 4 * 4);
+      expect(under(g).paint.alpha[4]).toBe(1);
+    });
+
+    it("takes nothing under alpha 128, today's fill and pixel left out", () => {
+      const g = generated();
+      g.set([200, 150, 100, 127], 4);
+      g.set([0, 0, 0, 0], 8);
+      const filled = Uint8Array.from([1, 1, 1, 1, 1, 0, 0, 0]);
+      const c = under(g, filled);
+      expect(c.paint.alpha[1]).toBe(0);
+      expect(c.paint.alpha[2]).toBe(0);
+      // Off the mask, the fill stands in as before.
+      expect(c.paint.alpha[4]).toBe(1);
+      expect([...c.paint.rgb.subarray(12, 15)]).toEqual([10, 20, 30]);
+      expect(c.fill).toBe(0);
+      expect(c.kept[2]).toBe(0);
+      expect(c.kept[4]).toBe(0);
+    });
+
+    it("keeps today's fill off the mask where the layer drew nothing", () => {
+      const g = blank(n, 1);
+      const filled = Uint8Array.from([1, 1, 0, 0, 1, 1, 0, 0]);
+      const c = under(g, filled);
+      expect([...c.paint.alpha]).toEqual([0, 0, 0, 0, 1, 1, 0, 0]);
+      expect(c.fill).toBe(2);
+    });
   });
 
   it("reports the mean colour offset, picture minus layer, over owned opaque pixels", () => {

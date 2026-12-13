@@ -25,6 +25,7 @@
  * layer is a canvas-sized PNG with the paint where the picture has it.
  */
 
+import { detectAlphaBbox, type DrawnArms } from "@ikijs/editor";
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -202,6 +203,10 @@ export type CutLayersFromIllustrationResult =
        *  it is. */
       closedMouth?: { line: Point[]; inkPath: string };
       previews: { labels: string; landmarks: string };
+      /** With a `decomposition` that has an `arms` entry:
+       *  `auto_rig_from_layers`' `drawnArms`, as it is. Each side is the
+       *  landmark's shoulder, inside that side's `arm_<side>` layer's box. */
+      drawnArms?: DrawnArms;
       /** With a `decomposition`. */
       decomposition?: DecompositionReport;
       checks: CutCheck[];
@@ -1944,6 +1949,7 @@ const LABEL_COLOURS: Record<string, RGB> = {
   hair_side: [250, 140, 30],
   hair_back: [150, 60, 220],
   body: [40, 100, 240],
+  arms: [190, 190, 190],
 };
 const PART_COLOURS: RGB[] = [
   [30, 200, 220],
@@ -1986,6 +1992,7 @@ function labelsPreview(
     body: of("body", labels.body),
     hair_front: of("hair_front", labels.hairFront),
     hair_back: of("hair_back", labels.hairBack),
+    arms: ["arm_L", "arm_R"].map((id) => of(id, undefined)),
     hair_side: sides.map((side) =>
       of(`hair_side_${side}`, labels.hairSide[side]),
     ),
@@ -1997,6 +2004,7 @@ function labelsPreview(
   tint(masks.hair_front!, LABEL_COLOURS.hair_front);
   tint(masks.hair_back!, LABEL_COLOURS.hair_back);
   for (const m of masks.hair_side) if (m) tint(m, LABEL_COLOURS.hair_side);
+  for (const m of masks.arms) if (m) tint(m, LABEL_COLOURS.arms);
   masks.parts.forEach((m, k) =>
     tint(m!, PART_COLOURS[k % PART_COLOURS.length]),
   );
@@ -2012,6 +2020,47 @@ function landmarksPreview(ctx: CutContext): Image {
 }
 
 // ---- the tool ----
+
+/**
+ * `auto_rig_from_layers`' `drawnArms` for the arm layers the composition
+ * made (`built.roles`' `arm_L` / `arm_R`): each side's declared shoulder, as
+ * it is. The rig refuses a shoulder outside its arm layer's box, the scan
+ * `detectAlphaBbox` runs on the layer as written, so the cut refuses it
+ * first and a cut that ends `CUT pass` hands on shoulders that rig. `k` is
+ * the `arms` entry's place in the decomposition's layers.
+ */
+function drawnArmsOf(
+  canvas: CanvasSize,
+  lm: IllustrationLandmarks,
+  built: BuiltLayers,
+  k: number,
+): DrawnArms {
+  const out: DrawnArms = {};
+  for (const side of ["L", "R"] as const) {
+    const layer = built.roles.get(`arm_${side}`);
+    if (!layer) continue;
+    const shoulder = lm.arms![side]!.shoulder;
+    const box = detectAlphaBbox(
+      encodeLayer(layer),
+      canvas.width,
+      canvas.height,
+    );
+    if (box === null) {
+      throw new AutoRigInputError(
+        `decomposition.layers[${k}]: arm_${side} has no paint once composed: its paint in the layer lies off the picture's figure, so none of the picture's pixels is the arm's; ask for the layers of this picture, or cut again without decomposition`,
+      );
+    }
+    const [x, y] = shoulder;
+    // The rig's half-open box, on a shoulder that may lie between pixels.
+    if (x < box.x || x >= box.x + box.w || y < box.y || y >= box.y + box.h) {
+      throw new AutoRigInputError(
+        `landmarks.arms.${side}.shoulder [${x}, ${y}] is outside the box of the composed arm_${side} layer (x ${box.x}..${box.x + box.w - 1}, y ${box.y}..${box.y + box.h - 1}): move the point onto the shoulder's round, a pixel of the arm's own paint`,
+      );
+    }
+    out[side] = { shoulder: [x, y] };
+  }
+  return out;
+}
 
 /** The colour classifier, or a refusal naming the set with no sample on
  *  paint. */
@@ -2113,6 +2162,11 @@ export async function cutLayersFromIllustration(
       registered && composeDecomposition(ctx, landmarkCut, registered.layers);
     // What is written and stacked: the composed layers, with a decomposition.
     const built = composed?.built ?? landmarkCut;
+    const armsAt =
+      checked?.layers.findIndex((e) => "role" in e && e.role === "arms") ?? -1;
+    // Before the first write, so a refused shoulder leaves nothing.
+    const drawnArms =
+      armsAt < 0 ? undefined : drawnArmsOf(pic, lm, built, armsAt);
     const lipLayers = lips
       ? await lipSetLayers(ctx, lips)
       : new Map<string, LayerPaint>();
@@ -2297,6 +2351,7 @@ export async function cutLayersFromIllustration(
         closedMouth: { line: drawn.line, inkPath: inkPath! },
       }),
       previews: { labels: labelsPath, landmarks: landmarksPath },
+      ...(drawnArms && { drawnArms }),
       ...(registered &&
         composed && {
           decomposition: {

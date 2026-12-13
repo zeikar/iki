@@ -103,6 +103,7 @@ function full(): Record<string, any> {
         ],
       },
     ],
+    arms: { L: { shoulder: [760, 700] }, R: { shoulder: [340, 700.5] } },
   };
 }
 
@@ -118,6 +119,7 @@ function minimal(): Record<string, any> {
   delete lm.paintSeeds;
   delete lm.bodyOnly;
   delete lm.customParts;
+  delete lm.arms;
   return lm;
 }
 
@@ -261,8 +263,25 @@ describe("validateLandmarks", () => {
     const top = full();
     top.mouthBox = [0, 0, 1, 1];
     expect(messageOf(top)).toBe(
-      "landmarks.mouthBox is not one of samples, eyes, brows, nose, mouth, frontHair, sideHair, skull, shellLower, skinSeeds, bodySeeds, backgroundSeeds, paintSeeds, neckTopY, bodyOnly, customParts",
+      "landmarks.mouthBox is not one of samples, eyes, brows, nose, mouth, frontHair, sideHair, skull, shellLower, skinSeeds, bodySeeds, backgroundSeeds, paintSeeds, neckTopY, bodyOnly, customParts, arms",
     );
+  });
+
+  it("keeps the arms' shoulders, one side or both, and leaves the key out when it is", () => {
+    const lm = full();
+    expect(validateLandmarks(lm, CANVAS).arms).toEqual({
+      L: { shoulder: [760, 700] },
+      R: { shoulder: [340, 700.5] },
+    });
+    lm.arms = { R: { shoulder: [340, 700] } };
+    expect(validateLandmarks(lm, CANVAS).arms).toEqual({
+      R: { shoulder: [340, 700] },
+    });
+    lm.arms = { L: { shoulder: [1099, 1099] } };
+    expect(validateLandmarks(lm, CANVAS).arms).toEqual({
+      L: { shoulder: [1099, 1099] },
+    });
+    expect(validateLandmarks(minimal(), CANVAS)).not.toHaveProperty("arms");
   });
 
   /** [what, how the full set is broken, the message's start]. */
@@ -823,6 +842,66 @@ describe("validateLandmarks", () => {
       "a side polygon over the list cap",
       (lm) => void (lm.sideHair = { R: points(2001) }),
       "landmarks.sideHair.R has 2001 points, over the 2000",
+    ],
+
+    // arms
+    [
+      "arms that are not an object",
+      (lm) => void (lm.arms = [[760, 700]]),
+      "landmarks.arms must be a plain object, got [[760,700]]",
+    ],
+    [
+      "arms with neither side",
+      (lm) => void (lm.arms = {}),
+      "landmarks.arms must have L, R or both",
+    ],
+    [
+      "an arms side that is neither L nor R",
+      (lm) => void (lm.arms = { left: { shoulder: [760, 700] } }),
+      "landmarks.arms.left is not one of L, R",
+    ],
+    [
+      "an arm that is not an object",
+      (lm) => void (lm.arms.L = [760, 700]),
+      "landmarks.arms.L must be a plain object, got [760,700]",
+    ],
+    [
+      "an arm with a key besides the shoulder",
+      (lm) => void (lm.arms.R.elbow = [340, 800]),
+      "landmarks.arms.R.elbow is not one of shoulder",
+    ],
+    [
+      "an arm without a shoulder",
+      (lm) => void (lm.arms.L = {}),
+      "landmarks.arms.L.shoulder is missing",
+    ],
+    [
+      "a shoulder that is not a pair",
+      (lm) => void (lm.arms.L.shoulder = [760]),
+      "landmarks.arms.L.shoulder must be an [x, y] pair of finite numbers, got [760]",
+    ],
+    [
+      "a shoulder off the canvas",
+      (lm) => void (lm.arms.R.shoulder = [340, 1100]),
+      "landmarks.arms.R.shoulder [340,1100] is outside",
+    ],
+    [
+      "shoulders swapped",
+      (lm) =>
+        void (lm.arms = {
+          L: { shoulder: [340, 700] },
+          R: { shoulder: [760, 700] },
+        }),
+      "landmarks.arms.L.shoulder x 340 is not right of landmarks.arms.R.shoulder x 760",
+    ],
+    [
+      "shoulders in one column",
+      (lm) =>
+        void (lm.arms = {
+          L: { shoulder: [550, 700] },
+          R: { shoulder: [550, 720] },
+        }),
+      "landmarks.arms.L.shoulder x 550 is not right of landmarks.arms.R.shoulder x 550",
     ],
 
     // custom parts
