@@ -124,6 +124,7 @@ export type {
   DecompositionRegistration,
   DecompositionReport,
   DecompositionRole,
+  EntryRole,
 } from "./illustration-decomposition";
 export {
   mergeGeneratedLayer,
