@@ -25,6 +25,7 @@ import {
   BakeError,
   ClosedMouthError,
   CustomPartError,
+  DrawnArmError,
   EyeSetError,
   LayerGeometryError,
   PatchError,
@@ -39,6 +40,7 @@ import {
   type BakeReport,
   type ClosedMouthReport,
   type CustomPart,
+  type DrawnArms,
   type EyeSet,
   type EyeSetReport,
   type RigBakes,
@@ -557,6 +559,10 @@ export interface AutoRigInput {
    *  size of the role layers. The set's crops go on the atlas under the ids of
    *  the parts that carry them, on the lossless page under `quantizeColors`. */
   eyeSets?: AutoRigEyeSetInput[];
+  /** Arms the picture drew away from the body, each given side rigged as one
+   *  rigid part turning about its shoulder (see @ikijs/editor's
+   *  `DrawnArms`); a side left out rigs as the hanging arm. */
+  drawnArms?: DrawnArms;
 }
 
 /** One `eyeSets` entry: an `EyeSet` whose layers are read off PNG paths. */
@@ -675,10 +681,20 @@ export type AutoRigResult =
       /** What each of `input.eyeSets` added (@ikijs/editor's report) — present
        *  whenever `eyeSets` was passed, `[]` included. */
       eyeSets?: EyeSetReport[];
+      /** Each side of `input.drawnArms`: its shoulder as given and the declared
+       *  range of the parameter the arm turns on, read from the model —
+       *  present whenever `drawnArms` was passed, `{}` included. */
+      drawnArms?: Partial<Record<"L" | "R", DrawnArmReport>>;
       /** What `closedMouth.inkPath` painted — present whenever it was passed. */
       mouthInk?: MouthInkReport;
     }
   | { ok: false; error: string };
+
+export interface DrawnArmReport {
+  shoulder: [number, number];
+  parameter: string;
+  range: [number, number];
+}
 
 export interface CustomPartReport {
   id: string;
@@ -729,12 +745,42 @@ const LOSSLESS_PAGE_ROLES: ReadonlySet<string> = new Set([
   ...LIP_INSIDE_ROLES,
 ]);
 
-/** The parts a crop is sampled by: every part of a role, or the one eye-set
- *  part whose id the crop carries. */
+/** The parts a crop is sampled by: every part of a role the model holds (a
+ *  drawn arm has no forearm or elbow), or the one eye-set part whose id the
+ *  crop carries. */
 const partsOfCrop = (
   id: string,
   eyeSetPartIds: ReadonlySet<string>,
-): readonly string[] => (eyeSetPartIds.has(id) ? [id] : partIdsOfRole(id));
+  held: ReadonlySet<string>,
+): readonly string[] => {
+  if (eyeSetPartIds.has(id)) return [id];
+  const parts = partIdsOfRole(id).filter((partId) => held.has(partId));
+  if (parts.length === 0) {
+    throw new Error(`auto-rig: no part of "${id}" in the model`);
+  }
+  return parts;
+};
+
+/** Each given side of `drawnArms` with the declared range of its parameter. */
+function drawnArmReports(
+  drawn: DrawnArms,
+  model: IkiModel,
+): Partial<Record<"L" | "R", DrawnArmReport>> {
+  const reports: Partial<Record<"L" | "R", DrawnArmReport>> = {};
+  for (const side of ["L", "R"] as const) {
+    const arm = drawn[side];
+    if (arm === undefined) continue;
+    const parameter =
+      side === "L" ? StandardParameter.ArmLeft : StandardParameter.ArmRight;
+    const declared = model.parameters.find((p) => p.id === parameter)!;
+    reports[side] = {
+      shoulder: arm.shoulder,
+      parameter,
+      range: [declared.min, declared.max],
+    };
+  }
+  return reports;
+}
 
 /** Pack `crops` onto one atlas page and render it — palette-quantized to
  *  `quantizeColors` when that is set. A page over MAX_ATLAS_SIDE on either side
@@ -1098,7 +1144,7 @@ export async function autoRigFromLayers(
     // art geometry the rig cannot build on (a body's hips with no room under
     // its pivots, an arm too short for its pivots, a lip set whose
     // mouth_inner has no opaque pixel) throws LayerGeometryError. The custom
-    // parts, the bakes and `closedMouth.line` are caller input too.
+    // parts, the bakes, `closedMouth.line` and `drawnArms` are caller input too.
     let turn: TurnSolveReport | undefined;
     let patches: PatchReport[] | undefined;
     let rigPlan: RigPlanReport | undefined;
@@ -1174,6 +1220,9 @@ export async function autoRigFromLayers(
                   eyeSetReports = reports;
                 },
               }),
+          ...(input.drawnArms === undefined
+            ? {}
+            : { drawnArms: input.drawnArms }),
           ...(input.closedMouth === undefined
             ? {}
             : {
@@ -1194,6 +1243,7 @@ export async function autoRigFromLayers(
           e instanceof CustomPartError ||
           e instanceof BakeError ||
           e instanceof ClosedMouthError ||
+          e instanceof DrawnArmError ||
           e instanceof EyeSetError
         )
       ) {
@@ -1202,6 +1252,7 @@ export async function autoRigFromLayers(
       throw new AutoRigInputError(e.message);
     }
     const doc = new EditorDocument(model);
+    const heldPartIds = new Set(model.parts.map((p) => p.id));
 
     // After the rig, so its geometry was read off the unpainted layer.
     let mouthInk: MouthInkReport | undefined;
@@ -1280,10 +1331,12 @@ export async function autoRigFromLayers(
             height: layout.pageHeight,
           });
           // Every part of a role samples its crop: a forearm shares its arm's.
-          return partsOfCrop(crop.id, eyeSetPartIds).map((partId) => ({
-            partId,
-            uv,
-          }));
+          return partsOfCrop(crop.id, eyeSetPartIds, heldPartIds).map(
+            (partId) => ({
+              partId,
+              uv,
+            }),
+          );
         }),
     );
 
@@ -1317,7 +1370,7 @@ export async function autoRigFromLayers(
       patched = structuredClone(patched);
       patched.textures = allPages.map((p) => ({ source: p.dataUri }));
       for (const crop of losslessCrops) {
-        for (const partId of partsOfCrop(crop.id, eyeSetPartIds)) {
+        for (const partId of partsOfCrop(crop.id, eyeSetPartIds, heldPartIds)) {
           patched.parts.find((p) => p.id === partId)!.texture!.index = 1;
         }
       }
@@ -1413,6 +1466,9 @@ export async function autoRigFromLayers(
         ? {}
         : { closedMouth: closedMouthReport }),
       ...(input.eyeSets === undefined ? {} : { eyeSets: eyeSetReports ?? [] }),
+      ...(input.drawnArms === undefined
+        ? {}
+        : { drawnArms: drawnArmReports(input.drawnArms, finalModel) }),
       ...(mouthInk === undefined ? {} : { mouthInk }),
     };
   } catch (err) {
