@@ -528,10 +528,11 @@ export function checkDrawnArms(
     if (
       !Array.isArray(p) ||
       p.length !== 2 ||
-      !p.every((n) => typeof n === "number" && Number.isFinite(n))
+      !Number.isFinite(p[0]) ||
+      !Number.isFinite(p[1])
     ) {
       throw new DrawnArmError(
-        `${at}.shoulder must be [column, row], two finite numbers, got ${JSON.stringify(p)}`,
+        `${at}.shoulder must be [column, row], two finite numbers`,
       );
     }
     const [x, y] = p as [number, number];

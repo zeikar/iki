@@ -906,6 +906,9 @@ describe("a drawn arm", () => {
         [NaN, 2],
         [1, Infinity],
         { x: 1, y: 2 },
+        // A hole is no number, and a bigint is none the message can print.
+        [, 870],
+        [300n, 870],
       ]) {
         refusal({ L: { shoulder: v } }, "drawnArms.L.shoulder must");
       }

@@ -904,15 +904,20 @@ describe("the arms' checks", () => {
     expect(r.passed).toBe(true);
   });
 
-  it("tells a fractional shoulder's pixel by flooring it, not rounding", async () => {
+  it("tells a fractional shoulder's pixel as the rig does, the pixel its pivot (point plus a half) lies in", async () => {
     // On row 870 the body's paint starts at pixel 329 and the arm's reaches
-    // past it; the point 328.9 lies in 328, which rounding would move to 329.
-    const r = await armsCut((lm) => {
-      lm.arms.R.shoulder = [328.9, 870];
-    });
-    const c = check(r, "decomposition.arm_R.shoulder");
-    expect(c.value).toBe(1);
-    expect(c.hint).toMatch(/not on the body's paint/);
+    // past it. The pivot of 328.9 is 329.4, in 329; that of 328.4, 328.9, in
+    // 328.
+    const at = async (x: number) => {
+      const r = await armsCut((lm) => {
+        lm.arms.R.shoulder = [x, 870];
+      });
+      return check(r, "decomposition.arm_R.shoulder");
+    };
+    expect((await at(328.9)).value).toBe(0);
+    const off = await at(328.4);
+    expect(off.value).toBe(1);
+    expect(off.hint).toMatch(/not on the body's paint/);
   });
 
   it("reads 2 for a shoulder inside the arm's box and off both its paint and the body's, naming both", async () => {
@@ -926,15 +931,32 @@ describe("the arms' checks", () => {
     );
   });
 
-  it("lists one check for a single declared arm", async () => {
-    const lone = await armsCut((lm) => {
-      delete lm.arms.R;
-    });
-    expect(
-      lone.checks
-        .filter((c) => /^decomposition\.arm_/.test(c.id))
-        .map((c) => c.id),
-    ).toEqual(["decomposition.arm_L.shoulder"]);
+  it("refuses an arms entry with one shoulder declared, naming the missing one, and writes nothing", async () => {
+    for (const [given, missing] of [
+      ["L", "R"],
+      ["R", "L"],
+    ]) {
+      const lm = characterLandmarks({ arms: true });
+      delete lm.arms[missing];
+      const out = outDir();
+      const layers = await writeDecomposition(tmpDir(), colours, {
+        arms: true,
+      });
+      const r = await cutLayersFromIllustration({
+        imagePath: file,
+        landmarks: lm,
+        outputDir: out,
+        decomposition: layers,
+      });
+      expect(r).toMatchObject({ ok: false });
+      expect((r as { error: string }).error).toMatch(
+        new RegExp(
+          `^decomposition\\.layers\\[\\d+\\]\\.role arms needs landmarks\\.arms\\.${missing}\\.shoulder: `,
+        ),
+      );
+      expect(Object.keys(lm.arms)).toEqual([given]);
+      expect(fs.readdirSync(out)).toEqual([]);
+    }
   });
 
   it("reads the share of the arms' pixels over a hole the body's layer left, and warns when it is over the limit", async () => {
@@ -1085,10 +1107,17 @@ describe("refusing an arms layer", () => {
 
   it("refuses an arm whose layer lies wholly off the figure, naming the entry", async () => {
     const input = await writeDecomposition(tmpDir(), colours, { arms: true });
-    // A speck in the backdrop's corner, the only paint of the arms layer.
+    // A speck in the backdrop beside the right arm's shoulder, nearer it than
+    // the left arm's patch is: the speck is all the right arm's paint, and none
+    // of it is on the figure.
     const speck = Buffer.alloc(550 * 550 * 4);
-    for (let y = 20; y < 60; y++) {
-      for (let x = 20; x < 60; x++) {
+    for (let y = 450; y < 470; y++) {
+      for (let x = 75; x < 95; x++) {
+        speck.set([10, 20, 30, 255], (y * 550 + x) * 4);
+      }
+    }
+    for (let y = 432; y < 440; y++) {
+      for (let x = 366; x < 374; x++) {
         speck.set([10, 20, 30, 255], (y * 550 + x) * 4);
       }
     }
@@ -1100,7 +1129,6 @@ describe("refusing an arms layer", () => {
       "role" in l && l.role === "arms" ? { ...l, path: file } : l,
     );
     const lm = characterLandmarks({ arms: true });
-    delete lm.arms.L;
     const error = await refusedOver(lm, { layers });
     expect(error).toMatch(/^decomposition\.layers\[3\]: arm_R has no paint/);
   });

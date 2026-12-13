@@ -201,7 +201,8 @@ five layers with the background, six with a custom-parts layer.
 each arm turns about its shoulder as one piece (no elbow; `drawnArms`, Step 8). Ask for them only
 when the third gate passed, the survey shows the two arms apart from each other
 (neither crossing the other, nor lying behind the body, nor a hand over the
-face or the hair), and no custom part is declared: the arms layer takes the
+face or the hair; a picture with one arm to separate takes today's layers), and
+no custom part is declared: the arms layer takes the
 sixth place, so a picture with custom parts (twin tails, say) asks for today's
 layers and its arms stay on the body. The layers are then the background,
 **hair_back**, **body** (drawn without the arms), **arms** (both, in one
@@ -557,8 +558,9 @@ unknown, an unknown key or part id, a `parts` entry mixing parts behind the
 body with parts cut `over: "body"`, a layer of another aspect than the
 picture's, with no clear pixel (a background) or no paint, parts drawn joined
 (a part that gets no piece), layers that cannot be registered to the picture,
-and for the arms: an `arms` entry without `landmarks.arms`
-(`decomposition.layers[k].role arms needs landmarks.arms.L.shoulder or …`), arms
+and for the arms: an `arms` entry without both `landmarks.arms.L` and
+`landmarks.arms.R` (`decomposition.layers[k].role arms needs
+landmarks.arms.<side>.shoulder …`, naming each missing side), arms
 drawn joined (`decomposition.layers[k]: arm_<side> gets no piece …`: they touch
 or cross in the layer, or a shoulder lies nearer the other arm's paint) and an
 arm with no paint once composed. It names the field; fix what it names, or call
@@ -629,7 +631,8 @@ arm's outline does not stay behind on the body or the backdrop when it turns;
 where the face or the hair hides an arm it holds its layer's pixel. Back hair
 that lies over a shoulder in the picture is printed on whichever of the body
 and the arm has paint there, since both are drawn over it, and moves with that
-layer. Under the arms the body is the model's own pixel or nothing: nothing is
+layer. Under the arms the body is the model's own pixel or nothing (nothing too
+where the picture's own alpha is under 240, the figure's soft edge): nothing is
 filled in there, so a hole in the body's layer under an arm stays a hole
 (`decomposition.body.underArms`).
 
@@ -839,8 +842,9 @@ copied from the cut's `DRAWNARMS {…}` line. Each side given rigs its `arm_<sid
 as ONE rigid part turning about the shoulder on `ParamArmL` / `ParamArmR` over
 -12 to 12 (a degree a unit, positive turning the arm the way a hanging arm is raised (away from the body below the shoulder, toward the head above it),
 default 0), with no elbow parameter; the idle sways it. It needs `@ikijs/mcp`
-0.45.0 (the third gate). Left out, the layer is rigged as a hanging arm, or refused as one (a short or
-raised arm layer).
+0.45.0 (the third gate). Left out, the layer is read as a hanging arm: the rig puts the shoulder and an
+elbow where a hanging arm's would be, wrong for an arm drawn raised or bent,
+and reports no fault for it.
 
 `eyeSets` is another optional input, filled by Step 11 and left out of this
 call until then: eyes an image model drew for an
@@ -884,8 +888,8 @@ structured result. What tells you the turn is cut down or the head mis-measured:
 - after Step 9, the `SWEEP turn` lines and `turn/sheet.png`.
 
 **No `DRAWNARMS:` line after a cut with arm layers** means `drawnArms` was left
-out (or `{}`): the arm layers were rigged as hanging arms with an elbow, or refused as such. Rig
-again with the cut's `DRAWNARMS` JSON.
+out (or `{}`): the arm layers were read as hanging arms, with an elbow and the shoulder
+misplaced, and nothing refuses that. Rig again with the cut's `DRAWNARMS` JSON.
 
 **`MOUTHINK`** is report-only. A low covered share (`<c>` well under `<w>`;
 mint's prototype covered 75 of 85) means some of the drawn ink lies where
@@ -1063,11 +1067,21 @@ old place. Crop tighter (an eye, the chin) on anything that looks off.
 
 **With arms**, render each arm at both ends of its range on a backdrop that
 does not occur in the character (`"background": "#FF00FF"`: a gap shows
-unmistakably), with a crop round the torso and the arms (from under the chin to
-the lowest of the arms' hands, across both arms). Render the model the rig
-wrote with `poses` inside the declared range: never a hand-edited copy with
-wider ranges (the right arm's binding is mirrored, its `rotate` runs from max to
-min, and an edit that overwrites it flips the sign):
+unmistakably), after `mkdir -p iki-char/renders/arms` (`render_poses` refuses
+an `outDir` that is not there). Crop round both arms, from the cut's result (its text lists only the files;
+the `layers` array of its `structuredContent` has each layer's `box`): take the
+`box` of the `arm_L` and `arm_R` entries, `[x0, y0, x1, y1]` canvas px, both
+corners inside, the extent of any painted pixel as written (do not use
+`measure_layers` on them: it reads an imported arm as a hanging one). Join the
+two boxes and grow the join by a quarter of the longest side of either box on
+every side (a turn of 12 degrees moves a hand by about a fifth of its arm's
+length), clamped to the canvas; the crop is `x0`, `y0`, and `x1 - x0 + 1` by
+`y1 - y0 + 1` of the grown box. That takes in the raised hand's fingertips,
+both shoulder caps and the torso between. Render the model the rig wrote with `poses` inside the
+declared range: never a hand-edited copy with wider ranges (the right arm's
+binding is mirrored, its `rotate` runs from max to min, and an edit that
+overwrites it flips the sign). The crop below is `wave-arms`' (the arms' boxes
+[481, 384, 793, 742] and [196, 259, 434, 681], longest side 423, grown by 106 px):
 
 <!-- prettier-ignore -->
 ```jsonc
@@ -1077,12 +1091,12 @@ min, and an edit that overwrites it flips the sign):
   "outDir": "iki-char/renders/arms",
   "background": "#FF00FF",
   "poses": [
-    { "name": "rest", "values": {}, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
-    { "name": "armL-m12", "values": { "ParamArmL": -12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
-    { "name": "armL-p12", "values": { "ParamArmL": 12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
-    { "name": "armR-m12", "values": { "ParamArmR": -12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
-    { "name": "armR-p12", "values": { "ParamArmR": 12 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } },
-    { "name": "body-p10", "values": { "ParamBodyAngleX": 10 }, "crop": { "x": 100, "y": 600, "w": 900, "h": 500 } }
+    { "name": "rest", "values": {}, "crop": { "x": 90, "y": 153, "w": 810, "h": 696 } },
+    { "name": "armL-m12", "values": { "ParamArmL": -12 }, "crop": { "x": 90, "y": 153, "w": 810, "h": 696 } },
+    { "name": "armL-p12", "values": { "ParamArmL": 12 }, "crop": { "x": 90, "y": 153, "w": 810, "h": 696 } },
+    { "name": "armR-m12", "values": { "ParamArmR": -12 }, "crop": { "x": 90, "y": 153, "w": 810, "h": 696 } },
+    { "name": "armR-p12", "values": { "ParamArmR": 12 }, "crop": { "x": 90, "y": 153, "w": 810, "h": 696 } },
+    { "name": "body-p10", "values": { "ParamBodyAngleX": 10 }, "crop": { "x": 90, "y": 153, "w": 810, "h": 696 } }
   ]
 }
 ```
@@ -1945,8 +1959,10 @@ from any hair).
 ### `arms.L`, `arms.R` (optional; only with Step 1b's arms layer)
 
 `{ "L": { "shoulder": [x, y] }, "R": { "shoulder": [x, y] } }`: a side per arm
-the arms layer holds (a side given alone takes the whole layer, so give both
-for two arms). `L` is the character's left, on the viewer's right, so it has
+the arms layer holds, both given (an `arms` entry with one side only is refused
+as `decomposition.layers[k].role arms needs landmarks.arms.<side>.shoulder …`:
+a picture with one arm to separate is not asked for with an arms layer in this
+version, its arms stay on the body). `L` is the character's left, on the viewer's right, so it has
 the LARGER x (the cut refuses shoulders the other way round). It moves nothing
 without the `arms` entry in Step 5's `decomposition`, and that entry is refused
 without it.
