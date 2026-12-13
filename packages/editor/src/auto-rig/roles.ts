@@ -177,8 +177,9 @@ export function roleSpec(role: string): RoleSpec & { i: number } {
   return spec;
 }
 
-/** The part ids a `role`'s layer becomes, back to front: every one of them
- *  takes its texture from the layer's crop. Throws on an unknown role. */
+/** The part ids a `role`'s layer can become, back to front: each one the model
+ *  holds takes its texture from the layer's crop. A drawn arm (`drawnArms`)
+ *  becomes the role's own id alone. Throws on an unknown role. */
 export function partIdsOfRole(role: string): readonly string[] {
   return roleSpec(role).parts ?? [role];
 }

@@ -1316,6 +1316,30 @@ describe("arm idle", () => {
     }
   });
 
+  it("drawn shoulders over the editor's -8..12, no elbow: only the shoulders are driven, within 2° of rest and their range", () => {
+    // `DRAWN_ARM_RANGE` in @ikijs/editor: a drawn arm declares no elbow.
+    const shoulders = [
+      { ...ARM_L, max: 12 },
+      { ...ARM_R, max: 12 },
+    ];
+    const ids = new IdleMotion(() => {}, { parameters: shoulders })
+      .drivenParameterIds;
+    expect(ids).toEqual([
+      ...new IdleMotion(() => {}).drivenParameterIds,
+      StandardParameter.ArmLeft,
+      StandardParameter.ArmRight,
+    ]);
+    for (const seed of SEEDS) {
+      for (const arm of shoulders) {
+        const v = series(shoulders, arm.id, seed);
+        expect(Math.min(...v)).toBeGreaterThanOrEqual(-ARM_SWAY_AMP_DEG);
+        expect(Math.max(...v)).toBeLessThanOrEqual(ARM_SWAY_AMP_DEG);
+        expect(Math.min(...v)).toBeGreaterThanOrEqual(arm.min);
+        expect(Math.max(...v)).toBeLessThanOrEqual(arm.max);
+      }
+    }
+  });
+
   it("each elbow stays within [rest, rest + 6°], never below rest, and moves over a real span", () => {
     // Rest is 0. Only the bend toward the body: the target never goes below rest.
     for (const seed of SEEDS) {

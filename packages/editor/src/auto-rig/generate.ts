@@ -6,8 +6,9 @@
  * turns on BodyAngleX/Y/Z, its legs planted; a head deformer hung from it
  * that rolls about the chin and breathes; each arm hung from it too, as an
  * upper arm, a forearm and an elbow cap turning about the shoulder and the
- * elbow (`arms.ts`), and with a drawn pose forearm a switch that swaps it in
- * for the hanging one (`forearm-pose.ts`); one small warp grid per feature
+ * elbow (`arms.ts`; a side given in `drawnArms` is one rigid part turning
+ * about its shoulder alone), and with a drawn pose forearm a switch that swaps
+ * it in for the hanging one (`forearm-pose.ts`); one small warp grid per feature
  * (each eye, each brow, the nose, the mouth), translating and foreshortening
  * it by its own lead over the plate; and the plate, the hair and the blush
  * moved by per-vertex keyforms of their own — the plate as up to four
@@ -39,10 +40,16 @@ import { defaultAnimations, eyeSetParameter } from "../animations";
 import {
   ARM_RANGE,
   ELBOW_RANGE,
+  DRAWN_ARM_RANGE,
   armDeformers,
   armGeometry,
   armParts,
+  checkDrawnArms,
+  drawnArmDeformer,
+  drawnArmGeometry,
+  drawnArmPart,
   type ArmGeometry,
+  type DrawnArmGeometry,
   type ArmRole,
 } from "./arms";
 import {
@@ -232,7 +239,10 @@ export function generateIkiFromLayerSet(
 
   checkHeadEdges(options.headEdges, byRole);
   const physics = has("hair_front") ? hairPhysics(has("hair_back")) : undefined;
-  const parameters = declareParameters(new Set(byRole.keys()));
+  // Checked before any rigging, as `closedMouth` is below; the parameters
+  // need to know which arms are drawn.
+  const drawnShoulders = checkDrawnArms(options.drawnArms, byRole, canvas);
+  const parameters = declareParameters(new Set(byRole.keys()), drawnShoulders);
   // An empty list runs nothing; a non-array still reaches the check.
   const entries =
     options.customParts !== undefined &&
@@ -356,17 +366,28 @@ export function generateIkiFromLayerSet(
   // An arm implies a body (`checkLayers`); its side is read off the body's
   // axis, and its shoulder is a pivot the body warp's band A must hold.
   const arms = new Map<ArmRole, ArmGeometry>();
+  const drawnArms = new Map<ArmRole, DrawnArmGeometry>();
   for (const spec of ROLE_TABLE) {
     const layer = byRole.get(spec.role);
     if (layer === undefined || !isArm(spec)) continue;
-    arms.set(spec.role, armGeometry(layer, cx(box("body"))));
+    const shoulder = drawnShoulders.get(spec.role);
+    if (shoulder !== undefined) {
+      drawnArms.set(
+        spec.role,
+        drawnArmGeometry(layer, shoulder, cx(box("body"))),
+      );
+    } else {
+      arms.set(spec.role, armGeometry(layer, cx(box("body"))));
+    }
   }
   const bodyWarp = has("body")
     ? buildBodyWarp({
         body: byRole.get("body")!,
         chin: { x: frame.axisX, y: frame.chinY },
         hh: frame.hh,
-        pivots: [...arms.values()].map((g) => g.shoulder),
+        pivots: [...arms.values(), ...drawnArms.values()].map(
+          (g) => g.shoulder,
+        ),
       })
     : undefined;
 
@@ -383,6 +404,10 @@ export function generateIkiFromLayerSet(
   for (const spec of ROLE_TABLE) {
     const layer = byRole.get(spec.role);
     if (layer === undefined) continue;
+    if (isArm(spec) && drawnArms.has(spec.role)) {
+      parts.push(drawnArmPart(spec.role, layer, parts.length));
+      continue;
+    }
     if (isArm(spec)) {
       // Three parts cut from the one crop, on the arm's two deformers; with a
       // pose forearm, the forearm and the cap swap out for it.
@@ -527,6 +552,7 @@ export function generateIkiFromLayerSet(
     grids,
     bodyWarp?.deformer,
     arms,
+    drawnArms,
     byRole,
   );
   let bakeReports: BakeReport[] | undefined;
@@ -1166,11 +1192,13 @@ function deformers(
   grids: Grids,
   bodyWarp: IkiWarpDeformer | undefined,
   arms: Map<ArmRole, ArmGeometry>,
+  drawnArms: Map<ArmRole, DrawnArmGeometry>,
   byRole: Map<string, LayerInput>,
 ): IkiDeformer[] {
   const out: IkiDeformer[] = [];
   if (bodyWarp !== undefined) out.push(bodyWarp);
   for (const [role, g] of arms) out.push(...armDeformers(role, g));
+  for (const [role, g] of drawnArms) out.push(drawnArmDeformer(role, g));
   for (const [role, arm] of arms) {
     const pose = POSE_OF_ARM[role];
     if (byRole.has(pose)) out.push(forearmPoseDeformer(pose, arm));
@@ -1278,7 +1306,10 @@ function hairPhysics(hasBack: boolean): IkiPhysics[] {
   return rigs;
 }
 
-function declareParameters(roles: Set<string>): IkiParameter[] {
+function declareParameters(
+  roles: Set<string>,
+  drawn: Map<string, unknown>,
+): IkiParameter[] {
   const out: IkiParameter[] = [];
   const add = (
     id: string,
@@ -1299,17 +1330,19 @@ function declareParameters(roles: Set<string>): IkiParameter[] {
     add(pose, `Arm Pose ${side}`, 0, 1, 0);
     add(angle, `Arm Pose Angle ${side}`, ...POSE_ANGLE_RANGE, 0);
   };
-  const [armMin, armMax] = ARM_RANGE;
   const [elbowMin, elbowMax] = ELBOW_RANGE;
+  const armRange = (role: string): readonly [number, number] =>
+    drawn.has(role) ? DRAWN_ARM_RANGE : ARM_RANGE;
   if (roles.has("arm_L")) {
-    add(P.ArmLeft, "Arm L", armMin, armMax, 0);
-    add(P.ElbowLeft, "Elbow L", elbowMin, elbowMax, 0);
+    add(P.ArmLeft, "Arm L", ...armRange("arm_L"), 0);
+    if (!drawn.has("arm_L")) add(P.ElbowLeft, "Elbow L", elbowMin, elbowMax, 0);
     if (roles.has("forearm_pose_L"))
       addPose("L", P.ArmPoseLeft, P.ArmPoseAngleLeft);
   }
   if (roles.has("arm_R")) {
-    add(P.ArmRight, "Arm R", armMin, armMax, 0);
-    add(P.ElbowRight, "Elbow R", elbowMin, elbowMax, 0);
+    add(P.ArmRight, "Arm R", ...armRange("arm_R"), 0);
+    if (!drawn.has("arm_R"))
+      add(P.ElbowRight, "Elbow R", elbowMin, elbowMax, 0);
     if (roles.has("forearm_pose_R"))
       addPose("R", P.ArmPoseRight, P.ArmPoseAngleRight);
   }

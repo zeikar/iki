@@ -237,8 +237,8 @@ function jawRowsOf(
 export interface LayerSetMeasurer {
   /**
    * Measure one layer while its `rgba` is in memory, keeping no reference to
-   * it: only the set's opaque union (a pose forearm, hidden at rest, stays out
-   * of it and of the per-role edges), this layer's per-row opaque extent and
+   * it: only the set's opaque union (an arm, and a pose forearm hidden at rest,
+   * stay out of it and of the per-role edges), this layer's per-row opaque extent and
    * the `LayerInput` it returns outlive the call, so the host may drop `rgba`
    * as soon as it returns. Returns the layer's `LayerInput` — its crop
    * box, the face's `rowHalfWidths`, the face's, hair layers', body's, arms',
@@ -387,11 +387,16 @@ const ROW_RUN_ROLES: ReadonlySet<string> = new Set([
   "lash_R",
 ]);
 
-/** The roles a rest render does not show: a pose forearm's switch rests at 0
- *  (`forearm-pose.ts`), so it joins neither the opaque union nor the per-role
- *  edges. A longer forearm than the set's, or a lower eye row, would otherwise
- *  widen the head and feed the solve a role it cannot land. */
-const REST_HIDDEN_ROLES: ReadonlySet<string> = new Set([
+/** The roles that stay out of the head's measured silhouette: a pose
+ *  forearm's switch rests at 0 (`forearm-pose.ts`), and an arm is not the
+ *  head, a hand drawn raised beside it would be read as head. They join
+ *  neither the opaque union nor the per-role edges. A longer forearm than the
+ *  set's, a lower eye row, or a raised arm would otherwise widen the head and
+ *  feed the solve a role it cannot land. A hanging arm never reaches the eye
+ *  band, so leaving it out moves nothing there. */
+const OFF_HEAD_ROLES: ReadonlySet<string> = new Set([
+  "arm_L",
+  "arm_R",
   "forearm_pose_L",
   "forearm_pose_R",
 ]);
@@ -425,12 +430,12 @@ export function createLayerSetMeasurer(canvas: {
     );
   }
 
-  // Union of every layer's opaque pixels that a rest render shows
-  // (`REST_HIDDEN_ROLES` stay out) — the silhouette the head half-width is
-  // measured off in `finish`. Every such layer folds in, so a body or an
+  // Union of every layer's opaque pixels that the head's width is read off
+  // (`OFF_HEAD_ROLES` stay out) — the silhouette the head half-width is
+  // measured off in `finish`. Every other layer folds in, so a body or an
   // accessory crossing the eye band widens the span; that is deliberate,
   // because a rest render of the finished rig shows the same union and
-  // measures the same.
+  // measures the same, an arm apart (it is not the head).
   const opaque = new Uint8Array(canvasW * canvasH);
   const layerInputs: LayerInput[] = [];
   // Per layer, per row: its OWN leftmost/rightmost opaque column (canvasW /
@@ -454,12 +459,12 @@ export function createLayerSetMeasurer(canvas: {
     }
     const bbox = detectAlphaBbox(rgba, canvasW, canvasH);
     if (bbox === null) return null;
-    // Fold this layer into the silhouette (a hidden role is skipped) AND
+    // Fold this layer into the silhouette (an off-head role is skipped) AND
     // record its own per-row extent while its pixels are still here — one
     // pass over the same pixels.
     const rowLeft = new Int32Array(canvasH).fill(canvasW);
     const rowRight = new Int32Array(canvasH).fill(-1);
-    const hidden = REST_HIDDEN_ROLES.has(role);
+    const offHead = OFF_HEAD_ROLES.has(role);
     const rowRuns: number[][] | undefined = ROW_RUN_ROLES.has(role)
       ? []
       : undefined;
@@ -478,14 +483,14 @@ export function createLayerSetMeasurer(canvas: {
           runs.push(x);
           inRun = on;
         }
-        if (!on || hidden) continue;
+        if (!on || offHead) continue;
         opaque[p] = 1;
         if (x < rowLeft[y]) rowLeft[y] = x;
         if (x > rowRight[y]) rowRight[y] = x;
       }
       if (runs !== undefined && inRun) runs.push(canvasW);
     }
-    if (!hidden) rowSpansByRole.push({ role, rowLeft, rowRight });
+    if (!offHead) rowSpansByRole.push({ role, rowLeft, rowRight });
     const layer: LayerInput = {
       role,
       fileName,

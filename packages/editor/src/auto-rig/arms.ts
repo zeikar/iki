@@ -35,6 +35,12 @@
  * the overlap shows the upper arm's bottom edge at the elbow row instead of
  * the cut rotated up the sleeve.
  *
+ * A drawn arm (`drawnArms`, `checkDrawnArms`) is the other reading: a picture
+ * that drew the arm away from the body gives its shoulder, and the layer is
+ * one rigid meshless part `arm_X` on `armDeformer_X` alone, the pose forearm's
+ * shape. It has no elbow to read off a hanging drawing, so no `forearm_X`,
+ * `elbow_X` or ParamElbowX, and no pose forearm (it hangs from an elbow).
+ *
  * Signs: ParamArmX + raises the arm outward on either side, in degrees 1:1.
  * A rotation is CCW-positive, so an arm whose shoulder lies right of the
  * body's axis (+x, the character's left) turns CCW for +, and one at −x turns
@@ -51,7 +57,13 @@ import {
 } from "@ikijs/format";
 import { BODY_WARP_ID } from "./body";
 import { bh, boxOfLayer, bw, cx, cy, roundTo } from "./layout";
-import { LayerGeometryError, type LayerInput } from "./types";
+import { checkedKeys } from "./solve";
+import {
+  DrawnArmError,
+  LayerGeometryError,
+  type DrawnArms,
+  type LayerInput,
+} from "./types";
 
 type Point = { x: number; y: number };
 
@@ -91,6 +103,11 @@ export const ARM_RANGE = [-8, 32] as const;
  *  forearm across the belly, −10 is a natural small outward bend. Our own
  *  values; the span 100 makes step 1, so 0, 45, 90 and −10 sit on steps. */
 export const ELBOW_RANGE = [-10, 90] as const;
+/** ParamArmX of a drawn arm, degrees. Provisional, to be picked by eye on a
+ *  real picture: -8..12 sits inside the -8..16 a spike swung without a gap,
+ *  and puts 0 on a playground slider step ((max - min) / 100 = 0.2). Our own
+ *  values. */
+export const DRAWN_ARM_RANGE = [-8, 12] as const;
 /** Each arm's shoulder and elbow parameters. */
 export const ARM_PARAMS: Record<ArmRole, { arm: string; elbow: string }> = {
   arm_L: { arm: P.ArmLeft, elbow: P.ElbowLeft },
@@ -472,4 +489,122 @@ export function armDeformers(
       bindings: [rotateBinding(params.elbow, ELBOW_RANGE, -g.side)],
     },
   ];
+}
+
+/** A drawn arm's shoulder pivot, model space, and its side (as
+ *  `ArmGeometry.side`). */
+export interface DrawnArmGeometry {
+  shoulder: Point;
+  side: 1 | -1;
+}
+
+/**
+ * The drawn arms `drawnArms` asks for, by role, each the shoulder's pixel
+ * [column, row]. Throws `DrawnArmError`, its message starting at the field's
+ * path, on an input that is not a plain object of `L` / `R` sides each holding
+ * only a `shoulder` of two finite numbers, a pixel off the canvas, a side
+ * without its `arm_X` layer, a shoulder outside that layer's `bbox`, or a pose
+ * forearm on the side (it hangs from an elbow a drawn arm has not). Absent or
+ * `{}` asks for none.
+ */
+export function checkDrawnArms(
+  v: unknown,
+  byRole: Map<string, LayerInput>,
+  canvas: { width: number; height: number },
+): Map<ArmRole, [number, number]> {
+  const out = new Map<ArmRole, [number, number]>();
+  checkedKeys("drawnArms", v, ["L", "R"], DrawnArmError);
+  const input = (v ?? {}) as DrawnArms;
+  for (const side of ["L", "R"] as const) {
+    const arm = input[side];
+    if (arm === undefined) continue;
+    const at = `drawnArms.${side}`;
+    checkedKeys(at, arm, ["shoulder"], DrawnArmError);
+    const p: unknown = arm.shoulder;
+    if (
+      !Array.isArray(p) ||
+      p.length !== 2 ||
+      !p.every((n) => typeof n === "number" && Number.isFinite(n))
+    ) {
+      throw new DrawnArmError(
+        `${at}.shoulder must be [column, row], two finite numbers, got ${JSON.stringify(p)}`,
+      );
+    }
+    const [x, y] = p as [number, number];
+    if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) {
+      throw new DrawnArmError(
+        `${at}.shoulder [${x}, ${y}] is off the ${canvas.width} x ${canvas.height} canvas`,
+      );
+    }
+    const role = `arm_${side}` as ArmRole;
+    const layer = byRole.get(role);
+    if (layer === undefined) {
+      throw new DrawnArmError(`${at} needs an ${role} layer in the set`);
+    }
+    const { bbox } = layer;
+    if (
+      x < bbox.x ||
+      x >= bbox.x + bbox.w ||
+      y < bbox.y ||
+      y >= bbox.y + bbox.h
+    ) {
+      throw new DrawnArmError(
+        `${at}.shoulder [${x}, ${y}] is outside the ${role} layer's box (x ${bbox.x}..${bbox.x + bbox.w - 1}, y ${bbox.y}..${bbox.y + bbox.h - 1})`,
+      );
+    }
+    if (byRole.has(`forearm_pose_${side}`)) {
+      throw new DrawnArmError(
+        `${at} cannot have a forearm_pose_${side} layer: a pose forearm hangs from the elbow of a hanging arm, and a drawn arm has none`,
+      );
+    }
+    out.set(role, [x, y]);
+  }
+  return out;
+}
+
+/** A drawn arm's pivot: the shoulder pixel's centre, on the 0.01 grid as the
+ *  written model is. `bodyAxisX` sets the side, as for `armGeometry`. */
+export function drawnArmGeometry(
+  layer: LayerInput,
+  shoulderPx: [number, number],
+  bodyAxisX: number,
+): DrawnArmGeometry {
+  const shoulder = {
+    x: roundTo(shoulderPx[0] + 0.5 - layer.canvasW / 2, 0.01),
+    y: roundTo(layer.canvasH / 2 - (shoulderPx[1] + 0.5), 0.01),
+  };
+  return { shoulder, side: shoulder.x > bodyAxisX ? 1 : -1 };
+}
+
+/** The drawn arm's one part over its crop's box, meshless like the pose
+ *  forearm's, on `armDeformer_X`. Its texture rect is the host's. */
+export function drawnArmPart(
+  role: ArmRole,
+  layer: LayerInput,
+  order: number,
+): IkiPart {
+  const b = boxOfLayer(layer);
+  return {
+    id: role,
+    color: [1, 1, 1, 1],
+    width: bw(b),
+    height: bh(b),
+    transform: { x: cx(b), y: cy(b) },
+    order,
+    deformer: ARM_IDS[role].armDeformer,
+  };
+}
+
+/** The drawn arm's `armDeformer_X`: hung from the body warp at the shoulder,
+ *  turning by side × ParamArmX in degrees, declared over `DRAWN_ARM_RANGE`. */
+export function drawnArmDeformer(
+  role: ArmRole,
+  g: DrawnArmGeometry,
+): IkiMatrixDeformer {
+  return {
+    id: ARM_IDS[role].armDeformer,
+    parent: BODY_WARP_ID,
+    pivot: { ...g.shoulder },
+    bindings: [rotateBinding(ARM_PARAMS[role].arm, DRAWN_ARM_RANGE, g.side)],
+  };
 }

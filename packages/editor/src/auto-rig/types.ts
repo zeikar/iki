@@ -11,8 +11,10 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** One role layer, as a host measured it off its decoded pixels. */
 export interface LayerInput {
-  /** Canonical role (see `parseLayerRoles`); becomes the part ids
-   *  `partIdsOfRole` lists. */
+  /** Canonical role (see `parseLayerRoles`); `partIdsOfRole` lists the part
+   *  ids its layer can become, each one the model holds taking its texture
+   *  from this layer's crop. An arm drawn (`GenerateOptions.drawnArms`)
+   *  becomes the role's own id alone. */
   role: string;
   fileName: string;
   canvasW: number;
@@ -310,6 +312,33 @@ export class ClosedMouthError extends Error {
 }
 
 /**
+ * The arms a picture drew in the pose they were drawn in, not hanging: an
+ * arm layer (`arm_L` / `arm_R`) given its shoulder is one rigid part turning
+ * about that point, with no elbow, instead of the hanging arm's three.
+ */
+export interface DrawnArms {
+  /** `L` is `arm_L`, `R` is `arm_R`. */
+  L?: DrawnArm;
+  R?: DrawnArm;
+}
+
+export interface DrawnArm {
+  /** The shoulder's pixel, [column, row] in canvas px (origin top-left, y
+   *  down), inside the arm layer's `bbox`. The arm turns about the pixel's
+   *  centre. */
+  shoulder: [number, number];
+}
+
+/** A `drawnArms` input that is malformed or misses its layer. Its message
+ *  starts with the field's path (`drawnArms.L.shoulder`). */
+export class DrawnArmError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DrawnArmError";
+  }
+}
+
+/**
  * A part the auto-rigger has no role for (a hairpin, a twin tail): drawn from
  * its own canvas-sized layer, hung on the head with plain warps.
  */
@@ -521,6 +550,11 @@ export interface GenerateOptions {
   /** What `closedMouth` moved — called only when it is given, and only for a
    *  model that validates. */
   onClosedMouthApplied?: (report: ClosedMouthReport) => void;
+  /** Arms the picture drew away from the body (`DrawnArms`): each given side
+   *  rigs as one rigid part turning about its shoulder. A refused input
+   *  throws `DrawnArmError` and rigs nothing; absent or `{}` changes
+   *  nothing. */
+  drawnArms?: DrawnArms;
   /** Eyes drawn for an expression (`EyeSet`): put in the model beside the
    *  normal eyes, shown instead of them while the expression plays. Every
    *  entry is checked first (`EyeSetError`); absent or `[]` changes nothing. */
