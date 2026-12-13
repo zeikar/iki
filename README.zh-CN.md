@@ -83,7 +83,7 @@
 
 有三项可选的补画，用来画出原图从没画过的地方，插件在做每一项之前都会先问你：
 
-- **被其他部件遮住的头发和身体**：由 Gemini 的 Nano Banana 3 用一次请求把图分成图层（图会发送给 Google），或者由 Codex 图像工具逐个部件画出。两种方式都只用在被其他图层盖住的地方。
+- **被其他部件遮住的头发和身体**：由 Gemini 的 Nano Banana 3 用一次请求把图分成图层（图会发送给 Google），或者由 Codex 图像工具逐个部件画出。两种方式都只用在被其他图层盖住的地方。对符合条件的图（见下文），Gemini 的这次请求还会把手臂分出来，所以手臂能动。
 - **说话用的张嘴**：静止时落在原图那条嘴线上。没有的话，会直接把闭着的嘴拉开。
 - **表情用的眼睛**：用于 `squeeze`（`> <`）、`laugh` 和 `surprised`，播放该表情时会代替原图的眼睛显示。
 
@@ -100,7 +100,7 @@
 <details>
 <summary>哪些图可以用</summary>
 
-具体来说：背景透明或为单一颜色，双眼没有被遮挡，脸宽至少约为图片宽度的四分之一。四分之三侧面、手或道具挡住了脸、背景杂乱的图，都会被拒绝。全身图里的手臂仍然画在身体上，脸也会太小，所以要先裁成半身像：下巴以下保留的部分，要比眼睛到下巴的距离稍多一些。刚好裁到下巴下方的图同样会被拒绝。
+具体来说：背景透明或为单一颜色，双眼没有被遮挡，脸宽至少约为图片宽度的四分之一。四分之三侧面、手或道具挡住了脸、背景杂乱的图，都会被拒绝。手臂会一直画在身体上，除非由 Gemini 的请求把它们分出来；只有手臂分开画（不相碰也不交叉、不在身体后面、手没有搭在头发上），而且图里没有双马尾或马尾辫时，才会分出来。分出来的每只手臂作为不带肘部的单个部件绕肩转动。全身图的脸依旧会太小，所以要先裁成半身像：下巴以下保留的部分，要比眼睛到下巴的距离稍多一些。刚好裁到下巴下方的图同样会被拒绝。
 
 </details>
 
@@ -226,7 +226,7 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 | [`@ikijs/editor`](./packages/editor)             | 自动绑定器，以及一个不带界面的编辑核心（命令、撤销和重做），用于构建工具                    |
 | [`@ikijs/mcp`](./packages/mcp)                   | AI 助手调用的工具服务器（MCP）：合成并检查部件、切分图片、绑定、渲染姿势                    |
 | [`plugin/`](./plugin)                            | Claude Code / Codex 插件：角色技能和工具服务器一次装好                                      |
-| [Playground](https://zeikar.dev/iki/playground/) | 九个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
+| [Playground](https://zeikar.dev/iki/playground/) | 十个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
 | [编辑器](https://zeikar.dev/iki/editor/)         | 自动绑定图层，编辑部件、变形器和物理，导出 `.iki`（[源码](./examples/editor)）              |
 
 想在本仓库上开发：准备好 Node 22.13 或更高版本和 pnpm 11，然后运行 `pnpm install`、`pnpm build` 和 `pnpm playground`。另见 [CONTRIBUTING.md](./CONTRIBUTING.md)、[路线图](./ROADMAP.md)和[发布记录](https://github.com/zeikar/iki/releases)。
