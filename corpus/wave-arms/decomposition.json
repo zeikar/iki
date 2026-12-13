@@ -1,0 +1,12 @@
+{
+  "picture": "wave-arms",
+  "decomposition": {
+    "layers": [
+      { "file": "decomposition/hair_back.png", "role": "hair_back" },
+      { "file": "decomposition/body.png", "role": "body" },
+      { "file": "decomposition/arms.png", "role": "arms" },
+      { "file": "decomposition/face.png", "role": "face" },
+      { "file": "decomposition/hair_front.png", "role": "hair_front" }
+    ]
+  }
+}
