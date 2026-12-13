@@ -16,6 +16,7 @@ import {
   count,
   fillHoles,
   or,
+  pixelIndex,
   readImageSize,
   readLayerOnCanvas,
   type CanvasSize,
@@ -84,6 +85,14 @@ export type CheckedEntry =
 export interface CheckedDecomposition {
   layers: CheckedEntry[];
 }
+
+/** The picture's alpha from which a pixel under an arm is the body layer's to
+ *  take from the model: the pinholes in the matte (alpha 251..254 inside the
+ *  figure) must not stay holes, but a softer pixel is the figure's edge, where
+ *  the model's body would show through the arm's translucent rim. On
+ *  `wave-arms` the pixels that came out off the picture lay at 82..223 and
+ *  the pinholes at 251..254; 240 sits between. */
+const UNDER_ARM_ALPHA = 240 / 255;
 
 /** An alpha at or over this is paint a layer owns (the spike's rule). */
 export const LAYER_OPAQUE = 128;
@@ -162,10 +171,17 @@ export function validateDecomposition(
       }
       const role = e.role as EntryRole;
       if (roles.has(role)) fail(`${where}.role ${role} is named twice`);
-      if (role === "arms" && landmarks.arms === undefined) {
-        fail(
-          `${where}.role arms needs landmarks.arms.L.shoulder or landmarks.arms.R.shoulder: the layer's arms are told apart by their shoulders`,
-        );
+      if (role === "arms") {
+        // One layer holds both arms, told apart by their two shoulders: with
+        // one given, the other arm's paint would go whole to the one.
+        const missing = (["L", "R"] as const)
+          .filter((side) => landmarks.arms?.[side] === undefined)
+          .map((side) => `landmarks.arms.${side}.shoulder`);
+        if (missing.length > 0) {
+          fail(
+            `${where}.role arms needs ${missing.join(" and ")}: the layer's two arms are told apart by their two shoulders, and a picture with one arm to separate is not asked for with an arms layer in this version (its arms stay on the body)`,
+          );
+        }
       }
       roles.add(role);
       layers.push({ path: e.path as string, role });
@@ -489,9 +505,9 @@ const ARMS_JOINED =
   "the two arms touch or cross in the layer, or a shoulder lies nearer the other arm's paint, and arms that touch or cross are not cut apart; cut again without decomposition (the landmark cut leaves the arms on body.png), since the same layers without the arms entry would leave each arm's paint to whichever layer has paint there";
 
 /**
- * Split the arms entry's layer between the declared sides, as `arm_L` and
- * `arm_R`: by connected piece to the nearest shoulder (`splitByPiece`), or
- * whole to the one side declared. `where` starts a refusal's message.
+ * Split the arms entry's layer between the two shoulders, as `arm_L` and
+ * `arm_R`: by connected piece to the nearest shoulder (`splitByPiece`).
+ * `where` starts a refusal's message.
  */
 export function splitArms(
   rgba: Buffer,
@@ -499,12 +515,10 @@ export function splitArms(
   arms: NonNullable<IllustrationLandmarks["arms"]>,
   where: string,
 ): Map<string, Buffer> {
-  const sides = (["L", "R"] as const).filter((side) => arms[side]);
-  if (sides.length === 1) return new Map([[`arm_${sides[0]}`, rgba]]);
   return splitByPiece(
     rgba,
     canvas,
-    sides.map((side) => ({
+    (["L", "R"] as const).map((side) => ({
       id: `arm_${side}`,
       tie: arms[side]!.shoulder,
     })),
@@ -758,10 +772,11 @@ export interface LayerSources {
   keepOff?: Mask;
   /** Owned pixels that stay today's (the front hair's refilled strand). */
   strand?: Mask;
-  /** Opaque pixels where today's layer does not stand in (the body's, under
-   *  an arm: today's holds the arm's paint there): the generated pixel goes
-   *  in as given when it has paint, and nothing otherwise, no blend over
-   *  today's pixel and no fill. */
+  /** Pixels where today's layer does not stand in (the body's, under an arm:
+   *  today's holds the arm's paint there): where the picture is opaque or
+   *  from UNDER_ARM_ALPHA, the generated pixel goes in as given when it has
+   *  paint, and nothing otherwise, no blend over today's pixel and no fill;
+   *  under that alpha the layer takes nothing. */
   todayOff?: Mask;
 }
 
@@ -784,9 +799,10 @@ export interface ComposedLayer {
  * pixel if it has paint there (alpha at LAYER_OPAQUE or over; colour and
  * alpha as given: under that is the soft residue of a scaled edge, whose
  * colour is noise), else today's fill; else nothing. On `todayOff` there is
- * no today's fill or pixel to fall back on or to lie over, and the layer's
- * pixel stands whatever the picture's opacity there (a rim pixel at alpha 254
- * would otherwise be left a pinhole).
+ * no today's fill or pixel to fall back on or to lie over, and the picture
+ * counts as opaque from UNDER_ARM_ALPHA (a matte pinhole at alpha 254 would
+ * otherwise be left a hole); under it, the figure's soft edge, the layer takes
+ * nothing.
  */
 export function composeLayer(
   pic: Pick<Illustration, "rgb" | "alpha">,
@@ -828,7 +844,10 @@ export function composeLayer(
           sum[c] += pic.rgb[i * 3 + c] - s.generated[i * 4 + c];
         }
       }
-    } else if (owner[i] > s.index && (opaque[i] || s.todayOff?.[i])) {
+    } else if (
+      owner[i] > s.index &&
+      (opaque[i] || (s.todayOff?.[i] && pic.alpha[i] >= UNDER_ARM_ALPHA))
+    ) {
       if (a >= LAYER_OPAQUE && !s.keepOff?.[i]) {
         for (let c = 0; c < 3; c++)
           paint.rgb[i * 3 + c] = s.generated[i * 4 + c];
@@ -1019,11 +1038,15 @@ export function composeDecomposition(
       { id: "hair_back", mask: labels.hairBack },
       ...labels.parts.map((p) => ({ id: p.cut.id, mask: p.mask })),
     ],
-    soft: {
-      ids: armIds,
-      width: size.width,
-      edge: andNot(labels.fg, built.opaque),
-    },
+    // The arms' halo walks the whole canvas: only with arms.
+    soft:
+      armIds.length > 0
+        ? {
+            ids: armIds,
+            width: size.width,
+            edge: andNot(labels.fg, built.opaque),
+          }
+        : undefined,
   });
   const owned = new Map(
     order.map((id, k) => [
@@ -1033,15 +1056,18 @@ export function composeDecomposition(
   );
   // The landmark cut's body holds the arms' paint: under an arm the body is
   // its own layer's pixel or nothing.
-  const underArms = union(
-    armIds.map((id) => owned.get(id)!),
-    n,
-  );
-  const empty: LayerPaint = {
-    rgb: new Float32Array(n * 3),
-    alpha: new Float32Array(n),
-  };
-  const noFill = new Uint8Array(n);
+  const hasArms = armIds.length > 0;
+  const underArms = hasArms
+    ? union(
+        armIds.map((id) => owned.get(id)!),
+        n,
+      )
+    : undefined;
+  // An arm has no layer of the landmark cut's and no fill.
+  const empty: LayerPaint | undefined = hasArms
+    ? { rgb: new Float32Array(n * 3), alpha: new Float32Array(n) }
+    : undefined;
+  const noFill = hasArms ? new Uint8Array(n) : undefined;
 
   const { below: behindHead } = headMasks(ctx);
   const composed = new Map<string, ComposedLayer>();
@@ -1055,7 +1081,6 @@ export function composeDecomposition(
     "hair_front",
   ];
   for (const id of ids) {
-    // An arm has no layer of the landmark cut's and no fill.
     const arm = armIds.includes(id);
     composed.set(
       id,
@@ -1063,11 +1088,11 @@ export function composeDecomposition(
         index: order.indexOf(id),
         generated: generated.get(id)!,
         today: arm
-          ? empty
+          ? empty!
           : (built.roles.get(id) ??
             built.parts.find((p) => p.id === id)!.paint),
         filled: arm
-          ? noFill
+          ? noFill!
           : union(
               built.fills.filter((f) => f.layer === id).map((f) => f.region),
               n,
@@ -1331,11 +1356,6 @@ export function decompositionChecks(
   ];
 }
 
-/** The pixel a shoulder landmark lies in: each coordinate floored, the pixel
- *  p covering [p, p + 1), as the cut's half-open box test reads the point. */
-const shoulderPixel = ([x, y]: Point, width: number) =>
-  Math.floor(y) * width + Math.floor(x);
-
 /** Paint as the layer's PNG writes it: alpha 128 or over. */
 const writtenPaint = (paint: LayerPaint, i: number) =>
   Math.round(paint.alpha[i] * 255) >= LAYER_OPAQUE;
@@ -1352,13 +1372,13 @@ const writtenPaint = (paint: LayerPaint, i: number) =>
  */
 function shoulderChecks(ctx: CutContext, composed: ComposedDecomposition) {
   const { roles } = composed.built;
-  const width = ctx.pic.width;
   const body = roles.get("body")!;
-  return (["L", "R"] as const).flatMap((side) => {
-    const arm = roles.get(`arm_${side}`);
-    if (!arm) return [];
+  return (["L", "R"] as const).map((side) => {
+    const arm = roles.get(`arm_${side}`)!;
     const shoulder = ctx.lm.arms![side]!.shoulder;
-    const i = shoulderPixel(shoulder, width);
+    // The rig's pivot is the point plus half a pixel: `pixelIndex` rounds to
+    // the pixel that holds it.
+    const i = pixelIndex(ctx.pic, shoulder);
     const offArm = !writtenPaint(arm, i);
     const offBody = !writtenPaint(body, i);
     const value = Number(offArm) + Number(offBody);
@@ -1375,19 +1395,17 @@ function shoulderChecks(ctx: CutContext, composed: ComposedDecomposition) {
           ]
         : []),
     ];
-    return [
-      {
-        id: `decomposition.arm_${side}.shoulder`,
-        level: "warn" as const,
-        pass: value === 0,
-        value,
-        limit: 0,
-        hint:
-          value === 0
-            ? `${where} is on the arm's paint and on the body's`
-            : misses.join("; "),
-      },
-    ];
+    return {
+      id: `decomposition.arm_${side}.shoulder`,
+      level: "warn" as const,
+      pass: value === 0,
+      value,
+      limit: 0,
+      hint:
+        value === 0
+          ? `${where} is on the arm's paint and on the body's`
+          : misses.join("; "),
+    };
   });
 }
 
@@ -1407,7 +1425,7 @@ function underArmsCheck(
   for (let i = 0; i < n; i++) paint[i] = writtenPaint(body, i) ? 1 : 0;
   const hole = andNot(fillHoles(size, paint), paint);
   const arms = union(
-    ["arm_L", "arm_R"].flatMap((id) => composed.owned.get(id) ?? []),
+    ["arm_L", "arm_R"].map((id) => composed.owned.get(id)!),
     n,
   );
   const bare = and(arms, hole);

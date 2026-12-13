@@ -2037,8 +2037,7 @@ function drawnArmsOf(
 ): DrawnArms {
   const out: DrawnArms = {};
   for (const side of ["L", "R"] as const) {
-    const layer = built.roles.get(`arm_${side}`);
-    if (!layer) continue;
+    const layer = built.roles.get(`arm_${side}`)!;
     const shoulder = lm.arms![side]!.shoulder;
     const box = detectAlphaBbox(
       encodeLayer(layer),

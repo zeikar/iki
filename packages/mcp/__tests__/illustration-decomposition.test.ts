@@ -253,6 +253,35 @@ describe("validateDecomposition with an arms layer", () => {
     expect(message).toMatch(/landmarks\.arms\.R\.shoulder/);
   });
 
+  it("refuses it with one shoulder only, naming the missing one", () => {
+    const layers = [...fourRoles(), { path: "arms.png", role: "arms" }];
+    for (const [given, missing] of [
+      ["L", "R"],
+      ["R", "L"],
+    ] as const) {
+      const lm: Parts = {
+        ...landmarks(),
+        arms: { [given]: ARMED.arms![given] },
+      };
+      const message = refusal({ layers }, lm);
+      expect(message).toMatch(
+        new RegExp(
+          `^decomposition\\.layers\\[4\\]\\.role arms needs landmarks\\.arms\\.${missing}\\.shoulder:`,
+        ),
+      );
+      expect(message).not.toMatch(
+        new RegExp(`landmarks\\.arms\\.${given}\\.shoulder`),
+      );
+    }
+  });
+
+  it("accepts landmarks.arms with one side when no arms entry asks for it", () => {
+    const lm: Parts = { ...landmarks(), arms: { L: ARMED.arms!.L } };
+    expect(
+      validateDecomposition({ layers: fourRoles() }, lm).layers,
+    ).toHaveLength(4);
+  });
+
   it("leaves every other refusal as it was, with landmarks.arms given", () => {
     expect(refusal({ layers: fourRoles().slice(1) }, ARMED)).toMatch(
       /^decomposition\.layers has no entry with role hair_back/,
@@ -576,15 +605,6 @@ describe("splitArms", () => {
     expect(alphaAt(L, 5, 4, w)).toBe(0);
     expect(alphaAt(R, 5, 4, w)).toBe(255);
     expect(alphaAt(R, 30, 4, w)).toBe(0);
-  });
-
-  it("gives the whole layer to the one side declared", () => {
-    const img = twoArms();
-    for (const side of ["L", "R"] as const) {
-      const out = splitArms(img, size, { [side]: both[side] }, "where");
-      expect([...out.keys()]).toEqual([`arm_${side}`]);
-      expect(out.get(`arm_${side}`)!.equals(img)).toBe(true);
-    }
   });
 
   it("refuses arms drawn as one piece, naming the entry and the arm, and the way back", () => {
@@ -1164,19 +1184,40 @@ describe("composeLayer", () => {
       expect(under(g).paint.alpha[4]).toBe(1);
     });
 
-    it("takes the layer's pixel under an arm whose picture is not fully opaque, and only there", () => {
-      // Pixel 7's picture alpha is 0.5, so `opaque` is clear there: on the
-      // mask the layer's pixel stands, off it nothing does.
+    it("takes the layer's pixel under an arm where the picture is nearly opaque, and nothing where it is soft", () => {
+      // Pixel 6's picture alpha is 250/255 (a matte pinhole), pixel 7's 0.5
+      // (the figure's soft edge, even with the layer 255 there): on the mask
+      // the pinhole takes the layer's pixel and the soft edge nothing, so no
+      // body shows through the arm's rim; off the mask neither is taken.
+      const nearly = {
+        rgb: pic.rgb,
+        alpha: Float32Array.from(pic.alpha, (a, i) =>
+          i === 6 ? 250 / 255 : a,
+        ),
+      };
+      const notOpaque = Uint8Array.from(nearly.alpha, (a) => (a === 1 ? 1 : 0));
       const g = generated();
+      g.set([200, 150, 100, 255], 6 * 4);
       g.set([200, 150, 100, 255], 7 * 4);
-      const on = run([3, 3, 3, 3, 3, 3, 3, 3], {
+      const owner = Int16Array.from([3, 3, 3, 3, 3, 3, 3, 3]);
+      const on = composeLayer(nearly, notOpaque, owner, {
+        index: 2,
         generated: g,
-        todayOff: Uint8Array.from([1, 1, 1, 1, 0, 0, 0, 1]),
+        today: today(),
+        filled: new Uint8Array(n),
+        todayOff: Uint8Array.from([1, 1, 1, 1, 0, 0, 1, 1]),
       });
-      expect([...on.paint.rgb.subarray(21, 24)]).toEqual([200, 150, 100]);
-      expect(on.paint.alpha[7]).toBe(1);
-      expect(on.generated).toBe(8);
-      const off = run([3, 3, 3, 3, 3, 3, 3, 3], { generated: g, todayOff });
+      expect([...on.paint.rgb.subarray(18, 21)]).toEqual([200, 150, 100]);
+      expect(on.paint.alpha[6]).toBe(1);
+      expect(on.paint.alpha[7]).toBe(0);
+      const off = composeLayer(nearly, notOpaque, owner, {
+        index: 2,
+        generated: g,
+        today: today(),
+        filled: new Uint8Array(n),
+        todayOff,
+      });
+      expect(off.paint.alpha[6]).toBe(0);
       expect(off.paint.alpha[7]).toBe(0);
     });
 

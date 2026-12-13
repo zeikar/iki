@@ -1331,30 +1331,32 @@ export async function writeDecomposition(
       if (inside(...sourcePoint(i))) body[i * 4 + 3] = BODY_SOFT_ALPHA;
     }
   }
-  const armsLayer = softEdge(
-    paintLayer(
-      [
-        ...armShapes(c),
-        ...(options.armsJoined
-          ? [
-              [rect(372, 950, 540, 990), sleeveOf(c), true] as [
-                Inside,
-                RGB,
-                boolean,
-              ],
-            ]
-          : []),
-      ],
-      c.ink,
-    ),
-    c.ink,
-  );
+  const armsLayer = options.arms
+    ? softEdge(
+        paintLayer(
+          [
+            ...armShapes(c),
+            ...(options.armsJoined
+              ? [
+                  [rect(372, 950, 540, 990), sleeveOf(c), true] as [
+                    Inside,
+                    RGB,
+                    boolean,
+                  ],
+                ]
+              : []),
+          ],
+          c.ink,
+        ),
+        c.ink,
+      )
+    : undefined;
 
   const files: [string, Buffer][] = [
     ["hair_back", hairBack],
     ...(options.tailsInBack ? [] : [["tails", tailsLayer] as [string, Buffer]]),
     ["body", body],
-    ...(options.arms ? [["arms", armsLayer] as [string, Buffer]] : []),
+    ...(options.arms ? [["arms", armsLayer!] as [string, Buffer]] : []),
     ["face", face],
     ["hair_front", front],
   ];
