@@ -1,5 +1,18 @@
 # @ikijs/mcp
 
+## 0.45.0
+
+### Minor Changes
+
+- fbb0861: `auto_rig_from_layers` takes `drawnArms` (`{ L?: { shoulder }, R?: { shoulder } }`, a canvas pixel per side): a side given rigs its arm layer as one rigid part turning about the shoulder, with no elbow, and the result carries `drawnArms` (each shoulder as given, its parameter and declared range) with a `DRAWNARMS:` line after the `RIGPLAN:` line; a bad value comes back as `INVALID: drawnArms…`. The tool measures every layer set with the editor's `createLayerSetMeasurer`, so the editor's change reaches it with or without the input: arm layers no longer count toward the head's measured width, and a call without `drawnArms` rigs as before unless an arm layer has paint in the eye band.
+- c616648: `cut_layers_from_illustration` takes an `arms` entry in a `decomposition` (one layer holding both arms) with `landmarks.arms` (`{ L?, R?: { shoulder } }`, both for an `arms` entry): the layer is split per side by connected piece to the nearest shoulder and written as `arm_L.png` / `arm_R.png` after the body, which is written without the arms. An arm owns the picture's pixel where its layer is on top, its rim and the matte's soft edge round it; nothing fills the body under an arm. The result carries `drawnArms` and the text a `DRAWNARMS {…}` line, `auto_rig_from_layers`' `drawnArms` as it is. Three warn-only checks join the decomposition's: `decomposition.arm_L.shoulder`, `decomposition.arm_R.shoulder` and `decomposition.body.underArms`. Arms drawn touching (or a shoulder nearer the other arm's paint), a shoulder outside its arm's box, an arm with no paint once composed and an `arms` entry without both `landmarks.arms.L` and `landmarks.arms.R` (one arm to separate is not asked for with an arms layer in this version) are refused before anything is written. No `.iki` contract change; a cut without an `arms` entry writes the same layers and checks (`landmarks.arms` alone is now accepted, where 0.44.1 refused the key, and its points are drawn on `preview-landmarks.png`).
+
+### Patch Changes
+
+- 8abbc66: `cut_layers_from_illustration` clears the star the Gemini web app stamps at the bottom right of every image off a `decomposition`'s layers, so layers drawn there by hand can be passed as downloaded. Left in, it stretched the layer's box to the canvas's corner: the rig lost part of the jaw and clamped the turn, with every check passing. Only a star standing apart from the layer's own paint is cleared, told by its size, place and fill; the result's `decomposition.markCleared` and a `DECOMPOSITION mark cleared: …` line name the layers.
+- Updated dependencies [68c7aa7]
+  - @ikijs/editor@0.43.0
+
 ## 0.44.1
 
 ### Patch Changes
