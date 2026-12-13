@@ -749,6 +749,32 @@ describe("MCP server integration", () => {
     expect(fs.existsSync(outPath)).toBe(false);
   });
 
+  it("auto_rig_from_layers lists drawnArms in its schema and refuses a side without its arm layer as INVALID: drawnArms…, writing nothing", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const rigTool = tools.find((t) => t.name === "auto_rig_from_layers")!;
+    expect(Object.keys(rigTool.inputSchema.properties!)).toContain("drawnArms");
+    expect(rigTool.description).toContain("DRAWNARMS");
+
+    const dir = tmpDir();
+    const layers = (await writeRequiredLayers(dir)).map((p) => ({ path: p }));
+    const outPath = path.join(dir, "model.iki");
+
+    const result = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: outPath,
+        drawnArms: { R: { shoulder: [50, 80] } },
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(
+      (result.content as { type: string; text: string }[])[0].text,
+    ).toMatch(/^INVALID: drawnArms\.R/);
+    expect(fs.existsSync(outPath)).toBe(false);
+  });
+
   it("auto_rig_from_layers lists eyeSets in its schema and prints one EYESET line per set after the RIGPLAN line", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();

@@ -19,6 +19,7 @@ export {
   type AutoRigEyeSetInput,
   type EyeSetReport,
   type CustomPartReport,
+  type DrawnArmReport,
   type BakeCheck,
   type AutoRigResult,
   type AutoRigTurnTargets,

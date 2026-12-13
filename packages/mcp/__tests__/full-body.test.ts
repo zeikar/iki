@@ -24,7 +24,10 @@ import {
 } from "../src/compose";
 import { parseIkiModel } from "@ikijs/format";
 import { decodePng } from "../src/node-images";
-import { autoRigFromLayers } from "../src/tools";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { createIkiMcpServer } from "../src/server";
+import { autoRigFromLayers, type AutoRigInput } from "../src/tools";
 import {
   ARM_MARK,
   SKIN,
@@ -823,5 +826,144 @@ describe("end to end", () => {
     }
     expect(model.parameters.map((p) => p.id)).toContain("ParamArmPoseR");
     expect(Object.keys(model.motions ?? {})).toContain("Wave");
+  }, 120_000);
+});
+
+describe("drawnArms", () => {
+  let out: string;
+  let layers: { path: string }[];
+  let boxes: Record<
+    "arm_L" | "arm_R",
+    { left: number; top: number; width: number; height: number }
+  >;
+
+  beforeAll(async () => {
+    const parts = partsDir();
+    await writeFullBodyParts(parts);
+    out = outDir();
+    const composed = await composeOk({
+      partsDir: parts,
+      outDir: out,
+      canvasHeight: TALL,
+      layout: { body: { w: 600, cy: 1585 } },
+    });
+    layers = composed.layers.map((l) => ({ path: l.path }));
+    const boxOf = (role: "arm_L" | "arm_R") =>
+      composed.layers.find((l) => l.role === role)!;
+    boxes = { arm_L: boxOf("arm_L"), arm_R: boxOf("arm_R") };
+  }, 120_000);
+
+  /** The arm layer's top-centre pixel, inside its half-open bbox. */
+  const shoulderOf = (role: "arm_L" | "arm_R"): [number, number] => {
+    const b = boxes[role];
+    return [b.left + Math.floor(b.width / 2), b.top + 2];
+  };
+
+  const rig = (name: string, drawnArms?: AutoRigInput["drawnArms"]) =>
+    autoRigFromLayers({
+      layers,
+      outputPath: path.join(out, name),
+      ...(drawnArms === undefined ? {} : { drawnArms }),
+    });
+
+  it("rigs each drawn arm as one textured part, and reports its shoulder and range", async () => {
+    const shoulders = { L: shoulderOf("arm_L"), R: shoulderOf("arm_R") };
+    const rigged = await rig("drawn.iki", {
+      L: { shoulder: shoulders.L },
+      R: { shoulder: shoulders.R },
+    });
+    if (!rigged.ok) throw new Error(`rig failed: ${rigged.error}`);
+    const model = parseIkiModel(
+      JSON.parse(fs.readFileSync(rigged.path, "utf8")),
+    );
+    const ids = model.parts.map((p) => p.id);
+    for (const side of ["L", "R"]) {
+      expect(
+        ids.filter((id) => id.endsWith(`_${side}`) && /arm|elbow/.test(id)),
+      ).toEqual([`arm_${side}`]);
+      expect(
+        model.parts.find((p) => p.id === `arm_${side}`)!.texture,
+      ).toBeDefined();
+    }
+    expect(rigged.drawnArms).toEqual({
+      L: { shoulder: shoulders.L, parameter: "ParamArmL", range: [-8, 12] },
+      R: { shoulder: shoulders.R, parameter: "ParamArmR", range: [-8, 12] },
+    });
+  }, 120_000);
+
+  it("rigs a side without an entry as the hanging arm", async () => {
+    const rigged = await rig("one.iki", {
+      L: { shoulder: shoulderOf("arm_L") },
+    });
+    if (!rigged.ok) throw new Error(`rig failed: ${rigged.error}`);
+    const ids = parseIkiModel(
+      JSON.parse(fs.readFileSync(rigged.path, "utf8")),
+    ).parts.map((p) => p.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(["arm_L", "arm_R", "forearm_R"]),
+    );
+    expect(ids).not.toContain("forearm_L");
+    expect(Object.keys(rigged.drawnArms!)).toEqual(["L"]);
+  }, 120_000);
+
+  it("refuses a shoulder off the canvas with a drawnArms.L.shoulder error and writes nothing", async () => {
+    const outPath = path.join(out, "off.iki");
+    const rigged = await autoRigFromLayers({
+      layers,
+      outputPath: outPath,
+      drawnArms: { L: { shoulder: [-5, 10] } },
+    });
+    expect(rigged.ok).toBe(false);
+    if (rigged.ok) return;
+    expect(rigged.error).toMatch(/^drawnArms\.L\.shoulder/);
+    expect(fs.existsSync(outPath)).toBe(false);
+  }, 120_000);
+
+  it("writes the same bytes with an empty drawnArms as without it, and reports none", async () => {
+    const plain = await rig("plain.iki");
+    const empty = await rig("empty.iki", {});
+    if (!plain.ok || !empty.ok) throw new Error("rig failed");
+    expect(plain.drawnArms).toBeUndefined();
+    expect(empty.drawnArms).toEqual({});
+    expect(
+      fs.readFileSync(empty.path).equals(fs.readFileSync(plain.path)),
+    ).toBe(true);
+  }, 120_000);
+
+  it("prints the DRAWNARMS line right after the RIGPLAN line, and none without the input", async () => {
+    const server = createIkiMcpServer();
+    const client = new Client({ name: "t", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const textOf = async (
+      name: string,
+      drawnArms?: AutoRigInput["drawnArms"],
+    ) => {
+      const result = await client.callTool({
+        name: "auto_rig_from_layers",
+        arguments: {
+          layers,
+          outputPath: path.join(out, name),
+          ...(drawnArms === undefined ? {} : { drawnArms }),
+        },
+      });
+      expect(result.isError).toBeFalsy();
+      return (result.content as { type: string; text: string }[])[0].text.split(
+        "\n",
+      );
+    };
+    const [l, r] = [shoulderOf("arm_L"), shoulderOf("arm_R")];
+    const [first, plan, drawn] = await textOf("line.iki", {
+      L: { shoulder: l },
+      R: { shoulder: r },
+    });
+    expect(first).toBe(path.join(out, "line.iki"));
+    expect(plan).toMatch(/^RIGPLAN: /);
+    expect(drawn).toBe(
+      `DRAWNARMS: L shoulder ${l[0]},${l[1]} turns on ParamArmL over -8..12, R shoulder ${r[0]},${r[1]} turns on ParamArmR over -8..12`,
+    );
+    const without = await textOf("none.iki");
+    await client.close();
+    expect(without.filter((line) => line.startsWith("DRAWNARMS"))).toEqual([]);
   }, 120_000);
 });
