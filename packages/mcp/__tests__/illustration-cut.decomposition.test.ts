@@ -156,6 +156,15 @@ describe("cutting from a decomposition", () => {
     ).toBe(false);
   });
 
+  it("names the layers the web app's mark was cleared off, after the layers' lines", () => {
+    expect(r.decomposition!.markCleared).toBeUndefined();
+    const lines = formatCutReport({
+      ...r,
+      decomposition: { ...r.decomposition!, markCleared: ["face", "tails"] },
+    }).split("\n");
+    expect(lines.at(-2)).toMatch(/^DECOMPOSITION mark cleared: face, tails \(/);
+  });
+
   it("raises none of the decomposition's checks on a clean decomposition, after the cut's own, and never changes passed", () => {
     const ids = r.checks.map((c) => c.id);
     expect(ids.slice(-5)).toEqual(DECOMPOSITION_CHECKS);

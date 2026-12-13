@@ -2155,6 +2155,9 @@ export async function cutLayersFromIllustration(
     };
 
     const landmarkCut = buildLayers(ctx, lips !== undefined);
+    const markCleared = (decomposed ?? [])
+      .filter((l) => l.markCleared)
+      .map(({ entry: e }) => ("role" in e ? e.role : e.parts.join("+")));
     const registered =
       decomposed && registerDecomposition(decomposed, source, labels.fg);
     const composed =
@@ -2357,6 +2360,7 @@ export async function cutLayersFromIllustration(
             registration: registered.registration,
             uncovered: fmt(count(composed.uncovered) / count(labels.fg), 4),
             layers: composed.layers,
+            ...(markCleared.length > 0 && { markCleared }),
           },
         }),
       checks,
@@ -2390,6 +2394,11 @@ function decompositionLines(d: DecompositionReport): string[] {
       (l) =>
         `DECOMPOSITION ${l.id}: picture ${l.picture} px, generated ${l.generated} px, cut fill ${l.fill} px, colour offset (${l.offset.join(", ")})`,
     ),
+    ...(d.markCleared
+      ? [
+          `DECOMPOSITION mark cleared: ${d.markCleared.join(", ")} (the image tool's star, bottom right)`,
+        ]
+      : []),
   ];
 }
 

@@ -77,12 +77,12 @@ In Codex: `codex plugin marketplace add zeikar/iki`, then
 later and Chrome, Edge or Chromium
 ([prerequisites](./plugin#prerequisites)).
 
-| What                                                     | Done by                                                                                                          | Needed?                                                       |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Runs the steps, reads the checks and the renders         | Claude Code or Codex                                                                                             | Yes                                                           |
-| Draws parts, an open mouth, expression eyes, hidden hair | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                   | To draw. Without it, the plugin hands you the prompts         |
-| Separates a finished picture into layers                 | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY` | Optional. Without a key the picture is cut from its landmarks |
-| Rigs the parts: blink, gaze, lip-sync, turn, physics     | No AI: geometry measured from the layers                                                                         | —                                                             |
+| What                                                     | Done by                                                                                                          | Needed?                                                                                                                                              |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runs the steps, reads the checks and the renders         | Claude Code or Codex                                                                                             | Yes                                                                                                                                                  |
+| Draws parts, an open mouth, expression eyes, hidden hair | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                   | To draw. Without it, the plugin hands you the prompts                                                                                                |
+| Separates a finished picture into layers                 | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY` | Optional. Without a key, paste the plugin's prompts into the Gemini web app yourself, at no extra charge, or have the picture cut from its landmarks |
+| Rigs the parts: blink, gaze, lip-sync, turn, physics     | No AI: geometry measured from the layers                                                                         | —                                                                                                                                                    |
 
 ### Draw every part
 

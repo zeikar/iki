@@ -487,6 +487,82 @@ describe("readDecomposition", () => {
     expect(layer.rgba[3]).toBe(0);
   });
 
+  describe("the web app's mark", () => {
+    // Its measured place on a 2048 px layer: a 96 px star, 64 px off the edges.
+    async function starred(
+      name: string,
+      {
+        size = 2048,
+        centre = 1936,
+        half = 48,
+        paint = [300, 300, 900, 900],
+        haze = 0,
+      },
+    ) {
+      const raw = Buffer.alloc(size * size * 4);
+      const [x0, y0, x1, y1] = paint;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = Math.abs(x + 0.5 - centre) / half;
+          const dy = Math.abs(y + 0.5 - centre) / half;
+          const star = dx < 1 && dy < 1 && dx ** 0.6 + dy ** 0.6 < 1;
+          const on = x >= x0 && x < x1 && y >= y0 && y < y1;
+          if (star) raw.writeUInt32LE(0xb0ffffff, (y * size + x) * 4);
+          else if (on) raw.writeUInt32LE(0xff3080c0, (y * size + x) * 4);
+          else if (x > 0) raw[(y * size + x) * 4 + 3] = haze;
+        }
+      }
+      const file = path.join(tmpDir(), name);
+      await sharp(raw, { raw: { width: size, height: size, channels: 4 } })
+        .png()
+        .toFile(file);
+      const canvas = { width: W, height: W };
+      const [layer] = await readDecomposition(entryOf(file), canvas);
+      const c = Math.round((centre / size) * W);
+      return { layer, atStar: layer.rgba[(c * W + c) * 4 + 3] };
+    }
+
+    it("clears it off a layer, the paint kept", async () => {
+      const { layer, atStar } = await starred("a.png", {});
+      expect(layer.markCleared).toBe(true);
+      expect(atStar).toBe(0);
+      let last = -1;
+      for (let i = 0; i < W * W; i++) if (layer.rgba[i * 4 + 3] > 0) last = i;
+      // Nothing left below the paint's own last row (900 of 2048).
+      expect(Math.floor(last / W)).toBeLessThan(490);
+      expect(layer.rgba[(300 * W + 300) * 4 + 3]).toBe(255);
+    });
+
+    it("clears it through a faint haze over the layer", async () => {
+      const { layer, atStar } = await starred("h.png", { haze: 3 });
+      expect(layer.markCleared).toBe(true);
+      expect(atStar).toBe(0);
+    });
+
+    it("leaves nothing of a layer that holds nothing else: refused as empty", async () => {
+      await expect(starred("m.png", { paint: [0, 0, 0, 0] })).rejects.toThrow(
+        /it is empty/,
+      );
+    });
+
+    it("leaves it where the layer's own paint touches it", async () => {
+      const { layer, atStar } = await starred("b.png", {
+        paint: [300, 300, 1940, 1940],
+      });
+      expect(layer.markCleared).toBeUndefined();
+      expect(atStar).toBeGreaterThan(0);
+    });
+
+    it.each([
+      ["elsewhere", { centre: 1800 }],
+      ["larger", { half: 90 }],
+    ])("leaves a star that is %s", async (_, at) => {
+      const { layer, atStar } = await starred("c.png", at);
+      expect(layer.markCleared).toBeUndefined();
+      expect(atStar).toBeGreaterThan(0);
+    });
+  });
+
   it("refuses a layer with no clear pixel", async () => {
     const dir = tmpDir();
     const file = await png(dir, "flat.png", 100, 100, "all");
