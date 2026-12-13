@@ -555,52 +555,86 @@ export interface OwnerInput {
   generated: { id: string; rgba: Buffer }[];
   /** The landmark cut's own owners, for a pixel no layer covers. */
   landmark: { id: string; mask: Mask }[];
-  /** Ids whose layer owns an otherwise uncovered pixel it has any paint on
-   *  (alpha over 0) within SOFT_REACH px of its own paint at LAYER_OPAQUE or
-   *  over: an arm has no landmark owner, and its soft edge left to the body
-   *  would stay behind as the arm's outline when it turns. `width` is the
-   *  canvas's. */
-  soft?: { ids: string[]; width: number };
+  /** Ids whose layer owns its own edge, as an arm's does: an arm has no
+   *  landmark owner and no layer of the landmark cut's, so its outline left
+   *  to another layer would stay behind where the arm turns away. `width` is
+   *  the canvas's; `edge` the figure's pixels the picture does not paint in
+   *  full, its matte's soft edge. */
+  soft?: { ids: string[]; width: number; edge: Mask };
 }
 
-/** How far from an arm's own paint its soft pixels are still its edge, px
- *  (Chebyshev): the width of a resampled edge. Measured on a real request:
- *  of about 600 uncovered figure pixels within 2 px of the arms, about 570
- *  were such edge pixels; past it, faint haze is a strand or ribbon the
- *  model left out of its layer, not the arm. */
+/** How far from an arm's own paint its pixels are still its rim, px
+ *  (Chebyshev): the width of a resampled edge, the picture's anti-aliased
+ *  outline of the arm that the model's arm, often a pixel narrower, leaves
+ *  out. Measured on a real request: of about 600 uncovered figure pixels
+ *  within 2 px of the arms, about 570 were such edge pixels; past it, faint
+ *  haze is a strand or ribbon the model left out of its layer, not the arm.
+ *  The ghost of the outline over the torso, once the body kept it, was all
+ *  within it but for about 120 px of the model's own haze 3 px out. */
 const SOFT_REACH = 2;
 
-/** The pixels within SOFT_REACH px (a square) of `rgba`'s paint at
- *  LAYER_OPAQUE or over. */
-function nearPaint(rgba: Buffer, width: number): Mask {
-  const n = rgba.length / 4;
+/** How far from the pixels an arm owns (its rim included, so SOFT_REACH more
+ *  from its paint) the picture's matte still has its soft edge, px
+ *  (Chebyshev): the halo round an arm's silhouette over the backdrop is wider
+ *  than its rim. Measured on a real request: the matte's soft pixels whose
+ *  nearest paint is an arm's lay 1 to 6 px from it (880, 575, 235, 157, 100
+ *  and 26 px at each distance), none farther. */
+const HALO_REACH = 6;
+
+/** Per pixel, its Chebyshev distance to the nearest pixel of `sources` up to
+ *  `reach` px (0 on one), 255 beyond. */
+function distanceWithin(
+  sources: Mask,
+  width: number,
+  reach: number,
+): Uint8Array {
+  const n = sources.length;
   const height = n / width;
-  const across = new Uint8Array(n);
+  const dist = new Uint8Array(n).fill(255);
+  let ring: number[] = [];
   for (let i = 0; i < n; i++) {
-    if (rgba[i * 4 + 3] < LAYER_OPAQUE) continue;
-    const x = i % width;
-    for (let d = -SOFT_REACH; d <= SOFT_REACH; d++) {
-      if (x + d >= 0 && x + d < width) across[i + d] = 1;
-    }
+    if (!sources[i]) continue;
+    dist[i] = 0;
+    ring.push(i);
   }
-  const near = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    if (!across[i]) continue;
-    const y = Math.floor(i / width);
-    for (let d = -SOFT_REACH; d <= SOFT_REACH; d++) {
-      if (y + d >= 0 && y + d < height) near[i + d * width] = 1;
+  for (let d = 1; d <= reach && ring.length > 0; d++) {
+    const next: number[] = [];
+    for (const i of ring) {
+      const x = i % width;
+      const y = Math.floor(i / width);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) {
+            continue;
+          }
+          const j = i + dy * width + dx;
+          if (dist[j] !== 255) continue;
+          dist[j] = d;
+          next.push(j);
+        }
+      }
     }
+    ring = next;
   }
-  return near;
+  return dist;
 }
 
 /**
  * Per figure pixel, its owner as an index into `order`, -1 for none: a fixed
  * owner; else the topmost generated layer (in `order`) whose alpha there is
- * LAYER_OPAQUE or over; else the topmost `soft` layer with any paint there
- * and its own paint near; else the landmark cut's owner. `uncovered` marks
- * the pixels that last rule decided. A pixel is judged alone: a piece no
- * layer touches keeps its landmark owner.
+ * LAYER_OPAQUE or over; else the landmark cut's owner. `uncovered` marks the
+ * pixels that last rule decided. A pixel is judged alone: a piece no layer
+ * touches keeps its landmark owner.
+ *
+ * A `soft` layer (an arm's) also owns its rim, and takes it from what is
+ * drawn under it: a pixel within SOFT_REACH px of its own paint at
+ * LAYER_OPAQUE or over is its own, whatever its alpha there (the model's arm
+ * is often a pixel narrower than the drawn one), unless a layer drawn after
+ * it covers the pixel; a pixel no layer covers is not counted uncovered. With
+ * two such layers the one whose paint is nearer, a tie to the later. Then the
+ * matte's soft edge beyond the rim, up to HALO_REACH px, goes to the `soft`
+ * layer that owns the nearest pixel, unless another layer's owned pixel is
+ * nearer; a tie goes to the `soft` layer.
  */
 export function assignOwners(input: OwnerInput): {
   owner: Int16Array;
@@ -616,8 +650,36 @@ export function assignOwners(input: OwnerInput): {
   const soft = input.soft
     ? generated
         .filter((g) => input.soft!.ids.includes(input.order[g.k]))
-        .map((g) => ({ ...g, near: nearPaint(g.rgba, input.soft!.width) }))
+        .map((g) => {
+          const paint = new Uint8Array(n);
+          for (let i = 0; i < n; i++) {
+            if (g.rgba[i * 4 + 3] >= LAYER_OPAQUE) paint[i] = 1;
+          }
+          return {
+            ...g,
+            near: distanceWithin(paint, input.soft!.width, SOFT_REACH),
+          };
+        })
     : [];
+  // The layer of `reach` nearest pixel i within `limit` px, a tie to the
+  // later (`reach` runs front to back, so the later is seen first).
+  const nearest = <G extends { k: number; dist: Uint8Array }>(
+    reach: G[],
+    i: number,
+    limit: number,
+    eligible: (g: G) => boolean = () => true,
+  ): number => {
+    let best = -1;
+    let bestAt = 256;
+    for (const g of reach) {
+      const d = g.dist[i];
+      if (d > limit || d >= bestAt || !eligible(g)) continue;
+      best = g.k;
+      bestAt = d;
+    }
+    return best;
+  };
+  const rims = soft.map((g) => ({ ...g, dist: g.near }));
   const landmark = input.landmark.map((l) => ({
     k: index(l.id),
     mask: l.mask,
@@ -632,17 +694,49 @@ export function assignOwners(input: OwnerInput): {
       continue;
     }
     const top = generated.find((g) => g.rgba[i * 4 + 3] >= LAYER_OPAQUE);
+    // An arm's own paint is its own, whatever other arm lies near it.
+    const rim = rims.some((g) => g.k === top?.k)
+      ? -1
+      : nearest(rims, i, SOFT_REACH, (g) => !top || g.k > top.k);
+    if (rim >= 0) {
+      owner[i] = rim;
+      continue;
+    }
     if (top) {
       owner[i] = top.k;
       continue;
     }
-    const edge = soft.find((g) => g.near[i] && g.rgba[i * 4 + 3] > 0);
-    if (edge) {
-      owner[i] = edge.k;
-      continue;
-    }
     uncovered[i] = 1;
     owner[i] = landmark.find((l) => l.mask[i])?.k ?? -1;
+  }
+  if (input.soft) {
+    // The matte's soft edge beyond the rim.
+    const { width, edge } = input.soft;
+    const armed = new Set(soft.map((g) => g.k));
+    const held = (own: (k: number) => boolean) =>
+      Uint8Array.from(owner, (k, i) =>
+        fg[i] && !uncovered[i] && own(k) ? 1 : 0,
+      );
+    const others = distanceWithin(
+      held((k) => !armed.has(k)),
+      width,
+      HALO_REACH,
+    );
+    const halo = soft.map((g) => ({
+      k: g.k,
+      dist: distanceWithin(
+        held((k) => k === g.k),
+        width,
+        HALO_REACH,
+      ),
+    }));
+    for (let i = 0; i < n; i++) {
+      if (!uncovered[i] || !edge[i]) continue;
+      const k = nearest(halo, i, Math.min(HALO_REACH, others[i]));
+      if (k < 0) continue;
+      owner[i] = k;
+      uncovered[i] = 0;
+    }
   }
   return { owner, uncovered };
 }
@@ -925,7 +1019,11 @@ export function composeDecomposition(
       { id: "hair_back", mask: labels.hairBack },
       ...labels.parts.map((p) => ({ id: p.cut.id, mask: p.mask })),
     ],
-    soft: { ids: armIds, width: size.width },
+    soft: {
+      ids: armIds,
+      width: size.width,
+      edge: andNot(labels.fg, built.opaque),
+    },
   });
   const owned = new Map(
     order.map((id, k) => [
@@ -1246,7 +1344,8 @@ const writtenPaint = (paint: LayerPaint, i: number) =>
  * One check per declared arm: of the two paints the shoulder's pixel should
  * have, the arm's own and the body's, how many it misses. The arm's layer is
  * the composed one as written: the file `drawnArmsOf` boxes and the rig turns
- * (it differs from the split model layer only at the arm's soft rim and off
+ * (it differs from the split model layer only at the arm's rim and the
+ * matte's halo round it, where the picture's pixels are the arm's, and off
  * the figure), so a pivot off its paint is a point the arm does not cover. The
  * body is the composed body as written; its paint under an arm is the model's
  * own pixel or nothing.
