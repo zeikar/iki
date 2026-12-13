@@ -32,8 +32,13 @@ import { type LayerInput } from "./types";
 export const SWAY_RANGE = 20;
 /** The sway grows down the layer as (distance from its top)^SWAY_CURVE. */
 const SWAY_CURVE = 1.4;
-/** The share of a roll the long hair gives back by hanging. */
-const HAIR_HANG = 0.35;
+/** Long hair gives back all of a roll by hanging once it is this far below
+ *  the chin, in head units, the share easing in from none at the chin. At
+ *  1 hh the wide back hair of a picture import (2.5 face widths) collapsed
+ *  a cell at the stress corner (ratio 0.09); as a share of the layer's own
+ *  length, 0.35 at its end, the same hair swung as one sheet, an end
+ *  rising about 100 px behind the shoulder. */
+const HAIR_HANG_REACH = 2;
 /** The share of a roll a side lock gives back by hanging from its root. */
 const LOCK_HANG = 0.45;
 /** Roll stops for the hang and the neck: the profile's roll (`ROLL_DEG`),
@@ -633,8 +638,9 @@ export function lockSway(
  * each vertex is turned back by `weight(y, i)` of that. The head's world roll
  * is `ROLL_DEG`; on a body its own roll is that less the body's roll at the
  * chin (`headOwnRoll`). The neck undoes all of the head's own roll, so it
- * rides the torso; long hair undoes some of the world roll, so it hangs
- * rather than swinging out like a board.
+ * rides the torso; long hair undoes more of the world roll the further it
+ * is under the chin (`hairHangWeight`), so it hangs rather than swinging out
+ * like a board.
  */
 export function tiltHang(
   mesh: IkiMesh,
@@ -656,16 +662,16 @@ export function tiltHang(
   });
 }
 
-/** Long hair's hang weight: none above the pivot, rising to HAIR_HANG at the
- *  layer's bottom. */
+/** Long hair's hang weight, by height alone: none at and above the pivot (the
+ *  chin), all of the roll from `HAIR_HANG_REACH` head units below it down, so
+ *  hair lying on the shoulders rides the torso and a fringe rolls with the
+ *  head. Every hair layer reads the same weight at a row, whatever its own
+ *  length, so the front and the back hair hang together. */
 export function hairHangWeight(
   pivotY: number,
-  bottom: number,
+  hh: number,
 ): (y: number) => number {
-  // Hair that ends above the pivot (a fringe) hangs from nothing: it rolls
-  // with the head.
-  if (bottom >= pivotY) return () => 0;
-  return (y) => HAIR_HANG * smoothstep(pivotY, bottom, y);
+  return (y) => smoothstep(pivotY, pivotY - HAIR_HANG_REACH * hh, y);
 }
 
 /** A side lock's hang weight, for a `tiltHang` about the lock's root (where

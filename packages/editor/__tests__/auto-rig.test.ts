@@ -11,6 +11,7 @@ import {
   partIdsOfRole,
   type LayerInput,
 } from "@ikijs/editor";
+import { hairHangWeight } from "../src/auto-rig/drivers";
 import { AMPLITUDE, ROLL_DEG } from "../src/auto-rig/profile";
 import { ROLE_TABLE } from "../src/auto-rig/roles";
 import { CANVAS, character } from "./helpers/character";
@@ -903,26 +904,38 @@ describe("the other drivers", () => {
     });
   });
 
-  it("hangs the long hair back on a tilt, the same both ways", () => {
-    const hair = model.parts.find((p) => p.id === "hair_back")!;
-    const bottom = hair.transform.y - hair.height / 2 + 5;
+  it("hangs the long hair on a tilt by its depth under the chin, the same both ways and on both layers", () => {
     const pivot = model.deformers!.find((d) => d.id === "headDeformer")!;
     const { x: px, y: py } = (pivot as { pivot: { x: number; y: number } })
       .pivot;
-    for (const z of [-30, 30]) {
-      for (const x of [-350, 350]) {
-        // Where the head's roll alone (ROLL_DEG at ±30) would take the
-        // point.
-        const a = (-z / 30) * ROLL_DEG * (Math.PI / 180);
-        const rigid = px + (x - px) * Math.cos(a) - (bottom - py) * Math.sin(a);
-        const landed = landedXAt(model, "hair_back", x, bottom, {
-          [P.AngleZ]: z,
-        });
-        const hang = (rigid - landed) / (rigid - x);
-        expect(hang, `x ${x}, AngleZ ${z}`).toBeGreaterThan(0.2);
-        expect(hang, `x ${x}, AngleZ ${z}`).toBeLessThan(0.45);
+    // The share of the head's roll alone (ROLL_DEG at ±30) a rest point
+    // gives back.
+    const hang = (id: string, x: number, y: number, z: number) => {
+      const a = (-z / 30) * ROLL_DEG * (Math.PI / 180);
+      const rigid = px + (x - px) * Math.cos(a) - (y - py) * Math.sin(a);
+      const landed = landedXAt(model, id, x, y, { [P.AngleZ]: z });
+      return (rigid - landed) / (rigid - x);
+    };
+    for (const id of ["hair_back", "hair_front"]) {
+      for (const z of [-30, 30]) {
+        for (const x of [-300, 300]) {
+          const at = `${id}, x ${x}, AngleZ ${z}`;
+          // Above the chin the hair rolls with the head.
+          expect(hang(id, x, py + 150, z), at).toBeCloseTo(0, 1);
+          // One head unit under it, half way down the reach: half the roll.
+          expect(hang(id, x, py - HH, z), at).toBeCloseTo(0.5, 1);
+        }
       }
     }
+  });
+
+  it("gives back all of a roll from two head units under the chin down", () => {
+    const weight = hairHangWeight(-100, 50);
+    expect(weight(0)).toBe(0);
+    expect(weight(-100)).toBe(0);
+    expect(weight(-150)).toBeCloseTo(0.5, 10);
+    expect(weight(-200)).toBe(1);
+    expect(weight(-900)).toBe(1);
   });
 
   it("rolls a fringe that ends above the chin with the head, unhung", () => {

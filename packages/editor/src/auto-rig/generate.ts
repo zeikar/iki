@@ -1013,7 +1013,7 @@ function buildPart(
           warps.push(hairSway(P.HairBackSway, mesh!, b, swayAmp));
         }
       }
-      warps.push(tiltHang(mesh!, b, pivot, hairHangWeight(frame.chinY, b.y0)));
+      warps.push(tiltHang(mesh!, b, pivot, hairHangWeight(frame.chinY, hh)));
       break;
     case "hair_side_L":
     case "hair_side_R": {
