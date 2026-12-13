@@ -616,7 +616,16 @@ export interface CharacterOptions {
    *  the shoulder, and its left arm bent across the chest, ending in a skin
    *  coloured hand. */
   arms?: boolean;
+  /** With `arms` and `transparent`: the hanging arm's silhouette over the
+   *  backdrop wrapped in a matte's soft edge, ARMS_HALO source px past its
+   *  outline, at alpha ARMS_HALO_ALPHA. */
+  armsHalo?: boolean;
 }
+
+/** The soft edge `armsHalo` draws: its width in source px (2 canvas px
+ *  each) and its alpha, under the 255 of paint. */
+export const ARMS_HALO = 2;
+export const ARMS_HALO_ALPHA = 90;
 
 /** The two arms `arms` draws, canvas px: each side's shoulder (a point on the
  *  round of its arm's top, as `landmarks.arms` takes it), a point on the
@@ -635,11 +644,14 @@ export const ARMS = {
 /** The arms' sleeve: lighter than the torso. */
 const sleeveOf = (c: CharacterColours): RGB => mix(c.torso, WHITE, 0.4);
 
+/** The hanging arm's sleeve. */
+const HANGING_ARM = rect(300, 850, 372, 1060);
+
 /** The arms' shapes: a sleeve, a hand in skin. */
 function armShapes(c: CharacterColours): [Inside, RGB, boolean][] {
   const sleeve = sleeveOf(c);
   return [
-    [rect(300, 850, 372, 1060), sleeve, true],
+    [HANGING_ARM, sleeve, true],
     [
       thickLine(
         [
@@ -906,6 +918,15 @@ export async function writeCharacter(
     if (!painted[i]) continue;
     rgba.set(buf.subarray(i * 3, i * 3 + 3), i * 4);
     rgba[i * 4 + 3] = 255;
+  }
+  if (options.arms && options.armsHalo) {
+    const hanging: Mask = new Uint8Array(n);
+    for (let i = 0; i < n; i++) hanging[i] = HANGING_ARM(...at(i)) ? 1 : 0;
+    const halo = dilate(size, hanging, OUTLINE + ARMS_HALO);
+    for (let i = 0; i < n; i++) {
+      if (!halo[i] || painted[i]) continue;
+      rgba.set([...colours.ink, ARMS_HALO_ALPHA], i * 4);
+    }
   }
   await sharp(rgba, { raw: { width: SOURCE, height: SOURCE, channels: 4 } })
     .png()

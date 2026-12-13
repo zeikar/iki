@@ -14,6 +14,7 @@ import {
 } from "../src/illustration-cut";
 import {
   ARMS,
+  ARMS_HALO_ALPHA,
   BODY_HOLE,
   BODY_SOFT,
   BODY_SOFT_ALPHA,
@@ -656,6 +657,64 @@ describe("cutting from a decomposition with an arms layer", () => {
     expect(soft).toBeGreaterThan(0);
   });
 
+  it("takes the arm's rim over the torso with the arm: the body 1 to 2 px outside the chest arm's paint is the body layer's pixel, not the outline's blend", async () => {
+    const [body, L] = await Promise.all(
+      ["body", "arm_L"].map(async (role) => raw(layer(r, role).path)),
+    );
+    const owned = (x: number, y: number) => L[(y * W + x) * 4 + 3] >= 128;
+    let rim = 0;
+    for (let y = 925; y < 1015; y++) {
+      for (let x = 610; x < 710; x++) {
+        if (owned(x, y)) continue;
+        let near = false;
+        for (let d = -2; d <= 2; d++) {
+          for (let e = -2; e <= 2; e++) near ||= owned(x + d, y + e);
+        }
+        if (!near) continue;
+        rim++;
+        const i = (y * W + x) * 4;
+        expect(
+          off([...body.subarray(i, i + 3)], [...colours.torso]),
+          `${x},${y}`,
+        ).toBeLessThan(3);
+        expect(body[i + 3], `${x},${y}`).toBe(255);
+      }
+    }
+    expect(rim).toBeGreaterThan(200);
+  });
+
+  it("takes the arm's rim and the matte's soft edge round it with the arm: the body is clear on a ring of 1 to 6 px over the backdrop", async () => {
+    const halo = await decomposedArms(
+      { arms: true },
+      { arms: true, transparent: true, armsHalo: true },
+    );
+    const [body, R] = await Promise.all(
+      ["body", "arm_R"].map((role) => raw(layer(halo, role).path)),
+    );
+    const left = (y: number) => {
+      for (let x = 0; x < W; x++) if (R[(y * W + x) * 4 + 3] >= 128) return x;
+      return -1;
+    };
+    let edge = 0;
+    // Rows where the torso's edge is well to the right of the arm's.
+    for (let y = 880; y <= 910; y += 5) {
+      const x0 = left(y);
+      expect(x0, `${y}`).toBeGreaterThan(20);
+      for (let d = 1; d <= 6; d++) {
+        const i = (y * W + x0 - d) * 4;
+        expect(body[i + 3], `${x0 - d},${y}`).toBe(0);
+        // The arm holds the picture's soft pixel: its colour and alpha.
+        if (R[i + 3] > 0 && R[i + 3] < 128) edge++;
+      }
+    }
+    expect(edge).toBeGreaterThan(20);
+    expect(R[(900 * W + left(900) - 3) * 4 + 3]).toBeGreaterThan(
+      ARMS_HALO_ALPHA - 20,
+    );
+    expect(check(halo, "stack").pass).toBe(true);
+    expect(check(halo, "stack").value).toBeLessThan(0.003);
+  });
+
   it("paints every figure pixel in the stack, in the picture's colours", async () => {
     const pic = await source();
     const stack = await stackOf(r);
@@ -727,12 +786,15 @@ describe("cutting from a decomposition with an arms layer", () => {
   });
 
   /** The arms character's decomposed cut, `options` more. */
-  async function decomposedArms(options: DecompositionOptions) {
+  async function decomposedArms(
+    options: DecompositionOptions,
+    drawn?: Parameters<typeof picture>[1],
+  ) {
     const layers = await writeDecomposition(tmpDir(), colours, {
       arms: true,
       ...options,
     });
-    return cut(file, lm, layers);
+    return cut(drawn ? await picture(colours, drawn) : file, lm, layers);
   }
 });
 

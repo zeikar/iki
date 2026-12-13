@@ -768,29 +768,33 @@ describe("assignOwners", () => {
       for (const x of opaque) img.set([10, 20, 30, 255], x * 4);
       return img;
     };
-    const run = (generated: { id: string; rgba: Buffer }[], fg: number[]) =>
+    const run = (
+      generated: { id: string; rgba: Buffer }[],
+      fg: number[],
+      edge: number[] = [],
+    ) =>
       assignOwners({
         fg: mask(...fg),
         order: armed,
         fixed: [],
         generated,
         landmark: [{ id: "body", mask: mask(...fg) }],
-        soft: { ids: ["arm_L", "arm_R"], width: size },
+        soft: { ids: ["arm_L", "arm_R"], width: size, edge: mask(...edge) },
       });
 
     it("gives a pixel where an arm's layer and the body's both have paint to the arm, and one under the face to the face", () => {
       const { owner } = run(
         [
-          gen("body", 0, 1, 2),
+          gen("body", 0, 1, 4),
           gen("arm_L", 0, 1),
           gen("arm_R", 0),
           gen("face", 1),
         ],
-        [0, 1, 2],
+        [0, 1, 4],
       );
       // 0: both arms and the body, the later arm; 1: the face over the arm;
-      // 2: the body alone.
-      expect([...owner.subarray(0, 3)]).toEqual([3, 4, 1]);
+      // 4: the body alone, 3 px from the arms' paint.
+      expect([owner[0], owner[1], owner[4]]).toEqual([3, 4, 1]);
     });
 
     it("gives a pixel no layer covers at alpha 128 to the topmost arm whose layer has any paint there, not counting it uncovered", () => {
@@ -803,23 +807,147 @@ describe("assignOwners", () => {
         [4, 5, 6],
       );
       // 4: the arm's soft paint, the face's too faint to own it; 5: both
-      // arms', the later one on top; 6: nothing's, so the landmark cut's body.
-      expect([...owner.subarray(4, 7)]).toEqual([2, 3, 1]);
-      expect([...uncovered.subarray(4, 7)]).toEqual([0, 0, 1]);
+      // arms', each 2 px from its own opaque paint, the later one; 6: no
+      // paint of any arm's, 1 px from arm_R's opaque paint.
+      expect([...owner.subarray(4, 7)]).toEqual([2, 3, 3]);
+      expect([...uncovered.subarray(4, 7)]).toEqual([0, 0, 0]);
     });
 
-    it("lets a layer at alpha 128 or over beat an arm's soft paint, and a clear arm pixel own nothing", () => {
+    it("lets a layer at alpha 128 or over beat an arm's soft paint, and a clear arm pixel far from its paint own nothing", () => {
       const { owner, uncovered } = run(
         [
           { id: "arm_L", rgba: edge(60, [3], 4) },
           gen("face", 4),
-          { id: "arm_R", rgba: edge(0, [7], 6) },
+          { id: "arm_R", rgba: edge(0, [9], 6) },
         ],
         [4, 6],
       );
       expect(owner[4]).toBe(4);
       expect(owner[6]).toBe(1);
       expect(uncovered[6]).toBe(1);
+    });
+
+    it("gives an arm's soft rim over the body's opaque pixel to the arm, and over the face's to the face", () => {
+      const { owner, uncovered } = run(
+        [
+          gen("body", 4, 5),
+          { id: "arm_L", rgba: edge(60, [3], 4, 5) },
+          gen("face", 5),
+        ],
+        [4, 5],
+      );
+      expect([...owner.subarray(4, 6)]).toEqual([2, 4]);
+      expect([...uncovered.subarray(4, 6)]).toEqual([0, 0]);
+    });
+
+    it("gives a rim over a layer drawn before the arms to the arm, a hair layer behind included, and not a pixel past the reach", () => {
+      const { owner } = run(
+        [gen("back", 4, 8), { id: "arm_L", rgba: edge(60, [3], 4, 8) }],
+        [4, 8],
+      );
+      // 8 is 5 px from the arm's opaque paint: the back's.
+      expect([owner[4], owner[8]]).toEqual([2, 0]);
+    });
+
+    it("gives an uncovered pixel within 2 px of an arm's opaque paint to the arm, whatever the arm's alpha there, and one beyond to the landmark owner", () => {
+      const { owner, uncovered } = run(
+        [{ id: "arm_L", rgba: edge(0, [3]) }],
+        [4, 5, 6],
+      );
+      expect([...owner.subarray(4, 7)]).toEqual([2, 2, 1]);
+      expect([...uncovered.subarray(4, 7)]).toEqual([0, 0, 1]);
+    });
+
+    it("gives a pixel a layer drawn before the arms covers to the arm within 2 px of its paint where its alpha is clear, and to the covering layer beyond and under the face", () => {
+      const { owner } = run(
+        [
+          gen("body", 4, 6),
+          { id: "arm_L", rgba: edge(0, [3]) },
+          gen("face", 5),
+        ],
+        [4, 5, 6],
+      );
+      // 4 is 1 px from the arm's paint: the arm's; 5 is under the face; 6 is
+      // 3 px from the paint: the body's.
+      expect([...owner.subarray(4, 7)]).toEqual([2, 4, 1]);
+    });
+
+    it("keeps an arm's own paint its own, though the other arm's paint lies within 2 px of it", () => {
+      const { owner } = run(
+        [
+          { id: "arm_L", rgba: edge(0, [3]) },
+          { id: "arm_R", rgba: edge(0, [5]) },
+        ],
+        [3, 4, 5],
+      );
+      // 4 is 1 px from each paint: the later arm's.
+      expect([...owner.subarray(3, 6)]).toEqual([2, 3, 3]);
+    });
+
+    it("gives a pixel in reach of two arms to the nearer, and a tie to the later", () => {
+      const { owner } = run(
+        [
+          { id: "arm_L", rgba: edge(0, [1]) },
+          { id: "arm_R", rgba: edge(0, [6]) },
+        ],
+        [2, 3, 4, 5],
+      );
+      // 2: 1 px from arm_L, 4 from arm_R; 3: 2 and 3; 4: 3 and 2; 5: 4 and 1.
+      expect([...owner.subarray(2, 6)]).toEqual([2, 2, 3, 3]);
+      const tie = run(
+        [
+          { id: "arm_L", rgba: edge(0, [2]) },
+          { id: "arm_R", rgba: edge(0, [6]) },
+        ],
+        [4],
+      );
+      expect(tie.owner[4]).toBe(3);
+    });
+
+    describe("the matte's soft edge beyond the rim", () => {
+      // Opaque arm paint at 0; the body's opaque paint from `bodyFrom` on.
+      const w = 24;
+      const strip = (edge: number[], bodyFrom = 14) => {
+        const arm = blank(w, 1);
+        arm.set([10, 20, 30, 255], 0);
+        const body = blank(w, 1);
+        for (let x = bodyFrom; x < w; x++) body.set([10, 20, 30, 255], x * 4);
+        const all = new Uint8Array(w).fill(1);
+        const marked = new Uint8Array(w);
+        for (const x of edge) marked[x] = 1;
+        return assignOwners({
+          fg: all,
+          order: armed,
+          fixed: [],
+          generated: [
+            { id: "arm_L", rgba: arm },
+            { id: "body", rgba: body },
+          ],
+          landmark: [{ id: "body", mask: all }],
+          soft: { ids: ["arm_L"], width: w, edge: marked },
+        });
+      };
+
+      it("goes to the arm up to 6 px from the pixels it owns, its rim included, with no landmark owner left", () => {
+        const { owner, uncovered } = strip([3, 4, 5, 6, 7, 8, 9]);
+        // The arm owns 0 to 2 (its paint and its rim): 3 to 8 are 1 to 6 px
+        // from it, 9 is past the reach.
+        expect([...owner.subarray(3, 10)]).toEqual([2, 2, 2, 2, 2, 2, 1]);
+        expect([...uncovered.subarray(3, 10)]).toEqual([0, 0, 0, 0, 0, 0, 1]);
+      });
+
+      it("stays the landmark owner's where it is not the matte's edge", () => {
+        const { owner, uncovered } = strip([4, 5]);
+        expect([...owner.subarray(3, 6)]).toEqual([1, 2, 2]);
+        expect(uncovered[3]).toBe(1);
+      });
+
+      it("stays the landmark owner's where another layer's pixel is nearer, and goes to the arm on a tie", () => {
+        // The body's paint from 12: 5 is 3 px from the arm, 7 is 5 from each,
+        // 8 is 6 from the arm and 4 from the body.
+        const { owner } = strip([5, 7, 8], 12);
+        expect([owner[5], owner[7], owner[8]]).toEqual([2, 2, 1]);
+      });
     });
 
     it("claims a soft pixel only within 2 px of its own opaque paint: far haze keeps its landmark owner, and is uncovered", () => {
@@ -835,7 +963,7 @@ describe("assignOwners", () => {
         fixed: [],
         generated: [{ id: "arm_L", rgba: haze }],
         landmark: [{ id: "body", mask: fg }],
-        soft: { ids: ["arm_L"], width: w },
+        soft: { ids: ["arm_L"], width: w, edge: new Uint8Array(w) },
       });
       // 0 is opaque, 1 and 2 are within 2 px, 3 and over are haze far off.
       expect([...owner.subarray(0, 5)]).toEqual([2, 2, 2, 1, 1]);
@@ -844,18 +972,26 @@ describe("assignOwners", () => {
     });
 
     it("does not give a soft pixel near the other arm's opaque paint to an arm whose own is far", () => {
-      const { owner, uncovered } = run(
+      const { owner } = run(
         [
           { id: "arm_L", rgba: edge(60, [], 5, 6) },
           { id: "arm_R", rgba: edge(1, [7], 6) },
         ],
         [5, 6],
       );
-      // 6 is soft in both layers but only arm_R's opaque paint is near it.
-      expect(owner[6]).toBe(3);
-      // 5 is soft in arm_L alone and near no arm's opaque paint.
-      expect(owner[5]).toBe(1);
-      expect(uncovered[5]).toBe(1);
+      // 6 is soft in both layers but only arm_R's opaque paint is near it;
+      // 5 is soft in arm_L alone, near no opaque paint of its: arm_R's, 2 px.
+      expect([owner[5], owner[6]]).toEqual([3, 3]);
+      // Far from arm_R's paint, arm_L's soft paint alone owns nothing.
+      const far = run(
+        [
+          { id: "arm_L", rgba: edge(60, [], 5) },
+          { id: "arm_R", rgba: edge(1, [10], 6) },
+        ],
+        [5],
+      );
+      expect(far.owner[5]).toBe(1);
+      expect(far.uncovered[5]).toBe(1);
     });
 
     it("leaves soft paint of any other layer, and any pixel without a soft list, to the landmark cut's owner", () => {
