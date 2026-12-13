@@ -886,8 +886,8 @@ describe("drawnArms", () => {
       ).toBeDefined();
     }
     expect(rigged.drawnArms).toEqual({
-      L: { shoulder: shoulders.L, parameter: "ParamArmL", range: [-8, 12] },
-      R: { shoulder: shoulders.R, parameter: "ParamArmR", range: [-8, 12] },
+      L: { shoulder: shoulders.L, parameter: "ParamArmL", range: [-12, 12] },
+      R: { shoulder: shoulders.R, parameter: "ParamArmR", range: [-12, 12] },
     });
   }, 120_000);
 
@@ -960,7 +960,7 @@ describe("drawnArms", () => {
     expect(first).toBe(path.join(out, "line.iki"));
     expect(plan).toMatch(/^RIGPLAN: /);
     expect(drawn).toBe(
-      `DRAWNARMS: L shoulder ${l[0]},${l[1]} turns on ParamArmL over -8..12, R shoulder ${r[0]},${r[1]} turns on ParamArmR over -8..12`,
+      `DRAWNARMS: L shoulder ${l[0]},${l[1]} turns on ParamArmL over -12..12, R shoulder ${r[0]},${r[1]} turns on ParamArmR over -12..12`,
     );
     const without = await textOf("none.iki");
     await client.close();

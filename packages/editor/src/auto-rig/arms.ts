@@ -103,11 +103,15 @@ export const ARM_RANGE = [-8, 32] as const;
  *  forearm across the belly, −10 is a natural small outward bend. Our own
  *  values; the span 100 makes step 1, so 0, 45, 90 and −10 sit on steps. */
 export const ELBOW_RANGE = [-10, 90] as const;
-/** ParamArmX of a drawn arm, degrees. Provisional, to be picked by eye on a
- *  real picture: -8..12 sits inside the -8..16 a spike swung without a gap,
- *  and puts 0 on a playground slider step ((max - min) / 100 = 0.2). Our own
- *  values. */
-export const DRAWN_ARM_RANGE = [-8, 12] as const;
+/** ParamArmX of a drawn arm, degrees, picked by eye on 2026-12-13 from stills
+ *  of a demo picture (one hand raised in a wave, one on the chest) at -16..32:
+ *  at +12 a thin second line begins to show along the top of either shoulder
+ *  (the body's own outline beside the arm's), from +16 it is plain and the
+ *  arm on the chest lifts clear of the torso, and at -12 to -16 that hand
+ *  climbs to the collar; neither shoulder opened a gap or a step anywhere.
+ *  Our own values; the span 24 puts 0 and both ends on the playground's
+ *  slider steps ((max - min) / 100 = 0.24). */
+export const DRAWN_ARM_RANGE = [-12, 12] as const;
 /** Each arm's shoulder and elbow parameters. */
 export const ARM_PARAMS: Record<ArmRole, { arm: string; elbow: string }> = {
   arm_L: { arm: P.ArmLeft, elbow: P.ElbowLeft },
