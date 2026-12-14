@@ -95,6 +95,15 @@ export {
   type PaintRuns,
 } from "./probe";
 export {
+  renderRigPlanLadder,
+  type LadderInput,
+  type LadderMovedPart,
+  type LadderPose,
+  type LadderRegion,
+  type LadderResult,
+  type LadderValueResult,
+} from "./rig-plan-ladder";
+export {
   viewIllustrationGrid,
   type GridCrop,
   type ViewIllustrationGridInput,
