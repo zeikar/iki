@@ -1,5 +1,11 @@
 # @ikijs/editor
 
+## 0.44.0
+
+### Minor Changes
+
+- fcfd53d: The front hair's turn grades from its crown to its fringe. It used to move as one sheet with the face over the back hair (on the hero at `ParamAngleX` 30 the top of the bangs turned 26.8 px against the back hair's 11.9 and the face's 27.1). Now, from the lowest vertex row at or above the higher eye's top and the irises' top (the hair's last row where it ends higher) up to the hair's top row, every row turns a little more like the back hair: the top row keeps a quarter of its ride over the back hair's turn (`hairCrown` 0.25, picked by eye from a ladder rendered on the whole corpus) and the ride eases evenly between, the same at every column. The hero's centre column reads 17.0 / 20.7 / 24.1 / 29.9 / 29.2 px at 0.08, 0.3, 0.5, 0.7 and 0.92 of the front hair's height (26.8 / 26.8 / 27.0 / 29.9 / 29.2 before). The nod, every `rigPlan` field's value and range, the parameters, the physics and the `.iki` format do not change; `hair.follow` and `hair.outlineFollow` keep their values and floors, and their catalog texts now say they set the ride from just above the eyes down, with the top easing toward the back hair's turn above it at every setting. A side lock's root takes the graded field, and the forehead's hold, which reads the hair's edge, grows by itself where the hair above the eyes lags. Every model whose front hair has rows above its eyes changes when it is rigged again from the same layers. A custom part whose `bakes` were measured off `hair_front` has to have them measured again: stops are total landed displacements, so ones measured before miss the bangs' new motion (the corpus's hairpin was measured again).
+
 ## 0.43.1
 
 ### Patch Changes
