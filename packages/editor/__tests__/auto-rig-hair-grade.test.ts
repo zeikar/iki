@@ -1,9 +1,8 @@
 // The front hair's turn grading from its crown to its fringe, against the same
-// rig with the grade switched off. The ungraded generator is the shipping one
-// loaded through a mock of the profile that sets `TURN.hairCrown` to 1 alone:
-// no input of the generator switches the grade off.
+// rig with the grade switched off: `hair.crown` 1, the rig plan's field that
+// gives the top row its whole ride over the back hair's turn.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   StandardParameter as P,
   type IkiModel,
@@ -17,15 +16,6 @@ import {
 import { hairGradeWeight } from "../src/auto-rig/fields";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
 import { landVertices, landedXAt, signedAreas, X30 } from "./helpers/head-rig";
-
-vi.resetModules();
-vi.doMock("../src/auto-rig/profile", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("../src/auto-rig/profile")>();
-  return { ...original, TURN: { ...original.TURN, hairCrown: 1 } };
-});
-const ungraded = await import("@ikijs/editor");
-vi.doUnmock("../src/auto-rig/profile");
 
 type Generate = typeof generateIkiFromLayerSet;
 
@@ -68,8 +58,11 @@ function build(
 
 const graded = (opts?: CharacterOptions, v?: Variant) =>
   build(generateIkiFromLayerSet, opts, v);
-const flat = (opts?: CharacterOptions, v?: Variant) =>
-  build(ungraded.generateIkiFromLayerSet, opts, v);
+const flat = (opts?: CharacterOptions, v: Variant = {}) =>
+  build(generateIkiFromLayerSet, opts, {
+    ...v,
+    rigPlan: { ...v.rigPlan, hair: { ...v.rigPlan?.hair, crown: 1 } },
+  });
 
 const part = (m: IkiModel, id: string): IkiPart =>
   m.parts.find((p) => p.id === id)!;
@@ -265,6 +258,63 @@ describe("the front hair's crown-to-fringe grade", () => {
         expect(checked).toBeGreaterThan(0);
       });
     }
+  });
+
+  describe("the field hair.crown", () => {
+    for (const crown of [0.5, 0]) {
+      it(`scales each row's motion over the back hair's by its factor at hair.crown ${crown}`, () => {
+        const rigPlan = { hair: { crown } };
+        const g = graded({}, { rigPlan }).model;
+        const u = flat().model;
+        const end = endRow(g);
+        const top = rows(g)[0];
+        const tol = 2e-4 * part(g, "hair_front").width;
+        const rest = landVertices(g, "hair_front");
+        let checked = 0;
+        for (const ax of [-30, -15, 15, 30]) {
+          const pose = X30(ax);
+          const gl = landVertices(g, "hair_front", pose);
+          const ul = landVertices(u, "hair_front", pose);
+          vertexYs(g).forEach((y, i) => {
+            if (y <= end + EPS) return;
+            const x = rest[2 * i];
+            const back = landedXAt(g, "hair_back", x, y, pose) - x;
+            const factor = crown + (1 - crown) * ((top - y) / (top - end));
+            expect(
+              Math.abs(gl[2 * i] - x - back - (ul[2 * i] - x - back) * factor),
+              `AngleX ${ax}, row ${Math.round(500 - y)}`,
+            ).toBeLessThanOrEqual(tol);
+            checked++;
+          });
+        }
+        expect(checked).toBeGreaterThan(0);
+      });
+    }
+
+    it("turns the top row's centre vertex as the back hair does at its column at hair.crown 0", () => {
+      const m = graded({}, { rigPlan: { hair: { crown: 0 } } }).model;
+      const top = rows(m)[0];
+      const rest = landVertices(m, "hair_front");
+      const i = Array.from(vertexYs(m))
+        .map((y, k) => ({ y, k }))
+        .filter(({ y }) => Math.abs(y - top) < EPS)
+        .sort((p, q) => Math.abs(rest[2 * p.k]) - Math.abs(rest[2 * q.k]))[0].k;
+      for (const ax of [-30, 30]) {
+        const pose = X30(ax);
+        const x = rest[2 * i];
+        const landed = landVertices(m, "hair_front", pose)[2 * i];
+        const back = landedXAt(m, "hair_back", x, top, pose);
+        expect(Math.abs(landed - back)).toBeLessThanOrEqual(
+          2e-4 * part(m, "hair_front").width,
+        );
+      }
+    });
+
+    it("rigs hair.crown 0.25 as the rig with no plan", () => {
+      expect(graded({}, { rigPlan: { hair: { crown: 0.25 } } }).model).toEqual(
+        graded().model,
+      );
+    });
   });
 
   describe("the rest of the model", () => {

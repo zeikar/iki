@@ -758,8 +758,10 @@ plate sliding, the features leading it (the nose most), the front hair
 following it from its fringe down, the back hair staying behind it — or as a
 flat cutout sliding sideways? The front hair's top turning less than its
 fringe, toward the back hair's own turn, is the rig's design, not a fault:
-`rigPlan.hair.follow` retunes its ride over the face, and no plan field sets
-its top's. `reference-30.png` only checks that the character still looks like
+`rigPlan.hair.follow` retunes its ride over the face, and `rigPlan.hair.crown`
+its top's share (the front hair sliding over the back hair as one sheet: lower
+it; the strands bending through their middle between crown and fringe on the
+sweep: raise it; named only when `plan-catalog` lists the path). `reference-30.png` only checks that the character still looks like
 itself turned. The rig starts every character on the profile,
 and how far the face turns, the features lead it and the front hair follows it
 are what differs between characters. So a turn amount that reads wrong on the
@@ -823,8 +825,8 @@ At the `ParamAngleY` midpoint (15°) the question is whether the face reads as
 tipping — the features moving further than the plate, the face shortening a
 little looking down — or the whole head slides up and down unchanged. No
 plan field reaches the nod: its keyforms are the profile's own vertical
-displacements, which `rigPlan.turn.amount`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow` and
-`hair.outlineFollow` (the turn's) and `eyes.blink` and `hair.sway` (their own
+displacements, which `rigPlan.turn.amount`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
+`hair.outlineFollow` and `hair.crown` (the turn's) and `eyes.blink` and `hair.sway` (their own
 parameters) all leave as measured. A nod defect local to one feature (one
 feature sliding against its neighbour, say) is therefore a `patch` at the
 `ParamAngleY` stop past the 15° render, which shows it at half strength —

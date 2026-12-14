@@ -48,6 +48,9 @@ export interface TurnModel {
   /** The front hair's outer edge — the head's outline where it draws it. */
   hairOuter: number;
   hairBack: number;
+  /** The front hair's share of its ride over the back hair's turn that its
+   *  top row keeps (the plan's `hair.crown`). */
+  hairCrown: number;
   /** The hair layers' width at full turn, about the axis (the silhouette). */
   shellScale: number;
   /** The far ear's outer edge's share of the plate's slide. */
@@ -553,7 +556,7 @@ export function hairGradeWeight(top: number, end: number, y: number): number {
  * top row (the first vertex row at or below the plate's top) does at its
  * column, and then the whole of it, crown and cap, is graded: on the turn
  * each row blends once more toward the back hair's own turn, by
- * `1 − hairCrown` times `hairGradeWeight` of its height, 1 on the hair's top
+ * `1 − hairCrown` (the plan's `hair.crown`) times `hairGradeWeight` of its height, 1 on the hair's top
  * row and 0 on the end row (the lowest vertex row at or above the higher eye's
  * top and the irises' top) and every row under it. The hair's top keeps
  * `hairCrown` of its ride over the back hair's turn, the bangs from the eyes
@@ -664,7 +667,7 @@ function hairFrontField(m: TurnModel): Field {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
     const bound = boundOf(x, Math.min(y, capTop), s);
-    const toBack = (1 - TURN.hairCrown) * gradeAt(y);
+    const toBack = (1 - m.hairCrown) * gradeAt(y);
     const rx =
       s * a * (bound + (m.hairBack - bound) * toBack) +
       a * (m.shellScale - 1) * (x - f.axisX);

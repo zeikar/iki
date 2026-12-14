@@ -29,7 +29,8 @@ export interface ProfileValues {
   noseDepth: number;
   /** AngleX: the front hair rides the face at this share of its slide. */
   hairFollow: number;
-  /** AngleX: at its top row the front hair keeps this share of its ride over
+  /** AngleX: the default of the rig plan's `hair.crown`, which is what the
+   *  turn reads. At its top row the front hair keeps this share of its ride over
    *  the back hair's turn; the ride eases evenly from the whole of it on the
    *  grade's end row (the lowest vertex row at or above the eyes' and the
    *  irises' top) and every row under it (1: no grade, the whole front hair
@@ -115,7 +116,8 @@ export interface ProfileValues {
  *  the front hair as it was (1), 0.5 and 0, each graded to the eyes' end row,
  *  and 0 graded over the cap's crown alone; then 0.25, graded to the eyes'
  *  end row, which was picked, between 0.5 and 0 and not the crown held to the
- *  back hair entirely. `AUTO-RIG.md` has the record. */
+ *  back hair entirely. It is the default of the rig plan's `hair.crown`.
+ *  `AUTO-RIG.md` has the record. */
 export const PROFILE_VALUES: ProfileValues = {
   slide: 0.12,
   lead: 0.1,

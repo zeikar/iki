@@ -452,7 +452,7 @@ changing any of them mid-loop or on a restart invalidates every prior score.
 
    **The plan gate** — only when the artist's `RIGPLAN:` reads `proposed`: a
    critic `retune` of `turn.eyeForeshorten` or `turn.noseLead`, the two
-   provisional fields; the six others are applied directly and never gated. To
+   provisional fields; every other field is applied directly and never gated. To
    _discard the candidate_ is to delete `rig-plan-candidate.json` and
    `iki-character-candidate.iki` and
    `mv iki-character-base.iki iki-character.iki`. The pose list is the

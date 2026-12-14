@@ -74,7 +74,7 @@ The rig turns the head by parallax, not a reshaped face, with values of our
 own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
 translates, the chin leading it; the features lead the plate by their depth
 (the nose most, then the eyes, brows and mouth), the eyes foreshortening mildly
-about their own centres; the front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`), and turns the head's
+about their own centres; the front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`), and turns the head's
 outline, where it draws it, only as the back hair turns — though on its cap the turn never carries its outer
 edge further outside the back hair painted behind it than the nod alone does —
 and the back hair, the head's shell, follows the head by 0.3 of the face's turn and nod; the neck and the
@@ -99,7 +99,7 @@ the turn's amount, the eyes' foreshortening, the hair's width, a feature's own
 shift. With none given the profile itself renders (`DEFAULT_TURN_TARGETS`
 expresses it in the cues' units). `options.rigPlan` tunes a character from the
 profile in three groups (`turn`, `hair`, `eyes`: the whole turn, the
-features' lead, the far ear's follow, the front hair's follow and its outline's, the blink and the
+features' lead, the far ear's follow, the front hair's follow, its outline's and its top's share, the blink and the
 hair sway), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
 stops (`RigPatch`), replayed on every rig and reported through
 `options.onPatchesApplied`; a refused op throws `PatchError`. `options.customParts` adds parts the

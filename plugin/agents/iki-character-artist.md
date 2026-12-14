@@ -50,7 +50,7 @@ You own the character assets. You do not own the packages.
   back drawn facing the other way.
 - `<workdir>/rig-plan.json` — the `rigPlan` you hand to `auto_rig_from_layers`,
   tuning the rig from the profile (`{}` is the profile itself), in three
-  groups: `turn` (`amount`, `featureLead`, `eyeForeshorten`, `noseLead`, `farEar`), `hair` (`follow`, `outlineFollow`,
+  groups: `turn` (`amount`, `featureLead`, `eyeForeshorten`, `noseLead`, `farEar`), `hair` (`follow`, `outlineFollow`, `crown`,
   `sway`) and `eyes` (`blink`). Each path's default, range, recommended span and
   step are in `plan-catalog`. Change it only on a critic `retune` that names a
   path.
@@ -289,7 +289,7 @@ and how a new character's round-1 compose corrects the provisional
    `<workdir>/iki-character.iki`) and say so under `ESCALATED`. A move
    `planRejected` rules out is not applied: say so under `ESCALATED`. A
    `RIGPLAN:` line whose `clamped` names a field means that field has no room:
-   report it so the critic stops asking. The other six fields are edited
+   report it so the critic stops asking. Every other field is edited
    directly in `rig-plan.json` and reported under `RETUNED:` as before.
 
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
