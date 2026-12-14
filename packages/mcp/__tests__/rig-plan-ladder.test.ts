@@ -1,7 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import sharp from "sharp";
 import { RIG_PLAN_FIELDS, type RigPlanField } from "@ikijs/editor";
 import { parseIkiModel, type IkiModel } from "@ikijs/format";
 import { AutoRigInputError } from "../src/limits";
+import { composeLayersFromParts } from "../src/compose";
+import { probeRig } from "../src/probe";
+import { findBrowser } from "../src/render-browser";
+import { renderPoses } from "../src/render-poses";
+import { sheetGrid } from "../src/sheet";
+import { autoRigFromLayers } from "../src/tools";
+import { writePartsSet } from "./helpers/parts";
 import {
   MAX_LADDER_VALUES,
   MAX_LADDER_VALUES_WITH_SWEEP,
@@ -10,9 +21,21 @@ import {
   ladderValues,
   measureLadder,
   movedRegion,
+  renderRigPlanLadder,
+  type LadderInput,
   type LadderPose,
   type LadderReport,
 } from "../src/rig-plan-ladder";
+
+// Both delegate to the real ones unless a test swaps one in for a call.
+vi.mock("../src/tools", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/tools")>();
+  return { ...real, autoRigFromLayers: vi.fn(real.autoRigFromLayers) };
+});
+vi.mock("../src/render-poses", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/render-poses")>();
+  return { ...real, renderPoses: vi.fn(real.renderPoses) };
+});
 
 function field(path: string): RigPlanField {
   const f = RIG_PLAN_FIELDS.find((x) => x.path === path);
@@ -566,3 +589,334 @@ describe("formatLadderReport", () => {
     expect(text).not.toContain("REGION x");
   });
 });
+
+// ── renderRigPlanLadder ──────────────────────────────────────────────────────
+
+// Temp dirs live UNDER cwd (node_modules is gitignored), as the other tests do.
+const createdDirs: string[] = [];
+function tmpDir(): string {
+  const d = fs.mkdtempSync(
+    path.join(process.cwd(), "node_modules", ".iki-mcp-ladder-"),
+  );
+  createdDirs.push(d);
+  return d;
+}
+afterAll(() => {
+  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+describe("renderRigPlanLadder refusals", () => {
+  const layers = [{ path: "never-read.png" }];
+  const refusal = async (over: Partial<LadderInput>) => {
+    const r = await renderRigPlanLadder({
+      layers,
+      field: "hair.crown",
+      outDir: tmpDir(),
+      ...over,
+    });
+    if (r.ok) throw new Error("expected a refusal");
+    return r;
+  };
+
+  it("refuses a field not in the catalog", async () => {
+    const r = await refusal({ field: "hair.nope" });
+    expect(r.kind).toBe("refusal");
+    expect(r.error).toMatch(/^field "hair\.nope" is not one of turn\.amount/);
+  });
+
+  it("refuses hair.outlineFollow without values", async () => {
+    const r = await refusal({ field: "hair.outlineFollow" });
+    expect(r.error).toMatch(/pass values/);
+  });
+
+  it("refuses a value out of range, and five values with sweep", async () => {
+    expect((await refusal({ values: [0.5, 2] })).error).toMatch(/^values\[1\]/);
+    const r = await refusal({
+      field: "turn.amount",
+      values: [0.5, 0.6, 0.7, 0.8, 0.9],
+      sweep: true,
+    });
+    expect(r.error).toMatch(/more than 4 with sweep/);
+  });
+
+  it("refuses an outDir outside the working directory", async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "iki-ladder-out-"));
+    createdDirs.push(outside);
+    const r = await refusal({ outDir: outside });
+    expect(r.error).toMatch(/escapes the working directory/);
+  });
+
+  it("refuses without a browser and leaves outDir empty", async () => {
+    const outDir = tmpDir();
+    const was = process.env.CHROME_PATH;
+    process.env.CHROME_PATH = path.join(outDir, "not-a-browser");
+    try {
+      const r = await refusal({ outDir });
+      expect(r.kind).toBe("refusal");
+    } finally {
+      if (was === undefined) delete process.env.CHROME_PATH;
+      else process.env.CHROME_PATH = was;
+    }
+    expect(fs.readdirSync(outDir)).toEqual([]);
+  });
+});
+
+describe.skipIf(findBrowser() === undefined)(
+  "renderRigPlanLadder in a browser",
+  () => {
+    const fixtures = new Map<string, { layers: { path: string }[] }>();
+    async function parts(omit: string[] = []) {
+      const key = omit.join(",");
+      const cached = fixtures.get(key);
+      if (cached) return cached;
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iki-ladder-parts-"));
+      createdDirs.push(dir);
+      await writePartsSet(dir, { omit });
+      const work = tmpDir();
+      const composed = await composeLayersFromParts({
+        partsDir: dir,
+        outDir: work,
+      });
+      if (!composed.ok) throw new Error(composed.error);
+      const made = { layers: composed.layers.map((l) => ({ path: l.path })) };
+      fixtures.set(key, made);
+      return made;
+    }
+
+    const ok = async (input: LadderInput) => {
+      const r = await renderRigPlanLadder(input);
+      if (!r.ok) throw new Error(r.error);
+      return r;
+    };
+
+    it("rigs turn.amount at two values and writes models, stills, sheets and crops", async () => {
+      const { layers } = await parts();
+      const outDir = tmpDir();
+      const r = await ok({
+        layers,
+        field: "turn.amount",
+        values: [1.3],
+        outDir,
+      });
+      const real = fs.realpathSync(outDir);
+
+      expect(r.values.map((v) => v.value)).toEqual([1, 1.3]);
+      expect(r.values.map((v) => v.current)).toEqual([true, false]);
+      for (const v of r.values) {
+        expect(v.model).toBe(path.join(real, `v${v.value}`, "model.iki"));
+        expect(fs.existsSync(v.model)).toBe(true);
+        expect(v.turn).toBeDefined();
+        expect(v.sweepSheet).toBeUndefined();
+        expect(fs.existsSync(path.join(v.dir, "turn"))).toBe(false);
+        for (const p of r.poses) {
+          expect(fs.existsSync(path.join(v.dir, `${p.name}.png`))).toBe(true);
+          expect(fs.existsSync(path.join(v.dir, `${p.name}-crop.png`))).toBe(
+            true,
+          );
+        }
+      }
+      // No model anywhere else under the output directory.
+      const iki = fs
+        .readdirSync(real, { recursive: true })
+        .map(String)
+        .filter((f) => f.endsWith(".iki"));
+      expect(iki.sort()).toEqual(["v1.3/model.iki", "v1/model.iki"]);
+
+      expect(r.sheet).toBe(path.join(real, "sheet.png"));
+      const sheet = await sharp(r.sheet).metadata();
+      expect(sheet.width).toBeLessThanOrEqual(2000);
+      expect(sheet.height).toBeLessThanOrEqual(2000);
+      expect(r.region).not.toBeNull();
+      expect(r.crops).toEqual(
+        r.poses.map((p) => path.join(real, `crops-${p.name}.png`)),
+      );
+      for (const [i, crop] of r.crops.entries()) {
+        const meta = await sharp(crop).metadata();
+        const one = await sharp(
+          path.join(r.values[0].dir, `${r.poses[i].name}-crop.png`),
+        ).metadata();
+        const grid = sheetGrid(
+          2,
+          { w: one.width!, h: one.height! },
+          { cols: 2 },
+        );
+        expect(grid.rows).toBe(1);
+        expect(grid.cell.w).toBeLessThanOrEqual(720);
+        expect([meta.width, meta.height]).toEqual([grid.width, grid.height]);
+      }
+
+      // The report numbers equal two direct probes.
+      const move = r.values[1].moved.find((m) => m.id === "face")!;
+      expect(move.largestPx).toBeGreaterThan(0);
+      expect(move.samples).toBeGreaterThan(0);
+      expect(r.report).toMatch(/^MOVED face: /m);
+      const pose = r.poses.find((p) => p.name === move.pose)!.values;
+      const displacement = async (modelPath: string) => {
+        const p = await probeRig({
+          modelPath,
+          queries: [
+            { op: "displacement", part: "face", points: [move.point], pose },
+          ],
+        });
+        if (!p.ok || !("results" in p)) throw new Error("probe failed");
+        const q = p.results[0];
+        if (q.op === "paint" || q.points[0] === null) {
+          throw new Error("no landing");
+        }
+        return q.points[0];
+      };
+      const a = await displacement(r.values[0].model);
+      const b = await displacement(r.values[1].model);
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeCloseTo(
+        move.largestPx,
+        1,
+      );
+      expect(r.report).not.toContain("NO REGION");
+    }, 60_000);
+
+    it("returns each value's turn sweep sheet with sweep: true", async () => {
+      const { layers } = await parts();
+      const r = await ok({
+        layers,
+        field: "turn.amount",
+        values: [1.3],
+        outDir: tmpDir(),
+        sweep: true,
+      });
+      for (const v of r.values) {
+        expect(v.sweepSheet).toBe(path.join(v.dir, "turn", "sheet.png"));
+        expect(fs.existsSync(v.sweepSheet!)).toBe(true);
+      }
+      expect(r.report).toContain("sweep ");
+    }, 60_000);
+
+    it("refuses a field a turnTargets cue fitted, rendering nothing", async () => {
+      const { layers } = await parts();
+      const base = await autoRigFromLayers({
+        layers,
+        outputPath: path.join(tmpDir(), "base.iki"),
+      });
+      if (!base.ok || !base.turn) throw new Error("no base turn");
+      const outDir = tmpDir();
+      const r = await renderRigPlanLadder({
+        layers,
+        field: "turn.amount",
+        values: [1.3],
+        outDir,
+        turnTargets: { eyeShift: base.turn.achieved.eyeShift * 0.9 },
+      });
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.kind).toBe("refusal");
+      expect(r.error).toMatch(/turn\.amount/);
+      expect(r.error).toMatch(/turnTargets\.eyeShift/);
+      expect(fs.existsSync(path.join(outDir, "sheet.png"))).toBe(false);
+      const pngs = fs
+        .readdirSync(outDir, { recursive: true })
+        .map(String)
+        .filter((f) => f.endsWith(".png"));
+      expect(pngs).toEqual([]);
+    }, 60_000);
+
+    it("ladders normally on a set with no nose, which ignores turnTargets", async () => {
+      const { layers } = await parts(["nose.png"]);
+      const r = await ok({
+        layers,
+        field: "turn.amount",
+        values: [1.3],
+        outDir: tmpDir(),
+        turnTargets: { eyeShift: 0.2 },
+      });
+      expect(r.values[0].effective).not.toBe(r.values[1].effective);
+      for (const v of r.values) expect(v.turn).toBeUndefined();
+      expect(r.report).toContain("turn none");
+    }, 60_000);
+
+    it("reports no region when the values rig one model, listing and removing no crop", async () => {
+      const { layers } = await parts();
+      const outDir = tmpDir();
+      const planted = path.join(outDir, "crops-old.png");
+      fs.writeFileSync(planted, "earlier call");
+      const r = await ok({
+        layers,
+        field: "hair.outlineFollow",
+        values: [0.1],
+        outDir,
+      });
+      const [a, b] = r.values.map((v) => fs.readFileSync(v.model));
+      expect(a.equals(b)).toBe(true);
+      expect(r.region).toBeNull();
+      expect(r.crops).toEqual([]);
+      expect(r.report).toContain("NO REGION");
+      expect(fs.existsSync(r.sheet)).toBe(true);
+      expect(fs.readFileSync(planted, "utf8")).toBe("earlier call");
+    }, 60_000);
+
+    describe("stops", () => {
+      it("stops on a render that could not load a texture, writing no sheet", async () => {
+        const { layers } = await parts();
+        const outDir = tmpDir();
+        vi.mocked(renderPoses).mockImplementationOnce(async (input) => {
+          const real = await vi
+            .importActual<
+              typeof import("../src/render-poses")
+            >("../src/render-poses")
+            .then((m) => m.renderPoses(input));
+          return real.ok ? { ...real, failedTextures: [2, 5] } : real;
+        });
+        const r = await renderRigPlanLadder({
+          layers,
+          field: "turn.amount",
+          values: [1.3],
+          outDir,
+        });
+        expect(r.ok).toBe(false);
+        if (r.ok) return;
+        expect(r.kind).toBe("stop");
+        expect(r.error).toBe(
+          "LADDER STOPPED: turn.amount 1: the render could not load texture 2, 5",
+        );
+        expect(fs.existsSync(path.join(outDir, "sheet.png"))).toBe(false);
+      }, 60_000);
+
+      it("stops on a rig whose custom gate threw, before any render", async () => {
+        const { layers } = await parts();
+        const outDir = tmpDir();
+        vi.mocked(renderPoses).mockClear();
+        vi.mocked(autoRigFromLayers).mockImplementationOnce(async (input) => {
+          const real = await vi
+            .importActual<typeof import("../src/tools")>("../src/tools")
+            .then((m) => m.autoRigFromLayers(input));
+          if (!real.ok) return real;
+          return {
+            ...real,
+            customParts: {
+              parts: [],
+              gate: {
+                ok: false,
+                faceWidth: 0,
+                limits: {} as never,
+                poses: 0,
+                parts: [],
+                failed: ["gate error: boom"],
+              },
+            },
+          };
+        });
+        const r = await renderRigPlanLadder({
+          layers,
+          field: "turn.amount",
+          values: [1.3],
+          outDir,
+        });
+        expect(r.ok).toBe(false);
+        if (r.ok) return;
+        expect(r.kind).toBe("stop");
+        expect(r.error).toBe(
+          "LADDER STOPPED: turn.amount 1: custom gate error: boom",
+        );
+        expect(vi.mocked(renderPoses)).not.toHaveBeenCalled();
+      }, 60_000);
+    });
+  },
+);

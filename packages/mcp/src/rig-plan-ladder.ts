@@ -4,10 +4,21 @@
  * values to try and which poses to read them at.
  */
 
-import type { IkiModel } from "@ikijs/format";
-import type { RigPlanField } from "@ikijs/editor";
+import fs from "node:fs";
+import path from "node:path";
+import { IkiFormatError, loadIkiModel, type IkiModel } from "@ikijs/format";
+import { RIG_PLAN_FIELDS, type RigPlanField } from "@ikijs/editor";
 import { landParts } from "@ikijs/engine";
-import { AutoRigInputError } from "./limits";
+import { AutoRigInputError, resolveOutputDir, writeFileAtomic } from "./limits";
+import { NO_BROWSER_MESSAGE, findBrowser } from "./render-browser";
+import { renderPoses, type RequestedPose } from "./render-poses";
+import { composeSheet, type SheetCell } from "./sheet";
+import { prepareSweepDir } from "./sweep";
+import {
+  autoRigFromLayers,
+  type AutoRigInput,
+  type AutoRigResult,
+} from "./tools";
 import {
   landLocated,
   locatePoints,
@@ -498,4 +509,320 @@ export function formatLadderReport(r: LadderReport): string {
     );
   }
   return lines.join("\n");
+}
+
+// ── the ladder ───────────────────────────────────────────────────────────────
+
+export interface LadderInput extends Omit<
+  AutoRigInput,
+  "outputPath" | "generator"
+> {
+  /** A catalog path, `describe_rig_plan`'s. */
+  field: string;
+  /** Else the recommended span in catalog steps; the current value is added. */
+  values?: number[];
+  /** Existing directory under the working directory. */
+  outDir: string;
+  /** Also render each value's turn sweep, cropped to the moved region. */
+  sweep?: boolean;
+}
+
+export interface LadderMovedPart extends ValueMove {
+  id: string;
+}
+
+export interface LadderValueResult {
+  value: number;
+  current: boolean;
+  /** `<outDir>/v<value>`. */
+  dir: string;
+  model: string;
+  /** The field's value the rig built with, and the bound it was clamped at. */
+  effective: number;
+  clampedAt: number | null;
+  /** Absent for a layer set with no turn report. */
+  turn?: NonNullable<LadderValueRow["turn"]>;
+  folds: LadderValueRow["folds"];
+  /** The custom parts' readings from this rig's own gate. */
+  custom: {
+    id: string;
+    tie: number | null;
+    slide: number | null;
+    ok: boolean;
+  }[];
+  /** The pose stills and their crops, as written. */
+  stills: string[];
+  sweepSheet?: string;
+  /** Parts that moved MOVED_MIN_PX or more against the current value (none
+   *  for the current one). */
+  moved: LadderMovedPart[];
+}
+
+export type LadderResult =
+  | {
+      ok: true;
+      field: string;
+      outDir: string;
+      poses: LadderPose[];
+      values: LadderValueResult[];
+      /** `<outDir>/sheet.png`. */
+      sheet: string;
+      /** This call's `crops-<pose>.png`, none without a region. */
+      crops: string[];
+      region: LadderRegion | null;
+      /** Parts no rest point of lands in both models. */
+      unmeasured: string[];
+      /** Bakes were passed: applied unchanged at every value. */
+      bakesReused: boolean;
+      /** The text the tool prints. */
+      report: string;
+    }
+  | {
+      ok: false;
+      error: string;
+      /** `refusal`: the input was wrong (`INVALID`); `stop`: it was valid and
+       *  the ladder could not go on (`LADDER STOPPED`). */
+      kind: "refusal" | "stop";
+    };
+
+class LadderStop extends Error {}
+
+const GATE_ERROR = "gate error: ";
+const name = (v: number) => String(round(v));
+
+/**
+ * Rig `input.field` at several values, render them side by side and report
+ * what moved. Never writes the caller's model: each value is rigged into
+ * `<outDir>/v<value>/model.iki`.
+ */
+export async function renderRigPlanLadder(
+  input: LadderInput,
+): Promise<LadderResult> {
+  try {
+    return await ladder(input);
+  } catch (error) {
+    if (error instanceof LadderStop) {
+      return { ok: false, error: error.message, kind: "stop" };
+    }
+    if (error instanceof AutoRigInputError || error instanceof IkiFormatError) {
+      return { ok: false, error: error.message, kind: "refusal" };
+    }
+    throw error;
+  }
+}
+
+async function ladder(input: LadderInput): Promise<LadderResult> {
+  const {
+    field: path0,
+    values: asked,
+    outDir: dirInput,
+    sweep,
+    ...rigInput
+  } = input;
+  const field = RIG_PLAN_FIELDS.find((f) => f.path === path0);
+  if (!field) {
+    throw new AutoRigInputError(
+      `field ${JSON.stringify(path0)} is not one of ${RIG_PLAN_FIELDS.map((f) => f.path).join(", ")}`,
+    );
+  }
+  const plan = (rigInput.rigPlan ?? {}) as Record<
+    string,
+    Record<string, number> | undefined
+  >;
+  const current = plan[field.group]?.[field.key] ?? field.default;
+  const values = ladderValues(field, current, asked, sweep);
+  const outDir = resolveOutputDir(dirInput);
+  if (!findBrowser()) throw new AutoRigInputError(NO_BROWSER_MESSAGE);
+  const currentIndex = values.findIndex((v) => round(v) === round(current));
+
+  const dirs = values.map((v) =>
+    prepareSweepDir(outDir, `v${name(v)}`, `${field.path} ${name(v)}`),
+  );
+
+  // Rig every value, stopping on the first that cannot go on.
+  const rigs: Extract<AutoRigResult, { ok: true }>[] = [];
+  for (const [i, v] of values.entries()) {
+    const at = `${field.path} ${name(v)}`;
+    const rigged = await autoRigFromLayers({
+      ...rigInput,
+      rigPlan: {
+        ...plan,
+        [field.group]: { ...plan[field.group], [field.key]: v },
+      },
+      outputPath: path.join(dirs[i], "model.iki"),
+    });
+    if (!rigged.ok) throw new AutoRigInputError(`${at}: ${rigged.error}`);
+    const gate = rigged.customParts?.gate;
+    if (
+      gate &&
+      gate.parts.length === 0 &&
+      gate.failed[0]?.startsWith(GATE_ERROR)
+    ) {
+      throw new LadderStop(
+        `LADDER STOPPED: ${at}: custom gate error: ${gate.failed[0].slice(GATE_ERROR.length)}`,
+      );
+    }
+    const cue = rigged.rigPlan.overriddenBy[field.path];
+    if (i === 0 && cue !== undefined) {
+      throw new AutoRigInputError(
+        `${field.path} is fitted by ${cue} on this layer set, so every value rigs the same model; drop that cue to ladder it, or ladder another field`,
+      );
+    }
+    rigs.push(rigged);
+  }
+
+  const models = dirs.map((d) =>
+    loadIkiModel(fs.readFileSync(path.join(d, "model.iki"), "utf8")),
+  );
+  const poses = ladderPoses(field, models[currentIndex]);
+  const parts = measureLadder(models, currentIndex, poses);
+  const region = movedRegion(models, currentIndex, poses);
+
+  // Render each value.
+  const requested: RequestedPose[] = poses.map((p) => ({
+    name: p.name,
+    values: p.values,
+  }));
+  if (region) {
+    for (const p of poses) {
+      requested.push({
+        name: `${p.name}-crop`,
+        values: p.values,
+        crop: region,
+      });
+    }
+  }
+  const stills: string[][] = [];
+  const sweepSheets: (string | undefined)[] = [];
+  for (const [i, v] of values.entries()) {
+    const at = `${field.path} ${name(v)}`;
+    const r = await renderPoses({
+      modelPath: path.join(dirs[i], "model.iki"),
+      outDir: dirs[i],
+      poses: requested,
+      sweep: sweep
+        ? { name: "turn", preset: "turn", crop: region ?? undefined }
+        : undefined,
+    });
+    if (!r.ok) throw new LadderStop(`LADDER STOPPED: ${at}: ${r.error}`);
+    if (r.failedTextures.length > 0) {
+      throw new LadderStop(
+        `LADDER STOPPED: ${at}: the render could not load texture ${r.failedTextures.join(", ")}`,
+      );
+    }
+    stills.push(r.poses.map((p) => p.path));
+    sweepSheets.push(r.sweep?.sheet);
+  }
+
+  // The sheets: a row a value and a column a pose, then one crop sheet a pose.
+  const mark = (i: number) =>
+    i === currentIndex ? `[${name(values[i])}]` : name(values[i]);
+  const shortName = (p: LadderPose) => p.name.replace(/^Param/, "");
+  const overview: SheetCell[] = values.flatMap((_, i) =>
+    poses.map((p) => ({
+      path: path.join(dirs[i], `${p.name}.png`),
+      label: `${mark(i)} ${shortName(p)}`,
+    })),
+  );
+  const sheet = path.join(outDir, "sheet.png");
+  writeFileAtomic(sheet, await composeSheet(overview, { cols: poses.length }));
+  const crops: string[] = [];
+  if (region) {
+    for (const p of poses) {
+      const file = path.join(outDir, `crops-${p.name}.png`);
+      const cells = values.map((_, i) => ({
+        path: path.join(dirs[i], `${p.name}-crop.png`),
+        label: mark(i),
+      }));
+      writeFileAtomic(
+        file,
+        await composeSheet(cells, {
+          cols: values.length <= 3 ? values.length : undefined,
+        }),
+      );
+      crops.push(file);
+    }
+  }
+
+  // The results.
+  const offenders = (i: number) =>
+    rigs[i].folds.offenders.map((t) => `${t.target.kind} ${t.target.id}`);
+  const base = new Set(offenders(currentIndex));
+  const rows: LadderValueRow[] = rigs.map((r, i) => ({
+    value: values[i],
+    effective: r.rigPlan.effective[field.path],
+    requested: values[i],
+    clampedAt:
+      r.rigPlan.clamped.find((c) => c.field === field.path)?.bound ?? null,
+    turn: r.turn
+      ? { achieved: r.turn.achieved, clamped: [...r.turn.clamped] }
+      : null,
+    folds: {
+      count: r.folds.offenders.length,
+      added: i === currentIndex ? [] : offenders(i).filter((o) => !base.has(o)),
+    },
+    model: path.join(dirs[i], "model.iki"),
+    sweepSheet: sweepSheets[i],
+  }));
+  const gateParts = (i: number) => rigs[i].customParts?.gate.parts ?? [];
+  const custom: LadderCustomReport[] = gateParts(currentIndex).map((p) => ({
+    id: p.id,
+    values: rigs.map((_, i) => {
+      const at = gateParts(i).find((q) => q.id === p.id);
+      return {
+        tie: at?.tie.px ?? null,
+        slide: at?.slide.slide.px ?? null,
+        ok: at?.ok ?? false,
+      };
+    }),
+  }));
+  const bakes = input.bakes !== undefined;
+
+  const report = formatLadderReport({
+    field: field.path,
+    current,
+    values,
+    recommended: field.recommended,
+    step: field.step,
+    poses: poses.map((p) => p.name),
+    sheet,
+    crops,
+    region,
+    rows,
+    parts,
+    custom,
+    bakes,
+  });
+
+  return {
+    ok: true,
+    field: field.path,
+    outDir,
+    poses,
+    values: values.map((v, i) => ({
+      value: v,
+      current: i === currentIndex,
+      dir: dirs[i],
+      model: rows[i].model,
+      effective: rows[i].effective,
+      clampedAt: rows[i].clampedAt,
+      turn: rows[i].turn ?? undefined,
+      folds: rows[i].folds,
+      custom: custom.map((c) => ({ id: c.id, ...c.values[i] })),
+      stills: stills[i],
+      sweepSheet: sweepSheets[i],
+      moved: parts.flatMap((p) => {
+        const m = p.moves[i];
+        return m && m.largestPx >= MOVED_MIN_PX ? [{ id: p.id, ...m }] : [];
+      }),
+    })),
+    sheet,
+    crops,
+    region,
+    unmeasured: parts
+      .filter((p) => p.moves.every((m) => m === null))
+      .map((p) => p.id),
+    bakesReused: bakes,
+    report,
+  };
 }
