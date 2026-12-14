@@ -116,6 +116,9 @@ export interface CharacterOptions {
   /** As `fullBack`, but the eyes are 30 px tall (rows 418–448, about the same
    *  centre), so their top (row 418) lies 22 px under the irises' (row 396). */
   shallowEyes?: boolean;
+  /** As `shallowEyes`, but the right eye's top is row 400 and the left
+   *  eye's row 480, so the eyes' tops average to row 440. */
+  unevenEyes?: boolean;
   /** As `fullBack`, but on the solid band (the eye rows, below the cap) each
    *  lock's outer edge sits at ±200 (canvas columns 300 and 701), 30 px past
    *  the eyes' outer corners, over back hair solid out to 2 px past them. */
@@ -375,6 +378,7 @@ export function character(opts: CharacterOptions = {}): {
     tuckedTemple = false,
     tightLock = false,
     shallowEyes = false,
+    unevenEyes = false,
     sideLocks = false,
     thinTemple,
   } = opts;
@@ -398,6 +402,7 @@ export function character(opts: CharacterOptions = {}): {
       ["thinTemple", thinTemple !== undefined],
     ] as const
   ).find(([, on]) => on)?.[0];
+  const shallow = shallowEyes || unevenEyes;
   const shortFringe = shortFringeOnly || shortFringeRuns;
   const fullBack = opts.fullBack === true || variant !== undefined;
   const face = FACE;
@@ -414,15 +419,15 @@ export function character(opts: CharacterOptions = {}): {
     }),
     layer("eye_R", {
       x: 330,
-      y: shallowEyes ? 418 : 400,
+      y: unevenEyes ? 400 : shallow ? 418 : 400,
       w: 130,
-      h: shallowEyes ? 30 : 66,
+      h: shallow ? 30 : 66,
     }),
     layer("eye_L", {
       x: 541,
-      y: shallowEyes ? 418 : 400,
+      y: unevenEyes ? 480 : shallow ? 418 : 400,
       w: 130,
-      h: shallowEyes ? 30 : 66,
+      h: shallow ? 30 : 66,
     }),
     layer("iris_R", { x: 358, y: 396, w: 74, h: 74 }),
     layer("iris_L", { x: 569, y: 396, w: 74, h: 74 }),
