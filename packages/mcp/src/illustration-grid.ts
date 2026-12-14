@@ -141,7 +141,7 @@ const GLYPHS = (() => {
 })();
 
 /** A label's size in output px, its padded box included. */
-function textSize(text: string): { w: number; h: number } {
+export function textSize(text: string): { w: number; h: number } {
   return {
     w: text.length * (GLYPH_W + 1) * TEXT_SCALE - TEXT_SCALE + 2 * TEXT_PAD,
     h: GLYPH_H * TEXT_SCALE + 2 * TEXT_PAD,
@@ -232,7 +232,7 @@ function drawStroke(
   drawSegment(img, ax, ay, bx, by, c);
 }
 
-function drawText(
+export function drawText(
   img: Image,
   left: number,
   top: number,
