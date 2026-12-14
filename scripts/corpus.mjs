@@ -53,6 +53,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import {
   autoRigFromLayers,
+  checkModelFolds,
   cutLayersFromIllustration,
   formatCustomGate,
   liftEyeSet,
@@ -60,6 +61,7 @@ import {
 } from "../packages/mcp/dist/index.mjs";
 import { EYE_SET_EXPRESSIONS } from "../packages/editor/dist/index.mjs";
 import { parseIkiModel } from "../packages/format/dist/index.mjs";
+import { tuneWave } from "../corpus/wave-arms/tune.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, "..");
@@ -253,6 +255,8 @@ async function rig(name, outputPath) {
     ...(bakes === undefined ? {} : { bakes }),
     ...(eyeSets === undefined ? {} : { eyeSets }),
     ...(drawnArms === undefined ? {} : { drawnArms }),
+    // Wave keeps the curve but the drawn corner ink doubles the lip tips.
+    ...(cut?.closedMouth && { closedMouth: { line: cut.closedMouth.line } }),
   });
   if (!result.ok) {
     console.error(`${name}: ${result.error}`);
@@ -260,8 +264,15 @@ async function rig(name, outputPath) {
   }
 
   await replaceAnimations(name, characterDir, result.path);
-  const modelFile = await readFile(result.path);
+  let modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
+  let folds = result.folds;
+  if (name === "wave-arms") {
+    tuneWave(model);
+    folds = checkModelFolds(parseIkiModel(model));
+    modelFile = Buffer.from(JSON.stringify(model));
+    await writeFile(result.path, modelFile);
+  }
   const metrics = {
     canvas: result.canvas,
     partCount: result.partCount,
@@ -285,8 +296,8 @@ async function rig(name, outputPath) {
           },
     patches: result.patches ?? null,
     folds: {
-      poses: result.folds.poses,
-      offenders: result.folds.offenders.map((offender) => ({
+      poses: folds.poses,
+      offenders: folds.offenders.map((offender) => ({
         id: offender.target.id,
         kind: offender.kind,
         ratio: offender.worst.ratio,
@@ -527,12 +538,14 @@ async function pictureInputs(
   const scratch = path.join(cutDir, name);
   await mkdir(scratch, { recursive: true });
   const mouth = {};
+  const lipDir =
+    name === "wave-arms" ? path.join(corpusDir, "twin-picture") : characterDir;
   for (const [key, file] of [
     ["mouthKeyed", "mouth_keyed.png"],
     ["mouthInterior", "mouth_interior.png"],
   ]) {
-    if (await isFile(path.join(characterDir, file))) {
-      mouth[key] = path.join(characterDir, file);
+    if (await isFile(path.join(lipDir, file))) {
+      mouth[key] = path.join(lipDir, file);
     }
   }
   const cut = await cutLayersFromIllustration({
@@ -541,6 +554,7 @@ async function pictureInputs(
       await readFile(path.join(characterDir, "landmarks.json"), "utf8"),
     ),
     outputDir: scratch,
+    keepDrawnLine: name === "wave-arms",
     ...mouth,
     ...(decomposition === undefined
       ? {}

@@ -3,11 +3,11 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 20,
-  "parameterCount": 21,
-  "atlasBytes": 486668,
-  "modelBytes": 686732,
-  "modelSha256": "1d317d4e67d8103dd5f5adfd1fa1c6973f1fb6de54ec558f8a40c205efd553e1",
+  "partCount": 24,
+  "parameterCount": 22,
+  "atlasBytes": 492012,
+  "modelBytes": 742945,
+  "modelSha256": "40c00d25ba11acd885285bab081eff969df62e8bf0621a7e98779fdf8410b8bf",
   "turn": {
     "achieved": {
       "eyeShift": 0.1122,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 1267,
+    "poses": 1269,
     "offenders": []
   },
   "physics": [
@@ -173,6 +173,11 @@
         "level": "fail",
         "pass": true,
         "value": 526
+      },
+      "mouthLine": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.14
       },
       "fills.face.features": {
         "level": "warn",
