@@ -8,6 +8,7 @@ import {
   type TurnTargets,
 } from "@ikijs/editor";
 import { resolveRigPlan } from "../src/auto-rig/rig-plan";
+import { PROFILE_VALUES } from "../src/auto-rig/profile";
 import type { IkiModel } from "@ikijs/format";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
 
@@ -272,8 +273,46 @@ describe("rigPlan", () => {
     ).toThrow(/rigPlan\.turn\.farEar 1\.1 is outside \[0, 1\]/);
   });
 
+  it("lists hair.crown after hair.outlineFollow, at the profile's value", () => {
+    const paths = RIG_PLAN_FIELDS.map((f) => f.path);
+    expect(paths.indexOf("hair.crown")).toBe(
+      paths.indexOf("hair.outlineFollow") + 1,
+    );
+    const f = RIG_PLAN_FIELDS.find((x) => x.path === "hair.crown")!;
+    expect(f).toMatchObject({
+      group: "hair",
+      key: "crown",
+      kind: "absolute",
+      unit: "share of the front hair's ride over the back hair's turn, at its top row",
+      range: [0, 1],
+      recommended: [0, 0.5],
+      step: 0.25,
+      cue: null,
+      fitBy: null,
+      provisional: false,
+      migratedFrom: null,
+    });
+    expect(f.default).toBe(PROFILE_VALUES.hairCrown);
+    expect(f.poses).toEqual([
+      { ParamAngleX: -30 },
+      { ParamAngleX: 30 },
+      { ParamAngleX: 15 },
+    ]);
+  });
+
+  it("echoes hair.crown and refuses one out of range", () => {
+    expect(rig({}, {}).plan.effective["hair.crown"]).toBe(0.25);
+    expect(rig({}, { hair: { crown: 0.5 } }).plan.effective["hair.crown"]).toBe(
+      0.5,
+    );
+    for (const crown of [1.1, -0.1])
+      expect(() => rig({}, { hair: { crown } })).toThrow(
+        /^rigPlan\.hair\.crown /,
+      );
+  });
+
   it("keeps a consistent catalog", () => {
-    expect(RIG_PLAN_FIELDS).toHaveLength(9);
+    expect(RIG_PLAN_FIELDS).toHaveLength(10);
     expect(
       RIG_PLAN_FIELDS.filter((f) => f.provisional).map((f) => f.path),
     ).toEqual(["turn.eyeForeshorten", "turn.noseLead"]);

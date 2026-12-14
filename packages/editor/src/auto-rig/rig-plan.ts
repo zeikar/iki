@@ -33,8 +33,8 @@ export interface RigPlan {
   };
   hair?: {
     /** The front hair's share of the face's turn, from just above the eyes
-     *  down; above that its ride over the back hair's turn eases to a fixed
-     *  share of itself at the hair's top. */
+     *  down; above that its ride over the back hair's turn eases to `crown`
+     *  of itself at the hair's top. */
     follow?: number;
     /** Its outer edge's share, where the front hair draws the head's outline
      *  and no back hair paints behind that edge (never less than the back
@@ -46,8 +46,12 @@ export interface RigPlan {
      *  goes). On the cap (the rows above the eyes) the edge follows less where
      *  the turn would otherwise carry it further outside its back hair than
      *  the nod alone does; above the eyes its ride over the back hair's turn
-     *  also eases to a fixed share of itself at the hair's top. */
+     *  also eases to `crown` of itself at the hair's top. */
     outlineFollow?: number;
+    /** The share of its ride over the back hair's turn the front hair keeps
+     *  at its top row: 1 slides the front hair with the face as one sheet, 0
+     *  turns its top row as the back hair does. */
+    crown?: number;
     /** Hair sway amplitude. */
     sway?: number;
   };
@@ -205,7 +209,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to ${PROFILE.TURN.hairCrown} of itself at the hair's top, at every setting`,
+    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting`,
   },
   {
     path: "hair.outlineFollow",
@@ -222,7 +226,24 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "outlineFollow",
-    what: `the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole from just above the eyes down, and above them ease to ${PROFILE.TURN.hairCrown} of that ride over the back hair's turn at the hair's top)`,
+    what: `the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole from just above the eyes down, and above them ease to hair.crown of that ride over the back hair's turn at the hair's top)`,
+  },
+  {
+    path: "hair.crown",
+    group: "hair",
+    key: "crown",
+    kind: "absolute",
+    unit: "share of the front hair's ride over the back hair's turn, at its top row",
+    default: PROFILE.TURN.hairCrown,
+    range: [0, 1],
+    recommended: [0, 0.5],
+    step: 0.25,
+    poses: TURN_POSES,
+    cue: null,
+    fitBy: null,
+    provisional: false,
+    migratedFrom: null,
+    what: "how much of its ride over the back hair's turn the front hair keeps at its top row, the ride easing evenly to the whole of it from just above the eyes down (1: the front hair slides with the face as one sheet; 0: its top row turns as the back hair does, and the strands bend through their middle)",
   },
   {
     path: "hair.sway",
@@ -268,7 +289,7 @@ export interface ResolvedRigPlan {
     noseLead: number;
     farEar: number;
   };
-  hair: { follow: number; outlineFollow: number; sway: number };
+  hair: { follow: number; outlineFollow: number; crown: number; sway: number };
   eyes: { blink: number };
   /** The profile, derived once per rig. Its `TURN` reaches `buildTurn` and
    *  its `AMPLITUDE` reaches `buildPart` through here; `fields.ts`,

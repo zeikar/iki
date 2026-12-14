@@ -311,6 +311,9 @@ export interface TurnParams {
   outline: number;
   /** The far ear's outer edge's share of the plate's slide. */
   earFar: number;
+  /** The share of its ride over the back hair's turn the front hair's top
+   *  row keeps. */
+  crown: number;
   /** The eyes' foreshortening per unit of turn (1 = the profile's, at the
    *  profile's turn). */
   fore: number;
@@ -387,6 +390,7 @@ export function fitTurn(
     follow: plan.hair.follow,
     outline: plan.hair.outlineFollow,
     earFar: plan.turn.farEar,
+    crown: plan.hair.crown,
     fore: targets.farEyeRatio === undefined ? plan.turn.eyeForeshorten : 1,
     shell: 1,
     noseLead:
@@ -727,6 +731,7 @@ export function buildTurn(
     hairOuter: Math.max(q.outline * face, shell),
     hairBack: shell,
     shellScale: q.shell,
+    hairCrown: q.crown,
     earFar: q.earFar,
     earFarScale: 1 + A * (turn.earFarScale - 1),
     ...landmarks,
