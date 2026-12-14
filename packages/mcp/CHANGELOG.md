@@ -1,5 +1,13 @@
 # @ikijs/mcp
 
+## 0.45.1
+
+### Patch Changes
+
+- 13e76cd: `cut_layers_from_illustration`'s tool description is about a third of its length (2,114 words to 644), and its `decomposition`, `arms` and `keepDrawnLine` inputs' about 60%: how to call it, what comes back and how to read the checks. What each check measures, its limits and the exact ownership rules are in the README. No behaviour change.
+- Updated dependencies [5f6b556]
+  - @ikijs/editor@0.43.1
+
 ## 0.45.0
 
 ### Minor Changes
