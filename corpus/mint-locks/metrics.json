@@ -6,8 +6,8 @@
   "partCount": 36,
   "parameterCount": 32,
   "atlasBytes": 1498088,
-  "modelBytes": 1969118,
-  "modelSha256": "3480500b505286d8f60309562a8cc12384eca8572a0e4857a0fe7a4ec0570359",
+  "modelBytes": 1969122,
+  "modelSha256": "878d3274ffa200f03a517880b7a1a1ccd2a9e02893a0e0a337b9eff52637b51e",
   "turn": {
     "achieved": {
       "eyeShift": 0.1274,
@@ -21,7 +21,7 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 30,
-          "px": -0.858,
+          "px": -1.747,
           "y": 1453.5,
           "rest": 0.227
         },
@@ -35,8 +35,8 @@
       "left": {
         "role": "hair_side_R",
         "cover": {
-          "deg": -15,
-          "px": 0.315,
+          "deg": -30,
+          "px": -0.563,
           "y": 1453.5,
           "rest": 0.227
         },

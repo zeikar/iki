@@ -529,6 +529,15 @@ export function hairFrontBends(
   };
 }
 
+/** The share of the front hair's turn that goes to the back hair's own turn
+ *  on a row at model y `y`: 1 on the hair's top row `top`, 0 on the end row
+ *  `end` and every row under it, even between. A span with no length (`end`
+ *  at or above `top`) is ungraded. */
+export function hairGradeWeight(top: number, end: number, y: number): number {
+  if (end >= top) return 0;
+  return Math.min(1, Math.max(0, (y - end) / (top - end)));
+}
+
 /**
  * The front hair: over the face its bangs and the inner parts of its side
  * locks ride the face (and over the far eye, as far as that eye's corner
@@ -540,16 +549,20 @@ export function hairFrontBends(
  * follow, and on its cap less — the cap's blend easing out over the rows
  * below it to the eyes' top — so that the turn never carries the edge
  * further outside the back hair painted behind it than the nod alone does
- * (`outerRide`). Its crown, above the face plate's top, rides the cap on
- * the turn: every crown row moves as the cap's top row (the first vertex row
- * at or below the plate's top) does at its column, so the whole front hair
- * turns as one piece, nothing leaning between its crown and its cap, and the
- * crown's sides hold where that row's edges hold. Where the back hair painted
- * above and beside the crown is thinner than the crown's slide, the crown's
- * top edge turns past it and draws the head's top outline itself. On the nod
- * the crown eases to its cap top's — one slide for the whole cap
- * (`capSlide`), so the cap moves with the face rather than its bangs
- * stretching from a pinned top.
+ * (`outerRide`). Its crown, above the face plate's top, turns as the cap's
+ * top row (the first vertex row at or below the plate's top) does at its
+ * column, and then the whole of it, crown and cap, is graded: on the turn
+ * each row blends once more toward the back hair's own turn, by
+ * `1 − hairCrown` times `hairGradeWeight` of its height, 1 on the hair's top
+ * row and 0 on the end row (the lowest vertex row at or above the eyes' top
+ * and the irises' top) and every row under it. The hair's top keeps
+ * `hairCrown` of its ride over the back hair's turn, the bangs from the eyes
+ * down keep the whole of it, and the ride eases evenly between, so the front
+ * hair does not slide as one sheet with the face. A blend toward the back
+ * hair's motion moves an edge toward a point that lies in every interval, so
+ * the cap's bound holds. On the nod the crown eases to its cap top's — one
+ * slide for the whole cap (`capSlide`), so the cap moves with the face rather
+ * than its bangs stretching from a pinned top; the grade does not touch it.
  */
 function hairFrontField(m: TurnModel): Field {
   const f = m.frame;
@@ -571,6 +584,10 @@ function hairFrontField(m: TurnModel): Field {
     eyes.length > 0
       ? eyes.reduce((t, e) => t + (e.y1 - e.y0), 0) / eyes.length
       : 1;
+  const eyeTop = eyeY + eyeH / 2;
+  const irisTop = Math.max(
+    ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
+  );
   // Turning toward s: from the near side's follow to the far eye's across
   // the face (on the eye's rows) ...
   const coreAt = (x: number, y: number, s: number) => {
@@ -600,11 +617,16 @@ function hairFrontField(m: TurnModel): Field {
     coreAt,
     followAt,
     eyeY + 1.5 * eyeH,
-    eyeY + eyeH / 2,
-    Math.max(
-      ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
-    ),
+    eyeTop,
+    irisTop,
   );
+  // The grade's end row: the lowest vertex row at or above the eyes' top and
+  // the irises' top, the hair's last row where it ends higher. None above
+  // them leaves the turn ungraded.
+  const gradeTop = m.hairTop;
+  const gradeEnd =
+    m.hairFrontGrid?.ys.filter((y) => y >= Math.max(eyeTop, irisTop)).at(-1) ??
+    gradeTop;
   const followOf = (x: number, y: number, s: number) =>
     followAt(x, y, s) + (ride === undefined ? 0 : ride.lift(x, y, s));
   // The back hair's own motion, as a drift against the turn (negative: it
@@ -620,8 +642,11 @@ function hairFrontField(m: TurnModel): Field {
   return (x, y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
+    const bound = boundOf(x, Math.min(y, capTop), s);
+    const toBack =
+      (1 - TURN.hairCrown) * hairGradeWeight(gradeTop, gradeEnd, y);
     const rx =
-      s * a * boundOf(x, Math.min(y, capTop), s) +
+      s * a * (bound + (m.hairBack - bound) * toBack) +
       a * (m.shellScale - 1) * (x - f.axisX);
     const ry = nodDy(NOD.hairFront, ay, f.hh);
     const by = nodDy(cap, ay, f.hh);
@@ -999,9 +1024,11 @@ interface CapEdge {
  * So at every angle of the turn, the nod and the roll the cap's edge goes no
  * further outside the back hair than the nod alone puts it. From the first
  * vertex row at or below the eyes' top (or the row above, past a shallow
- * eye) down the front hair keeps today's
- * motion, so the lock over the far eye still goes as far as that eye's
- * corner and the turn solve's far-iris bound is untouched; and the sway
+ * eye) down the front hair keeps the follow's motion, so the lock over the
+ * far eye still goes as far as that eye's corner and the turn solve's
+ * far-iris bound is untouched (the grade `hairFrontField` adds ends on the
+ * row above them, moves nothing under it, and above it only toward the back
+ * hair's motion, which lies in every interval); and the sway
  * springs, which swing each layer by its own height, are bounded by nothing.
  */
 function outerRide(

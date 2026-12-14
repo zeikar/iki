@@ -6,8 +6,8 @@
   "partCount": 34,
   "parameterCount": 32,
   "atlasBytes": 1507248,
-  "modelBytes": 1928853,
-  "modelSha256": "54d2145c8520bac1ee31cc0f9669e7f728705a73d9c281e0d710dbd466d7342a",
+  "modelBytes": 1928861,
+  "modelSha256": "7b67a3f8116a1552383ce2987acb644c8eadd3a23a6d46100e9da3fd9f0a97c9",
   "turn": {
     "achieved": {
       "eyeShift": 0.1314,

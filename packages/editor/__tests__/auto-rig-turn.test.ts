@@ -5,6 +5,7 @@ import {
   generateIkiFromLayerSet,
   type TurnSolveReport,
 } from "@ikijs/editor";
+import { hairGradeWeight } from "../src/auto-rig/fields";
 import {
   BODY,
   NOD,
@@ -231,21 +232,35 @@ describe("the head turn", () => {
     );
     expect(TURN.hairBack).toBeGreaterThan(0);
     expect(TURN.hairBack).toBeLessThan(TURN.face);
+    // The share of its ride over the back hair's turn that the front hair
+    // keeps on model row y: its top row (490) down to the end row, the lowest
+    // vertex row at or above the irises' top (canvas row 396).
+    const rows = [
+      ...new Set(landVertices(model, "hair_front").filter((_, i) => i % 2)),
+    ].sort((p, q) => q - p);
+    const end = rows.filter((y) => y >= 500 - 396).at(-1)!;
+    const kept = (y: number) =>
+      1 - (1 - TURN.hairCrown) * hairGradeWeight(rows[0], end, y);
     for (const ax of [-30, 30]) {
       const s = Math.sign(ax);
       const p = X30(ax);
       const shift = (x: number, y: number) =>
         (s * (landedXAt(model, "hair_front", x, y, p) - x)) / HH;
       // Over the face — the fringe, and a lock beside the jaw — it rides
-      // TURN.hairFollow × the plate's TURN.face.
-      expect(shift(0, 250)).toBeCloseTo(TURN.hairFollow * TURN.face, 2);
+      // TURN.hairFollow × the plate's TURN.face from the grade's end row down.
       expect(shift(-150, -300)).toBeCloseTo(TURN.hairFollow * TURN.face, 2);
+      // Above it the ride eases to TURN.hairCrown of itself over the back
+      // hair's turn at the hair's top row: the row's share of it.
+      const graded = (y: number) =>
+        TURN.hairBack + (TURN.hairFollow * TURN.face - TURN.hairBack) * kept(y);
+      expect(shift(0, 250)).toBeCloseTo(graded(250), 2);
       // The outline it draws at the eye row turns as the shell does, the
       // back hair's share.
       expect(shift(-261, EYE_Y)).toBeCloseTo(TURN.hairBack, 2);
       expect(shift(260, EYE_Y)).toBeCloseTo(TURN.hairBack, 2);
-      // The crown rides with the cap.
-      expect(shift(0, 490)).toBeCloseTo(TURN.hairFollow * TURN.face, 2);
+      // The crown's top row keeps TURN.hairCrown of it.
+      expect(shift(0, 490)).toBeCloseTo(graded(490), 2);
+      expect(kept(490)).toBeCloseTo(TURN.hairCrown, 10);
       const rest = landVertices(model, "hair_back");
       const turned = landVertices(model, "hair_back", p);
       for (let i = 0; i < rest.length; i += 2) {

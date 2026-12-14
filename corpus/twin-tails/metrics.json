@@ -6,8 +6,8 @@
   "partCount": 29,
   "parameterCount": 24,
   "atlasBytes": 654966,
-  "modelBytes": 1528717,
-  "modelSha256": "8fcc1d2cbc72681d22ac1253c5bea768e0d681cc8949cd6d27badc29dbda41cc",
+  "modelBytes": 1528707,
+  "modelSha256": "fe71dfad44e9b19918077216deb42194f797a0442014805638f8c9cabe5cbf93",
   "turn": {
     "achieved": {
       "eyeShift": 0.1021,
@@ -265,27 +265,27 @@
         "ok": true,
         "folds": {
           "ratio": 1,
-          "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
         },
         "tiePx": 1.1,
         "slide": {
-          "px": 0.765,
-          "onAnchorPx": 0.806
+          "px": 0.987,
+          "onAnchorPx": 0.8
         },
         "exposed": {
           "hiddenPx": 1177,
           "noTurnPx2": 80,
-          "turningPx2": 50
+          "turningPx2": 61
         },
         "rigidPx": 0,
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              21.599,
-              21.868
+              15.108,
+              15.376
             ],
-            "travel": 54.297
+            "travel": 41.315
           },
           {
             "param": "ParamAngleY",

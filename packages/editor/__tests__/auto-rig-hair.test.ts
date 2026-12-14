@@ -1,7 +1,7 @@
 // The head turn and the nod as the hair takes them; the rest of the turn is
 // in `auto-rig-turn.test.ts`.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StandardParameter as P, type IkiModel } from "@ikijs/format";
 import { generateIkiFromLayerSet, type LayerInput } from "@ikijs/editor";
 import { NOD, TURN } from "../src/auto-rig/profile";
@@ -18,6 +18,15 @@ import {
   HH,
   X30,
 } from "./helpers/head-rig";
+
+// This file's subject is the cap's field row by row, which the front hair's
+// grade scales by height: it runs on the ungraded rig (`TURN.hairCrown` 1).
+// The grade and its relation to this rig are in `auto-rig-hair-grade.test.ts`.
+vi.mock("../src/auto-rig/profile", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../src/auto-rig/profile")>();
+  return { ...original, TURN: { ...original.TURN, hairCrown: 1 } };
+});
 
 const hero = rig();
 const fullBack = rig({ fullBack: true });

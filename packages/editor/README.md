@@ -74,7 +74,7 @@ The rig turns the head by parallax, not a reshaped face, with values of our
 own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
 translates, the chin leading it; the features lead the plate by their depth
 (the nose most, then the eyes, brows and mouth), the eyes foreshortening mildly
-about their own centres; the front hair rides the face where it lies over it and turns the head's
+about their own centres; the front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`), and turns the head's
 outline, where it draws it, only as the back hair turns — though on its cap the turn never carries its outer
 edge further outside the back hair painted behind it than the nod alone does —
 and the back hair, the head's shell, follows the head by 0.3 of the face's turn and nod; the neck and the
@@ -191,8 +191,7 @@ row's alpha ≥ 128 runs as a flat list of canvas columns `[start, end, …]`, e
 end exclusive), measured for `face`, `hair_front`, `hair_back`, `hair_side_L`
 and `hair_side_R` so the turn and the nod can tell where back hair is painted
 behind the front hair and the rig can tell where a side lock first shows under
-the bangs; absent, the front hair's outline turns only as the back hair does and it keeps its crown's ease
-to the back hair on the turn, and that ease looking down on the nod, while a
+the bangs; absent, the front hair's outline turns only as the back hair does and its crown turns as the cap's top row (graded like the rest of the front hair) and, looking down on the nod, slides as the back hair does, while a
 side lock's root band ends a quarter of the way down its box. They are measured
 for `brow_L` and `brow_R` too: a brow whose every run lies inside the face's is
 clipped to the face, so its end does not show past the face's edge on a turn;

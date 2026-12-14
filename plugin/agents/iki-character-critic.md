@@ -755,8 +755,11 @@ judged by eye under the `rig` and `turn` rules that already exist. With `sweep`
 `unavailable`, judge `turn` on the stills as before. At the between-stop `ParamAngleX` pose (15°)
 and at the limit (30°): does the head read as turning in depth — the face
 plate sliding, the features leading it (the nose most), the front hair
-following it, the back hair staying behind it — or as a flat cutout sliding
-sideways? `reference-30.png` only checks that the character still looks like
+following it from its fringe down, the back hair staying behind it — or as a
+flat cutout sliding sideways? The front hair's top turning less than its
+fringe, toward the back hair's own turn, is the rig's design, not a fault:
+`rigPlan.hair.follow` retunes its ride over the face, and no plan field sets
+its top's. `reference-30.png` only checks that the character still looks like
 itself turned. The rig starts every character on the profile,
 and how far the face turns, the features lead it and the front hair follows it
 are what differs between characters. So a turn amount that reads wrong on the

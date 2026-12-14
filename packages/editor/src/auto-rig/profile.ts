@@ -29,6 +29,13 @@ export interface ProfileValues {
   noseDepth: number;
   /** AngleX: the front hair rides the face at this share of its slide. */
   hairFollow: number;
+  /** AngleX: at its top row the front hair keeps this share of its ride over
+   *  the back hair's turn; the ride eases evenly from the whole of it on the
+   *  grade's end row (the lowest vertex row at or above the eyes' and the
+   *  irises' top) and every row under it (1: no grade, the whole front hair
+   *  rides as one piece; 0: its top row turns exactly as the back hair
+   *  does). */
+  hairCrown: number;
   /** AngleX: the far eye narrows to 1 − fore of its width, the near eye
    *  widens to 1 + fore / 2; each eye's and brow's lead scales with its eye's
    *  width. */
@@ -102,12 +109,19 @@ export interface ProfileValues {
  *  body values,
  *  `bodySlide` to `bodyFollowZ`, are provisional: our own but not yet picked
  *  by eye, which they will be on Bob's full body (full-body slice 3), never
- *  off a sample. */
+ *  off a sample. `hairCrown` was picked by the owner by eye on 2026-12-14 from
+ *  a ladder rendered on all nine corpus entries (stills at the turn and nod
+ *  stops and corners, turn sweeps on the hero, stella and mint), shown blind:
+ *  the front hair as it was (1), 0.5 and 0, each graded to the eyes' end row,
+ *  and 0 graded over the cap's crown alone; then 0.25, graded to the eyes'
+ *  end row, which was picked, between 0.5 and 0 and not the crown held to the
+ *  back hair entirely. `AUTO-RIG.md` has the record. */
 export const PROFILE_VALUES: ProfileValues = {
   slide: 0.12,
   lead: 0.1,
   noseDepth: 2,
   hairFollow: 1,
+  hairCrown: 0.25,
   fore: 0.2,
   backShare: 0.3,
   earFar: 0,
@@ -162,8 +176,11 @@ export function deriveProfile(v: ProfileValues) {
     mouthTiltDeg: 0,
     /** The front hair (its bangs and its own side strands; a `hair_side_*` lock
      *  takes it only down to its root, `hairSideField`) rides the face at this
-     *  share of its translation. */
+     *  share of its translation, from the grade's end row down. */
     hairFollow: v.hairFollow,
+    /** Above that row its ride over the back hair's turn eases evenly to this
+     *  share of itself at the hair's top row. */
+    hairCrown: v.hairCrown,
     /** The head's outline at the eye row turns only as the back hair does
      *  (`hairBack`, which this share never undercuts): where the front hair draws
      *  it, its outer edge follows the face this much on a row where no back
