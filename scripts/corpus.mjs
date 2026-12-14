@@ -645,7 +645,7 @@ async function liftEyeSets(name, characterDir, scratch) {
  * a bare rig (so it stays plumb on a roll); on ParamHairBackSway it takes the
  * same plus a sideways swing growing with the square of the row's depth, a
  * thirtieth of the part's height at the tip. This is the bake the plugin's
- * `iki-import-illustration` skill gives users (its Step 8, "The bake").
+ * `iki-import-illustration` skill gives users (`custom-parts.md`, "The bake").
  */
 async function pictureBakes(name, barePath, rigInput, heights) {
   const parts = rigInput.customParts;
