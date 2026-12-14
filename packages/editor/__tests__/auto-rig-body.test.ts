@@ -292,6 +292,118 @@ describe("body.ts: the hips", () => {
       canvas.height / 2 - BODY_BOX.y - HIP_FRACTION * BODY_BOX.h,
     );
   });
+
+  // A 400 px wide body on a 1000 px canvas, `runsAt(k)` its row k's runs.
+  // The band is rows 0.35h to 0.75h of the crop; model y of row k's top edge
+  // is 500 − (y + k).
+  const TORSO = [300, 700];
+  const GAPPED = [300, 480, 520, 700];
+  const LEFT_LEG = [300, 480];
+  const bodyWith = (
+    y: number,
+    h: number,
+    runsAt: (k: number) => number[],
+  ): LayerInput => ({
+    role: "body",
+    fileName: "body.png",
+    canvasW: 1000,
+    canvasH: 1000,
+    bbox: { x: 300, y, w: 400, h },
+    cropW: 400,
+    cropH: h,
+    rowRuns: Array.from({ length: h }, (_, k) => runsAt(k)),
+  });
+
+  it("plants a waist-cut bust at its bottom edge, not at a hole closed below in the band", () => {
+    const body = bodyWith(600, 400, (k) =>
+      k >= 160 && k < 200 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(-500);
+  });
+
+  it("plants a waist-cut bust at its bottom edge, not at a notch open only upward", () => {
+    const body = bodyWith(600, 400, (k) => (k < 200 ? GAPPED : TORSO));
+    expect(hipLine(body)).toBe(-500);
+  });
+
+  it("plants a body with a hole and no legs HIP_FRACTION of its height down", () => {
+    const body = bodyWith(100, 400, (k) =>
+      k >= 160 && k < 200 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(400 - HIP_FRACTION * 400);
+  });
+
+  it("plants a body at its crotch row, not at a hole above it", () => {
+    const body = bodyWith(100, 800, (k) =>
+      k >= 300 && k < 330 ? GAPPED : k >= 500 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(400 - 500);
+  });
+
+  it("plants legs cut by the canvas's last row at their crotch", () => {
+    const body = bodyWith(600, 400, (k) => (k >= 200 ? GAPPED : TORSO));
+    expect(hipLine(body)).toBe(-100 - 200);
+  });
+
+  it("plants a body at its crotch when the gap merges into the exterior under a shorter leg", () => {
+    const body = bodyWith(100, 400, (k) =>
+      k < 200 ? TORSO : k < 300 ? GAPPED : LEFT_LEG,
+    );
+    expect(hipLine(body)).toBe(400 - 200);
+  });
+
+  it("plants a body whose knees touch at its crotch row, not under the knees", () => {
+    const body = bodyWith(100, 1000, (k) =>
+      k < 460 ? TORSO : k < 680 ? GAPPED : k <= 700 ? TORSO : GAPPED,
+    );
+    expect(hipLine(body)).toBe(400 - 460);
+  });
+
+  it("plants a body with its feet together at its crotch row", () => {
+    const body = bodyWith(100, 400, (k) =>
+      k < 160 ? TORSO : k < 380 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(400 - 160);
+  });
+
+  it("plants a waist-cut bust at its bottom edge, not at a hole closing in its last tenth", () => {
+    const body = bodyWith(600, 400, (k) =>
+      k >= 200 && k < 370 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(-500);
+  });
+
+  it("plants a body with a tall hole closing mid-body and no legs HIP_FRACTION of its height down", () => {
+    const body = bodyWith(100, 1000, (k) =>
+      k >= 450 && k < 600 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(400 - HIP_FRACTION * 1000);
+  });
+
+  it("plants a body at a split lower than a hole by more than KNEE_REACH, not at the hole", () => {
+    const body = bodyWith(100, 1000, (k) =>
+      k >= 400 && k < 450 ? GAPPED : k >= 600 ? GAPPED : TORSO,
+    );
+    expect(hipLine(body)).toBe(400 - 600);
+  });
+
+  it("plants a body at a split with a narrow run between the legs, one side's gap opening downward", () => {
+    const body = bodyWith(100, 400, (k) =>
+      k < 140
+        ? TORSO
+        : k < 200
+          ? [300, 480, 495, 505, 520, 700]
+          : [300, 480, 495, 700],
+    );
+    expect(hipLine(body)).toBe(400 - 140);
+  });
+
+  it("does not connect a gap to the next row's gap that meets it only at a corner", () => {
+    const body = bodyWith(100, 400, (k) =>
+      k < 140 ? TORSO : k < 200 ? GAPPED : [300, 520, 560, 700],
+    );
+    expect(hipLine(body)).toBe(400 - 200);
+  });
 });
 
 describe("body.ts: the lattice and its weights", () => {
