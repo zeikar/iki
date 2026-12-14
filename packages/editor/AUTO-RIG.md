@@ -418,7 +418,17 @@ triangle drags the legs along with the waist.
 
 1. the leg split: the top edge of the first body row, 0.35–0.75 of the crop's
    height down, holding two or more opaque runs (`rowRuns`) each at least 0.1
-   of the crop's width;
+   of the crop's width, with a gap between two neighbouring ones that is a split.
+   Followed down row by row (the next row's gaps that overlap the open ones;
+   the space beside a row's first and last run is the exterior), a gap is a
+   split when it (a) reaches the crop's last row or the exterior, a gap that
+   merges into the exterior, as under a shorter leg, included; or (b) closes in
+   the crop's last tenth, the feet together, unless the canvas cuts the crop,
+   where a closed gap is a hole; or (c) closes and opens again within 0.05 of
+   the crop's height below, in columns that overlap it, the knees touching,
+   and that gap is a split in turn. Any other closure, a hole or a notch open
+   only upward such as the spaces beside a hoodie's drawstrings, is no split
+   and the search goes on;
 2. the cut: a body crop that reaches the canvas's last row, as a waist-cut
    bust does, is planted at its bottom edge;
 3. otherwise, half the body's height under its top.
@@ -1548,3 +1558,8 @@ Keys are `[t s, value]`.
   tie takes no lag.
 - A custom layer must arrive canvas-sized. The composer places only its fixed
   role list, so a newly drawn part has to be put on the canvas by the caller.
+- A gap that is a split between two runs each 0.1 of the crop's width that are
+  not legs, such as an arm hanging beside the torso on the body layer and cut
+  by the canvas's last row, is still read as the split between the legs. On
+  the other side, knees that touch for more than 0.05 of the crop's height
+  are no split: the hips fall to the split under them, or to rule 2 or 3.

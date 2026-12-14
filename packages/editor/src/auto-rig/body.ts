@@ -65,9 +65,16 @@ export const CHEST_DROP = 0.8;
 /** The body crop's rows the leg split is looked for in, as fractions of its
  *  height, top to bottom. Our own values. */
 const HIP_BAND = [0.35, 0.75] as const;
-/** A run is a leg when it is at least this share of the crop's width. Our
- *  own value. */
+/** A run is a leg when it is at least this share of the crop's width (and a
+ *  gap between two is a split when it opens downward). Our own value. */
 const LEG_MIN = 0.1;
+/** A leg split's gap that closes within this share of the crop's height from
+ *  its bottom is the feet together, not a hole (a crop the canvas cuts has no
+ *  feet). Our own value. */
+const FOOT_REACH = 0.1;
+/** A gap that closes and opens again within this share of the crop's height
+ *  below is touching knees: one split. Our own value. */
+const KNEE_REACH = 0.05;
 /** With no leg split and no cut, the hips lie this share of the body's
  *  height under its top. Our own value. */
 export const HIP_FRACTION = 0.5;
@@ -80,12 +87,70 @@ const BODY_STOPS = [-10, 0, 10];
  *  share of its rest area. Our own value. */
 const FOLD_MARGIN = 0.01;
 
+/** A row's gaps `[from, to)`: the spaces between its runs, and the exterior
+ *  either side (±Infinity). */
+function gapsOf(runs: number[]): [number, number][] {
+  const gaps: [number, number][] = [];
+  let from = -Infinity;
+  for (let i = 0; i < runs.length; i += 2) {
+    gaps.push([from, runs[i]]);
+    from = runs[i + 1];
+  }
+  gaps.push([from, Infinity]);
+  return gaps;
+}
+
+/** Whether the gaps of row `k` between `from` and `to` are a leg split:
+ *  followed down row by row (the next row's gaps that overlap the open ones),
+ *  they reach the crop's last row or the exterior, or close in the crop's last
+ *  `FOOT_REACH` (feet together, unless the canvas cuts the crop), or close and
+ *  open again within `KNEE_REACH` (touching knees) and that gap is a split in
+ *  turn. Any other closure, a hole or a notch open upward, is not.
+ */
+function opensDown(
+  { bbox, canvasH }: LayerInput,
+  rowRuns: number[][],
+  k: number,
+  from: number,
+  to: number,
+): boolean {
+  const overlapping = (j: number, open: [number, number][]) =>
+    gapsOf(rowRuns[j]).filter(([a, b]) =>
+      open.some(([oa, ob]) => a < ob && oa < b),
+    );
+  const feet = bbox.y + bbox.h < canvasH ? (1 - FOOT_REACH) * bbox.h : Infinity;
+  let open = gapsOf(rowRuns[k]).filter(([a, b]) => a >= from && b <= to);
+  for (let j = k + 1; j < rowRuns.length; j++) {
+    const next = overlapping(j, open);
+    if (next.some(([a, b]) => a === -Infinity || b === Infinity)) return true;
+    if (next.length > 0) {
+      open = next;
+      continue;
+    }
+    if (j >= feet) return true;
+    // Closed at row j: look for the gap that opens again under it.
+    let m = j + 1;
+    let reopened: [number, number][] = [];
+    for (; m < rowRuns.length && m <= j + KNEE_REACH * bbox.h; m++) {
+      reopened = overlapping(m, open);
+      if (reopened.length > 0) break;
+    }
+    if (reopened.length === 0) return false;
+    open = reopened;
+    j = m;
+  }
+  return true;
+}
+
 /**
  * The hips' line a, model y: the body warp's weight-0 line, which nothing
  * under moves. The first rule that applies:
  * 1. the leg split: the top edge of the first crop row in `HIP_BAND` holding
  *    two or more runs (`rowRuns`) each at least `LEG_MIN` of the crop's
- *    width;
+ *    width, with a gap between two neighbouring ones that is a split
+ *    (`opensDown`): it opens downward, with the feet together and the
+ *    touching knees allowed for; a hole or a notch open upward, as beside a
+ *    hoodie's drawstrings, is no split between legs;
  * 2. the cut: a crop reaching the canvas's last row (a waist-cut bust) is
  *    planted at its bottom edge;
  * 3. `HIP_FRACTION` of the body's height under its top.
@@ -99,11 +164,17 @@ export function hipLine(layer: LayerInput): number {
     const last = Math.floor(HIP_BAND[1] * bbox.h);
     for (let k = Math.ceil(HIP_BAND[0] * bbox.h); k <= last; k++) {
       const runs = rowRuns[k];
-      let legs = 0;
+      let legEnd: number | undefined;
       for (let i = 0; i < runs.length; i += 2) {
-        if (runs[i + 1] - runs[i] >= legMin) legs++;
+        if (runs[i + 1] - runs[i] < legMin) continue;
+        if (
+          legEnd !== undefined &&
+          opensDown(layer, rowRuns, k, legEnd, runs[i])
+        ) {
+          return roundTo(top - k, 0.01);
+        }
+        legEnd = runs[i + 1];
       }
-      if (legs >= 2) return roundTo(top - k, 0.01);
     }
   }
   if (bbox.y + bbox.h === canvasH) return roundTo(top - bbox.h, 0.01);
