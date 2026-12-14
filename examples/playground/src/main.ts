@@ -6,7 +6,13 @@ import { sampleModel } from "../../editor/src/sample-model";
 
 const canvas = document.getElementById("iki") as HTMLCanvasElement;
 const controls = document.getElementById("controls") as HTMLDivElement;
-const panel = controls.parentElement!;
+const animations = document.getElementById("animations")!;
+const modelSelect = document.getElementById("model") as HTMLSelectElement;
+const fileInput = document.getElementById("file") as HTMLInputElement;
+const idleCheckbox = document.getElementById("idle") as HTMLInputElement;
+const modelError = document.getElementById("error")!;
+const loading = document.getElementById("loading")!;
+const drop = document.getElementById("drop")!;
 
 // A full body is framed in a view this many times its width. 2.5 holds the
 // rig's declared ranges in their worst combination with headroom: the arms
@@ -63,6 +69,9 @@ function buildControls(): void {
 
     const slider = document.createElement("input");
     slider.type = "range";
+    slider.id = "slider-" + slidersById.size;
+    label.htmlFor = slider.id;
+    readout.setAttribute("aria-hidden", "true");
     slider.min = String(param.min);
     slider.max = String(param.max);
     slider.step = String((param.max - param.min) / 100);
@@ -130,23 +139,10 @@ function stopIdle(): void {
   syncLoopButtons();
 }
 
-// Build the "Idle" toggle once, outside buildControls(), so it survives every
-// slider rebuild. Inserted as a sibling of #controls inside #panel.
-const idleRow = document.createElement("div");
-idleRow.className = "control";
-const idleLabel = document.createElement("label");
-const idleLabelText = document.createElement("span");
-idleLabelText.textContent = "Idle";
-const idleCheckbox = document.createElement("input");
-idleCheckbox.type = "checkbox";
-idleCheckbox.checked = true;
 idleCheckbox.addEventListener("change", () => {
   if (idleCheckbox.checked) startIdle();
   else stopIdle();
 });
-idleLabel.append(idleLabelText, idleCheckbox);
-idleRow.append(idleLabel);
-panel.insertBefore(idleRow, controls);
 
 // Model picker for the regression corpus models in public/ (Stella, cut from
 // one finished picture, with drawn expression eyes; the hero, twin-tails, a
@@ -158,15 +154,6 @@ panel.insertBefore(idleRow, controls);
 // Arm L and Arm R; mint, mint with side locks and silver-hood, full bodies
 // that declare a Wave; bob, a bust on the lip set), the vector sample, and a
 // local .iki file.
-// Stella leads so the select's default already names the model the page starts
-// on. Built once, like the Idle row, so it survives the per-model control
-// rebuilds.
-const modelRow = document.createElement("div");
-modelRow.className = "control";
-const modelLabel = document.createElement("label");
-const modelLabelText = document.createElement("span");
-modelLabelText.textContent = "Model";
-const modelSelect = document.createElement("select");
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
@@ -212,22 +199,16 @@ for (const { value, text } of modelEntries) {
   modelSelect.append(opt);
   if (value === "file") fileOption = opt;
 }
-// Built once, beside the select, so it survives buildControls() rebuilds too.
-const fileInput = document.createElement("input");
-fileInput.type = "file";
-fileInput.accept = ".iki,application/json";
-fileInput.hidden = true;
+document
+  .getElementById("open")!
+  .addEventListener("click", () => fileInput.click());
 modelSelect.addEventListener("change", () => {
   if (modelSelect.value === "file") {
+    modelSelect.value = loadedModelValue;
     fileInput.click();
     return;
   }
   void switchModel(modelSelect.value);
-});
-// The dialog was dismissed without picking a file: roll the select back so it
-// doesn't sit on the trigger entry claiming a model that was never loaded.
-fileInput.addEventListener("cancel", () => {
-  modelSelect.value = loadedModelValue;
 });
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
@@ -235,21 +216,29 @@ fileInput.addEventListener("change", () => {
   fileInput.value = "";
   if (file) void switchModel("local", file);
 });
-modelLabel.append(modelLabelText, modelSelect);
-modelRow.append(modelLabel, fileInput);
-panel.insertBefore(modelRow, controls);
 
-// Why the last model switch failed, under the picker; hidden until one does.
-const modelError = document.createElement("div");
-modelError.className = "control error";
-modelError.setAttribute("role", "alert");
-modelError.hidden = true;
-panel.insertBefore(modelError, controls);
-
-// The play buttons for the loaded model, between the picker and the sliders;
-// buildAnimationControls() refills it on every load.
-const animations = document.createElement("div");
-panel.insertBefore(animations, controls);
+// Only intercept files. Dropping text or a link should not show a model target.
+window.addEventListener("dragover", (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+  drop.hidden = false;
+});
+window.addEventListener("dragleave", (event) => {
+  if (!event.relatedTarget) drop.hidden = true;
+});
+window.addEventListener("drop", (event) => {
+  drop.hidden = true;
+  const files = event.dataTransfer?.files;
+  if (!files?.length) return;
+  event.preventDefault();
+  if (files.length !== 1 || !/\.(iki|json)$/i.test(files[0].name)) {
+    modelError.textContent = "Drop a single .iki or .json model file.";
+    modelError.hidden = false;
+    return;
+  }
+  void switchModel("local", files[0]);
+});
 
 // Monotonic token so a slow fetch can't clobber a newer selection: only the
 // most recent switchModel call is allowed to load and restart the drivers.
@@ -274,6 +263,9 @@ async function fetchModel(file: string): Promise<unknown> {
 
 async function switchModel(which: string, file?: File): Promise<void> {
   const seq = ++modelSwitchSeq;
+  player.cancelLoad();
+  loading.hidden = false;
+  modelError.hidden = true;
   try {
     let raw: unknown = sampleModel;
     const fetched = modelEntries.find((e) => e.value === which)?.file;
@@ -296,17 +288,16 @@ async function switchModel(which: string, file?: File): Promise<void> {
         modelSelect.insertBefore(localOption, fileOption);
       }
       localOption.textContent = file.name;
-      modelSelect.value = "local";
     }
     loadedModelValue = which;
-    modelError.hidden = true;
+    modelSelect.value = which;
     // Rebuild the motion drivers against the new model.
     if (idleCheckbox.checked) {
       stopIdle();
       startIdle();
     }
   } catch (err) {
-    // Keep the current model on a failed switch, and say why under the picker:
+    // Keep the current model on a failed switch, and say why on the stage:
     // someone opening their own .iki has no other way to learn what is wrong.
     console.error("Iki: model switch failed", err);
     if (seq !== modelSwitchSeq) return; // a newer switch owns the picker now
@@ -314,6 +305,16 @@ async function switchModel(which: string, file?: File): Promise<void> {
     const reason = err instanceof Error ? err.message : String(err);
     modelError.textContent = `Could not load ${file?.name ?? which}: ${reason}`;
     modelError.hidden = false;
+    // A failed first load has no previous model to keep on screen.
+    if (!parsedModel && which !== "vector") {
+      await loadModel(sampleModel);
+      if (seq !== modelSwitchSeq) return;
+      loadedModelValue = "vector";
+      modelSelect.value = "vector";
+      if (idleCheckbox.checked) startIdle();
+    }
+  } finally {
+    if (seq === modelSwitchSeq) loading.hidden = true;
   }
 }
 
@@ -347,7 +348,19 @@ async function loadModel(rawModel: unknown): Promise<void> {
       String((FULL_BODY_VIEW_WIDTH * modelW) / modelH),
     );
   } else {
-    player.setView();
+    // A bust cut from a picture can touch the top edge even at rest. Reserve
+    // room for breathing and tilting (a cat ear rises 69 px on a 1100 px
+    // canvas). Measure once so the framing stays still as the character moves.
+    const bounds = player.getContentBounds();
+    const top = bounds ? bounds.y + bounds.height / 2 : modelH / 2;
+    const extra = Math.max(0, top + 0.08 * modelH - modelH / 2);
+    // Raising the centre by half the extra height keeps the bottom anchored.
+    player.setView({
+      x: 0,
+      y: extra / 2,
+      width: modelW,
+      height: modelH + extra,
+    });
     canvas.classList.remove("full-body");
     canvas.style.removeProperty("--view-aspect");
   }
@@ -370,9 +383,9 @@ function buildAnimationControls(model: IkiModel): void {
   const loops = Object.entries(model.loops ?? {});
   loopButtons.clear();
   if (expressions.length === 0 && groups.length === 0 && loops.length === 0) {
-    animations.append(
-      note("This model declares no expressions, motions or loops."),
-    );
+    const note = document.createElement("p");
+    note.textContent = "This model has no expressions, motions or loops.";
+    animations.append(note);
     return;
   }
   if (expressions.length > 0) {
@@ -427,17 +440,15 @@ function buildAnimationControls(model: IkiModel): void {
 const loopButtons = new Map<string, HTMLButtonElement>();
 
 function syncLoopButtons(): void {
-  const active = motion?.activeLoop() ?? DEFAULT_LOOP;
+  const active = motion?.activeLoop();
   for (const [name, button] of loopButtons) {
     button.setAttribute("aria-pressed", String(name === active));
   }
 }
 
 function buttonRow(title: string, buttons: HTMLButtonElement[]): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "control";
-  const heading = document.createElement("div");
-  heading.className = "row-title";
+  const row = document.createElement("section");
+  const heading = document.createElement("h3");
   heading.textContent = title;
   const list = document.createElement("div");
   list.className = "buttons";
@@ -467,30 +478,8 @@ function playButton(
   return button;
 }
 
-function note(text: string): HTMLElement {
-  const line = document.createElement("div");
-  line.className = "control note";
-  line.textContent = text;
-  return line;
-}
-
-// Start on Stella, the character the README and Charivo's playground show. She
-// has to be fetched, and a switch's rollback is no use when nothing is on
-// screen yet, so a failure falls back to the inline sample: the simpler model
-// is a better first frame than an empty canvas.
-try {
-  await loadModel(await fetchModel("stella.iki"));
-} catch (err) {
-  console.error("Iki: Stella load failed, falling back to the sample", err);
-  loadedModelValue = "vector";
-  modelSelect.value = "vector";
-  await loadModel(sampleModel);
-}
-
-// Checkbox is on by default; start the idle loop after the first model load.
-// (An uncheck during the fetch is honoured too — the mirror image of
-// startIdle()'s early return before a model has landed.)
-if (idleCheckbox.checked) startIdle();
+// Share the sequence guard with file opens during the initial fetch.
+await switchModel("stella");
 
 // Dev-only injection API for Playwright visual tests (see
 // .claude/skills/iki-visual-test). Stripped from production builds: in a vite

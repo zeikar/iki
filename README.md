@@ -188,8 +188,8 @@ in [`@ikijs/mcp`](./packages/mcp), and the function under both is
 
 ## See your model move
 
-Open the [playground](https://zeikar.dev/iki/playground/) and choose **Load a
-.iki file…** in the **Model** list. Leave **Idle** on to watch it blink and
+Drop your `.iki` file onto the [playground](https://zeikar.dev/iki/playground/)
+or click **Open .iki**. Leave **Idle** on to watch it blink and
 look around, press an expression, or drag a slider to pose it yourself.
 
 ## Play a model

@@ -64,116 +64,64 @@
         );
       }
     </script>
-    <style>
-      :root {
-        color-scheme: dark;
-        font-family: ui-sans-serif, system-ui, sans-serif;
-      }
-      body {
-        margin: 0;
-        display: flex;
-        min-height: 100vh;
-        background: #14151a;
-        color: #e7e7ea;
-      }
-      /* Fills the viewport (a taller canvas grows it): a long panel must not push the figure below the fold. */
-      #stage {
-        position: sticky;
-        top: 0;
-        min-height: 100vh;
-        align-self: flex-start;
-        flex: 1;
-        display: grid;
-        place-items: center;
-      }
-      canvas {
-        width: min(70vmin, 560px);
-        height: min(70vmin, 560px);
-      }
-      /* Bounded by the stage's width and the viewport's height; a bust keeps the square. */
-      canvas.full-body {
-        width: min(100%, calc(90vh * var(--view-aspect)));
-        height: auto;
-        aspect-ratio: var(--view-aspect);
-      }
-      #panel {
-        width: 280px;
-        padding: 24px 20px;
-        background: #1c1d24;
-        border-left: 1px solid #2a2b33;
-      }
-      #panel h1 {
-        margin: 0 0 4px;
-        font-size: 18px;
-      }
-      #panel p {
-        margin: 0 0 20px;
-        font-size: 12px;
-        color: #9a9aa5;
-      }
-      .control {
-        margin-bottom: 14px;
-        font-size: 12px;
-      }
-      .control label {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 4px;
-      }
-      .control input {
-        width: 100%;
-      }
-      .row-title {
-        margin-bottom: 4px;
-      }
-      .buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-      }
-      .buttons button {
-        font: inherit;
-        padding: 2px 8px;
-      }
-      .buttons button[aria-pressed="true"] {
-        background: #2a2b33;
-        border-color: #9a9aa5;
-      }
-      .note {
-        color: #9a9aa5;
-      }
-      .error {
-        padding: 8px 10px;
-        background: #3a1a1a;
-        border: 1px solid #7a2a2a;
-        border-radius: 4px;
-        color: #f08080;
-        word-break: break-word;
-      }
-      #panel p.links {
-        margin-top: -12px;
-      }
-      #panel p a {
-        color: inherit;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="stage"><canvas id="iki"></canvas></div>
-    <aside id="panel">
-      <h1>Iki playground: a Live2D-style 2D character on the web</h1>
-      <p>
-        Drag the sliders — a host app drives these same parameters.
+    <header>
+      <h1>
+        <a href="../" aria-label="Iki home">Iki <span>息</span></a> Playground
+      </h1>
+      <label class="picker">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+        </svg>
+        <select id="model" aria-label="Model"></select>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </label>
+      <button type="button" id="open">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2M3 18l3-7h17l-3 8a2 2 0 0 1-2 1H5a2 2 0 0 1-2-2Z"
+          />
+        </svg>
+        Open .iki
+      </button>
+      <input id="file" type="file" accept=".iki,application/json" hidden />
+    </header>
+    <main id="stage">
+      <div id="hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+        </svg>
+        Drop a .iki file anywhere
+      </div>
+      <canvas id="iki" aria-label="Character preview"></canvas>
+      <div id="loading" role="status" hidden>Loading model…</div>
+      <div id="error" role="alert" hidden></div>
+    </main>
+    <aside id="panel" aria-label="Character controls">
+      <div class="panel-heading">
+        <h2>Controls</h2>
+        <label class="toggle"
+          >Idle <input id="idle" type="checkbox" role="switch" checked
+        /></label>
+      </div>
+      <div id="animations"></div>
+      <section>
+        <h3>Parameters</h3>
+        <p>Moving a slider pauses idle animation.</p>
+        <div id="controls"></div>
+      </section>
+      <footer>
         <a href="https://zeikar.dev/charivo/playground/"
-          >Hear Stella talk in Charivo</a
-        >, one such host.
-      </p>
-      <p class="links">
-        <a href="../">Iki home</a> ·
-        <a href="https://github.com/zeikar/iki">Star on GitHub</a>
-      </p>
-      <div id="controls"></div>
+          >Hear Stella talk in Charivo ↗</a
+        >
+        <a href="https://github.com/zeikar/iki">GitHub ↗</a>
+      </footer>
     </aside>
+    <div id="drop" hidden>Drop to open your .iki file</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

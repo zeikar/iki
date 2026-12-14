@@ -139,7 +139,7 @@
 
 ## 让你的模型动起来
 
-打开 [Playground](https://zeikar.dev/iki/playground/)，在 **Model** 列表里选择 **Load a .iki file…**。保持 **Idle** 开启，就能看它眨眼、四处张望；也可以点一个表情，或者拖动滑块亲自摆姿势。
+把 `.iki` 文件拖放到 [Playground](https://zeikar.dev/iki/playground/)，或点击 **Open .iki**。保持 **Idle** 开启，就能看它眨眼、四处张望；也可以点一个表情，或者拖动滑块亲自摆姿势。
 
 <a id="play-a-model"></a>
 

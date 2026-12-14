@@ -139,7 +139,7 @@ Codex の場合は、`codex plugin marketplace add zeikar/iki` に続けて `cod
 
 ## モデルを動かしてみる
 
-[プレイグラウンド](https://zeikar.dev/iki/playground/)を開き、**Model** リストで **Load a .iki file…** を選んでください。**Idle** をオンにしておくと、まばたきしたり視線を動かしたりする様子を見られます。表情のボタンを押したり、スライダーを動かして自分でポーズを付けたりもできます。
+[プレイグラウンド](https://zeikar.dev/iki/playground/)に `.iki` ファイルをドロップするか、**Open .iki** をクリックしてください。**Idle** をオンにしておくと、まばたきしたり視線を動かしたりする様子を見られます。表情のボタンを押したり、スライダーを動かして自分でポーズを付けたりもできます。
 
 <a id="play-a-model"></a>
 
