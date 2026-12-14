@@ -6,7 +6,16 @@
 
 import type { IkiModel } from "@ikijs/format";
 import type { RigPlanField } from "@ikijs/editor";
+import { landParts } from "@ikijs/engine";
 import { AutoRigInputError } from "./limits";
+import {
+  landLocated,
+  locatePoints,
+  restMesh,
+  toCanvas,
+  type ProbePoint,
+  type RestMesh,
+} from "./probe";
 
 /** Fewest values a ladder compares, the current one included. */
 export const MIN_LADDER_VALUES = 2;
@@ -128,4 +137,365 @@ export function ladderPoses(
     );
   }
   return poses;
+}
+
+// ── what moved ───────────────────────────────────────────────────────────────
+
+/** A part is listed as moved from this largest landed difference, px. */
+export const MOVED_MIN_PX = 0.05;
+/** A point is in the region when it lands further apart than this, px. */
+export const REGION_THRESHOLD_PX = 0.5;
+/** The region's padding: this share of its longer side, at least the minimum. */
+export const REGION_PAD_FRACTION = 0.1;
+export const REGION_MIN_PAD_PX = 8;
+/** The region's long side over its short side, at most (a crop is drawn
+ *  720 px wide, and `render_poses` refuses one over 8192 px tall). */
+export const REGION_MAX_ASPECT = 3;
+
+/** One part against the current value's model, at one other value. */
+export interface ValueMove {
+  /** The largest landed difference over all poses, px. */
+  largestPx: number;
+  /** The rest point (canvas px) and the pose it occurs at. */
+  point: [number, number];
+  pose: string;
+  meanPx: number;
+  /** Rest points with a landing in both models. */
+  samples: number;
+}
+
+export interface PartMeasure {
+  id: string;
+  /** Per model, in the models' order: null at the current value, and where
+   *  no rest point lands in both models (that is unmeasured, not unmoved). */
+  moves: (ValueMove | null)[];
+}
+
+/** A crop in canvas px, from the top-left. */
+export interface LadderRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface PartLandings {
+  id: string;
+  /** The current model's rest vertices, canvas px. */
+  points: ProbePoint[];
+  /** Per model index: per pose, per point, where it lands (null: nowhere). */
+  landed: Map<number, (ProbePoint | null)[][]>;
+}
+
+/**
+ * Each rest vertex of each part of the current model, located in every named
+ * model's own rest mesh (a field may change a mesh's grid) and landed at
+ * every pose, through the engine's landing as `probe_rig` uses it.
+ */
+function landAll(
+  models: IkiModel[],
+  currentIndex: number,
+  indices: number[],
+  poses: LadderPose[],
+): PartLandings[] {
+  const current = models[currentIndex];
+  const caches = new Map(indices.map((i) => [i, new Map<string, RestMesh>()]));
+  caches.set(currentIndex, new Map());
+  const out: PartLandings[] = [];
+  for (const part of current.parts) {
+    const rest = restMesh(current, caches.get(currentIndex)!, part.id).rest;
+    const points: ProbePoint[] = [];
+    for (let k = 0; k < rest.length; k += 2)
+      points.push([rest[k], rest[k + 1]]);
+    const landed = new Map<number, (ProbePoint | null)[][]>();
+    for (const i of new Set([currentIndex, ...indices])) {
+      const model = models[i];
+      if (!model.parts.some((p) => p.id === part.id)) {
+        landed.set(
+          i,
+          poses.map(() => points.map(() => null)),
+        );
+        continue;
+      }
+      const located = locatePoints(
+        restMesh(model, caches.get(i)!, part.id),
+        points,
+      );
+      landed.set(
+        i,
+        poses.map((pose) => {
+          const posed = toCanvas(
+            model,
+            landParts(model, pose.values, [part.id]).get(part.id)!,
+          );
+          return located.map((at) => landLocated(posed, at));
+        }),
+      );
+    }
+    out.push({ id: part.id, points, landed });
+  }
+  return out;
+}
+
+const distance = (a: ProbePoint, b: ProbePoint) =>
+  Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/**
+ * What each other value's model moves, part by part, against the current
+ * value's. A sample counts only where it has a landing in both models.
+ */
+export function measureLadder(
+  models: IkiModel[],
+  currentIndex: number,
+  poses: LadderPose[],
+): PartMeasure[] {
+  const others = models.map((_, i) => i).filter((i) => i !== currentIndex);
+  return landAll(models, currentIndex, others, poses).map((part) => {
+    const base = part.landed.get(currentIndex)!;
+    const moves = models.map((_, i): ValueMove | null => {
+      if (i === currentIndex) return null;
+      const there = part.landed.get(i)!;
+      let largest = -1;
+      let at: { point: [number, number]; pose: string } | null = null;
+      let sum = 0;
+      let count = 0;
+      let samples = 0;
+      part.points.forEach((point, k) => {
+        let compared = false;
+        poses.forEach((pose, p) => {
+          const a = base[p][k];
+          const b = there[p][k];
+          if (!a || !b) return;
+          compared = true;
+          const d = distance(a, b);
+          sum += d;
+          count++;
+          if (d > largest) {
+            largest = d;
+            at = { point, pose: pose.name };
+          }
+        });
+        if (compared) samples++;
+      });
+      if (samples === 0 || at === null) return null;
+      const found: { point: [number, number]; pose: string } = at;
+      return {
+        largestPx: largest,
+        point: found.point,
+        pose: found.pose,
+        meanPx: sum / count,
+        samples,
+      };
+    });
+    return { id: part.id, moves };
+  });
+}
+
+// The engine lands in float32: its noise would push an edge over a whole px.
+const settle = (v: number) => Number(v.toFixed(3));
+
+/** `lo..hi` grown to `size` around its middle, kept inside `0..limit`. */
+function grow(lo: number, hi: number, size: number, limit: number) {
+  if (hi - lo >= size) return [lo, hi];
+  if (size >= limit) return [0, limit];
+  let a = (lo + hi) / 2 - size / 2;
+  a = Math.min(Math.max(a, 0), limit - size);
+  return [a, a + size];
+}
+
+/**
+ * Where the field moves the picture: the box of where the points that land
+ * more than 0.5 px apart between the ladder's lowest and highest value (the
+ * first and last model) land, at every pose and in both; padded, clamped to
+ * the canvas and widened until it is at most three times as long as wide.
+ * Null when no point moves that far.
+ */
+export function movedRegion(
+  models: IkiModel[],
+  currentIndex: number,
+  poses: LadderPose[],
+): LadderRegion | null {
+  const lo = 0;
+  const hi = models.length - 1;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const part of landAll(models, currentIndex, [lo, hi], poses)) {
+    const a = part.landed.get(lo)!;
+    const b = part.landed.get(hi)!;
+    part.points.forEach((_, k) => {
+      const moved = poses.some((_, p) => {
+        const u = a[p][k];
+        const v = b[p][k];
+        return u && v && distance(u, v) > REGION_THRESHOLD_PX;
+      });
+      if (!moved) return;
+      for (const landed of [a, b]) {
+        for (let p = 0; p < poses.length; p++) {
+          const at = landed[p][k];
+          if (!at) continue;
+          x0 = Math.min(x0, at[0]);
+          x1 = Math.max(x1, at[0]);
+          y0 = Math.min(y0, at[1]);
+          y1 = Math.max(y1, at[1]);
+        }
+      }
+    });
+  }
+  if (x0 === Infinity) return null;
+
+  const { width, height } = models[currentIndex].canvas;
+  const pad = Math.max(
+    REGION_MIN_PAD_PX,
+    REGION_PAD_FRACTION * Math.max(x1 - x0, y1 - y0),
+  );
+  x0 = Math.max(0, x0 - pad);
+  y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(width, x1 + pad);
+  y1 = Math.min(height, y1 + pad);
+  [y0, y1] = grow(y0, y1, (x1 - x0) / REGION_MAX_ASPECT, height);
+  [x0, x1] = grow(x0, x1, (y1 - y0) / REGION_MAX_ASPECT, width);
+  const x = Math.floor(settle(x0));
+  const y = Math.floor(settle(y0));
+  return {
+    x,
+    y,
+    w: Math.ceil(settle(x1)) - x,
+    h: Math.ceil(settle(y1)) - y,
+  };
+}
+
+// ── the text ─────────────────────────────────────────────────────────────────
+
+export interface LadderValueRow {
+  value: number;
+  /** The field's effective value in the rig-plan echo, the value asked, and
+   *  the bound it was clamped at, if any. */
+  effective: number;
+  requested: number;
+  clampedAt: number | null;
+  /** `turn.achieved` and `turn.clamped`; null for a set with no turn report. */
+  turn: {
+    achieved: {
+      eyeShift: number;
+      farEyeRatio: number;
+      silhouetteRatio: number;
+    };
+    clamped: string[];
+  } | null;
+  /** The fold offenders' count and the ones the current value has not. */
+  folds: { count: number; added: string[] };
+  model: string;
+  sweepSheet?: string;
+}
+
+export interface LadderCustomReport {
+  id: string;
+  /** Per value, in the rows' order: the tie and slide readings in px (null
+   *  where unread) and the gate's verdict on the part. */
+  values: { tie: number | null; slide: number | null; ok: boolean }[];
+}
+
+export interface LadderReport {
+  field: string;
+  current: number;
+  values: number[];
+  recommended: [number, number];
+  step: number;
+  poses: string[];
+  sheet: string;
+  /** The crop sheets' paths; empty with no region. */
+  crops: string[];
+  region: LadderRegion | null;
+  rows: LadderValueRow[];
+  parts: PartMeasure[];
+  custom: LadderCustomReport[];
+  bakes: boolean;
+}
+
+/** A millipixel is below what a render shows; `+ 0` drops a -0. */
+const num = (v: number) => String(Math.round(v * 1000) / 1000 + 0);
+
+/** The ladder's text: what was compared, and what moved, as numbers. */
+export function formatLadderReport(r: LadderReport): string {
+  const lines = [
+    `LADDER ${r.field}: current ${num(r.current)}, values ${r.values.map(num).join(" ")}, recommended ${num(r.recommended[0])}..${num(r.recommended[1])} step ${num(r.step)}, poses ${r.poses.join(" ")}`,
+    `SHEET ${r.sheet}`,
+  ];
+  if (r.region) {
+    for (const c of r.crops) lines.push(`CROP ${c}`);
+    lines.push(
+      `REGION x ${r.region.x} y ${r.region.y} w ${r.region.w} h ${r.region.h}`,
+    );
+  } else {
+    lines.push(
+      `NO REGION: no sample moved more than ${REGION_THRESHOLD_PX} px between ${num(r.values[0])} and ${num(r.values[r.values.length - 1])}, so no crops are written; the values may rig the same picture on this character`,
+    );
+  }
+
+  for (const row of r.rows) {
+    const mark = row.value === r.current ? " (current)" : "";
+    const clamp =
+      row.clampedAt === null
+        ? ""
+        : ` (requested ${num(row.requested)}, clamped at ${num(row.clampedAt)})`;
+    const turn = row.turn
+      ? `turn eyeShift ${num(row.turn.achieved.eyeShift)} farEyeRatio ${num(row.turn.achieved.farEyeRatio)} silhouetteRatio ${num(row.turn.achieved.silhouetteRatio)} clamped ${row.turn.clamped.length ? row.turn.clamped.join(",") : "none"}`
+      : "turn none";
+    const added = row.folds.added.length
+      ? ` (new ${row.folds.added.join(", ")})`
+      : "";
+    const parts = [
+      `${r.field}=${num(row.effective)}${clamp}`,
+      turn,
+      `folds ${row.folds.count}${added}`,
+      `model ${row.model}`,
+    ];
+    if (row.sweepSheet) parts.push(`sweep ${row.sweepSheet}`);
+    lines.push(`VALUE ${num(row.value)}${mark}: ${parts.join("; ")}`);
+  }
+
+  let still = 0;
+  const unmeasured: string[] = [];
+  for (const part of r.parts) {
+    const measured = part.moves.filter((m) => m !== null);
+    if (measured.length === 0) {
+      unmeasured.push(part.id);
+    } else if (measured.some((m) => m.largestPx >= MOVED_MIN_PX)) {
+      const cells = r.rows
+        .map((row, i) => ({ row, move: part.moves[i] }))
+        .filter(({ row }) => row.value !== r.current)
+        .map(({ row, move }) =>
+          move
+            ? `${num(row.value)} ${num(move.largestPx)}px at (${num(move.point[0])}, ${num(move.point[1])}) ${move.pose} mean ${num(move.meanPx)}px`
+            : `${num(row.value)} unmeasured`,
+        );
+      lines.push(`MOVED ${part.id}: ${cells.join("; ")}`);
+    } else {
+      still++;
+    }
+  }
+  lines.push(
+    `${still} ${still === 1 ? "part" : "parts"} moved less than ${MOVED_MIN_PX} px`,
+  );
+  if (unmeasured.length) {
+    lines.push(
+      `UNMEASURED ${unmeasured.join(", ")}: no rest point of it lands in both models`,
+    );
+  }
+
+  for (const c of r.custom) {
+    const cells = c.values.map((v, i) => {
+      const px = (n: number | null) => (n === null ? "-" : `${num(n)}px`);
+      return `${num(r.rows[i].value)} tie ${px(v.tie)} slide ${px(v.slide)} ${v.ok ? "pass" : "FAIL"}`;
+    });
+    lines.push(`CUSTOM ${c.id}: ${cells.join("; ")}`);
+  }
+  if (r.bakes) {
+    lines.push(
+      "BAKES: the bakes passed were applied unchanged at every value, not measured again per value",
+    );
+  }
+  return lines.join("\n");
 }
