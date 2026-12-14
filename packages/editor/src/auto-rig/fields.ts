@@ -631,6 +631,23 @@ function hairFrontField(m: TurnModel): Field {
     m.hairFrontGrid?.ys
       .filter((y) => y >= Math.max(highEyeTop, irisTop))
       .at(-1) ?? gradeTop;
+  // The mesh stores each row's coordinate rounded to 1e-5 of its height, so
+  // the y a vertex row is called with can lie that far off the row it is: the
+  // end row (and the top row) take their own weight, not a hair's breadth of
+  // a neighbour's.
+  const rowTol = m.hairFrontGrid
+    ? (m.hairFrontGrid.ys[0] - m.hairFrontGrid.ys.at(-1)!) * 1e-5
+    : 0;
+  const gradeAt = (y: number) =>
+    hairGradeWeight(
+      gradeTop,
+      gradeEnd,
+      Math.abs(y - gradeEnd) <= rowTol
+        ? gradeEnd
+        : Math.abs(y - gradeTop) <= rowTol
+          ? gradeTop
+          : y,
+    );
   const followOf = (x: number, y: number, s: number) =>
     followAt(x, y, s) + (ride === undefined ? 0 : ride.lift(x, y, s));
   // The back hair's own motion, as a drift against the turn (negative: it
@@ -647,8 +664,7 @@ function hairFrontField(m: TurnModel): Field {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
     const bound = boundOf(x, Math.min(y, capTop), s);
-    const toBack =
-      (1 - TURN.hairCrown) * hairGradeWeight(gradeTop, gradeEnd, y);
+    const toBack = (1 - TURN.hairCrown) * gradeAt(y);
     const rx =
       s * a * (bound + (m.hairBack - bound) * toBack) +
       a * (m.shellScale - 1) * (x - f.axisX);

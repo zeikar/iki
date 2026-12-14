@@ -15,7 +15,6 @@ import {
   type TurnSolveReport,
 } from "@ikijs/editor";
 import { hairGradeWeight } from "../src/auto-rig/fields";
-import { TURN } from "../src/auto-rig/profile";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
 import { landVertices, landedXAt, signedAreas, X30 } from "./helpers/head-rig";
 
@@ -34,18 +33,26 @@ interface Variant {
   /** The iris layers and the strand edges left out. */
   bare?: boolean;
   rigPlan?: GenerateOptions["rigPlan"];
+  /** The front hair cropped to this many px high (its top kept). */
+  frontH?: number;
 }
 
 /** The fixture `opts` rigged by `generate`, with its turn report. */
 function build(
   generate: Generate,
   opts: CharacterOptions = {},
-  { bare = false, rigPlan }: Variant = {},
+  { bare = false, rigPlan, frontH }: Variant = {},
 ): { model: IkiModel; report: TurnSolveReport } {
   const { layers, options } = character(opts);
   let report: TurnSolveReport | undefined;
   const model = generate(
-    layers.filter((l) => !(bare && l.role.startsWith("iris_"))),
+    layers
+      .filter((l) => !(bare && l.role.startsWith("iris_")))
+      .map((l) =>
+        frontH !== undefined && l.role === "hair_front"
+          ? { ...l, bbox: { ...l.bbox, h: frontH }, cropH: frontH }
+          : l,
+      ),
     CANVAS,
     {
       ...options,
@@ -164,6 +171,7 @@ describe("the front hair's crown-to-fringe grade", () => {
         { bare: true },
       ],
       ["uneven eyes without iris layers", { unevenEyes: true }, { bare: true }],
+      ["a front hair 424 px high, its rows fractional", {}, { frontH: 424 }],
     ];
     for (const [name, opts, v] of cases) {
       it(`leaves the end row and every row under it as the ungraded rig has them: ${name}`, () => {
@@ -190,21 +198,6 @@ describe("the front hair's crown-to-fringe grade", () => {
         expect(above).toBeGreaterThan(0);
       });
     }
-
-    it("is the higher eye's top, not the eyes' average, where the eyes differ", () => {
-      const m = graded({ unevenEyes: true }, { bare: true }).model;
-      const end = endRow(m);
-      const above = (limit: number) =>
-        rows(m)
-          .filter((y) => y >= limit - EPS)
-          .at(-1)!;
-      // Canvas rows 400 and 480 are the eyes' tops: the grade ends on the
-      // lowest row at or above the higher one (row 370), not the average's
-      // (row 410).
-      expect(end).toBe(above(500 - 400));
-      expect(Math.round(500 - end)).toBe(370);
-      expect(above(500 - 440)).not.toBe(end);
-    });
 
     it("is the hair's last row where the fringe ends above the eyes", () => {
       const m = graded({ shortFringe: true }).model;

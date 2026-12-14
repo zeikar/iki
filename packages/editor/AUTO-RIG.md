@@ -1517,7 +1517,7 @@ Keys are `[t s, value]`.
   column). No plan field sets the
   top's share: it is one profile value. A custom part baked off `hair_front`
   is stale after the default's change, as after any retune: the corpus's
-  hairpin's `ParamAngleX` stops moved by 6.49 px at ±30 and 3.25 px at ±15.
+  hairpin's `ParamAngleX` stops were measured again at its tie.
 - The crown binds nothing of its own: where the back hair above and beside
   it is thinner than its slide, its top edge turns or rises past the back
   hair and draws the head's top outline itself. On a twin-tail
