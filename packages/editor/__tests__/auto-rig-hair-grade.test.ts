@@ -80,14 +80,14 @@ function rows(m: IkiModel): number[] {
 }
 
 /** The end row of the grade by its rule, model y: the lowest vertex row at or
- *  above the eyes' top and the irises' top (the eyes' top alone without iris
- *  layers). */
+ *  above the higher eye's top and the irises' top (the eyes' alone without
+ *  iris layers). */
 function endRow(m: IkiModel): number {
   const top = (id: string) => {
     const p = part(m, id);
     return p.transform.y + p.height / 2;
   };
-  const eyes = (top("eye_L") + top("eye_R")) / 2;
+  const eyes = Math.max(top("eye_L"), top("eye_R"));
   const irises = ["iris_L", "iris_R"]
     .filter((id) => m.parts.some((p) => p.id === id))
     .map(top);
@@ -163,6 +163,7 @@ describe("the front hair's crown-to-fringe grade", () => {
         { shallowEyes: true },
         { bare: true },
       ],
+      ["uneven eyes without iris layers", { unevenEyes: true }, { bare: true }],
     ];
     for (const [name, opts, v] of cases) {
       it(`leaves the end row and every row under it as the ungraded rig has them: ${name}`, () => {
@@ -189,6 +190,21 @@ describe("the front hair's crown-to-fringe grade", () => {
         expect(above).toBeGreaterThan(0);
       });
     }
+
+    it("is the higher eye's top, not the eyes' average, where the eyes differ", () => {
+      const m = graded({ unevenEyes: true }, { bare: true }).model;
+      const end = endRow(m);
+      const above = (limit: number) =>
+        rows(m)
+          .filter((y) => y >= limit - EPS)
+          .at(-1)!;
+      // Canvas rows 400 and 480 are the eyes' tops: the grade ends on the
+      // lowest row at or above the higher one (row 370), not the average's
+      // (row 410).
+      expect(end).toBe(above(500 - 400));
+      expect(Math.round(500 - end)).toBe(370);
+      expect(above(500 - 440)).not.toBe(end);
+    });
 
     it("is the hair's last row where the fringe ends above the eyes", () => {
       const m = graded({ shortFringe: true }).model;
@@ -243,8 +259,9 @@ describe("the front hair's crown-to-fringe grade", () => {
             const x = rest[2 * i];
             // The back hair's own turn at this column, which both rigs share.
             const back = landedXAt(g, "hair_back", x, y, pose) - x;
-            const factor =
-              1 - (1 - TURN.hairCrown) * hairGradeWeight(top, end, y);
+            // 0.25 at the top row, 1 at the end row, linear between: written
+            // out here, not read from the generator's own profile.
+            const factor = 0.25 + 0.75 * ((top - y) / (top - end));
             expect(
               Math.abs(gl[2 * i] - x - back - (ul[2 * i] - x - back) * factor),
               `AngleX ${ax}, row ${Math.round(500 - y)}`,

@@ -554,8 +554,8 @@ export function hairGradeWeight(top: number, end: number, y: number): number {
  * column, and then the whole of it, crown and cap, is graded: on the turn
  * each row blends once more toward the back hair's own turn, by
  * `1 − hairCrown` times `hairGradeWeight` of its height, 1 on the hair's top
- * row and 0 on the end row (the lowest vertex row at or above the eyes' top
- * and the irises' top) and every row under it. The hair's top keeps
+ * row and 0 on the end row (the lowest vertex row at or above the higher eye's
+ * top and the irises' top) and every row under it. The hair's top keeps
  * `hairCrown` of its ride over the back hair's turn, the bangs from the eyes
  * down keep the whole of it, and the ride eases evenly between, so the front
  * hair does not slide as one sheet with the face. A blend toward the back
@@ -585,6 +585,9 @@ function hairFrontField(m: TurnModel): Field {
       ? eyes.reduce((t, e) => t + (e.y1 - e.y0), 0) / eyes.length
       : 1;
   const eyeTop = eyeY + eyeH / 2;
+  // The higher eye's own top (`eyeTop` averages the two).
+  const highEyeTop =
+    eyes.length > 0 ? Math.max(...eyes.map((e) => e.y1)) : eyeTop;
   const irisTop = Math.max(
     ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
   );
@@ -620,13 +623,14 @@ function hairFrontField(m: TurnModel): Field {
     eyeTop,
     irisTop,
   );
-  // The grade's end row: the lowest vertex row at or above the eyes' top and
-  // the irises' top, the hair's last row where it ends higher. None above
+  // The grade's end row: the lowest vertex row at or above the higher eye's
+  // top and the irises' top, the hair's last row where it ends higher. None above
   // them leaves the turn ungraded.
   const gradeTop = m.hairTop;
   const gradeEnd =
-    m.hairFrontGrid?.ys.filter((y) => y >= Math.max(eyeTop, irisTop)).at(-1) ??
-    gradeTop;
+    m.hairFrontGrid?.ys
+      .filter((y) => y >= Math.max(highEyeTop, irisTop))
+      .at(-1) ?? gradeTop;
   const followOf = (x: number, y: number, s: number) =>
     followAt(x, y, s) + (ride === undefined ? 0 : ride.lift(x, y, s));
   // The back hair's own motion, as a drift against the turn (negative: it

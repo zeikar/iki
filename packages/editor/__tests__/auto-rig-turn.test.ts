@@ -5,7 +5,6 @@ import {
   generateIkiFromLayerSet,
   type TurnSolveReport,
 } from "@ikijs/editor";
-import { hairGradeWeight } from "../src/auto-rig/fields";
 import {
   BODY,
   NOD,
@@ -239,8 +238,9 @@ describe("the head turn", () => {
       ...new Set(landVertices(model, "hair_front").filter((_, i) => i % 2)),
     ].sort((p, q) => q - p);
     const end = rows.filter((y) => y >= 500 - 396).at(-1)!;
-    const kept = (y: number) =>
-      1 - (1 - TURN.hairCrown) * hairGradeWeight(rows[0], end, y);
+    // 0.25 at the top row, 1 at the end row, linear between, written out here
+    // rather than read from the generator's own profile.
+    const kept = (y: number) => 0.25 + 0.75 * ((rows[0] - y) / (rows[0] - end));
     for (const ax of [-30, 30]) {
       const s = Math.sign(ax);
       const p = X30(ax);
@@ -249,7 +249,7 @@ describe("the head turn", () => {
       // Over the face — the fringe, and a lock beside the jaw — it rides
       // TURN.hairFollow × the plate's TURN.face from the grade's end row down.
       expect(shift(-150, -300)).toBeCloseTo(TURN.hairFollow * TURN.face, 2);
-      // Above it the ride eases to TURN.hairCrown of itself over the back
+      // Above it the ride eases to 0.25 of itself over the back
       // hair's turn at the hair's top row: the row's share of it.
       const graded = (y: number) =>
         TURN.hairBack + (TURN.hairFollow * TURN.face - TURN.hairBack) * kept(y);
@@ -258,9 +258,9 @@ describe("the head turn", () => {
       // back hair's share.
       expect(shift(-261, EYE_Y)).toBeCloseTo(TURN.hairBack, 2);
       expect(shift(260, EYE_Y)).toBeCloseTo(TURN.hairBack, 2);
-      // The crown's top row keeps TURN.hairCrown of it.
+      // The crown's top row keeps 0.25 of it.
       expect(shift(0, 490)).toBeCloseTo(graded(490), 2);
-      expect(kept(490)).toBeCloseTo(TURN.hairCrown, 10);
+      expect(kept(490)).toBeCloseTo(0.25, 10);
       const rest = landVertices(model, "hair_back");
       const turned = landVertices(model, "hair_back", p);
       for (let i = 0; i < rest.length; i += 2) {
