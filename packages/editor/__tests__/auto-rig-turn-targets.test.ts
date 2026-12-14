@@ -156,8 +156,10 @@ describe("turn targets", () => {
     expect(
       shift(m, "face", 0.5, 20) / shift(hero.model, "face", 0.5, 20),
     ).toBeCloseTo(0.5, 2);
-    expect(shift(m, "hair_front", 0, 250)).toBeCloseTo(
-      shift(m, "face", 0, 250),
+    // Under the front hair's grade (its end row, above the eyes), where it
+    // rides the face as `hair.follow` 1 sets.
+    expect(shift(m, "hair_front", 0, -100)).toBeCloseTo(
+      shift(m, "face", 0, -100),
       0,
     );
     const hairEnd = (model: IkiModel) =>

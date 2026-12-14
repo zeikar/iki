@@ -32,17 +32,21 @@ export interface RigPlan {
     farEar?: number;
   };
   hair?: {
-    /** The front hair's share of the face's turn. */
+    /** The front hair's share of the face's turn, from just above the eyes
+     *  down; above that its ride over the back hair's turn eases to a fixed
+     *  share of itself at the hair's top. */
     follow?: number;
     /** Its outer edge's share, where the front hair draws the head's outline
      *  and no back hair paints behind that edge (never less than the back
      *  hair's own turn: at 0 the outline turns only as the back hair does;
-     *  `follow` rides it whole). Where back hair does, the edge rides
-     *  further, as far as that back hair stays behind it through the turn and
-     *  the nod, up to the front hair's follow there (over the far eye's rows,
-     *  as far as that eye's outer corner goes). On the cap (the rows above
-     *  the eyes) the edge follows less where the turn would otherwise carry
-     *  it further outside its back hair than the nod alone does. */
+     *  `follow` rides it whole, from just above the eyes down). Where back
+     *  hair does, the edge rides further, as far as that back hair stays
+     *  behind it through the turn and the nod, up to the front hair's follow
+     *  there (over the far eye's rows, as far as that eye's outer corner
+     *  goes). On the cap (the rows above the eyes) the edge follows less where
+     *  the turn would otherwise carry it further outside its back hair than
+     *  the nod alone does; above the eyes its ride over the back hair's turn
+     *  also eases to a fixed share of itself at the hair's top. */
     outlineFollow?: number;
     /** Hair sway amplitude. */
     sway?: number;
@@ -201,7 +205,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: "the front hair's share of the face's turn (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect)",
+    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to ${PROFILE.TURN.hairCrown} of itself at the hair's top, at every setting`,
   },
   {
     path: "hair.outlineFollow",
@@ -218,7 +222,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "outlineFollow",
-    what: "the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole)",
+    what: `the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole from just above the eyes down, and above them ease to ${PROFILE.TURN.hairCrown} of that ride over the back hair's turn at the hair's top)`,
   },
   {
     path: "hair.sway",
