@@ -295,7 +295,8 @@ export interface ClosedMouthReport {
    *  nearest end's shift. */
   span: [number, number];
   /** The shift's straight part at the span's two ends: where the corners go,
-   *  held at every MouthOpen keyform. */
+   *  held at every MouthOpen keyform. The lift of a drooping tip
+   *  (`MouthShift.tip`) comes on top and is not reported. */
   straight: [number, number];
   /** The largest curvature (the shift off its straight part), absolute, at
    *  a column of the span: eased out by MouthOpen 0.3. */

@@ -1657,6 +1657,78 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     }
   });
 
+  // The end column hangs two rows below its three neighbours: 1.5 px under
+  // their four-column mean.
+  const drooping = (points: (x0: number, x1: number) => [number, number][]) => {
+    const layers = lips({ grownInner: true });
+    const { x0, x1 } = mouthOpening(layers);
+    return { layers, x0, x1, line: points(x0, x1) };
+  };
+  const smile =
+    (rise: number, short = 0) =>
+    (x0: number, x1: number): [number, number][] => [
+      [x0 + 0.5 + short, 594],
+      [500, 594 + rise],
+      [x1 + 0.5, 594],
+    ];
+
+  it("lifts a drooping stroke on a drawn smile without squeezing the tip", () => {
+    for (const rise of [16, 0, -8]) {
+      const { layers, x0, x1, line } = drooping(smile(rise));
+      const { knots, opening, shift } = buildMouthRig(layers, { line });
+      const box = boxOfLayer(layers.get("lip_upper")!);
+      const { mesh, xs } = mouthMesh(box, knots);
+      const warp = mouthFoldWarp("lip_upper", mesh, xs, box, opening, shift);
+      const fold = mouthFold("lip_upper", opening);
+      const points = meshPoints(mesh, box);
+      for (const [edge, col] of [
+        [x0, x0],
+        [x1 + 1, x1],
+      ]) {
+        const i = xs.indexOf(edge - opening.canvasW / 2);
+        expect(i).toBeGreaterThanOrEqual(0);
+        for (const k of warp.keyforms) {
+          // Every row gets the same lift.
+          const lift = rise > 0 && k.value < 1 ? 1.5 : 0;
+          for (let j = i; j < points.length; j += xs.length) {
+            const [dx, dy] = fold(col, points[j][1], k.value);
+            expect(k.offsets[2 * j] * bw(box)).toBeCloseTo(dx, 2);
+            expect(k.offsets[2 * j + 1] * bh(box)).toBeCloseTo(
+              dy + shift!.straight(col) + lift,
+              2,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it("lifts both tips of a symmetric smile alike, by at most a knot past the opening", () => {
+    const { layers, x0, x1, line } = drooping((a, b) => [
+      [a + 0.5, 594],
+      [(a + b + 1) / 2, 594 + 16],
+      [b + 0.5, 594],
+    ]);
+    const { shift } = buildMouthRig(layers, { line });
+    const slope = 16 / ((x1 - x0) / 2);
+    for (const d of [-4, -2, 0, 2, 4, 9])
+      expect(shift!.tip(x0 - d)).toBeCloseTo(shift!.tip(x1 + 1 + d), 8);
+    expect(shift!.tip(x0 + 4)).toBe(0);
+    expect(shift!.tip(x0)).toBeCloseTo(1.5, 8);
+    expect(shift!.tip(x0 - 4)).toBeCloseTo(1.5 + 4 * slope, 8);
+    expect(shift!.tip(x0 - 9)).toBe(shift!.tip(x0 - 4));
+  });
+
+  it("keeps a tip's lift on a guide a faint end stops short, fading it past a knot", () => {
+    const leftTip = (short: number) => {
+      const { layers, x0, line } = drooping(smile(16, short));
+      return buildMouthRig(layers, { line }).shift!.tip(x0);
+    };
+    for (const short of [0, 1, 4]) expect(leftTip(short)).toBeCloseTo(1.5, 8);
+    expect(leftTip(6)).toBeCloseTo(0.75, 8);
+    expect(leftTip(8)).toBe(0);
+  });
+
   it("reads mouthRestLanding off the shifted keyform at 0", () => {
     const { layers, options } = character({ lips: true });
     const bust = mapOf(layers);

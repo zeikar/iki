@@ -29,19 +29,16 @@ export function tuneWave(model) {
       bind("translateY", (part.transform.y - 259) * 0.25),
     ];
 
-    // Pull in the outer 7 px of Twin's lip set. Lift just the tips as the
-    // mouth shuts so the smile ends in one stroke on Wave's drawn curve.
+    // Keep the rounder full opening. The rig follows Wave's drawn tips
+    // through speech, where pulling them in again would pinch the mesh.
     const open = part.warps.find((w) => w.parameter === "ParamMouthOpenY");
-    for (const { value, offsets } of open.keyforms) {
-      for (let i = 0; i < offsets.length; i += 2) {
-        const x = part.width * (part.mesh.vertices[i] + offsets[i]);
-        const edge = Math.max(0, Math.abs(x) - 17.5);
-        const tip = Math.max(0, Math.abs(x) - 20);
-        const dx = -Math.sign(x) * (0.19 * edge + 0.32 * tip);
-        const dy = (1 - value) * tip * 0.39;
-        offsets[i] = Number((offsets[i] + dx / part.width).toFixed(5));
-        offsets[i + 1] = Number((offsets[i + 1] + dy / part.height).toFixed(5));
-      }
+    const full = open.keyforms.find((k) => k.value === 1).offsets;
+    for (let i = 0; i < full.length; i += 2) {
+      const x = part.width * (part.mesh.vertices[i] + full[i]);
+      const edge = Math.max(0, Math.abs(x) - 17.5);
+      const tip = Math.max(0, Math.abs(x) - 20);
+      const dx = -Math.sign(x) * (0.19 * edge + 0.32 * tip);
+      full[i] = Number((full[i] + dx / part.width).toFixed(5));
     }
     // The closed drawing is already smiling. Ease the extra vertical bend.
     const form = part.warps.find((w) => w.parameter === "ParamMouthForm");

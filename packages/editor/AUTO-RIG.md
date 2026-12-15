@@ -1174,8 +1174,15 @@ old eye is closing as it fades.
   its curvature is added by 1, 0.45, 0.12, 0 and 0 at MouthOpen 0, 0.1, 0.2,
   0.3 and 1 (`CLOSED_MOUTH_EASE`). So the corners hold still over 0–0.3, the
   lip-sync range (easing the whole shift bobbed one of mint's corners 5 px
-  per syllable), and the drawn curve hands over to the fold's by 0.3. The
-  warp then has those five stops, otherwise its two, byte for byte as
+  per syllable), and the drawn curve hands over to the fold's by 0.3.
+  If the guide rises into a corner where the upper stroke hangs below
+  its smoothed bottom, the rig lifts the last mesh interval by that drop,
+  capped at the guide's rise, and continues the slope for up to one more
+  interval. The guide must span at least two knot intervals. Where a faint end
+  stops it short of the corner, its nearest slope stands in for up to one
+  knot interval and the lift fades over one more. Each lip layer moves by the same amount at a knot, top to
+  bottom, so the tip keeps its thickness. The lift holds through 0.3 and
+  releases by 1. The warp then has those five stops, otherwise its two, byte for byte as
   without the option; the grid's lattice covers where the shift takes the
   parts, and the anchor reads the unshifted seam. A malformed line, one
   without the lip set, one over less than half the opening's columns or one

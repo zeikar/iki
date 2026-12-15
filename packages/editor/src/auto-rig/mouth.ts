@@ -100,7 +100,8 @@
  * parabola plus half the thinned stroke, never the per-column reads, for the
  * staircase reason above). The shift's straight part, the chord through its
  * two ends, is where the corners go, and is held at every key; only its
- * curvature eases out as the mouth opens (`CLOSED_MOUTH_EASE`).
+ * curvature eases out as the mouth opens (`CLOSED_MOUTH_EASE`). A drooping
+ * tip follows a rising drawn corner through speech, releasing at full open.
  *
  * The anchor (`mouthAnchor`) is where the head's frame and the turn read the
  * mouth's resting place (the chin lead, the chin estimate, the solve). A
@@ -556,9 +557,14 @@ export function mouthFoldWarp(
     box,
     CLOSED_MOUTH_EASE.map(([v]) => v),
     (p, v, i) => {
-      const col = columnOfKnot(xs[i % xs.length], opening);
+      const x = xs[i % xs.length];
+      const col = columnOfKnot(x, opening);
       const [dx, dy] = fold(col, p[1], v);
-      return [dx, dy + shift.straight(col) + share.get(v)! * shift.curve(col)];
+      const tip = v === 1 ? 0 : shift.tip(x + opening.canvasW / 2);
+      return [
+        dx,
+        dy + shift.straight(col) + share.get(v)! * shift.curve(col) + tip,
+      ];
     },
   );
 }
@@ -571,6 +577,10 @@ export function mouthFoldWarp(
 export interface MouthShift {
   straight(col: number): number;
   curve(col: number): number;
+  /** The lift of a drooping tip at a knot's own canvas boundary (x1 and
+   *  x1 + 1 sample the same column but lift apart), on top of the rest at
+   *  every stop but 1. */
+  tip(boundary: number): number;
   report: ClosedMouthReport;
 }
 
@@ -601,12 +611,45 @@ export function closedMouthShift(
   const straight = (col: number) =>
     hi > lo ? left + ((right - left) * (clamp(col) - lo)) / (hi - lo) : left;
   const curve = (col: number) => shift(col) - straight(col);
+  // A hooked stroke can hang below the smoothed bottom right where the
+  // drawing turns up. Recover that drop over the last mesh interval and
+  // continue the drawn slope for at most one more. Move whole columns so
+  // the triangles at the already tapered tips keep their area. `edge` is the
+  // end column's outer boundary, so a symmetric mouth lifts both tips alike.
+  const tipLift = (col: number, edge: number, side: number) => {
+    const step = MOUTH_KNOT_PX;
+    const end = clamp(col);
+    // The guide starts at the first dark column, so a faint end leaves it
+    // short: its nearest slope stands in for up to one knot, then fades over
+    // one more, rather than dropping one corner's lift at a missing column.
+    const weight = Math.min(1, 2 - Math.abs(end - col) / step);
+    if (hi - lo < 2 * step || weight <= 0) return () => 0;
+    // Limit the extrapolation to one knot in either axis, even for a
+    // near-vertical end to the guide. A nearly flat guide barely lifts.
+    const rise = Math.min(
+      step,
+      lineAt(end + 0.5) - lineAt(end - side * step + 0.5),
+    );
+    const bottom = opening.closedCentre(col) - (UPPER_THIN * opening.w) / 2;
+    const drop = Math.min(rise, bottom - opening.at(col).Tu);
+    if (drop <= 0) return () => 0;
+    return (boundary: number) => {
+      const t = (side * (boundary - edge)) / step;
+      return (
+        weight *
+        (t <= 0 ? drop * Math.max(0, 1 + t) : drop + Math.min(t, 1) * rise)
+      );
+    };
+  };
+  const leftTip = tipLift(opening.x0, opening.x0, -1);
+  const rightTip = tipLift(opening.x1, opening.x1 + 1, 1);
   let curvature = 0;
   for (let c = Math.ceil(lo); c <= hi; c++)
     curvature = Math.max(curvature, Math.abs(curve(c)));
   return {
     straight,
     curve,
+    tip: (boundary) => leftTip(boundary) + rightTip(boundary),
     // Canvas px, y down.
     report: {
       span: [lo + 0.5, hi + 0.5],
