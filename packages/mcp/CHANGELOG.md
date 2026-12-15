@@ -1,5 +1,13 @@
 # @ikijs/mcp
 
+## 0.46.1
+
+### Patch Changes
+
+- 6960dae: A lip set rigged with `closedMouth.line` keeps its tips on a drawn smile: where the upper stroke droops at a corner the line rises into, the tip is lifted onto the line while the mouth is shut and through speech, and let down by full opening. Whole columns move, so the stroke keeps its thickness.
+- Updated dependencies [6960dae]
+  - @ikijs/editor@0.44.1
+
 ## 0.46.0
 
 ### Minor Changes
