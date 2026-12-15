@@ -1,6 +1,6 @@
 import type { IkiPlayer } from "@ikijs/engine";
 import { IkiFormatError } from "@ikijs/format";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Inspector } from "./Inspector";
 import { PartsTree } from "./PartsTree";
@@ -20,19 +20,38 @@ function downloadIki(filename: string, json: string): void {
   URL.revokeObjectURL(url);
 }
 
-// 3-column shell. App owns the imperative playerRef and calls the single
+// Opened as `?sample`, the sample layer set is imported before the editor is
+// shown: mounted first, it would flash its start model and then swap it. If the
+// import fails the editor opens on that start model, with the error shown.
+export function App() {
+  const [ready, setReady] = useState(() => !sampleRequested());
+  // StrictMode runs the effect twice, and a second import returns at once
+  // while the first is in flight, which would open the editor early.
+  const started = useRef(false);
+  useEffect(() => {
+    if (ready || started.current) return;
+    started.current = true;
+    void useEditorStore
+      .getState()
+      .importSampleLayers()
+      .then(() => setReady(true));
+  }, [ready]);
+
+  if (ready) return <Editor />;
+  return (
+    <p role="status" style={{ margin: "auto", color: "#9a9aa5" }}>
+      Rigging a sample from its layers…
+    </p>
+  );
+}
+
+// 3-column shell. Editor owns the imperative playerRef and calls the single
 // load owner (useReloadPreview) once. Tree (left) + inspector (right) edit the
 // document; the center preview + initial load + parameter sliders are fully
 // working. Export button validates + downloads the .iki file.
-export function App() {
+function Editor() {
   const playerRef = useRef<IkiPlayer | null>(null);
   useReloadPreview(playerRef);
-
-  // Opened as `?sample`: import the sample layer set straight away. StrictMode's
-  // second run of this effect is a no-op, since an import is already in flight.
-  useEffect(() => {
-    if (sampleRequested()) void useEditorStore.getState().importSampleLayers();
-  }, []);
 
   // Undo/redo from the keyboard, doing what the Inspector's buttons do: a
   // press with nothing to undo is the disabled button, so it must not reach

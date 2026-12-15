@@ -1,8 +1,8 @@
-// The sample layer set: bob's role layers from the regression corpus, so the
+// The sample layer set: Stella's role layers from the regression corpus, so the
 // auto-rig can be tried without art of one's own. Globbed as URLs, so the
 // PNGs ship as build assets and are fetched only when asked for.
 const SAMPLE_URLS = import.meta.glob<string>(
-  "../../../corpus/bob/layers/*.png",
+  "../../../corpus/stella/layers/*.png",
   { query: "?url", import: "default", eager: true },
 );
 
@@ -15,10 +15,12 @@ export const SAMPLE_LAYER_NAMES: readonly string[] =
 
 /** The sample layers as the `File`s a file picker would hand over. */
 export async function fetchSampleLayers(): Promise<File[]> {
+  // The editor opens only once these settle, so a stalled one must fail.
+  const signal = AbortSignal.timeout(30_000);
   return Promise.all(
     Object.entries(SAMPLE_URLS).map(async ([path, url]) => {
       const name = fileName(path);
-      const response = await fetch(url);
+      const response = await fetch(url, { signal });
       if (!response.ok) {
         throw new Error(`sample layers: ${name} answered ${response.status}`);
       }
@@ -28,7 +30,7 @@ export async function fetchSampleLayers(): Promise<File[]> {
 }
 
 /** True when the page was opened as `?sample`, the link that shows the
- *  auto-rig at work: the sample is imported on load and idles. */
+ *  auto-rig at work: the sample is imported before the editor opens, and idles. */
 export function sampleRequested(): boolean {
   return new URLSearchParams(window.location.search).has("sample");
 }
