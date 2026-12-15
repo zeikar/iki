@@ -77,12 +77,12 @@ In Codex: `codex plugin marketplace add zeikar/iki`, then
 later and Chrome, Edge or Chromium
 ([prerequisites](./plugin#prerequisites)).
 
-| What                                                     | Done by                                                                                                          | Needed?                                                                                                                                              |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runs the steps, reads the checks and the renders         | Claude Code or Codex                                                                                             | Yes                                                                                                                                                  |
-| Draws parts, an open mouth, expression eyes, hidden hair | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                   | To draw. Without it, the plugin hands you the prompts                                                                                                |
-| Separates a finished picture into layers                 | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY` | Optional. Without a key, paste the plugin's prompts into the Gemini web app yourself, at no extra charge, or have the picture cut from its landmarks |
-| Rigs the parts: blink, gaze, lip-sync, turn, physics     | No AI: geometry measured from the layers                                                                         | —                                                                                                                                                    |
+| What                                                                   | Done by                                                                                                          | Needed?                                                                                                                                              |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runs the steps, reads the checks and the renders                       | Claude Code or Codex                                                                                             | Yes                                                                                                                                                  |
+| Draws parts, an open mouth, expression eyes, hidden hair               | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                   | To draw. Without it, the plugin hands you the prompts                                                                                                |
+| Separates a finished picture into layers                               | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY` | Optional. Without a key, paste the plugin's prompts into the Gemini web app yourself, at no extra charge, or have the picture cut from its landmarks |
+| Rigs the parts: blink, gaze, a mouth that opens to talk, turn, physics | No AI: geometry measured from the layers                                                                         | —                                                                                                                                                    |
 
 ### Draw every part
 
@@ -192,7 +192,11 @@ in [`@ikijs/mcp`](./packages/mcp), and the function under both is
 
 Drop your `.iki` file onto the [playground](https://zeikar.dev/iki/playground/)
 or click **Open .iki**. Leave **Idle** on to watch it blink and
-look around, press an expression, or drag a slider to pose it yourself.
+follow your cursor, pick an expression, or drag a slider to pose it
+yourself. The **Talk** lines show the mouth under a voice: the engine has no
+audio or lip-sync of its own, so the page sets `ParamMouthOpenY` from the
+recording's loudness ([`voice.ts`](./examples/playground/src/voice.ts)), as your
+app would.
 
 ## Play a model
 
