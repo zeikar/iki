@@ -4,7 +4,7 @@
 
 <h3>The open-source Live2D alternative with AI rigging.</h3>
 
-A plain-JSON character format, an auto-rigger AI agents can drive, and a web runtime, all MIT-licensed.
+An open character format, an auto-rigger your AI agent can drive, and a web runtime. All MIT.
 
 <sub>息 (breath) · 生き (life) · 粋 (chic)</sub>
 
@@ -30,7 +30,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   </tr>
 </table>
 
-<p align="center"><sub>Twin was drawn part by part from a sentence. Stella came from one finished picture: an image model split it into layers, painted what they had hidden, and drew her open mouth and expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging.</sub></p>
+<p align="center"><sub>Twin was drawn part by part from a sentence. Stella came from one finished picture: Nano Banana 3 split it into layers and painted what they had hidden, and an image model drew her open mouth and expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging.</sub></p>
 
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free
