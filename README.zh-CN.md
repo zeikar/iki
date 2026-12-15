@@ -22,7 +22,7 @@
 <table align="center">
   <tr>
     <th>从一句话画出</th>
-    <th colspan="3">从一张画好的图切出</th>
+    <th colspan="3">由一张画好的图制作</th>
   </tr>
   <tr>
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="由 Iki 引擎渲染的角色，正在转头、眨眼和说话。" /></a></td>
@@ -32,7 +32,7 @@
   </tr>
 </table>
 
-<p align="center"><sub>Twin 是根据一句话逐个部件画出来的。Stella 是从一张画好的图里切出来的，她张开的嘴、被头挡住的头发和表情用的眼睛由图像模型补画。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定。</sub></p>
+<p align="center"><sub>Twin 是根据一句话逐个部件画出来的。Stella 来自一张画好的图：图像模型把它拆成图层，补画了被遮住的部分，还画了她张开的嘴和表情用的眼睛。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定。</sub></p>
 
 **Iki** 在网页里播放 VTuber 风格的 2D 动画角色：它们会眨眼、四处张望、说话、转头和点头，头发也会随之摆动。它免费、采用 MIT 许可，可以替代 Live2D 和 [Inochi2D](https://inochi2d.com/)，专为由 AI 驱动的角色而做：AI 虚拟主播（AITuber）、AI 伴侣、你的 Web 应用里的虚拟形象。
 

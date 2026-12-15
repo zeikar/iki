@@ -5,13 +5,13 @@
   },
   "partCount": 38,
   "parameterCount": 26,
-  "atlasBytes": 1084800,
-  "modelBytes": 1570734,
-  "modelSha256": "34646b16bd2a3b2ca31cda3d2fc0950324f57ffc50272e23568a93a5e272094f",
+  "atlasBytes": 1042164,
+  "modelBytes": 1572649,
+  "modelSha256": "d0bd62976b44bf86d137b106fdc1ead54fd0e5c949b182f6824d9a47951651da",
   "turn": {
     "achieved": {
-      "eyeShift": 0.1233,
-      "farEyeRatio": 0.7272,
+      "eyeShift": 0.1204,
+      "farEyeRatio": 0.7271,
       "silhouetteRatio": 1
     },
     "clamped": [],
@@ -20,31 +20,31 @@
       "right": {
         "role": "hair_side_L",
         "cover": {
-          "deg": 15,
-          "px": 19.334,
-          "y": 207.5,
-          "rest": 19.333
+          "deg": 30,
+          "px": -4.32,
+          "y": 277.5,
+          "rest": 4.389
         },
         "tail": {
           "deg": 30,
-          "eyeToLock": -4.585,
-          "lashToLock": -4.585,
-          "eyeToPlate": -3.487
+          "eyeToLock": 10.705,
+          "lashToLock": -13.295,
+          "eyeToPlate": 18.14
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
-          "deg": -15,
-          "px": 22.929,
-          "y": 165.5,
-          "rest": 22.924
+          "deg": -30,
+          "px": -0.367,
+          "y": 284.5,
+          "rest": 10.556
         },
         "tail": {
           "deg": -30,
-          "eyeToLock": -4.881,
-          "lashToLock": -4.082,
-          "eyeToPlate": -6.783
+          "eyeToLock": 10.91,
+          "lashToLock": -13.057,
+          "eyeToPlate": 20.191
         }
       }
     }
@@ -76,11 +76,11 @@
         "peak": -13.701,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 32.102
+        "displacementPx": 31.827
       },
       "idle": {
         "peak": 3.697,
-        "displacementPx": 8.662
+        "displacementPx": 8.588
       }
     },
     {
@@ -103,11 +103,11 @@
         "peak": -8.807,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 20.637
+        "displacementPx": 20.46
       },
       "idle": {
         "peak": 0.015,
-        "displacementPx": 0.036
+        "displacementPx": 0.035
       }
     },
     {
@@ -130,11 +130,11 @@
         "peak": -12.002,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 28.114
+        "displacementPx": 27.881
       },
       "idle": {
         "peak": 4.026,
-        "displacementPx": 9.429
+        "displacementPx": 9.352
       }
     }
   ],
@@ -306,15 +306,15 @@
         "grown": {
           "L": {
             "left": 0,
-            "right": 2,
-            "up": 9,
-            "down": 1.1
+            "right": 0,
+            "up": 12,
+            "down": 0
           },
           "R": {
-            "left": 1,
+            "left": 0,
             "right": 0,
-            "up": 5,
-            "down": 1
+            "up": 7,
+            "down": 0
           }
         }
       }

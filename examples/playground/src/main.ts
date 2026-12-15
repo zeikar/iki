@@ -295,7 +295,7 @@ idleCheckbox.addEventListener("change", () => {
   else stopIdle();
 });
 
-// Model picker for the regression corpus models in public/ (Stella, cut from
+// Model picker for the regression corpus models in public/ (Stella, made from
 // one finished picture, with drawn expression eyes; the hero, twin-tails, a
 // bust with two baked custom-part tails, the far one going behind the head on
 // a turn; twin-picture, the same character cut from one finished picture,
@@ -310,7 +310,7 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
     {
       value: "stella",
-      text: "Stella — cut from one picture",
+      text: "Stella — made from one picture",
       file: "stella.iki",
     },
     { value: "hero", text: "Twin (hero) — generated parts", file: "hero.iki" },

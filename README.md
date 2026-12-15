@@ -20,7 +20,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 <table align="center">
   <tr>
     <th>Drawn from a sentence</th>
-    <th colspan="3">Cut from one finished picture</th>
+    <th colspan="3">Made from one finished picture</th>
   </tr>
   <tr>
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="An Iki character turning its head, blinking and talking, rendered by the engine." /></a></td>
@@ -30,7 +30,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   </tr>
 </table>
 
-<p align="center"><sub>Twin was drawn part by part from a sentence. Stella was cut from one finished picture, and an image model drew her open mouth, the hair her head hid and her expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging.</sub></p>
+<p align="center"><sub>Twin was drawn part by part from a sentence. Stella came from one finished picture: an image model split it into layers, painted what they had hidden, and drew her open mouth and expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging.</sub></p>
 
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free
