@@ -11,7 +11,7 @@
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ 在线演示：来见见 Stella](https://zeikar.dev/charivo/playground/)** · **[在浏览器里绑定示例角色](https://zeikar.dev/iki/editor/?sample)** · **[用 AI 制作](#make-a-character-with-ai)** · **[在你的网页里使用](#play-a-model)**
+**[▶ 在线演示：来见见 Stella](https://zeikar.dev/iki/playground/)** · **[在浏览器里绑定示例角色](https://zeikar.dev/iki/editor/?sample)** · **[用 AI 制作](#make-a-character-with-ai)** · **[在你的网页里使用](#play-a-model)**
 
 </div>
 
@@ -24,9 +24,9 @@
   </tr>
   <tr>
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="由 Iki 引擎渲染的角色，正在转头、眨眼和说话。" /></a></td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="经 Iki 绑定后的同一张图，会转头、眨眼，并用图像模型画的眼睛做出紧闭双眼、大笑和吃惊的表情。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="经 Iki 绑定后的同一张图，会转头、眨眼，并用图像模型画的眼睛做出紧闭双眼、大笑和吃惊的表情。" /></a></td>
   </tr>
 </table>
 

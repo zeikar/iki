@@ -11,7 +11,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ Live demo: meet Stella](https://zeikar.dev/charivo/playground/)** · **[Rig a sample in your browser](https://zeikar.dev/iki/editor/?sample)** · **[Make one with AI](#make-a-character-with-ai)** · **[Use it in your page](#play-a-model)**
+**[▶ Live demo: meet Stella](https://zeikar.dev/iki/playground/)** · **[Rig a sample in your browser](https://zeikar.dev/iki/editor/?sample)** · **[Make one with AI](#make-a-character-with-ai)** · **[Use it in your page](#play-a-model)**
 
 </div>
 
@@ -22,9 +22,9 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   </tr>
   <tr>
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="An Iki character turning its head, blinking and talking, rendered by the engine." /></a></td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="The same picture rigged by Iki, turning its head, blinking, then squeezing its eyes shut, laughing and looking shocked with eyes an image model drew." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="The same picture rigged by Iki, turning its head, blinking, then squeezing its eyes shut, laughing and looking shocked with eyes an image model drew." /></a></td>
   </tr>
 </table>
 

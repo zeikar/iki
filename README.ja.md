@@ -11,7 +11,7 @@
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ ライブデモ：Stella に会う](https://zeikar.dev/charivo/playground/)** · **[ブラウザでサンプルをリギング](https://zeikar.dev/iki/editor/?sample)** · **[AI で作る](#make-a-character-with-ai)** · **[自分のページで使う](#play-a-model)**
+**[▶ ライブデモ：Stella に会う](https://zeikar.dev/iki/playground/)** · **[ブラウザでサンプルをリギング](https://zeikar.dev/iki/editor/?sample)** · **[AI で作る](#make-a-character-with-ai)** · **[自分のページで使う](#play-a-model)**
 
 </div>
 
@@ -24,9 +24,9 @@
   </tr>
   <tr>
     <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="エンジンで描画された Iki のキャラクター。顔を左右に向け、まばたきし、話しています。" /></a></td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/charivo/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、画像生成モデルが描いた目で、ぎゅっと目をつぶり、笑い、驚いています。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、画像生成モデルが描いた目で、ぎゅっと目をつぶり、笑い、驚いています。" /></a></td>
   </tr>
 </table>
 
