@@ -4,6 +4,8 @@
 
 <h3>The open-source Live2D alternative with AI rigging.</h3>
 
+A plain-JSON character format, an auto-rigger AI agents can drive, and a web runtime, all MIT-licensed.
+
 <sub>息 (breath) · 生き (life) · 粋 (chic)</sub>
 
 English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)

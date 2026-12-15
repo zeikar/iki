@@ -4,6 +4,8 @@
 
 <h3>支持 AI 绑定的开源 Live2D 替代方案。</h3>
 
+纯 JSON 的角色格式、可由 AI 智能体操作的自动绑定器，以及 Web 运行时，全部采用 MIT 许可证。
+
 <sub>息（呼吸）· 生き（生命）· 粋（潇洒）——日语里都读作 iki</sub>
 
 [English](./README.md) | [日本語](./README.ja.md) | 简体中文
