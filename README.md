@@ -100,8 +100,11 @@ started as one and was refined with the plugin's `iki-character-loop`.
 
 Hand the plugin one finished, front-facing picture — _"rig this picture so it
 moves: `my-character.png`"_. It finds the eyes, mouth and hair, cuts the
-picture into layers in place and rigs them. The model keeps the picture's own
-pixels, so at rest it is your picture.
+picture into layers in place and rigs them. By default the plugin fits a
+**built-in lip set** to the mouth corners. The lips follow the drawn curve
+when it can be measured and open over teeth and a tongue. This works locally
+without generating images. Ask to keep the original mouth if you want its
+exact appearance. That option stretches the drawing when the character talks.
 
 Three optional extras draw what the picture never did, and the plugin asks
 before each:
@@ -110,8 +113,7 @@ before each:
   by part. Either is used only where another layer covers it.
   On a picture that allows it (below), the Gemini request also separates the
   arms, so they move.
-- **An open mouth** to talk with, resting on the drawn mouth's own line.
-  Without it the closed mouth is stretched open.
+- **A custom lip set** drawn to match your character's style.
 - **Expression eyes** for `squeeze` (`> <`), `laugh` and `surprised`, shown
   instead of the picture's eyes while that expression plays.
 

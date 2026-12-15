@@ -193,7 +193,7 @@ along a straight edge**; **a rim or a pale or dark patch round the cover**,
 where it meets the face (the eye rides the eye lattice and the cover the face
 plate, which move apart on a turn and a nod, so a turn shows what rest hides);
 **a stray piece beside the eye** (hair or a brow that came with it). `rest` is
-still the picture. Only a candidate whose renders pass is the result Step 12
+unchanged from Step 9's. Only a candidate whose renders pass is the result Step 12
 reports; a set that does not pass after its redraws is dropped from `eyeSets`
 and the candidate rigged and looked at again without it, and with no set left
 `iki-char/character.iki` stays the result. Fixes go into the redraws and the

@@ -3,7 +3,7 @@
 Step 10 found something a tilt, a turn or a swing uncovers. It is
 fixed by landmarks and a re-cut, or with an image model's drawing of the hidden
 hair or clothes, merged into the layers only where a layer above covers them at
-rest, so the picture at rest stays the picture. What breaks, what to draw and which parts to
+rest, so the visible layers stay in place. What breaks, what to draw and which parts to
 cut are yours to judge on each picture; nothing here is automatic.
 
 After a cut with Step 1b's layers (`layers.md`) the model already drew most of
@@ -44,11 +44,11 @@ merges are made on the final cut):
 
 **Ask first.** The drawings send the user's picture to the image service: two
 images, and it may cost money. Unless the user already answered for these
-drawings in Step 7's question (a no there is a no here), ask in plain words, naming what you saw, for example: "When the head
+specific drawings, ask in plain words, naming what you saw, for example: "When the head
 tilts, a gap shows in the hair behind the shoulders, because your picture never
 shows that hair. I can have an image model draw the hidden hair and clothes to
 match your picture: that sends your picture to the image service, two images,
-and may cost money. Your picture at rest stays exactly as it is. Or I leave it
+and may cost money. Only hidden areas change. Or I leave it
 and report it as a known limit. Which do you prefer?" If they decline or do not
 answer, draw nothing: the `bodyOnly` fix needs no drawing.
 
@@ -182,7 +182,7 @@ writes nothing; fix that field.
 **Record and replay.** After each call, append its arguments to
 `iki-char/merges.json` (a JSON array, in call order), with `registration` set to
 the one its result reported. A cut overwrites the layer files, so every re-cut
-(a Step 6 round, Step 7's lip set, a `bodyOnly` or `customParts` change made
+(a Step 6 round, a change of lip set, a `bodyOnly` or `customParts` change made
 here) is followed by replaying that file in the same order: each recorded call
 as it is, its `registration` included, with `layers` and `customParts` taken
 from the new cut (and from `fitTo`, any id the new cut no longer writes
@@ -192,8 +192,8 @@ file, and said so in Step 12.
 **Re-rig and re-check.** Before re-rigging, copy `iki-char/renders` to
 `iki-char/renders-before`. Rig again (Step 8, the bake measured again on these
 layers: a merge changes the tails' paint) and render again: Step 9's calls, and
-this step's shoulders call. `rest.png` must still be the picture: compare by
-overlay (Pitfalls). A merge edits only pixels a layer above covers, so a changed
+this step's shoulders call. `rest.png` must not have changed: compare it with
+`renders-before/rest.png` by overlay (Pitfalls). A merge edits only pixels a layer above covers, so a changed
 rest is a palette shift (below) or a layer left out of a replay. Then put the
 `roll` sheet and the close-ups that showed each defect beside their
 `renders-before` twins, and check each defect is gone and nothing new shows.

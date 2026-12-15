@@ -21,6 +21,11 @@ surprised and a squeezed-shut `squeeze` while that expression plays. It also dec
 and Thinking, which a host switches to with `IkiMotion.setLoop` over the
 procedural idle.
 
+When you import a finished picture, `iki-import-illustration` fits the
+[bundled lip set](./skills/iki-import-illustration/assets) to the mouth
+corners by default. The two files come from Twin and need no image service.
+You can ask to keep the original mouth or have a custom set drawn.
+
 ## What's in it
 
 | Component                                 | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -86,7 +91,7 @@ The Codex manifest and repo marketplace follow the
 
 ## Prerequisites
 
-- **An image generator.** The skills draw through the
+- **An image generator for new art.** The skills draw through the
   [Codex CLI](https://github.com/openai/codex)'s built-in image tool: install
   it and run `codex login` (a ChatGPT plan) once. Jobs run on `gpt-6-luna`,
   not your Codex default model; set `CODEX_IMAGE_MODEL` to use another one.

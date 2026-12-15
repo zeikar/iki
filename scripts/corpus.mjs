@@ -10,7 +10,8 @@
  * lifted, one directory per expression) and no `turnTargets`. A directory with a
  * `picture.png` instead is one finished picture: it is cut first, with
  * `cutLayersFromIllustration` and its `landmarks.json` (and the lip set's
- * `mouth_keyed.png` and `mouth_interior.png`), into `.corpus-check/cut/<name>/`,
+ * `mouth_keyed.png` and `mouth_interior.png`, from the plugin for Wave),
+ * into `.corpus-check/cut/<name>/`,
  * and the cut's layers are rigged with the custom parts its landmarks declare
  * and the bakes `pictureBakes` computes. With an `eye-sets.json` its redraws
  * of the face are lifted from the cut with `liftEyeSet` into the same scratch
@@ -538,8 +539,11 @@ async function pictureInputs(
   const scratch = path.join(cutDir, name);
   await mkdir(scratch, { recursive: true });
   const mouth = {};
+  // Exercise the two files that ship with the import skill at Wave's small size.
   const lipDir =
-    name === "wave-arms" ? path.join(corpusDir, "twin-picture") : characterDir;
+    name === "wave-arms"
+      ? path.join("plugin", "skills", "iki-import-illustration", "assets")
+      : characterDir;
   for (const [key, file] of [
     ["mouthKeyed", "mouth_keyed.png"],
     ["mouthInterior", "mouth_interior.png"],

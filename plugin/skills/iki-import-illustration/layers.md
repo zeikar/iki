@@ -433,7 +433,7 @@ longest side 423, grown by 106 px):
 }
 ```
 
-Look for, beside `rest` (which is the picture): **a gap or a step at a
+Look for, beside `rest`: **a gap or a step at a
 shoulder** (the backdrop showing between the arm and the body); **a thin second
 line along the top of a shoulder**, the body's own shoulder outline beside the
 arm's, which begins at the range's upper end and is plain beyond it; **a wedge
