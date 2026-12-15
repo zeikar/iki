@@ -8,7 +8,7 @@ finished picture to cut into parts.
    → part art → composed canvas layers → auto-rig → hero.iki
 ```
 
-The result is a `.iki` model that blinks (eyelid fold), gazes, lip-syncs, turns,
+The result is a `.iki` model that blinks (eyelid fold), gazes, opens its mouth to talk, turns,
 nods and tilts its head with hair that sways behind it, and emotes with its
 brows — playable in the browser with [`@ikijs/engine`](https://www.npmjs.com/package/@ikijs/engine).
 Drawn full body (opt-in), a character raises and bends its arms and turns its

@@ -6,7 +6,7 @@ description: Rig ONE finished, front-facing character picture the user already h
 # Iki Import Illustration (one finished picture → rigged `.iki`)
 
 Turn one finished character picture into a rigged `.iki` that blinks, gazes,
-lip-syncs, turns and nods. Fit the bundled lip set to the picture by default.
+opens its mouth to talk, turns and nods. Fit the bundled lip set to the picture by default.
 It opens over teeth and a tongue and closes along the drawn mouth's curve
 when the line can be measured.
 
