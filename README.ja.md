@@ -189,11 +189,23 @@ player.start();
 
 WebGL2 が動く環境ならどこでも動きます。ブラウザ、Electron のウィンドウ、OBS のブラウザソースなどです。ネイティブ版や Unity 版のランタイムはありません。話すキャラクターを作るなら、このループを自分で書く必要はありません。[`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki) が Charivo のアプリで `.iki` モデルを描画し、Charivo のチャット・音声・リップシンク・表情がモデルを動かします。
 
+<a id="made-with-iki"></a>
+
+## Iki で作られた作品
+
+<p align="center">
+  <a href="https://x.com/Elyvsaya/status/2132863115691950364"><img src="./.github/assets/made-with-elyvsaya.gif" width="260" alt="狐耳で金髪の女の子が、笑ってから舌を出してウインクしている。" /></a>
+</p>
+
+**[Yuzuki さん（@Elyvsaya）](https://x.com/Elyvsaya)** が、自分で描いた狐耳のキャラクターを Nano Banana 3 でパーツ分けし、Iki でリギングして、エンジンを組み込んだブラウザで動くスタジオを作りました。Web カメラによるフェイストラッキング、14 種類の表情、OBS 用の透過背景を備えています（[制作の紹介](https://x.com/Elyvsaya/status/2132086354037375119)）。出発点は、[@memuringo7544](https://x.com/memuringo7544) さんが公開したワークフローです。Yuzuki さんの許可を得て掲載しています。キャラクターと映像の権利は Yuzuki さんにあり、このリポジトリの MIT ライセンスの対象外です。
+
+Iki で何か作ったら、[Discussions で見せてください](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
+
 <a id="what-it-is-not-yet"></a>
 
 ## まだできないこと
 
-- **VTuber アプリではありません。** Web カメラによるフェイストラッキングはありません。キャラクターを動かすのは、自分のコードか、[Charivo](https://github.com/zeikar/charivo) のようなホストアプリです。
+- **VTuber アプリではありません。** Iki 自体に Web カメラのフェイストラッキング機能はありません。キャラクターを動かすのは、自分のコードか、[Charivo](https://github.com/zeikar/charivo) のようなホストアプリです。
 - **3D のように真横や後ろまでは向けません。** キャラクターは正面向きで、左右に 30° ほど顔を向けられます。
 - **Live2D プレイヤーではありません。** Live2D のモデルは読み込めません。
 - **まだ安定版ではありません。** 1.0 までは `.iki` 形式が変わる可能性があり、新しいリリースが古いリリースで保存したモデルを受け付けないこともあります（[詳細](./packages/format#stability)）。
@@ -237,7 +249,7 @@ Live2D Cubism は業界標準で、Iki よりはるかに成熟しています�
 
 ## FAQ
 
-**Iki は商用利用できますか？** はい。このリポジトリのすべてが MIT ライセンスです。作ったモデルについて、Iki は何の権利も主張しません。
+**Iki は商用利用できますか？** はい。[Iki で作られた作品](#made-with-iki)として載せたキャラクター（権利は作者にあります）を除き、このリポジトリのすべてが MIT ライセンスです。作ったモデルについて、Iki は何の権利も主張しません。
 
 **Iki は AI でリギングするツールですか？** リギングは自動で、それを AI エージェントが動かします。エージェントはパーツを描くか切り分け、チェック結果を読み、リグを調整します。リガー自体はレイヤーのピクセルから形を計測する仕組みです。だからブラウザ上で AI なしでも動きます。
 

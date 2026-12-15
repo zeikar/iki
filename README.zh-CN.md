@@ -189,11 +189,23 @@ player.start();
 
 只要支持 WebGL2 就能运行：浏览器、Electron 窗口、OBS 的浏览器源。没有原生运行时，也没有 Unity 运行时。如果角色要说话，这个循环不用你自己写：[`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki) 在 Charivo 应用里渲染 `.iki` 模型，由 Charivo 的聊天、语音、口型同步和表情来驱动它。
 
+<a id="made-with-iki"></a>
+
+## 用 Iki 做出的作品
+
+<p align="center">
+  <a href="https://x.com/Elyvsaya/status/2132863115691950364"><img src="./.github/assets/made-with-elyvsaya.gif" width="260" alt="一个金发狐耳女孩先是大笑，然后吐着舌头眨起一只眼。" /></a>
+</p>
+
+**[Yuzuki（@Elyvsaya）](https://x.com/Elyvsaya)** 亲手画了这个狐耳角色，用 Nano Banana 3 拆分部件，用 Iki 完成绑定，并基于 Iki 引擎做了一个在浏览器里运行的虚拟主播工具，支持摄像头面部捕捉、14 种表情和供 OBS 使用的透明背景（[制作介绍](https://x.com/Elyvsaya/status/2132086354037375119)）。起点是 [@memuringo7544](https://x.com/memuringo7544) 公开的工作流程。经 Yuzuki 许可展示；角色和影片的版权归 Yuzuki 所有，不在本仓库的 MIT 许可范围内。
+
+你也用 Iki 做了作品吗？[欢迎到 Discussions 里展示](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
+
 <a id="what-it-is-not-yet"></a>
 
 ## 目前还做不到的事
 
-- **不是 VTuber 应用。** 它没有摄像头面部捕捉：驱动角色的是你的代码，或者 [Charivo](https://github.com/zeikar/charivo) 这样的宿主应用。
+- **不是 VTuber 应用。** Iki 本身没有摄像头面部捕捉：驱动角色的是你的代码，或者 [Charivo](https://github.com/zeikar/charivo) 这样的宿主应用。
 - **不能像 3D 那样完整转头。** 角色是正面视图，左右各能转大约 30°。
 - **不是 Live2D 播放器。** 它不能加载 Live2D 模型。
 - **还不稳定。** 在 1.0 之前 `.iki` 格式仍可能变化：新版本可能会拒绝旧版本保存的模型（[详情](./packages/format#stability)）。
@@ -237,7 +249,7 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 
 ## 常见问题
 
-**Iki 可以商用吗？** 可以。本仓库的全部内容都采用 MIT 许可。对你做出来的模型，Iki 不主张任何权利。
+**Iki 可以商用吗？** 可以。除了作为[用 Iki 做出的作品](#made-with-iki)展示的角色（归作者所有），本仓库的全部内容都采用 MIT 许可。对你做出来的模型，Iki 不主张任何权利。
 
 **Iki 是用 AI 绑定的吗？** 绑定是自动完成的，由 AI 智能体来驱动：它负责画出或切出部件、读取检查结果并调整绑定。绑定器本身靠的是从图层像素中测量出的几何信息，所以它也能在完全不用 AI 的情况下在浏览器里运行。
 

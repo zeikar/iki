@@ -256,9 +256,26 @@ do not have to write that loop:
 renders a `.iki` model in a Charivo app, and Charivo's chat, voice, lip-sync
 and expressions drive it.
 
+## Made with Iki
+
+<p align="center">
+  <a href="https://x.com/Elyvsaya/status/2132863115691950364"><img src="./.github/assets/made-with-elyvsaya.gif" width="260" alt="A blonde, fox-eared girl laughing, then winking with her tongue out." /></a>
+</p>
+
+**[Yuzuki (@Elyvsaya)](https://x.com/Elyvsaya)** drew this fox-eared character,
+split her into parts with Nano Banana 3, rigged her with Iki and built a browser
+studio around the engine, with webcam face tracking, 14 expressions and a
+transparent background for OBS
+([how it was made](https://x.com/Elyvsaya/status/2132086354037375119)),
+starting from a workflow [@memuringo7544](https://x.com/memuringo7544) shared.
+Shown with the artist's permission; the character and the clip are theirs, not
+part of this repo's MIT license.
+
+Made something with Iki? [Show it in Discussions](https://github.com/zeikar/iki/discussions/categories/show-and-tell).
+
 ## What it is not, yet
 
-- **Not a VTuber app.** There is no webcam face tracking: your code, or a host
+- **Not a VTuber app.** Iki itself has no webcam face tracking: your code, or a host
   app such as [Charivo](https://github.com/zeikar/charivo), drives the
   character.
 - **Not a full 3D turn.** Characters are front views that turn about 30°
@@ -310,7 +327,7 @@ the [roadmap](./ROADMAP.md) and the
 
 ## FAQ
 
-**Can I use this commercially?** Yes — MIT, for everything in this repo. Iki claims no rights in the models you make.
+**Can I use this commercially?** Yes — MIT, for everything in this repo except the [character shown as made with Iki](#made-with-iki), which is its artist's. Iki claims no rights in the models you make.
 
 **Is this AI rigging?** The rigging is automatic, and an AI agent drives it: it
 draws or cuts the parts, reads the checks and tunes the rig. The rigger itself
