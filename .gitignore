@@ -5,6 +5,10 @@ dist
 coverage
 .turbo
 
+# Local secrets (GEMINI_API_KEY)
+.env
+.env.local
+
 # hyperclaude workflow artifacts (plans, reviews, research)
 .hyperclaude/
 
