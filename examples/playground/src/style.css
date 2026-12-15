@@ -148,6 +148,8 @@ select {
 
 #stage {
   position: relative;
+  /* A finger dragged over it leads the gaze instead of panning the page. */
+  touch-action: pinch-zoom;
   min-height: 0;
   display: grid;
   justify-items: center;
@@ -277,6 +279,13 @@ h3 {
   overflow-wrap: anywhere;
   min-height: 35px;
   padding: 5px;
+}
+/* Sentences, not ids. */
+#voice button {
+  text-transform: none;
+}
+#voice p {
+  margin: 8px 0 0;
 }
 .buttons [aria-pressed="true"] {
   color: var(--accent);

@@ -1,11 +1,22 @@
-import { IkiMotion, IkiPlayer } from "@ikijs/engine";
-import { DEFAULT_LOOP, type IkiModel, parseIkiModel } from "@ikijs/format";
+import { IkiMotion, IkiPlayer, type IkiView } from "@ikijs/engine";
+import {
+  DEFAULT_FADE_SECONDS,
+  DEFAULT_LOOP,
+  type IkiExpression,
+  type IkiModel,
+  parseIkiModel,
+  StandardParameter,
+} from "@ikijs/format";
 // The editor's default model, shared rather than copied: it has no textures, so
 // it is bundled with the page and needs no fetch.
 import { sampleModel } from "../../editor/src/sample-model";
+import { faceIn, gazeAt } from "./gaze";
+import { linesFor, Voice, type VoiceLine } from "./voice";
 
 const canvas = document.getElementById("iki") as HTMLCanvasElement;
 const controls = document.getElementById("controls") as HTMLDivElement;
+const stage = document.getElementById("stage")!;
+const voiceRow = document.getElementById("voice")!;
 const animations = document.getElementById("animations")!;
 const modelSelect = document.getElementById("model") as HTMLSelectElement;
 const fileInput = document.getElementById("file") as HTMLInputElement;
@@ -80,11 +91,9 @@ function buildControls(): void {
       // Idle rewrites the pose every frame, so a slider dragged under it would
       // snap straight back: a drag hands the pose to the user. (Only the user's
       // own changes fire "input"; the loop's writes to the slider do not.)
-      if (idleCheckbox.checked) {
-        idleCheckbox.checked = false;
-        stopIdle();
-      }
+      // Read first: pausing ends a line, which resets the mouth's slider.
       const value = Number(slider.value);
+      pauseIdle();
       // Route through mirrorParam so the readout tracks the engine's clamp.
       mirrorParam(param.id, value);
     });
@@ -101,6 +110,19 @@ let idleRafId: number | undefined;
 // The running loop's drivers, which the play buttons drive too; undefined
 // while the loop is stopped.
 let motion: IkiMotion | undefined;
+
+// The cursor (or a finger) over the stage, which the character looks at; over
+// the panel it looks around by itself.
+let pointer: { x: number; y: number } | undefined;
+let face = { x: 0.5, y: 0.4 };
+for (const type of ["pointerdown", "pointermove"] as const)
+  stage.addEventListener(type, (e) => {
+    pointer = { x: e.clientX, y: e.clientY };
+  });
+for (const type of ["pointerleave", "pointercancel"] as const)
+  stage.addEventListener(type, () => {
+    pointer = undefined;
+  });
 
 function startIdle(): void {
   // Idempotent: do nothing if already running.
@@ -123,20 +145,149 @@ function startIdle(): void {
   // A fresh IkiMotion is back on Idle.
   syncLoopButtons();
 
+  let lastMs = performance.now();
   function frame(): void {
-    drivers.update(performance.now());
+    const now = performance.now();
+    if (fading && (fading.leftMs -= Math.min(50, now - lastMs)) <= 0)
+      fading = undefined;
+    lastMs = now;
+    if (pointer) {
+      const gaze = gazeAt(
+        pointer,
+        face,
+        canvas.getBoundingClientRect(),
+        stage.getBoundingClientRect(),
+      );
+      drivers.setGazeTarget(gaze.x, gaze.y);
+    } else drivers.clearGazeTarget();
+    drivers.update(now);
+    // After update(), whose expressions may write the mouth too.
+    const open = voice.mouthOpen(now) ?? (fading ? 0 : undefined);
+    if (open !== undefined) mirrorParam(StandardParameter.MouthOpen, open);
     idleRafId = requestAnimationFrame(frame);
   }
   idleRafId = requestAnimationFrame(frame);
 }
 
 function stopIdle(): void {
+  // The loop is what moves the mouth, so a line cannot outlive it.
+  const held = [playing?.expression, fading?.expression];
+  stopLine();
+  fading = undefined;
+  // Nothing is left to fade the line's expression out, so drop it here.
+  for (const { parameter } of held.flatMap((e) => e?.parameters ?? [])) {
+    const rest = player.getParameters().find((p) => p.id === parameter);
+    if (rest) mirrorParam(parameter, rest.default);
+  }
   if (idleRafId !== undefined) {
     cancelAnimationFrame(idleRafId);
     idleRafId = undefined;
   }
   motion = undefined;
   syncLoopButtons();
+}
+
+/** Hands the pose to the user's own slider. */
+function pauseIdle(): void {
+  if (!idleCheckbox.checked) return;
+  idleCheckbox.checked = false;
+  stopIdle();
+}
+
+/** Turns the loop back on for what only runs inside it. */
+function ensureIdle(): void {
+  if (idleCheckbox.checked) return;
+  idleCheckbox.checked = true;
+  startIdle();
+}
+
+// --- Voice ---------------------------------------------------------------------
+
+const voice = new Voice();
+// The line playing: its button, pressed meanwhile, and the expression it holds.
+let playing:
+  | { button: HTMLButtonElement; expression?: IkiExpression }
+  | undefined;
+// Under the buttons: what the line playing says, else what the row is.
+const voiceNote = document.createElement("p");
+const VOICE_NOTE =
+  "AI-generated voice. The engine has no audio: this page sets Mouth Open from the recording's loudness, as your app would.";
+// The last line's expression while it fades out. One that opens the mouth (a
+// laugh) would pop it open again, so the mouth is held shut meanwhile. Counted
+// in frames, as the engine's fade is: a hidden tab stops both.
+let fading: { expression: IkiExpression; leftMs: number } | undefined;
+
+function stopLine(): void {
+  if (!playing) return;
+  const { button, expression } = playing;
+  playing = undefined;
+  voice.stop();
+  button.setAttribute("aria-pressed", "false");
+  voiceNote.textContent = VOICE_NOTE;
+  if (expression) {
+    motion?.stopExpression();
+    const fade = expression.fadeOut ?? DEFAULT_FADE_SECONDS;
+    fading = { expression, leftMs: fade * 1000 + 50 };
+  }
+  const mouth = player
+    .getParameters()
+    .find((p) => p.id === StandardParameter.MouthOpen);
+  if (mouth) mirrorParam(mouth.id, mouth.default);
+}
+
+/** The visitor picked the face themselves: the line's end leaves it alone. */
+function keepExpression(): void {
+  if (playing) playing.expression = undefined;
+  fading = undefined;
+}
+
+async function playLine(
+  line: VoiceLine,
+  button: HTMLButtonElement,
+): Promise<void> {
+  stopLine();
+  ensureIdle();
+  const expression = parsedModel?.expressions?.find(
+    (e) => e.id === line.expression,
+  );
+  if (expression) motion?.playExpression(expression.id);
+  const current = { button, expression };
+  playing = current;
+  button.setAttribute("aria-pressed", "true");
+  voiceNote.textContent = line.text;
+  modelError.hidden = true;
+  try {
+    await voice.play(`${import.meta.env.BASE_URL}voice/${line.file}`, stopLine);
+  } catch (err) {
+    // Another line, or a stop, cut this one off while it was loading.
+    if (playing !== current) return;
+    stopLine();
+    modelError.textContent = `Could not play the line: ${err instanceof Error ? err.message : String(err)}`;
+    modelError.hidden = false;
+  }
+}
+
+/** One button per recorded line; none on a model whose mouth cannot open. */
+function buildVoiceControls(model: IkiModel, which: string): void {
+  voiceRow.replaceChildren();
+  if (!model.parameters.some((p) => p.id === StandardParameter.MouthOpen))
+    return;
+  const buttons = linesFor(which).map((line) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = line.label;
+    button.title = line.text;
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      if (playing?.button === button) stopLine();
+      else void playLine(line, button);
+    });
+    return button;
+  });
+  const row = buttonRow("Talk", buttons);
+  voiceNote.textContent = VOICE_NOTE;
+  row.append(voiceNote);
+  voiceRow.append(row);
 }
 
 idleCheckbox.addEventListener("change", () => {
@@ -273,7 +424,7 @@ async function switchModel(which: string, file?: File): Promise<void> {
     if (which === "local")
       raw = file ? JSON.parse(await file.text()) : cachedLocalRaw;
     if (seq !== modelSwitchSeq) return; // superseded while fetching
-    await loadModel(raw);
+    await loadModel(raw, which);
     if (seq !== modelSwitchSeq) return; // superseded while loading
     if (which === "local" && file) {
       cachedLocalRaw = raw;
@@ -323,25 +474,27 @@ async function switchModel(which: string, file?: File): Promise<void> {
 // load() resolves to a report of any textures that failed to decode/upload; the
 // rest of the model still renders. Controls are rebuilt against whatever
 // parameters the loaded model declares.
-async function loadModel(rawModel: unknown): Promise<void> {
+async function loadModel(rawModel: unknown, which = "local"): Promise<void> {
   const parsed = parseIkiModel(rawModel);
   const { failedTextures, superseded } = await player.load(parsed);
   // A newer load() overtook this one, so the player never adopted `parsed`.
   // Adopting it here anyway would point the driver model at something that is
   // not on screen and rebuild the sliders from the wrong descriptors.
   if (superseded) return;
+  stopLine();
   parsedModel = parsed;
   // A taller-than-wide model is a full body: frame it in a view wider than it.
   // A class sizes the canvas, not inline styles, so a caller's own
   // style.width/height set before the load keeps winning.
   const { width: modelW, height: modelH } = parsed.canvas;
+  let view: IkiView;
   if (modelH > modelW) {
-    player.setView({
+    view = {
       x: 0,
       y: 0,
       width: FULL_BODY_VIEW_WIDTH * modelW,
       height: modelH,
-    });
+    };
     canvas.classList.add("full-body");
     canvas.style.setProperty(
       "--view-aspect",
@@ -355,16 +508,14 @@ async function loadModel(rawModel: unknown): Promise<void> {
     const top = bounds ? bounds.y + bounds.height / 2 : modelH / 2;
     const extra = Math.max(0, top + 0.08 * modelH - modelH / 2);
     // Raising the centre by half the extra height keeps the bottom anchored.
-    player.setView({
-      x: 0,
-      y: extra / 2,
-      width: modelW,
-      height: modelH + extra,
-    });
+    view = { x: 0, y: extra / 2, width: modelW, height: modelH + extra };
     canvas.classList.remove("full-body");
     canvas.style.removeProperty("--view-aspect");
   }
+  player.setView(view);
+  face = faceIn(parsed, view);
   buildControls();
+  buildVoiceControls(parsed, which);
   buildAnimationControls(parsed);
   if (failedTextures.length > 0) {
     console.warn(
@@ -392,9 +543,15 @@ function buildAnimationControls(model: IkiModel): void {
     animations.append(
       buttonRow("Expressions", [
         ...expressions.map((e) =>
-          playButton(e.id, e.description, (m) => m.playExpression(e.id)),
+          playButton(e.id, e.description, (m) => {
+            keepExpression();
+            m.playExpression(e.id);
+          }),
         ),
-        playButton("Stop", undefined, (m) => m.stopExpression()),
+        playButton("Stop", undefined, (m) => {
+          keepExpression();
+          m.stopExpression();
+        }),
       ]),
     );
   }
@@ -469,10 +626,7 @@ function playButton(
   button.addEventListener("click", () => {
     // Clips and expressions only run inside the motion loop, so a press with
     // it stopped turns it back on first instead of doing nothing.
-    if (!idleCheckbox.checked) {
-      idleCheckbox.checked = true;
-      startIdle();
-    }
+    ensureIdle();
     if (motion) play(motion);
   });
   return button;
