@@ -322,9 +322,12 @@ and how a new character's round-1 compose corrects the provisional
    retry nothing. One case is the server's, not the file's: an
    `INVALID: bakes needs customParts…`, or an `INVALID: bakes.targets[i].param…`
    naming a parameter the file declares, means a server before `@ikijs/mcp`
-   0.48.0 dropped `extraParameters`; report that under `BLOCKED` instead. So is
-   a spring of the file with no `PHYSICS` line in the result: a server before
-   0.49.0 dropped `extraPhysics`; report that under `BLOCKED` too. The
+   0.48.0 dropped `extraParameters`; report that under `BLOCKED` instead. The
+   `extraPhysics` case is caught before any rig: when the file's
+   `extraPhysics` is not empty, look first at the connected `auto_rig_from_layers` tool's
+   input schema; with no `extraPhysics` field the server is before `@ikijs/mcp`
+   0.49.0, which would drop the springs and overwrite the model without them:
+   `BLOCKED`, nothing rigged. The
    gate's and the candidate's procedures are left as they are, with one
    exception: a gate `FAIL` whose worst pose sets only a parameter the file
    declares is not one `bake.mjs` can fix, since it derives no stop on those

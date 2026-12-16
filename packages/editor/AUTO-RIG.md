@@ -988,22 +988,28 @@ generically.
 (position - the lag inputs' share)` and the store clamps it to the declared
   range. The part's warp is read at that value, so the bake's stops are the
   picture at the spring's output and the end key is what a clamped swing
-  holds. A lag input moved by `d` in one frame moves the output by
-  `-scale * weight * d` at once (against the move: the trail), then it swings
-  back through the default, overshooting by `exp(-pi*z / sqrt(1 - z^2))` of
-  that with `z = damping / (2 * sqrt(stiffness * mass))`, and settles at the
-  default. A follow input settles at `default + scale * weight * n` and
-  overshoots the same fraction. `scale` is in the output parameter's units:
+  holds. A lag input moves the output against the move (the trail), then it
+  swings back through the default and settles at the default. The damping
+  ratio `z = damping / (2 * sqrt(stiffness * mass))` is a rough guide (under 1
+  it swings back, 0 never settles); the sizes are not a formula, since the
+  discrete driver at 1/60 s differs from the continuous spring (mass 1,
+  stiffness 3600, damping 37.2, ratio 0.31: a unit lag step gave an initial
+  displacement near zero and an overshoot of 0.38). A follow input settles at
+  `default + scale * weight * n`. `scale` is in the output parameter's units:
   `scale * sum|weight|` over the room on the narrower side of the default is
   the share of the range one instant full step of an input uses, 1 using all
-  of it. The bound for any motion is an instant end-to-end jump of the input,
-  `2 * scale * sum|weight|`; a turn over a few frames asks for less (a 0.3 s
+  of it. `2 * scale * sum|weight|` is the
+  estimate for one instant end-to-end jump of the input, not a bound on every
+  motion (repeated excitation builds up: an accepted lag spring, mass 1,
+  stiffness 34, damping 1, driven for five seconds by a 0.93 Hz sinusoid inside
+  its input's range, near the spring's own frequency, reached 5.28 against
+  that 2); a turn over a few frames asks for less (a 0.3 s
   eased turn peaks at 0.70 of the instant step's; the rig's own front hair,
   at 0.7 of its range, reaches 19.8 of 20 on a 200 ms end-to-end sweep). Past
   the range end the part holds the end key (a flat top); the spring's own
   position is not clamped, so it comes back in without a jump. A lag spring
-  swings both ways, so declare its range symmetric about the default. Measured
-  on the hero model with a lag spring on `ParamAngleX` (weight 1, scale 1,
+  swings both ways, so declare its range symmetric about the default. Measured, as
+  an example of one spring at the 1/60 s step, on the hero model with a lag spring on `ParamAngleX` (weight 1, scale 1,
   stiffness 34, damping 3.6): an instant step peaks at -0.99, overshoots to
   +0.36 and stays within 0.02 of rest from 1.9 s; a 0.3 s eased turn peaks at
   -0.70.

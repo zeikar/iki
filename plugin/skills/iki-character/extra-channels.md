@@ -21,8 +21,10 @@ Needs `@ikijs/mcp` 0.48.0. An older server drops `extraParameters`, so the
 `bakes` that names the parameter is refused: as `INVALID: bakes needs
 customParts…` on a character without custom parts, as
 `INVALID: bakes.targets[i].param…` on one with them. A spring (`extraPhysics`)
-needs 0.49.0: an older server drops the key without a word, so the file's
-spring has no `PHYSICS` line with its id in the result.
+needs 0.49.0: an older server drops the key without a word and would
+overwrite the model without its springs, so before any rig of a file whose
+`extraPhysics` is not empty, look at the connected `auto_rig_from_layers` tool's input
+schema: with no `extraPhysics` field, stop and report it, rigging nothing.
 
 ## The file
 
@@ -78,8 +80,8 @@ scratch with `bake.mjs`, and only for a character with custom parts.
 ## Passing it
 
 Every rig, the bare measuring rig too, takes the file's `extraParameters` and
-`extraPhysics` as they are (leave `extraPhysics` out when the file has none),
-and one `bakes`
+`extraPhysics` as they are (leave `extraPhysics` out when the file has none);
+every rig but the bare measuring rig also takes one `bakes`
 object assembled the same way everywhere: `{ targets, meshes? }`, where
 `targets` is `bakes.json`'s targets followed by the file's, and `meshes` is
 `bakes.json`'s when it has one.
@@ -146,9 +148,9 @@ line reads; this file does not restate them.
   ends of the turn, the nod and the roll (for `body`, of the body's angles
   too), with a `crop` on a full body (a requested pose without one is framed as
   the bust), and read that call's `FOLD` lines and pictures.
-- One `PHYSICS` line per spring of the file: a spring with none means a server
-  before 0.49.0 dropped it, which is `BLOCKED`. Run a `sweep` (`turn`, `roll`)
-  as the motion check for a spring fed by the head: look at the flipbook and
+- One `PHYSICS` line per spring of the file. Run a `sweep` as the motion check
+  for a spring fed by the head, matched to its input's axis (`turn` for
+  `ParamAngleX`, `roll` for `ParamAngleZ`, `turn-nod` for `ParamAngleY`): look at the flipbook and
   read the parameter's values frame by frame in its `manifest.json`.
 - `probe_rig` gives a point's displacement: compare it with the lattice's value
   there.

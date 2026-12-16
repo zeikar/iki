@@ -499,7 +499,6 @@ export function checkExtraPhysics(
     }
   });
   const ids = new Set<string>();
-  const outs: IkiPhysics[] = [];
   const num = (at: string, v: unknown): number => {
     if (!finite(v)) {
       throw new ExtraPhysicsError(
@@ -508,7 +507,8 @@ export function checkExtraPhysics(
     }
     return v;
   };
-  list.forEach((entry: unknown, i) => {
+  // Array.from, not forEach: a hole in a sparse list reaches the object check.
+  return Array.from(list, (entry: unknown, i): IkiPhysics => {
     const at = `extraPhysics[${i}]`;
     if (!isObject(entry) || Array.isArray(entry)) {
       throw new ExtraPhysicsError(`${at} must be a plain object`);
@@ -609,7 +609,7 @@ export function checkExtraPhysics(
       inputs === undefined
         ? { input: checkInput(`${at}.input`, input) }
         : {
-            inputs: (inputs as unknown[]).map((v, j) =>
+            inputs: Array.from(inputs as unknown[], (v, j) =>
               checkInput(`${at}.inputs[${j}]`, v),
             ),
           };
@@ -633,14 +633,13 @@ export function checkExtraPhysics(
       );
     }
     ids.add(id);
-    outs.push({
+    return {
       id,
       ...driver,
       output: { parameter: target, scale },
       mass: m,
       stiffness: k,
       damping: c,
-    });
+    };
   });
-  return outs;
 }

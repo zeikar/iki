@@ -1,26 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { IkiModel, IkiPhysics } from "@ikijs/format";
 import { checkPhysics } from "@ikijs/engine";
-import {
-  ExtraPhysicsError,
-  generateIkiFromLayerSet,
-  type GenerateOptions,
-} from "../src";
+import { ExtraPhysicsError, generateIkiFromLayerSet } from "../src";
+import type { GenerateOptions } from "../src/auto-rig/types";
 import { CANVAS, character } from "./helpers/character";
 
 const bust = character();
 const hairless = character({ hair: false });
 
 const rigOf = (
-  set: { layers: never; options: GenerateOptions },
+  set: ReturnType<typeof character>,
   extra: Partial<GenerateOptions> = {},
 ): IkiModel =>
   generateIkiFromLayerSet(set.layers, CANVAS, { ...set.options, ...extra });
 
-const rig = (extra: Partial<GenerateOptions> = {}) =>
-  rigOf(bust as never, extra);
+const rig = (extra: Partial<GenerateOptions> = {}) => rigOf(bust, extra);
 const rigHairless = (extra: Partial<GenerateOptions> = {}) =>
-  rigOf(hairless as never, extra);
+  rigOf(hairless, extra);
 
 const param = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -243,6 +239,14 @@ describe("extraPhysics, refused by shape", () => {
     refused([spring({ inputs: [] })], "extraPhysics[0].inputs");
     refused([spring({ inputs: {} })], "extraPhysics[0].inputs");
   });
+  it("a hole in the list", () => {
+    refused(new Array(1), "extraPhysics[0]");
+    // eslint-disable-next-line no-sparse-arrays
+    refused([spring({ id: "a" }), , spring({ id: "b" })], "extraPhysics[1]");
+  });
+  it("a hole in inputs", () => {
+    refused([spring({ inputs: new Array(1) })], "extraPhysics[0].inputs[0]");
+  });
   it("a mode that is neither follow nor lag", () => {
     refused(
       [
@@ -399,20 +403,20 @@ describe("extraPhysics, refused by number", () => {
 describe("extraPhysics, constants the 1/60 s step cannot hold", () => {
   // Held equal to the engine's own verdict (`physics-check.ts`, springStepRadius
   // and springWhy), which `checkPhysics` reads as `unstable` for them.
-  const table: [number, number, number][] = [
-    [1, 34, 3.6],
-    [1, 77, 7],
-    [1, 34, 0],
-    [1, 14399, 0],
-    [1, 100, 119],
-    [0.01, 34, 3.6],
-    [1, 100, 130],
-    [1, 20000, 0],
-    [1, 14400, 0],
+  const table: [number, number, number, "accepted" | "refused"][] = [
+    [1, 34, 3.6, "accepted"],
+    [1, 77, 7, "accepted"],
+    [1, 34, 0, "accepted"],
+    [1, 14399, 0, "accepted"],
+    [1, 100, 119, "accepted"],
+    [0.01, 34, 3.6, "refused"],
+    [1, 100, 130, "refused"],
+    [1, 20000, 0, "refused"],
+    [1, 14400, 0, "refused"],
   ];
   it.each(table)(
     "mass %f stiffness %f damping %f is refused exactly when the engine reads it unstable",
-    (mass, stiffness, damping) => {
+    (mass, stiffness, damping, verdict) => {
       const rigSpring = spring({ mass, stiffness, damping });
       const base = rig({ extraParameters: [lift] });
       const report = checkPhysics({
@@ -425,6 +429,7 @@ describe("extraPhysics, constants the 1/60 s step cannot hold", () => {
         /^(spring step map|spring on its undamped)/.test(target.why!)
           ? target.why!
           : undefined;
+      expect(why === undefined ? "accepted" : "refused").toBe(verdict);
       if (why === undefined) {
         expect(() => withSprings([rigSpring])).not.toThrow();
       } else {
@@ -433,26 +438,4 @@ describe("extraPhysics, constants the 1/60 s step cannot hold", () => {
       }
     },
   );
-
-  it("refuses every refused row and accepts every accepted one of the table", () => {
-    const outcome = table.map(([mass, stiffness, damping]) => {
-      try {
-        withSprings([spring({ mass, stiffness, damping })]);
-        return "accepted";
-      } catch {
-        return "refused";
-      }
-    });
-    expect(outcome).toEqual([
-      "accepted",
-      "accepted",
-      "accepted",
-      "accepted",
-      "accepted",
-      "refused",
-      "refused",
-      "refused",
-      "refused",
-    ]);
-  });
 });
