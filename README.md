@@ -271,6 +271,10 @@ starting from a workflow [@memuringo7544](https://x.com/memuringo7544) shared.
 Shown with the artist's permission; the character and the clip are theirs, not
 part of this repo's MIT license.
 
+**[Hikari](https://github.com/JayDev-27/Hikari)** by
+[JayDev-27](https://github.com/JayDev-27): an anime companion for the macOS
+desktop, with five Iki characters that talk and gesture.
+
 Made something with Iki? [Show it in Discussions](https://github.com/zeikar/iki/discussions/categories/show-and-tell).
 
 ## What it is not, yet

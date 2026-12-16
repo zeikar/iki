@@ -199,6 +199,8 @@ player.start();
 
 **[Yuzuki（@Elyvsaya）](https://x.com/Elyvsaya)** 亲手画了这个狐耳角色，用 Nano Banana 3 拆分部件，用 Iki 完成绑定，并基于 Iki 引擎做了一个在浏览器里运行的虚拟主播工具，支持摄像头面部捕捉、14 种表情和供 OBS 使用的透明背景（[制作介绍](https://x.com/Elyvsaya/status/2132086354037375119)）。起点是 [@memuringo7544](https://x.com/memuringo7544) 公开的工作流程。经 Yuzuki 许可展示；角色和影片的版权归 Yuzuki 所有，不在本仓库的 MIT 许可范围内。
 
+**[Hikari](https://github.com/JayDev-27/Hikari)**（作者 [JayDev-27](https://github.com/JayDev-27)）：住在 macOS 桌面上的动漫风伙伴，内置五个会说话、会做手势的 Iki 角色。
+
 你也用 Iki 做了作品吗？[欢迎到 Discussions 里展示](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
 
 <a id="what-it-is-not-yet"></a>

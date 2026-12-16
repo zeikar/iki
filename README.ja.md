@@ -199,6 +199,8 @@ WebGL2 が動く環境ならどこでも動きます。ブラウザ、Electron �
 
 **[Yuzuki さん（@Elyvsaya）](https://x.com/Elyvsaya)** が、自分で描いた狐耳のキャラクターを Nano Banana 3 でパーツ分けし、Iki でリギングして、エンジンを組み込んだブラウザで動くスタジオを作りました。Web カメラによるフェイストラッキング、14 種類の表情、OBS 用の透過背景を備えています（[制作の紹介](https://x.com/Elyvsaya/status/2132086354037375119)）。出発点は、[@memuringo7544](https://x.com/memuringo7544) さんが公開したワークフローです。Yuzuki さんの許可を得て掲載しています。キャラクターと映像の権利は Yuzuki さんにあり、このリポジトリの MIT ライセンスの対象外です。
 
+**[Hikari](https://github.com/JayDev-27/Hikari)**（[JayDev-27](https://github.com/JayDev-27) さん作）：macOS のデスクトップで過ごすアニメ風のコンパニオンです。話したり身ぶりをしたりする Iki のキャラクターが 5 人入っています。
+
 Iki で何か作ったら、[Discussions で見せてください](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
 
 <a id="what-it-is-not-yet"></a>
