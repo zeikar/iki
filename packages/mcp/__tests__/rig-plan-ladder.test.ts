@@ -21,6 +21,7 @@ import {
   ladderValues,
   measureLadder,
   movedRegion,
+  overviewLabel,
   renderRigPlanLadder,
   type LadderInput,
   type LadderPose,
@@ -603,6 +604,14 @@ function tmpDir(): string {
 }
 afterAll(() => {
   for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+describe("overviewLabel", () => {
+  it("uses only characters the bitmap font draws (no space)", () => {
+    const label = overviewLabel("[0.25]", POSES[0]);
+    expect(label).toBe("[0.25]_AngleX_-30");
+    expect(label).toMatch(/^[0-9A-Za-z._[\]-]+$/);
+  });
 });
 
 describe("renderRigPlanLadder refusals", () => {
