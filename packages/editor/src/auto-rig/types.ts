@@ -443,7 +443,7 @@ export interface EyeSetReport {
 }
 
 /**
- * One lattice a bake spreads over the custom parts it names: `(cols + 1) x
+ * One lattice a bake spreads over the parts it names: `(cols + 1) x
  * (rows + 1)` control points laid evenly over `box`, listed row-major from the
  * top-left (the top row first, each row left to right). Every position and
  * displacement is in canvas px, origin top-left, y DOWN.
@@ -460,7 +460,9 @@ export interface BakeTarget {
   id?: string;
   /** A parameter the model declares. */
   param: string;
-  /** Custom part ids only: a bake moves nothing else. */
+  /** Custom part ids, and on a parameter `extraParameters` declares also
+   *  `hair_back`, `hair_front`, `hair_side_L`, `hair_side_R` and `body`: a
+   *  bake moves nothing else. */
   parts: string[];
   /** Canvas px; absent, the union of the parts' rest boxes grown by 2 px. */
   box?: { x: number; y: number; w: number; h: number };
@@ -481,9 +483,10 @@ export interface BakeTarget {
 }
 
 /**
- * Lattice bakes for custom parts: what moves them when the head turns or the
- * hair sways, which an unrigged custom part otherwise does not. A bake moves
- * custom parts only.
+ * Lattice bakes: what moves a custom part when the head turns or the hair
+ * sways, which an unrigged custom part otherwise does not, and what moves the
+ * hair and the body on a parameter `extraParameters` declares. A bake moves
+ * those parts only.
  */
 export interface RigBakes {
   targets: BakeTarget[];
@@ -497,7 +500,7 @@ export interface RigBakes {
   >;
 }
 
-/** What a bake asked of one custom part on one parameter, for a caller that
+/** What a bake asked of one part on one parameter, for a caller that
  *  checks the landing. */
 export interface BakeReport {
   part: string;
@@ -555,11 +558,12 @@ export interface GenerateOptions {
    *  (`ExtraParameterError`). Nothing in the rig reads them: a host drives
    *  them. */
   extraParameters?: ExtraParameter[];
-  /** Lattices that move the custom parts when a parameter does (`RigBakes`):
-   *  written as warps on the parts, after the patches. A refused input throws
+  /** Lattices that move custom parts, and the hair and body on a declared
+   *  `extraParameters` parameter, when a parameter does (`RigBakes`): written
+   *  as warps on the parts, after the patches. A refused input throws
    *  `BakeError` and rigs nothing. */
   bakes?: RigBakes;
-  /** What `bakes` asked of each custom part and parameter — called only when
+  /** What `bakes` asked of each part and parameter — called only when
    *  `bakes` is given, and only for a model that validates. */
   onBakesApplied?: (report: BakeReport[]) => void;
   /** What each of `patches` moved, in order — called only when `patches` is

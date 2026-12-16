@@ -70,8 +70,12 @@ describe("parseBakes", () => {
   });
 
   it("refuses bakes without customParts", () => {
-    expect(refused(bakes(), null)).toMatch(/^bakes needs customParts/);
-    expect(refused(bakes(), [])).toMatch(/^bakes needs customParts/);
+    expect(refused(bakes(), null)).toMatch(
+      /^bakes needs customParts or extraParameters/,
+    );
+    expect(refused(bakes(), [])).toMatch(
+      /^bakes needs customParts or extraParameters/,
+    );
   });
 
   it("refuses a malformed top level", () => {
@@ -113,7 +117,7 @@ describe("parseBakes", () => {
     );
     const m = refused(bakes(target({ parts: ["tail_L", "face"] })));
     expect(m).toMatch(
-      /^bakes\.targets\[0\]\.parts\[1\] must be a custom part id/,
+      /^bakes\.targets\[0\]\.parts\[1\]: "face" is a face plate/,
     );
     expect(m).toContain("tail_L, tail_R");
     expect(refused(bakes(target({ parts: [3] })))).toMatch(
@@ -958,7 +962,7 @@ describe("applyBakes", () => {
 
   it("refuses bakes without custom parts", () => {
     expect(() => rigBust({ targets: [one(SWAY, 20, same(1, 1))] }, [])).toThrow(
-      /^bakes needs customParts/,
+      /^bakes needs customParts or extraParameters/,
     );
   });
 });

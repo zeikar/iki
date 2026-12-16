@@ -17,8 +17,15 @@ import {
   gridMesh,
   roundTo,
 } from "./layout";
+import { BODY_GRID_PAD } from "./body";
+import { ROLE_TABLE, type Family } from "./roles";
 import { checkedKeys, checkedNumber } from "./solve";
-import { BakeError, type BakeReport, type CustomPart } from "./types";
+import {
+  BakeError,
+  type BakeReport,
+  type CustomPart,
+  type LayerInput,
+} from "./types";
 
 const TARGET_KEYS = [
   "id",
@@ -62,6 +69,41 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 
 const show = (v: unknown) =>
   typeof v === "number" ? String(v) : (JSON.stringify(v) ?? String(v));
+
+/** The role parts a bake may move, on a parameter `extraParameters` declares:
+ *  mesh parts on the head's matrix chain or the root body warp, which the
+ *  closed-form solve reaches. */
+const BAKEABLE_ROLES = [
+  "hair_back",
+  "hair_front",
+  "hair_side_L",
+  "hair_side_R",
+  "body",
+] as const;
+
+const FAMILY_OF_PART: ReadonlyMap<string, Family> = new Map(
+  ROLE_TABLE.flatMap((r) => (r.parts ?? [r.role]).map((id) => [id, r.family])),
+);
+
+const FACE_PLATE =
+  "a face plate part: the features over the plate ride their own lattices and would not follow it, and the plate masks a brow drawn on it and carries the neck and ear islands";
+const FEATURE_LATTICE =
+  "a feature lattice part: it hangs on a warp2d sized to its own reach that pins what leaves it, which has no closed form here";
+const ARM =
+  "an arm part: an arm is one crop cut into three parts on two chained matrix deformers, and the pose forearm has no mesh";
+
+/** Why a family's parts cannot be baked, by the family. */
+const REFUSED_FAMILY: Partial<Record<Family, string>> = {
+  face: FACE_PLATE,
+  eye_L: FEATURE_LATTICE,
+  eye_R: FEATURE_LATTICE,
+  brow_L: FEATURE_LATTICE,
+  brow_R: FEATURE_LATTICE,
+  nose: FEATURE_LATTICE,
+  mouth: FEATURE_LATTICE,
+  arm: ARM,
+  forearm_pose: ARM,
+};
 
 type Box = { x: number; y: number; w: number; h: number };
 type Point = [number, number];
@@ -230,11 +272,45 @@ function checkStops(
   return stops;
 }
 
+/** Why a part that is not a custom part cannot be baked on `param`, or
+ *  undefined when it can. */
+function roleRefusal(
+  id: unknown,
+  param: string,
+  declared: ReadonlySet<string>,
+  roles: ReadonlyMap<string, LayerInput>,
+): string | undefined {
+  const family = typeof id === "string" ? FAMILY_OF_PART.get(id) : undefined;
+  if (typeof id !== "string" || family === undefined) {
+    return `${show(id)} is not a custom part, nor a role part a bake can move`;
+  }
+  const refused = REFUSED_FAMILY[family];
+  if (refused !== undefined) {
+    return `"${id}" is ${refused}`;
+  }
+  if (!(BAKEABLE_ROLES as readonly string[]).includes(id)) {
+    return `"${id}" is not a part a bake can move`;
+  }
+  if (!roles.has(id)) {
+    return `"${id}" is a role the layer set lacks`;
+  }
+  if (!declared.has(param)) {
+    const own =
+      id === "body"
+        ? ""
+        : ": tune it with rigPlan, or correct one stop with patches";
+    return `"${id}" is a role part, and its motion on ${param} is the rig's own; a bake moves a role part only on a parameter extraParameters declares${own}`;
+  }
+  return undefined;
+}
+
 function checkTarget(
   t: unknown,
   i: number,
   customParts: readonly CustomPart[],
   paramById: Map<string, IkiParameter>,
+  roles: ReadonlyMap<string, LayerInput>,
+  declared: ReadonlySet<string>,
 ): ParsedBakeTarget {
   const at = `bakes.targets[${i}]`;
   if (!isObject(t)) {
@@ -256,28 +332,36 @@ function checkTarget(
   const rest = Math.min(info.max, Math.max(info.min, info.default));
 
   const customIds = customParts.map((c) => c.id);
+  const roleIds = BAKEABLE_ROLES.filter((id) => roles.has(id));
+  const options = [...customIds, ...(declared.has(info.id) ? roleIds : [])];
   if (!Array.isArray(t.parts) || t.parts.length === 0) {
     throw new BakeError(
       `${at}.parts must be a non-empty array of part ids, got ${show(t.parts)}`,
     );
   }
   const parts = t.parts as unknown[];
+  const boxes: Box[] = [];
   parts.forEach((id, k) => {
-    if (typeof id !== "string" || !customIds.includes(id)) {
-      throw new BakeError(
-        `${at}.parts[${k}] must be a custom part id (${customIds.join(", ")}): a bake moves custom parts only, got ${show(id)}`,
-      );
+    const pat = `${at}.parts[${k}]`;
+    const custom = customParts.find((c) => c.id === id);
+    if (custom !== undefined) {
+      boxes.push(custom.layer.bbox);
+    } else {
+      const reason = roleRefusal(id, info.id, declared, roles);
+      if (reason !== undefined) {
+        throw new BakeError(
+          `${pat}: ${reason}; a bake can move ${options.length === 0 ? "nothing here" : options.join(", ")}`,
+        );
+      }
+      boxes.push(roles.get(id as string)!.bbox);
     }
     if (parts.indexOf(id) !== k) {
-      throw new BakeError(`${at}.parts[${k}] repeats "${id}"`);
+      throw new BakeError(`${pat} repeats "${id as string}"`);
     }
   });
 
   const { cols, rows } = checkGrid(at, t.grid);
-  const partBoxes = (parts as string[]).map(
-    (id) => customParts.find((c) => c.id === id)!.layer.bbox,
-  );
-  const box = checkBox(at, t.box, partBoxes);
+  const box = checkBox(at, t.box, boxes);
   if (t.mirror !== undefined && typeof t.mirror !== "boolean") {
     throw new BakeError(
       `${at}.mirror must be true or false, got ${show(t.mirror)}`,
@@ -370,17 +454,22 @@ function checkMesh(at: string, choice: unknown, box: Box): MeshChoice {
 
 /**
  * Checks `bakes` against the custom parts (their ids and rest boxes: a
- * custom part's box is its layer's bbox) and the model's declared parameters.
+ * custom part's box is its layer's bbox), the role layers a bake may move on a
+ * declared parameter and the model's declared parameters (`declared` holds
+ * the ones `extraParameters` added).
  * The canvas is not needed: nothing here reads a position outside a box.
  */
 export function parseBakes(
   bakes: unknown,
   customParts: readonly CustomPart[] | undefined,
   parameters: readonly IkiParameter[],
+  roles: ReadonlyMap<string, LayerInput> = new Map(),
+  declared: ReadonlySet<string> = new Set(),
 ): ParsedBakes {
-  if (customParts === undefined || customParts.length === 0) {
+  const custom = customParts ?? [];
+  if (custom.length === 0 && declared.size === 0) {
     throw new BakeError(
-      "bakes needs customParts: a bake moves custom parts only, and none were given",
+      "bakes needs customParts or extraParameters: a bake moves custom parts, or the hair and body on a declared parameter, and none were given",
     );
   }
   if (!isObject(bakes)) {
@@ -393,7 +482,7 @@ export function parseBakes(
   }
   const paramById = new Map(parameters.map((p) => [p.id, p]));
   const parsedTargets = targets.map((t: unknown, i) =>
-    checkTarget(t, i, customParts, paramById),
+    checkTarget(t, i, custom, paramById, roles, declared),
   );
 
   const parsedMeshes: ParsedBakes["meshes"] = new Map();
@@ -405,10 +494,10 @@ export function parseBakes(
     }
     for (const [id, choice] of Object.entries(meshes)) {
       const at = `bakes.meshes.${id}`;
-      const part = customParts.find((c) => c.id === id);
+      const part = custom.find((c) => c.id === id);
       if (part === undefined) {
         throw new BakeError(
-          `${at}: "${id}" is not a custom part (${customParts.map((c) => c.id).join(", ")}): only a custom part is re-meshed`,
+          `${at}: "${id}" is not a custom part (${custom.map((c) => c.id).join(", ")}): only a custom part is re-meshed`,
         );
       }
       parsedMeshes.set(id, checkMesh(at, choice, part.layer.bbox));
@@ -580,16 +669,26 @@ function remesh(
   });
 }
 
+/** The body warp's lattice ends this far, at most, from where a vertex rests
+ *  past a stop; floating-point arithmetic alone separates the two sides. */
+const ROOM_EPSILON = 1e-9;
+
+const IDENTITY: Affine = [1, 0, 0, 1, 0, 0];
+
 /**
- * Writes the parsed bakes into the built custom `parts` (in place): re-meshes
- * the parts named in `meshes`, then one warp per part and parameter, keyforms
- * at the parameter's rest (zeros) and at every stop its targets use.
+ * Writes the parsed bakes into the `parts` of the model (in place): re-meshes
+ * the custom parts named in `meshes`, then one warp per part and parameter,
+ * keyforms at the parameter's rest (zeros) and at every stop its targets use.
  *
  * A stop's value is the part's TOTAL landed displacement in canvas px, so the
  * head's own carry is inside it. The part's local offsets that land it there
  * are solved in closed form: with W0 the head's world at rest and W its world
  * with the parameter at the stop, a vertex's local position is
  * W⁻¹ · (W0 · rest + wanted), and its offset is that minus its rest position.
+ * A part on a warp deformer (the body, on the root body warp) has no matrix
+ * world: both are the identity, the warp's own motion at the stop being zero
+ * on a parameter it does not key (its lattice maps a point inside it to
+ * itself), and the lattice must hold the displaced vertices (`checkRoom`).
  */
 export function applyBakes(
   parsed: ParsedBakes,
@@ -604,19 +703,24 @@ export function applyBakes(
 ): BakeReport[] {
   const { canvas, deformers, parameters, faceWidth } = ctx;
   const partOf = (id: string) => parts.find((p) => p.id === id)!;
-  const entryOf = (id: string) => entries.find((e) => e.id === id)!;
+  const entryOf = (id: string) => entries.find((e) => e.id === id);
 
   for (const [id, choice] of parsed.meshes) {
-    remesh(partOf(id), entryOf(id), choice, canvas);
+    remesh(partOf(id), entryOf(id)!, choice, canvas);
   }
 
   const ids = [...new Set(parsed.targets.flatMap((t) => t.parts))];
   const reports: BakeReport[] = [];
   for (const id of ids) {
+    const firstReport = reports.length;
     const part = partOf(id);
     const n = part.mesh!.vertices.length / 2;
     const own = parsed.targets.filter((t) => t.parts.includes(id));
-    const w0 = matrixWorldAt(deformers, parameters, part.deformer!);
+    const onWarp =
+      deformers.find((d) => d.id === part.deformer)?.kind === "warp";
+    const w0 = onWarp
+      ? IDENTITY
+      : matrixWorldAt(deformers, parameters, part.deformer!);
     // A vertex's place in the part's own model-space frame, and where it
     // rests in the canvas.
     const local: Point[] = [];
@@ -675,7 +779,7 @@ export function applyBakes(
         }
         (ends.includes(v) ? endWanted : wanted).push(disp);
 
-        if (entryOf(id).rigid === true) {
+        if (entryOf(id)?.rigid === true) {
           const moved = restCanvas.map(
             (p, i) => [p[0] + disp[i * 2], p[1] + disp[i * 2 + 1]] as Point,
           );
@@ -694,7 +798,11 @@ export function applyBakes(
         }
 
         const inv = invert(
-          matrixWorldAt(deformers, parameters, part.deformer!, { [param]: v }),
+          onWarp
+            ? IDENTITY
+            : matrixWorldAt(deformers, parameters, part.deformer!, {
+                [param]: v,
+              }),
         );
         const offsets: number[] = [];
         for (let i = 0; i < n; i++) {
@@ -721,6 +829,88 @@ export function applyBakes(
         ends: ends.map((value, i) => ({ value, wanted: endWanted[i] })),
       });
     }
+    if (onWarp) {
+      const lattice = deformers.find((d) => d.id === part.deformer) as Extract<
+        IkiDeformer,
+        { kind: "warp" }
+      >;
+      checkRoom(
+        id,
+        restCanvas,
+        reports.slice(firstReport),
+        parsed,
+        lattice,
+        canvas,
+      );
+    }
   }
   return reports;
+}
+
+/**
+ * A part on a warp deformer: the lattice pins what leaves it, so the
+ * channels' displacements must leave every vertex inside it. For each vertex
+ * and axis, a parameter's lowest and highest displacement over its stops and
+ * end keys (rest counts as zero) are summed over every parameter that moves
+ * the part, and the rest position plus either sum must stay inside the
+ * lattice or on its edge.
+ */
+function checkRoom(
+  id: string,
+  restCanvas: readonly Point[],
+  reports: readonly BakeReport[],
+  parsed: ParsedBakes,
+  warp: { grid: { points: number[] } },
+  canvas: { width: number; height: number },
+) {
+  const xs = warp.grid.points.filter((_, k) => k % 2 === 0);
+  const ys = warp.grid.points.filter((_, k) => k % 2 === 1);
+  // The lattice is in model space (y up); the displacements are canvas px.
+  const bounds = [
+    [Math.min(...xs) + canvas.width / 2, Math.max(...xs) + canvas.width / 2],
+    [canvas.height / 2 - Math.max(...ys), canvas.height / 2 - Math.min(...ys)],
+  ];
+  const spans = reports.map((r) => {
+    const lists = [...r.wanted, ...r.ends.map((e) => e.wanted)];
+    return { param: r.param, lists };
+  });
+  let worst:
+    | { over: number; room: number; axis: number; up: boolean; at: number }
+    | undefined;
+  restCanvas.forEach((rest, i) => {
+    for (let axis = 0; axis < 2; axis++) {
+      let lo = 0;
+      let hi = 0;
+      for (const { lists } of spans) {
+        lo += Math.min(0, ...lists.map((d) => d[i * 2 + axis]));
+        hi += Math.max(0, ...lists.map((d) => d[i * 2 + axis]));
+      }
+      for (const [up, sum, edge] of [
+        [true, hi, bounds[axis][1]],
+        [false, lo, bounds[axis][0]],
+      ] as const) {
+        const room = up ? edge - rest[axis] : rest[axis] - edge;
+        const over = Math.abs(sum) - room;
+        if (
+          (up ? sum > 0 : sum < 0) &&
+          over > ROOM_EPSILON &&
+          (worst === undefined || over > worst.over)
+        ) {
+          worst = { over, room, axis, up, at: i };
+        }
+      }
+    }
+  });
+  if (worst === undefined) return;
+  const { over, room, axis, up, at } = worst;
+  const moving = spans.filter(({ lists }) =>
+    lists.some((d) => (up ? d[at * 2 + axis] > 0 : d[at * 2 + axis] < 0)),
+  );
+  const params = moving.map((m) => m.param);
+  const names = parsed.targets
+    .filter((t) => t.parts.includes(id) && params.includes(t.param))
+    .map((t) => `bakes.targets[${parsed.targets.indexOf(t)}] ("${t.id}")`);
+  throw new BakeError(
+    `${names.join(", ")}: "${id}" leaves its warp's lattice on ${axis === 0 ? "x" : "y"} (${up ? (axis === 0 ? "right" : "down") : axis === 0 ? "left" : "up"} edge): ${params.join(", ")} together move a vertex ${over.toFixed(2)} px past the ${room.toFixed(2)} px of room the lattice leaves there (it ends ${BODY_GRID_PAD} px past the body; the engine pins what leaves it)`,
+  );
 }

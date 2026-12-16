@@ -283,16 +283,22 @@ export function generateIkiFromLayerSet(
   }
   // After the eye-set parameters, so an id they take is refused; a bake target
   // names one with `param`. An empty list runs nothing.
-  if (options.extraParameters !== undefined) {
-    parameters.push(
-      ...checkExtraParameters(options.extraParameters, parameters),
-    );
-  }
+  const extraParameters =
+    options.extraParameters === undefined
+      ? []
+      : checkExtraParameters(options.extraParameters, parameters);
+  parameters.push(...extraParameters);
   // Parsed here so a bad input fails before any rigging, as `customParts` does.
   const bakes =
     options.bakes === undefined
       ? undefined
-      : parseBakes(options.bakes, entries, parameters);
+      : parseBakes(
+          options.bakes,
+          entries,
+          parameters,
+          byRole,
+          new Set(extraParameters.map((p) => p.id)),
+        );
   checkStrandEdges(
     options.strandEdges,
     sideIrises(byRole),
@@ -646,16 +652,14 @@ export function generateIkiFromLayerSet(
       p.order = i;
     });
   }
-  if (entries.length > 0) {
-    writeOcclusion(entries, built, parts);
-    if (bakes !== undefined) {
-      bakeReports = applyBakes(bakes, built, entries, {
-        canvas,
-        deformers: deformerList,
-        parameters,
-        faceWidth: byRole.get("face")!.cropW,
-      });
-    }
+  if (entries.length > 0) writeOcclusion(entries, built, parts);
+  if (bakes !== undefined) {
+    bakeReports = applyBakes(bakes, parts, entries, {
+      canvas,
+      deformers: deformerList,
+      parameters,
+      faceWidth: byRole.get("face")!.cropW,
+    });
   }
   const model: IkiModel = {
     version: IKI_FORMAT_VERSION,

@@ -24,7 +24,7 @@ each constant is what it is.
 | `checks.ts`       | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`, `extraParameters` `ExtraParameterError` |
 | `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                                        |
 | `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                                         |
-| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts; `rigidResidual`                          |
+| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts and the hair and body; `rigidResidual`    |
 | `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                          |
 | `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                               |
 | `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                              |
@@ -921,11 +921,17 @@ non-empty, unique parameter id with finite numbers.
 
 `options.bakes` moves custom parts when a parameter does: what turns a tail
 with the head, or sways it with the hair, which an unrigged custom part does
-not do. It is `{ targets, meshes? }`. A target is a lattice, `(cols + 1) x
-(rows + 1)` control points over a canvas-px `box`, with a displacement per
-point at each stop of one parameter; it names custom parts only. The whole
-input is checked first (`BakeError`, `bakes.targets[i]…`), so a refusal rigs
-nothing.
+not do. On a parameter `extraParameters` declares it moves the hair and the
+body too, so a channel a caller used to hand-write into the `.iki` (a leg
+shift, a chest bounce, a bangs lag) survives a re-rig. It is `{ targets,
+meshes? }`. A target is a lattice, `(cols + 1) x (rows + 1)` control points
+over a canvas-px `box` (absent, the union of the named parts' rest boxes,
+a role part's being its layer's bbox, grown by 2 px), with a displacement per
+point at each stop of one parameter; it names custom parts and, on a declared
+parameter, the parts of the table below. It needs custom parts or declared
+parameters (`bakes needs customParts or extraParameters…`), not both. The
+whole input is checked first (`BakeError`, `bakes.targets[i]…`), so a refusal
+rigs nothing.
 
 - **A stop** — the part's TOTAL landed displacement in canvas px when that
   parameter alone is at the stop and every other is at its default. The
@@ -942,6 +948,40 @@ nothing.
   cancel the rotation only at the keys. Measured on the twin corpus
   character: 1.04 px midway between keys at 15 and 30, 3.9 px midway between
   1 and 30. A stop where the path matters tightens it. `mirror` fills a missing stop from the one at the mirrored value.
+  On a declared parameter the rig keys nothing, so the head's world at the
+  stop equals its world at rest and the stop is simply the part's
+  displacement from rest in canvas px; the warp is appended to the part's own
+  warps, which are left as they are. Head-hung parts (the hair) add the
+  channel in the head's frame: a turn or a nod on a bust is the part's own
+  warp, summed with the channel's in the same space, so the channel adds
+  exactly; under a roll it turns with the head, and on a body with the frame
+  the head rides on the body warp. `body` adds in the body warp's rest space,
+  so it rides the warp: at any pose a vertex lands where the warp maps its
+  rest position plus the written displacement. A vertex under the hips' line
+  (weight 0) at rest and still under it once displaced lands as written at
+  every pose of the rig's parameters; one above the line, or lifted over it by
+  the stop, is carried by the warp there. The head, the neck island and the
+  arms hang from the warp's cells, not from the body part, so a body bake
+  moves the torso's drawing only.
+- **Which parts** — a target may name, on a declared parameter:
+
+  | Group                 | Parts                                                                                               | Verdict                                                                                                                                           |
+  | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Hair on the head      | `hair_back`, `hair_front`, `hair_side_L`, `hair_side_R`                                             | bakeable (on `headDeformer`)                                                                                                                      |
+  | Torso and legs        | `body`                                                                                              | bakeable, inside its room                                                                                                                         |
+  | Custom parts          | any `customParts` id                                                                                | bakeable, as always                                                                                                                               |
+  | Face plate            | `face`, `blush_*`                                                                                   | refused: the features over the plate ride their own lattices and would not follow it; the plate masks a brow and carries the neck and ear islands |
+  | Feature-lattice parts | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_*`, `brow_*`, `nose`, the mouths and the lip set | refused: each hangs on a `warp2d` sized to its own reach that pins what leaves it, with no closed form here                                       |
+  | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_pose_*`                                                   | refused: one crop cut into three parts on two chained matrix deformers; the pose forearm has no mesh                                              |
+  | Anything else         | an eye set's parts, an unknown id                                                                   | refused                                                                                                                                           |
+
+  A bakeable role the layer set lacks is refused by name. A role part named
+  with `param` a rig parameter is refused too: its motion on the rig's own
+  parameters is the rig's (for the hair, tune it with `rigPlan` or correct one
+  stop with `patches`; the body has neither: its warp is built from geometry
+  and `patches` refuses `bodyWarp`). A target may mix custom and role parts on
+  a declared parameter; a `rigid` custom part keeps its rule there.
+
 - **The far side of a turn** — a caller bakes the far tie toward the head's
   axis by about the distance the near tie rides with the face, as two small
   added targets beside the measured ones. On the twin corpus character the far
@@ -970,20 +1010,40 @@ nothing.
   (zeros), at every stop its targets use and at the parameter's range end on
   each side that has a stop, ascending. A part in targets on
   two parameters gets two warps.
-- **Matrix deformers only** — the chain above the part has to be solvable in
-  closed form: `headDeformer` bare or under the body warp. A custom part hangs
-  on nothing else, so a warp deformer's rest-grid binding and clamp never
-  come in.
+- **Two chains** — the chain above the part has to be solvable in closed
+  form: `headDeformer`, bare or under the body warp (the hair and a custom
+  part), or the root body warp itself (`body`). On the head's chain the solve
+  above holds. On the body warp the world is the identity at rest and at the
+  stop (the warp's own motion on a declared parameter is zero and its lattice
+  maps a point inside it to itself), so the offset is the written
+  displacement. The lattice ends `BODY_GRID_PAD` (6 px) past the body's box
+  and the pivots, and the engine pins what leaves it, so the body has a room:
+  for each body vertex and each axis, the lowest and the highest displacement
+  over one parameter's stops and end keys (rest counts as zero), summed over
+  every declared parameter that moves `body`, must leave the rest position
+  inside the lattice or on its edge (an epsilon of 1e-9 px for floating-point
+  arithmetic alone). The check is on the channels' sum, once every target is
+  solved, so two channels that each fit and leave together are refused; the
+  `BakeError` names the targets and parameters that add up, the axis, the
+  overshoot and the room. The body's mesh is a full grid over its box, so the
+  outer columns are held within that room.
 - **`meshes`** — re-meshes a custom part before the bake with `rows`
   (canvas-px y, first the box top, last the bottom, each within 0.5 px) and
   `cols`, or `cellPx` (the plain mesh's rounding at that cell size). The box
-  and the UV map are the part's own, so the rest picture is the same.
+  and the UV map are the part's own, so the rest picture is the same. A role
+  part in `meshes` is refused: `hair_front`'s mesh aims at 32 px cells
+  (capped at 24 a side, so a tall fringe is coarser) with columns at its
+  bends, and the body's has rows at most 48 px tall on the lattice's lines and
+  2 to 16 even columns. That is enough for a graded lag and a knee bend; a
+  field finer than the part's mesh is read at the mesh's vertices only.
 - **`rigid`** — `CustomPart.rigid` marks art that does not bend. A stop that
   bends such a part by more than 0.0025 face widths (the `face` layer's crop
   width) from its best-fit rotation and translation (`rigidResidual(rest,
 moved)`) throws `BakeError` naming every target on that part and
   parameter, the stop and the bend. A rigid part takes one displacement for
   every control point, or a rotation.
+- **Written after the patches** — a bake is written after the patch replay,
+  so a declared stop is no patch target.
 - **Echo** — `options.onBakesApplied` gets a `BakeReport` per part and
   parameter: the stops, the vertex count and each stop's wanted displacement
   per vertex, unrounded, in canvas px — called only for a model that
@@ -997,12 +1057,22 @@ moved)`) throws `BakeError` naming every target on that part and
   stored relative to the anchor's carry at the tie would follow only that one
   vector through a retune and be silently wrong for the rest. An absolute stop
   is what the tools measure. A tie a retune breaks shows as the part no longer
-  landing where its anchor does; the stops are then re-measured.
+  landing where its anchor does; the stops are then re-measured. A stop on a
+  declared parameter copies nothing off the rig, so it is not stale after a
+  `rigPlan` retune, a `turnTargets` change or an accepted patch batch: the
+  lattice is read at each vertex's rest position, so a mesh the retune re-cut
+  samples the same field. It needs a second look when the part's layer was
+  redrawn, or moved or resized by the layout while the target has an explicit
+  `box` (a target without `box` follows the part's rest box; its px amounts do
+  not scale). After a retune the channel's `FOLD` lines are read again, since
+  the rig's own motion it adds to has changed.
 
 Known limits. A part's warps on two parameters add in the head's frame, so
 roll with sway is the sum of each rotated by the head, not the sum of each
 alone. Between keys a keyed rotation follows its chord, not its arc (the bow
-above under the head's roll is the same effect).
+above under the head's roll is the same effect). A custom part tied to a
+baked role part comes off it unless the channel is still at the tie or the
+part is baked with it.
 
 ## Eye sets
 
@@ -1428,6 +1498,16 @@ Keys are `[t s, value]`.
 
 ## Known limits
 
+- A bake on a declared parameter has limits of its own. The body's room is
+  `BODY_GRID_PAD` (6 px) past its box, on the channels' sum; a lattice that
+  grows for more would change the body warp's bytes. The head, the neck and
+  the arms do not follow a body bake: they hang from the warp's cells. A
+  custom part tied to a baked role part comes off it unless the channel is
+  still at the tie or the part is baked with it, and the custom gate sees
+  that at the channel's range ends only. A role part has no re-mesh: a field
+  finer than its mesh is read at its vertices. The fold report reads a
+  channel at its range ends alone, so its interior stops and their crosses
+  with the rig's own parameters are passed to `render_poses` as `poses`.
 - A drawn arm (`drawnArms`) has no elbow: it turns rigidly about its shoulder
   within `DRAWN_ARM_RANGE`, and a bent arm is one drawing that does not bend.
   Two drawn arms that cross, or one that crosses the body, do not know of each
