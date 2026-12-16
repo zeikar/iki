@@ -11,6 +11,7 @@ import { probeRig } from "../src/probe";
 import { findBrowser } from "../src/render-browser";
 import { renderPoses } from "../src/render-poses";
 import { sheetGrid } from "../src/sheet";
+import { textSize } from "../src/illustration-grid";
 import { autoRigFromLayers } from "../src/tools";
 import { writePartsSet } from "./helpers/parts";
 import {
@@ -23,6 +24,8 @@ import {
   movedRegion,
   overviewLabel,
   renderRigPlanLadder,
+  rowMark,
+  valueMark,
   type LadderInput,
   type LadderPose,
   type LadderReport,
@@ -66,6 +69,15 @@ describe("ladderValues", () => {
     const f = field("hair.crown");
     expect(ladderValues(f, 0.125)).toEqual([0, 0.125, 0.25, 0.5]);
     expect(ladderValues(f, 0.5)).toEqual([0, 0.25, 0.5]);
+  });
+
+  it("keeps the current value as passed, not the grid value it rounds to", () => {
+    const f = field("turn.featureLead");
+    const current = 1.1 + 0.1;
+    const out = ladderValues(f, current);
+    expect(out).toContain(current);
+    expect(out).toHaveLength(9);
+    expect(ladderValues(f, current, [1, 1.2])).toEqual([1, current]);
   });
 
   it("uses given values with the current one added, a half step kept", () => {
@@ -325,6 +337,36 @@ describe("measureLadder", () => {
     expect(part.moves).toEqual([null, null]);
   });
 
+  it("measures a 40,000-vertex part through an identical rest mesh in about a second", () => {
+    const g = grid(200);
+    const current = ladderModel([{ id: "p", ...g, shift: [-0.1, 0.1] }]);
+    const other = ladderModel([{ id: "p", ...g, shift: [-0.2, 0.2] }]);
+    const started = Date.now();
+    const move = measureLadder([current, other], 0, POSES)[0].moves[1]!;
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(move.samples).toBe(201 * 201);
+    expect(move.largestPx).toBeCloseTo(20, 4);
+  }, 30_000);
+
+  it("lands a vertex through the first triangle that holds it, as probe_rig does, where the mesh overlaps itself", () => {
+    // Vertices 4 to 6 sit inside the quad and form a triangle of their own:
+    // the quad's triangles hold them first, so a move of those vertices alone
+    // moves nothing the probe lands.
+    const v = [...QUAD_V, -0.1, -0.1, 0.1, -0.1, 0, 0.1];
+    const spec = (far: number): PartSpec => ({
+      id: "p",
+      vertices: v,
+      indices: [...QUAD_I, 4, 5, 6],
+      perVertex: (i) => (i >= 4 ? [-far, far] : [-0.1, 0.1]),
+    });
+    const move = measureLadder(
+      [ladderModel([spec(0.1)]), ladderModel([spec(0.5)])],
+      0,
+      POSES,
+    )[0].moves[1]!;
+    expect(move.largestPx).toBeLessThan(1e-3);
+  });
+
   it("measures over the located samples only", () => {
     // Vertex 4 sits outside every triangle, so no rest triangle holds it.
     const v = [...QUAD_V, 0.9, 0.9];
@@ -549,6 +591,35 @@ describe("formatLadderReport", () => {
     expect(text).toContain("2 parts moved less than 0.05 px");
   });
 
+  it("prints field values exactly and measurements to a millipixel", () => {
+    const text = formatLadderReport(
+      report({
+        current: 0.0625,
+        values: [0.0625, 0.063],
+        rows: report()
+          .rows.slice(0, 2)
+          .map((r, i) => ({
+            ...r,
+            value: [0.0625, 0.063][i],
+            effective: [0.0625, 0.063][i],
+          })),
+      }),
+    );
+    expect(text).toContain("current 0.0625, values 0.0625 0.063,");
+    expect(text).toContain("VALUE 0.0625 (current): hair.crown=0.0625;");
+    expect(text).toContain("VALUE 0.063: hair.crown=0.063;");
+  });
+
+  it("prints a MOVED point's rest coordinates as the rest mesh has them", () => {
+    const at: [number, number] = [527, 582.9999923706055];
+    const parts = [
+      { id: "nose", moves: [{ ...move(3.78), point: at }, null, null] },
+    ];
+    expect(formatLadderReport(report({ parts }))).toContain(
+      "0 3.78px at (527, 582.9999923706055) ParamAngleX_-30",
+    );
+  });
+
   it("writes UNMEASURED only when a part has no comparable sample", () => {
     expect(formatLadderReport(report())).toContain("UNMEASURED mouth_inner");
     const parts = report().parts.filter((p) => p.id !== "mouth_inner");
@@ -609,8 +680,46 @@ afterAll(() => {
 describe("overviewLabel", () => {
   it("uses only characters the bitmap font draws (no space)", () => {
     const label = overviewLabel("[0.25]", POSES[0]);
-    expect(label).toBe("[0.25]_AngleX_-30");
+    expect(label).toBe("[0.25]_AX_-30");
     expect(label).toMatch(/^[0-9A-Za-z._[\]-]+$/);
+  });
+
+  it("keeps every catalog pose's exact value in the longest overview", () => {
+    const declared = model([
+      { id: "ParamAngleX", default: 0 },
+      { id: "ParamEyeLOpen", default: 1 },
+      { id: "ParamEyeROpen", default: 1 },
+      { id: "ParamHairSwayX", default: 0 },
+      { id: "ParamHairBackSway", default: 0 },
+    ]);
+    const advance = textSize("ab").w - textSize("a").w;
+    for (const f of RIG_PLAN_FIELDS) {
+      const poses = ladderPoses(f, declared);
+      const grid = sheetGrid(
+        MAX_LADDER_VALUES * poses.length,
+        { w: 720, h: 720 },
+        { cols: poses.length },
+      );
+      const fits = Math.floor((grid.cell.w - textSize("a").w) / advance) + 1;
+      const labels = new Set<string>();
+      for (let i = 0; i < MAX_LADDER_VALUES; i++) {
+        for (const p of poses) {
+          const label = overviewLabel(rowMark(i, i === 9), p);
+          expect(label.length).toBeLessThanOrEqual(fits);
+          const [, v] = Object.entries(p.values)[0];
+          expect(label).toMatch(new RegExp(`_${v}$`));
+          labels.add(label);
+        }
+      }
+      expect(labels.size).toBe(MAX_LADDER_VALUES * poses.length);
+    }
+  });
+
+  it("marks a row by its place in the report, and a crop by its exact value", () => {
+    expect(rowMark(2, false)).toBe("r3");
+    expect(rowMark(9, true)).toBe("[r10]");
+    expect(valueMark(0.0625, true)).toBe("[0.0625]");
+    expect(valueMark(0.063, false)).toBe("0.063");
   });
 });
 
@@ -647,6 +756,19 @@ describe("renderRigPlanLadder refusals", () => {
     });
     expect(r.error).toMatch(/more than 4 with sweep/);
   });
+
+  it.each([
+    ["null", { hair: { crown: null } }, undefined],
+    ["a string", { hair: { crown: "0.5" } }, undefined],
+    ["a value just past the range", { hair: { crown: 1.0000000001 } }, [0, 1]],
+  ])(
+    "refuses a rigPlan whose current value is %s, by its path",
+    async (_, rigPlan, values) => {
+      const r = await refusal({ rigPlan: rigPlan as never, values });
+      expect(r.kind).toBe("refusal");
+      expect(r.error).toMatch(/rigPlan\.hair\.crown/);
+    },
+  );
 
   it("refuses an outDir outside the working directory", async () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), "iki-ladder-out-"));
@@ -797,6 +919,59 @@ describe.skipIf(findBrowser() === undefined)(
         expect(fs.existsSync(v.sweepSheet!)).toBe(true);
       }
       expect(r.report).toContain("sweep ");
+    }, 60_000);
+
+    it("counts the folds the render found at the poses it was asked for", async () => {
+      const { layers } = await parts();
+      const real = (input: Parameters<typeof renderPoses>[0]) =>
+        vi
+          .importActual<
+            typeof import("../src/render-poses")
+          >("../src/render-poses")
+          .then((m) => m.renderPoses(input));
+      vi.mocked(renderPoses)
+        .mockImplementationOnce(real)
+        .mockImplementationOnce(async (input) => {
+          const r = await real(input);
+          if (!r.ok) return r;
+          const flipped = {
+            target: { kind: "part" as const, id: "only_at_asked_pose" },
+            kind: "flip" as const,
+          };
+          return {
+            ...r,
+            folds: { ...r.folds, offenders: [...r.folds.offenders, flipped] },
+          };
+        });
+      const out = await ok({
+        layers,
+        field: "turn.amount",
+        values: [1.3],
+        outDir: tmpDir(),
+      });
+      expect(out.values[1].folds.added).toEqual(["part only_at_asked_pose"]);
+      expect(out.values[1].folds.count).toBe(out.values[0].folds.count + 1);
+      expect(out.report).toContain("(new part only_at_asked_pose)");
+    }, 60_000);
+
+    it("stamps the models with the generator it is given", async () => {
+      const { layers } = await parts();
+      const generator = {
+        tool: "@ikijs/mcp@9.9.9",
+        rigger: "@ikijs/editor@9.9.9",
+      };
+      const out = await ok({
+        layers,
+        field: "turn.amount",
+        values: [1.3],
+        outDir: tmpDir(),
+        generator,
+      });
+      for (const v of out.values) {
+        expect(JSON.parse(fs.readFileSync(v.model, "utf8")).generator).toEqual(
+          generator,
+        );
+      }
     }, 60_000);
 
     it("refuses a field a turnTargets cue fitted, rendering nothing", async () => {

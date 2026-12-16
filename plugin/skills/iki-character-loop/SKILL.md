@@ -655,8 +655,9 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    echo, verbatim, in the form it came: the candidate's after an accepted plan
    gate (the artist's `RIGPLAN-CANDIDATE:` line), the base's after a rejected one
    (its `RIGPLAN:` line); `unavailable` from an old server),
-   `scores` (the previous rounds' `SCORES:` lines), `ladder-report` (the previous
-   round's artist `LADDER` lines verbatim, `none` without them),
+   `scores` (the previous rounds' `SCORES:` lines), `ladder-report` (this
+   round's artist `LADDER` lines verbatim, with the kept `rig-plan-report`
+   beside them; `none` without them),
    and `turn-clamped` (the KEPT model's turn line, verbatim: the artist's
    `TURN:`, or its `TURN-CANDIDATE:` when item 3 accepted — its
    `turn.achieved`, `turn.clamped` and `turn.strandOverlap`, or "none" when no

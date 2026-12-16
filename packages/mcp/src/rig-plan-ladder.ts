@@ -7,8 +7,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { IkiFormatError, loadIkiModel, type IkiModel } from "@ikijs/format";
-import { RIG_PLAN_FIELDS, type RigPlanField } from "@ikijs/editor";
-import { landParts } from "@ikijs/engine";
+import {
+  RIG_PLAN_FIELDS,
+  RigPlanError,
+  resolveRigPlanValues,
+  type RigPlanField,
+} from "@ikijs/editor";
+import { landParts, type FoldReport } from "@ikijs/engine";
 import { AutoRigInputError, resolveOutputDir, writeFileAtomic } from "./limits";
 import { NO_BROWSER_MESSAGE, findBrowser } from "./render-browser";
 import { renderPoses, type RequestedPose } from "./render-poses";
@@ -73,6 +78,9 @@ export function ladderValues(
       round(from + i * field.step),
     );
   }
+  // The current value stands for its group as passed: a rounded twin of it is
+  // the same rig, but the baseline must stay the number the plan holds.
+  walked = walked.filter((v) => round(v) !== round(current));
   walked.push(current);
   walked.sort((a, b) => a - b);
   const out: number[] = [];
@@ -190,7 +198,7 @@ export interface LadderRegion {
   h: number;
 }
 
-interface PartLandings {
+export interface PartLandings {
   id: string;
   /** The current model's rest vertices, canvas px. */
   points: ProbePoint[];
@@ -199,39 +207,34 @@ interface PartLandings {
 }
 
 /**
- * Each rest vertex of each part of the current model, located in every named
- * model's own rest mesh (a field may change a mesh's grid) and landed at
- * every pose, through the engine's landing as `probe_rig` uses it.
+ * Each rest vertex of each part of the current model, landed at every pose in
+ * every model, through the engine's landing as `probe_rig` uses it: located
+ * in the model's own rest mesh (a field may change a mesh's grid), in the
+ * first triangle that holds it.
  */
-function landAll(
+export function landAll(
   models: IkiModel[],
   currentIndex: number,
-  indices: number[],
   poses: LadderPose[],
 ): PartLandings[] {
   const current = models[currentIndex];
-  const caches = new Map(indices.map((i) => [i, new Map<string, RestMesh>()]));
-  caches.set(currentIndex, new Map());
+  const caches = models.map(() => new Map<string, RestMesh>());
   const out: PartLandings[] = [];
   for (const part of current.parts) {
-    const rest = restMesh(current, caches.get(currentIndex)!, part.id).rest;
+    const own = restMesh(current, caches[currentIndex], part.id);
     const points: ProbePoint[] = [];
-    for (let k = 0; k < rest.length; k += 2)
-      points.push([rest[k], rest[k + 1]]);
+    for (let k = 0; k < own.rest.length; k += 2)
+      points.push([own.rest[k], own.rest[k + 1]]);
     const landed = new Map<number, (ProbePoint | null)[][]>();
-    for (const i of new Set([currentIndex, ...indices])) {
-      const model = models[i];
+    models.forEach((model, i) => {
       if (!model.parts.some((p) => p.id === part.id)) {
         landed.set(
           i,
           poses.map(() => points.map(() => null)),
         );
-        continue;
+        return;
       }
-      const located = locatePoints(
-        restMesh(model, caches.get(i)!, part.id),
-        points,
-      );
+      const located = locatePoints(restMesh(model, caches[i], part.id), points);
       landed.set(
         i,
         poses.map((pose) => {
@@ -242,7 +245,7 @@ function landAll(
           return located.map((at) => landLocated(posed, at));
         }),
       );
-    }
+    });
     out.push({ id: part.id, points, landed });
   }
   return out;
@@ -259,9 +262,9 @@ export function measureLadder(
   models: IkiModel[],
   currentIndex: number,
   poses: LadderPose[],
+  landings = landAll(models, currentIndex, poses),
 ): PartMeasure[] {
-  const others = models.map((_, i) => i).filter((i) => i !== currentIndex);
-  return landAll(models, currentIndex, others, poses).map((part) => {
+  return landings.map((part) => {
     const base = part.landed.get(currentIndex)!;
     const moves = models.map((_, i): ValueMove | null => {
       if (i === currentIndex) return null;
@@ -325,6 +328,7 @@ export function movedRegion(
   models: IkiModel[],
   currentIndex: number,
   poses: LadderPose[],
+  landings = landAll(models, currentIndex, poses),
 ): LadderRegion | null {
   const lo = 0;
   const hi = models.length - 1;
@@ -332,7 +336,7 @@ export function movedRegion(
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (const part of landAll(models, currentIndex, [lo, hi], poses)) {
+  for (const part of landings) {
     const a = part.landed.get(lo)!;
     const b = part.landed.get(hi)!;
     part.points.forEach((_, k) => {
@@ -431,7 +435,7 @@ const num = (v: number) => String(Math.round(v * 1000) / 1000 + 0);
 /** The ladder's text: what was compared, and what moved, as numbers. */
 export function formatLadderReport(r: LadderReport): string {
   const lines = [
-    `LADDER ${r.field}: current ${num(r.current)}, values ${r.values.map(num).join(" ")}, recommended ${num(r.recommended[0])}..${num(r.recommended[1])} step ${num(r.step)}, poses ${r.poses.join(" ")}`,
+    `LADDER ${r.field}: current ${name(r.current)}, values ${r.values.map(name).join(" ")}, recommended ${name(r.recommended[0])}..${name(r.recommended[1])} step ${name(r.step)}, poses ${r.poses.join(" ")}`,
     `SHEET ${r.sheet}`,
   ];
   if (r.region) {
@@ -441,7 +445,7 @@ export function formatLadderReport(r: LadderReport): string {
     );
   } else {
     lines.push(
-      `NO REGION: no sample moved more than ${REGION_THRESHOLD_PX} px between ${num(r.values[0])} and ${num(r.values[r.values.length - 1])}, so no crops are written; the values may rig the same picture on this character`,
+      `NO REGION: no sample moved more than ${REGION_THRESHOLD_PX} px between ${name(r.values[0])} and ${name(r.values[r.values.length - 1])}, so no crops are written; the values may rig the same picture on this character`,
     );
   }
 
@@ -450,7 +454,7 @@ export function formatLadderReport(r: LadderReport): string {
     const clamp =
       row.clampedAt === null
         ? ""
-        : ` (requested ${num(row.requested)}, clamped at ${num(row.clampedAt)})`;
+        : ` (requested ${name(row.requested)}, clamped at ${name(row.clampedAt)})`;
     const turn = row.turn
       ? `turn eyeShift ${num(row.turn.achieved.eyeShift)} farEyeRatio ${num(row.turn.achieved.farEyeRatio)} silhouetteRatio ${num(row.turn.achieved.silhouetteRatio)} clamped ${row.turn.clamped.length ? row.turn.clamped.join(",") : "none"}`
       : "turn none";
@@ -458,13 +462,13 @@ export function formatLadderReport(r: LadderReport): string {
       ? ` (new ${row.folds.added.join(", ")})`
       : "";
     const parts = [
-      `${r.field}=${num(row.effective)}${clamp}`,
+      `${r.field}=${name(row.effective)}${clamp}`,
       turn,
       `folds ${row.folds.count}${added}`,
       `model ${row.model}`,
     ];
     if (row.sweepSheet) parts.push(`sweep ${row.sweepSheet}`);
-    lines.push(`VALUE ${num(row.value)}${mark}: ${parts.join("; ")}`);
+    lines.push(`VALUE ${name(row.value)}${mark}: ${parts.join("; ")}`);
   }
 
   let still = 0;
@@ -479,8 +483,8 @@ export function formatLadderReport(r: LadderReport): string {
         .filter(({ row }) => row.value !== r.current)
         .map(({ row, move }) =>
           move
-            ? `${num(row.value)} ${num(move.largestPx)}px at (${num(move.point[0])}, ${num(move.point[1])}) ${move.pose} mean ${num(move.meanPx)}px`
-            : `${num(row.value)} unmeasured`,
+            ? `${name(row.value)} ${num(move.largestPx)}px at (${move.point[0]}, ${move.point[1]}) ${move.pose} mean ${num(move.meanPx)}px`
+            : `${name(row.value)} unmeasured`,
         );
       lines.push(`MOVED ${part.id}: ${cells.join("; ")}`);
     } else {
@@ -499,7 +503,7 @@ export function formatLadderReport(r: LadderReport): string {
   for (const c of r.custom) {
     const cells = c.values.map((v, i) => {
       const px = (n: number | null) => (n === null ? "-" : `${num(n)}px`);
-      return `${num(r.rows[i].value)} tie ${px(v.tie)} slide ${px(v.slide)} ${v.ok ? "pass" : "FAIL"}`;
+      return `${name(r.rows[i].value)} tie ${px(v.tie)} slide ${px(v.slide)} ${v.ok ? "pass" : "FAIL"}`;
     });
     lines.push(`CUSTOM ${c.id}: ${cells.join("; ")}`);
   }
@@ -513,10 +517,7 @@ export function formatLadderReport(r: LadderReport): string {
 
 // ── the ladder ───────────────────────────────────────────────────────────────
 
-export interface LadderInput extends Omit<
-  AutoRigInput,
-  "outputPath" | "generator"
-> {
+export interface LadderInput extends Omit<AutoRigInput, "outputPath"> {
   /** A catalog path, `describe_rig_plan`'s. */
   field: string;
   /** Else the recommended span in catalog steps; the current value is added. */
@@ -587,10 +588,26 @@ export type LadderResult =
 
 class LadderStop extends Error {}
 
-/** A sheet cell's label from the bitmap font, which has no space (it would
- *  draw as `?`): the value's mark and the pose's name, joined by `_`. */
-export const overviewLabel = (mark: string, pose: LadderPose): string =>
-  `${mark}_${pose.name.replace(/^Param/, "")}`;
+/** A value's label on a crop sheet, as the report prints it; the current one
+ *  in brackets. */
+export const valueMark = (v: number, current: boolean): string =>
+  current ? `[${name(v)}]` : name(v);
+
+/** An overview cell's row label: `r<k>` is the k-th value of the report's
+ *  `values` and of its `VALUE` lines (a value does not fit a cell exactly);
+ *  the current one in brackets. */
+export const rowMark = (i: number, current: boolean): string =>
+  current ? `[r${i + 1}]` : `r${i + 1}`;
+
+/** An overview cell's label from the bitmap font, which has no space (it would
+ *  draw as `?`): the row's mark and the pose's parameter by its capitals
+ *  (`ParamAngleX` is `AX`) and its exact signed value, joined by `_`. A cell is
+ *  as narrow as 174 px with ten values, so the label stays short enough that
+ *  the sheet never has to cut the pose's value off its end. */
+export const overviewLabel = (mark: string, pose: LadderPose): string => {
+  const [id, v] = Object.entries(pose.values)[0];
+  return `${mark}_${id.replace(/^Param/, "").replace(/[^A-Z0-9]/g, "")}_${round(v)}`;
+};
 
 const GATE_ERROR = "gate error: ";
 const name = (v: number) => String(round(v));
@@ -630,11 +647,22 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
       `field ${JSON.stringify(path0)} is not one of ${RIG_PLAN_FIELDS.map((f) => f.path).join(", ")}`,
     );
   }
+  // The editor's own check of the plan comes first: what it refuses is not
+  // ours to read, rewrite or round.
+  let resolved: Record<string, Record<string, number>>;
+  try {
+    resolved = resolveRigPlanValues(
+      rigInput.rigPlan,
+    ) as unknown as typeof resolved;
+  } catch (e) {
+    if (e instanceof RigPlanError) throw new AutoRigInputError(e.message);
+    throw e;
+  }
   const plan = (rigInput.rigPlan ?? {}) as Record<
     string,
     Record<string, number> | undefined
   >;
-  const current = plan[field.group]?.[field.key] ?? field.default;
+  const current = resolved[field.group][field.key];
   const values = ladderValues(field, current, asked, sweep);
   const outDir = resolveOutputDir(dirInput);
   if (!findBrowser()) throw new AutoRigInputError(NO_BROWSER_MESSAGE);
@@ -680,8 +708,9 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
     loadIkiModel(fs.readFileSync(path.join(d, "model.iki"), "utf8")),
   );
   const poses = ladderPoses(field, models[currentIndex]);
-  const parts = measureLadder(models, currentIndex, poses);
-  const region = movedRegion(models, currentIndex, poses);
+  const landings = landAll(models, currentIndex, poses);
+  const parts = measureLadder(models, currentIndex, poses, landings);
+  const region = movedRegion(models, currentIndex, poses, landings);
 
   // Render each value.
   const requested: RequestedPose[] = poses.map((p) => ({
@@ -698,6 +727,8 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
     }
   }
   const stills: string[][] = [];
+  // The render's own fold report: it also checks the poses asked for.
+  const folds: FoldReport[] = [];
   const sweepSheets: (string | undefined)[] = [];
   for (const [i, v] of values.entries()) {
     const at = `${field.path} ${name(v)}`;
@@ -716,12 +747,12 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
       );
     }
     stills.push(r.poses.map((p) => p.path));
+    folds.push(r.folds);
     sweepSheets.push(r.sweep?.sheet);
   }
 
   // The sheets: a row a value and a column a pose, then one crop sheet a pose.
-  const mark = (i: number) =>
-    i === currentIndex ? `[${name(values[i])}]` : name(values[i]);
+  const mark = (i: number) => rowMark(i, i === currentIndex);
   const overview: SheetCell[] = values.flatMap((_, i) =>
     poses.map((p) => ({
       path: path.join(dirs[i], `${p.name}.png`),
@@ -736,7 +767,7 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
       const file = path.join(outDir, `crops-${p.name}.png`);
       const cells = values.map((_, i) => ({
         path: path.join(dirs[i], `${p.name}-crop.png`),
-        label: mark(i),
+        label: valueMark(values[i], i === currentIndex),
       }));
       writeFileAtomic(
         file,
@@ -750,7 +781,7 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
 
   // The results.
   const offenders = (i: number) =>
-    rigs[i].folds.offenders.map((t) => `${t.target.kind} ${t.target.id}`);
+    folds[i].offenders.map((t) => `${t.target.kind} ${t.target.id}`);
   const base = new Set(offenders(currentIndex));
   const rows: LadderValueRow[] = rigs.map((r, i) => ({
     value: values[i],
@@ -762,7 +793,7 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
       ? { achieved: r.turn.achieved, clamped: [...r.turn.clamped] }
       : null,
     folds: {
-      count: r.folds.offenders.length,
+      count: folds[i].offenders.length,
       added: i === currentIndex ? [] : offenders(i).filter((o) => !base.has(o)),
     },
     model: path.join(dirs[i], "model.iki"),

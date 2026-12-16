@@ -86,6 +86,7 @@ export {
   LIP_ROLES,
   PatchError,
   RIG_PLAN_FIELDS,
+  resolveRigPlanValues,
   ROLE_TABLE,
   RigPlanError,
   SHUT_BY,

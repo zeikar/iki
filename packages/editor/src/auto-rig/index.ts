@@ -31,6 +31,7 @@ export {
 export {
   RigPlanError,
   RIG_PLAN_FIELDS,
+  resolveRigPlanValues,
   styleRemovedMessage,
   type RigPlan,
   type RigPlanField,

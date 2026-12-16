@@ -118,9 +118,9 @@ artist agent applies your findings; the orchestrator arbitrates.
   A field it lists as `overriddenBy` is not retuned, and a `clamped` one is
   not increased past its clamp (a reduction inside the recommended span is
   allowed).
-- `ladder-report` — the previous round's `LADDER` lines from the artist's
-  report, or `none`. Read them so that a value the search turned down for a
-  defect is not named again for the same one.
+- `ladder-report` — this round's `LADDER` lines from the artist's report (the
+  search it just ran), or `none`. Read them so that a value the search turned
+  down for a defect is not named again for the same one.
 - `turn-clamped` — the kept model's turn line, verbatim (this round's artist's
   own `TURN:`, or its `TURN-CANDIDATE:` when a gate kept the
   candidate): its `turn.achieved`, `turn.clamped` and `turn.strandOverlap`,
