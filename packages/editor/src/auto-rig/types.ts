@@ -4,6 +4,7 @@
  * lives in `layer-measure.ts`; everything here is already-decoded geometry.
  */
 
+import type { IkiParameter } from "@ikijs/format";
 import { TURN } from "./profile";
 import { type RigPlan, type RigPlanReport } from "./rig-plan";
 
@@ -366,8 +367,8 @@ export interface CustomPart {
   /** Hide the part where the parts of these roles cover it, by an amount keyed on a
    *  parameter (`IkiPart.occlusion`). `by` lists roles of the set: the
    *  generator writes the part ids those roles yield. The parameter is one
-   *  the model declares and not a physics output; the stops follow the
-   *  format's rules. */
+   *  the rig declares: never a physics output and never one
+   *  `extraParameters` adds; the stops follow the format's rules. */
   occlusion?: {
     by: string[];
     parameter: string;
@@ -382,6 +383,20 @@ export class CustomPartError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "CustomPartError";
+  }
+}
+
+/** A parameter a caller declares for a channel of their own (`GenerateOptions
+ *  .extraParameters`): all five fields are required. */
+export type ExtraParameter = Required<IkiParameter>;
+
+/** An `extraParameters` entry that is malformed or collides with a parameter
+ *  the rig declares. Its message starts `extraParameters[i].<field>`
+ *  (`extraParameters` alone for a non-array). */
+export class ExtraParameterError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExtraParameterError";
   }
 }
 
@@ -534,6 +549,12 @@ export interface GenerateOptions {
    *  from their own layers, hung on the head. Every entry is checked first
    *  (`CustomPartError`). */
   customParts?: CustomPart[];
+  /** Parameters of the caller's own (a leg shift, a chest bounce), appended to
+   *  the model's list after the eye-set parameters; at most 16. No id a
+   *  standard parameter, an eye-set parameter or the rig already declares
+   *  (`ExtraParameterError`). Nothing in the rig reads them: a host drives
+   *  them. */
+  extraParameters?: ExtraParameter[];
   /** Lattices that move the custom parts when a parameter does (`RigBakes`):
    *  written as warps on the parts, after the patches. A refused input throws
    *  `BakeError` and rigs nothing. */

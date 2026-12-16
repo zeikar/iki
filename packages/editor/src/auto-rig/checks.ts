@@ -6,6 +6,8 @@
  * reports either as `{ ok: false }` rather than a crash.
  */
 
+import { StandardParameter, type IkiParameter } from "@ikijs/format";
+import { EYE_SET_EXPRESSIONS, eyeSetParameter } from "../animations";
 import { boxOfLayer, cx, type Box } from "./layout";
 import {
   checkArmsHaveBody,
@@ -16,8 +18,11 @@ import {
   REQUIRED_ROLES,
   roleSpec,
 } from "./roles";
+import { checkedKeys } from "./solve";
 import {
+  ExtraParameterError,
   TurnTargetError,
+  type ExtraParameter,
   type GenerateOptions,
   type HeadEdges,
   type LayerInput,
@@ -304,4 +309,99 @@ export function checkStrandEdges(
       );
     }
   }
+}
+
+const EXTRA_PARAMETER_KEYS = ["id", "name", "min", "max", "default"] as const;
+
+/** Our own cap: each declared parameter adds two fold poses and a panel
+ *  slider. */
+const MAX_EXTRA_PARAMETERS = 16;
+
+const RESERVED_IDS: ReadonlySet<string> = new Set([
+  ...Object.values(StandardParameter),
+  ...EYE_SET_EXPRESSIONS.map(eyeSetParameter),
+]);
+
+/**
+ * A caller's `extraParameters`, checked before any rigging against the
+ * parameters the rig has declared so far. An id is a pose's name in the fold
+ * report and a key of a `render_poses` pose, so it is a plain identifier (and
+ * not `__proto__`, which those tools' record parsing drops); a standard id
+ * keeps its meaning for a host, an eye-set id would switch on a default
+ * expression that then writes it.
+ */
+export function checkExtraParameters(
+  list: unknown,
+  declared: readonly IkiParameter[],
+): ExtraParameter[] {
+  if (!Array.isArray(list)) {
+    throw new ExtraParameterError(
+      `extraParameters must be an array, got ${JSON.stringify(list)}`,
+    );
+  }
+  if (list.length > MAX_EXTRA_PARAMETERS) {
+    throw new ExtraParameterError(
+      `extraParameters has ${list.length} entries; at most ${MAX_EXTRA_PARAMETERS}`,
+    );
+  }
+  const taken = new Set(declared.map((p) => p.id));
+  const out: ExtraParameter[] = [];
+  list.forEach((entry: unknown, i) => {
+    const at = `extraParameters[${i}]`;
+    if (!isObject(entry) || Array.isArray(entry)) {
+      throw new ExtraParameterError(`${at} must be a plain object`);
+    }
+    checkedKeys(at, entry, EXTRA_PARAMETER_KEYS, ExtraParameterError);
+    const { id, name, min, max, default: def } = entry;
+    if (typeof id !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(id)) {
+      throw new ExtraParameterError(
+        `${at}.id must be a plain identifier (letters, digits, underscore; not starting with a digit), got ${JSON.stringify(id)}`,
+      );
+    }
+    if (id === "__proto__") {
+      throw new ExtraParameterError(
+        `${at}.id "__proto__" is refused: a pose record drops that key, so the channel would vanish from render_poses and probe_rig`,
+      );
+    }
+    if (RESERVED_IDS.has(id)) {
+      throw new ExtraParameterError(
+        `${at}.id "${id}" is a standard parameter or an eye-set parameter: those keep their meaning for a host, so pick a name of your own`,
+      );
+    }
+    if (taken.has(id)) {
+      throw new ExtraParameterError(
+        out.some((p) => p.id === id)
+          ? `${at}.id "${id}" repeats an earlier entry`
+          : `${at}.id "${id}" is a parameter the rig already declares`,
+      );
+    }
+    if (typeof name !== "string" || name === "") {
+      throw new ExtraParameterError(
+        `${at}.name must be a non-empty string, got ${JSON.stringify(name)}`,
+      );
+    }
+    for (const [key, v] of [
+      ["min", min],
+      ["max", max],
+      ["default", def],
+    ] as const) {
+      if (!finite(v)) {
+        throw new ExtraParameterError(
+          `${at}.${key} must be a finite number, got ${JSON.stringify(v)}`,
+        );
+      }
+    }
+    const [lo, hi, d] = [min as number, max as number, def as number];
+    if (lo >= hi) {
+      throw new ExtraParameterError(`${at}.min ${lo} must be below max ${hi}`);
+    }
+    if (d < lo || d > hi) {
+      throw new ExtraParameterError(
+        `${at}.default ${d} is outside the range [${lo},${hi}]`,
+      );
+    }
+    taken.add(id);
+    out.push({ id, name, min: lo, max: hi, default: d });
+  });
+  return out;
 }

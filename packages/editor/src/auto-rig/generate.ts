@@ -66,7 +66,12 @@ import {
   headOwnBreath,
   headOwnRoll,
 } from "./body";
-import { checkHeadEdges, checkLayers, checkStrandEdges } from "./checks";
+import {
+  checkExtraParameters,
+  checkHeadEdges,
+  checkLayers,
+  checkStrandEdges,
+} from "./checks";
 import { renderedLander, sideIrises, solveContext } from "./context";
 import { buildHeadFrame, type HeadFrame } from "./head";
 import { buildFaceMesh, type Region } from "./face-mesh";
@@ -275,6 +280,13 @@ export function generateIkiFromLayerSet(
       max: 1,
       default: 0,
     });
+  }
+  // After the eye-set parameters, so an id they take is refused; a bake target
+  // names one with `param`. An empty list runs nothing.
+  if (options.extraParameters !== undefined) {
+    parameters.push(
+      ...checkExtraParameters(options.extraParameters, parameters),
+    );
   }
   // Parsed here so a bad input fails before any rigging, as `customParts` does.
   const bakes =

@@ -4,32 +4,32 @@
 rigged `.iki`. This note is the model behind it; the code comments say why
 each constant is what it is.
 
-| Module            | Job                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `types.ts`        | the public shapes: `LayerInput`, `TurnTargets`, `TurnSolveReport`, …                                          |
-| `profile.ts`      | the defaults (our own: the head's picked by eye, the body's provisional)                                      |
-| `rig-plan.ts`     | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                   |
-| `roles.ts`        | the role table (draw order, family) and `parseLayerRoles`                                                     |
-| `layout.ts`       | boxes, rounding, grid meshes                                                                                  |
-| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut                           |
-| `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                        |
-| `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                             |
-| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm    |
-| `forearm-pose.ts` | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                           |
-| `mouth.ts`        | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor |
-| `fields.ts`       | one displacement field per family, off the profile                                                            |
-| `grid.ts`         | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                 |
-| `solve.ts`        | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                           |
-| `context.ts`      | what the solve reads off the layers; the lander that reads a rig back as drawn                                |
-| `checks.ts`       | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`                             |
-| `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                           |
-| `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                            |
-| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts; `rigidResidual`             |
-| `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are             |
-| `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                  |
-| `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                 |
-| `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters               |
-| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                          |
+| Module            | Job                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`        | the public shapes: `LayerInput`, `TurnTargets`, `TurnSolveReport`, …                                                       |
+| `profile.ts`      | the defaults (our own: the head's picked by eye, the body's provisional)                                                   |
+| `rig-plan.ts`     | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                                |
+| `roles.ts`        | the role table (draw order, family) and `parseLayerRoles`                                                                  |
+| `layout.ts`       | boxes, rounding, grid meshes                                                                                               |
+| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut                                        |
+| `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                                     |
+| `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                          |
+| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                 |
+| `forearm-pose.ts` | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                        |
+| `mouth.ts`        | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor              |
+| `fields.ts`       | one displacement field per family, off the profile                                                                         |
+| `grid.ts`         | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                              |
+| `solve.ts`        | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                                        |
+| `context.ts`      | what the solve reads off the layers; the lander that reads a rig back as drawn                                             |
+| `checks.ts`       | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`, `extraParameters` `ExtraParameterError` |
+| `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                                        |
+| `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                                         |
+| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts; `rigidResidual`                          |
+| `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                          |
+| `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                               |
+| `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                              |
+| `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters                            |
+| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                                       |
 
 ## Working on the rig
 
@@ -882,6 +882,40 @@ layer's), the role whose layer it is fixed against, where it meets that layer
   clipped part (`iris_L`) or a part without a mesh (`forearm_pose_L`) is
   refused at `customParts[i].occlusion.by[j]`,
   naming the part, since the format would refuse that occluder.
+
+## Extra parameters
+
+`options.extraParameters` declares parameters of the caller's own, a leg
+shift or a chest bounce a host drives, beside the rig's. It is a list of
+`{ id, name, min, max, default }`, all five required (`ExtraParameter`), at
+most 16 (our own cap: each adds two fold poses and a panel slider). The
+`.iki` format and the engine do not change: the validator takes any
+non-empty, unique parameter id with finite numbers.
+
+- **Where they enter** — appended to `parameters` after the eye-set
+  parameters, in list order, before `bakes` is parsed, so a bake target names
+  one with `param` as it names a rig parameter. They are added after the
+  custom parts are checked, so a custom part's `occlusion.parameter` cannot
+  name one. Absent or `[]` runs nothing and is byte-identical; with a list
+  and no bake, only `parameters` differs.
+- **Refused** — `ExtraParameterError`, `extraParameters[i].<field>`, before
+  anything is rigged: a list that is not an array or has more than 16
+  entries; an entry that is not a plain object or has an unknown key; an `id`
+  that is not a plain identifier (it becomes a fold pose's name and a key of a
+  `render_poses` or `probe_rig` pose); `__proto__` (a plain identifier, but
+  the pose schemas' record parsing drops that key, so the channel would
+  vanish from both tools without a word); any `StandardParameter` value,
+  declared by this rig or not, so a standard id keeps its meaning for a host;
+  any eye-set parameter id, drawn or not, because declaring one switches on
+  its default expression and the short fades, and the expression then writes
+  the parameter; an id the rig already declares, or a repeat; a `name` that
+  is not a non-empty string; a non-finite `min`, `max` or `default`;
+  `min >= max`; a `default` outside the range (the format checks none of the
+  last two, so the generator does).
+- **What does not read them** — the idle, the default animations and a custom
+  part's occlusion. A host (the playground's slider, an app) writes the
+  value; the motion driver writes only the ids it drives, so the write holds
+  and the store clamps it to the declared range.
 
 ## Bakes
 
