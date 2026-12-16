@@ -1066,6 +1066,60 @@ moved)`) throws `BakeError` naming every target on that part and
   `box` (a target without `box` follows the part's rest box; its px amounts do
   not scale). After a retune the channel's `FOLD` lines are read again, since
   the rig's own motion it adds to has changed.
+- **Measured** — a declared channel on two corpus characters, rigged with
+  `quantizeColors` 256 and read through `@ikijs/mcp`'s built bundle (scratch
+  scripts, not committed); every rig call took 2.0 to 2.5 s, as the same rig
+  without the channel did.
+  - Mint, `ParamLegShift` (-1 to 1, "Leg Shift"): one `body` target with
+    `mirror`, a 6 x 24 lattice over the body's box grown 2 px (x 172, y 538,
+    756 x 2994), 5 px sideways at the hips, 4.2 at the thighs falling to 0.4
+    above the ankles, the knee row's right side 1 px further out and 2 px up,
+    the left 1 px less, the feet and the rows above the waist at 0, the outer
+    columns at 0. `result.bakes` has `body ParamLegShift` at stops -1 and 1
+    with `errorPx` 0.0015. The fold report reads 2315 poses with no fold
+    (2313 without the channel). Vertex probes (`probe_rig` displacement at the
+    body's vertices nearest a hip, a knee and a foot, at -1, -0.5, 0.5 and 1)
+    are within 0.0013 px of the lattice's bilinear value alone, and within
+    0.0013 px less the pose's own at `ParamAngleX` 30 and -30 and
+    `ParamBodyAngleX` 10 and -10; the hip vertices read 0.0000 there. Probed
+    at the anatomical points themselves (a point inside its triangle is
+    interpolated) a knee reads 4.334, -1.706 against the lattice's 4.431,
+    -1.908 at its stop 1. `render_poses` with 25 poses (the four stops alone,
+    each crossed with those four turns, the four turns alone and rest, cropped
+    to the hips and legs) reads 2340 fold poses with no fold. At 5 px the
+    shift is hard to see on the whole figure. The room binds a vertex near
+    the box's edge, not the size of the pull: the same lattice's sideways
+    column six times larger (30 px at the hips, the outer columns and the
+    feet still held) is accepted with `errorPx` 0.0004 and no fold, and reads
+    as a weight shift (pictures at -1, 0 and 1; no vertex probes taken).
+  - Twin-tails, `ParamBangsLagX` (-1 to 1, "Bangs Lag X"): one `hair_front`
+    target with `mirror` appended to the corpus `bakes`, a 4 x 8 lattice over
+    the fringe's box grown 2 px, zero through the row under the hairpin's box
+    and graded to 8 px sideways at the bottom row (stops 0.5 and 1). The
+    entry reads `hair_front ParamBangsLagX` `errorPx` 0.00018 beside the
+    tails' and hairpin's (the largest of all 0.00045); the custom gate
+    passes (the hairpin's tie 1.10 px, limit 0.005 face widths, 2.01 px, as
+    without the channel); the fold report reads 763 poses with no fold (761
+    without). Vertex probes at `hair_front`'s vertices nearest a tip, the
+    left tip, the middle and the crown, at -1, -0.5, 0.5 and 1, are within
+    0.0004 px of the lattice's value alone (zero at the crown) and within
+    0.0008 px less the turn's own at `ParamAngleX` 30 and -30. Under
+    `ParamAngleZ` 30 the tip reads 6.674, 1.664 for the written 6.878, 0: the
+    channel turns with the head, by 14 degrees there. At the tie (428, 284),
+    `hair_front` and `hairpin` differ by 0.0000 px at every stop alone and at
+    `ParamAngleX` and `ParamAngleZ` +-30. `render_poses` with 25 poses (the
+    four stops alone and each crossed with those four turns, the turns alone
+    and rest, cropped to the head) reads 788 fold poses with no fold.
+  - Re-rigged with `rigPlan` `{ turn: { amount: 0.8 }, hair: { crown: 0.5 } }`
+    the parameter and the entries are there, with the same `errorPx`; the
+    same probes read the channel's displacement the same within 0.0010 px on
+    twin-tails, whose turn's own displacement changed by up to 5.2 px, and
+    within 0.0000 px on mint, where the body's own displacement under the
+    turns did not change at those vertices, so its turned readings say little
+    about a retune. The hairpin's tie
+    reads 1.295 px apart from `hair_front` at `ParamAngleX` +-30 with and
+    without the channel: the corpus bakes are stale by rule after a retune
+    (inside the 2.01 px limit).
 
 Known limits. A part's warps on two parameters add in the head's frame, so
 roll with sway is the sum of each rotated by the head, not the sum of each
@@ -1499,7 +1553,8 @@ Keys are `[t s, value]`.
 ## Known limits
 
 - A bake on a declared parameter has limits of its own. The body's room is
-  `BODY_GRID_PAD` (6 px) past its box, on the channels' sum; a lattice that
+  `BODY_GRID_PAD` (6 px) past its box, on the channels' sum: it limits how far
+  a vertex leaves the box, not how far one inside it moves. A lattice that
   grows for more would change the body warp's bytes. The head, the neck and
   the arms do not follow a body bake: they hang from the warp's cells. A
   custom part tied to a baked role part comes off it unless the channel is

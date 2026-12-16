@@ -86,11 +86,15 @@ this file does not restate them.
   of the lattice near the hairline zero and grade them to the full lag at the
   tips, with a stop at the half value too. `hair_front`'s mesh has about 32 px
   cells, so a field finer than that is read at its vertices only.
-- **The body's room.** The body's lattice ends 6 px past its box. Hold its
-  outer columns still, or keep their pull inside the room, and when several
-  body channels are declared keep the SUM of their largest pulls inside it:
-  two channels that each fit and leave together are refused. The head, the
-  neck and the arms do not follow a body bake; it moves the torso's drawing.
+- **The body's room.** The body's lattice ends 6 px past its box, and no
+  vertex may land outside it. That limits the body's outline at the box's
+  edges, not the size of a pull: legs that stand well inside the box of a
+  wider jacket can shift by tens of px, and a shift of a few px is hard to
+  see on a whole figure. Hold the lattice's outer columns still, or keep
+  their pull inside the room, and when several body channels are declared
+  keep the SUM of their largest pulls inside it: two channels that each fit
+  and leave together are refused. The head, the neck and the arms do not
+  follow a body bake; it moves the torso's drawing.
   A vertex under the hips' line at rest keeps the written displacement at
   every pose; one above it is carried by the body warp there.
 - **A custom part tied to a part the channel moves** (a hairpin on the
