@@ -1095,6 +1095,12 @@ generically.
     fringe's edge near y 400 14.74 and 16.61); a still strip shows this only as small shifts of
     the strands beside the cheeks and the right eye, so the three pairs are
     told apart here by the series; this run did not watch the flipbook.
+    The corpus's `twin-tails` (the site's hero) carries this channel with
+    the lattice at three times the size (24 px at the bottom row) and
+    34 / 7, the owner's choice after the 8 px one was hard to see beside the
+    rig's own front-hair spring (`hairSway` moves `hair_front` 29.7 px on
+    the same step): `displacementPx` 23.58, idle 5.74 px, no fold offender
+    over 763 poses, the gate passing (`corpus/README.md`).
 
   - _Mint_ — `ParamLegShift` on `body`, the waistband-peak lattice (30 px at
     the waistband's row falling straight to zero above the shoes, the two rows

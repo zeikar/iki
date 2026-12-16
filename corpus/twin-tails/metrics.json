@@ -4,10 +4,10 @@
     "height": 1100
   },
   "partCount": 29,
-  "parameterCount": 24,
+  "parameterCount": 25,
   "atlasBytes": 654966,
-  "modelBytes": 1528722,
-  "modelSha256": "674c1b57ac1f49c4b19888071bcd1e7216b0d737b9ce5450e45ef5c623052824",
+  "modelBytes": 1535662,
+  "modelSha256": "a91c0ebb71f29a8e2b84b24e02561386925df8461f66592c56f0c7370cc8825f",
   "turn": {
     "achieved": {
       "eyeShift": 0.1021,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 761,
+    "poses": 763,
     "offenders": []
   },
   "physics": [
@@ -104,6 +104,31 @@
         "peak": 4.026,
         "displacementPx": 44.66
       }
+    },
+    {
+      "id": "bangsLagX",
+      "input": [
+        "ParamAngleX"
+      ],
+      "output": "ParamBangsLagX",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -0.991,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 23.577
+      },
+      "idle": {
+        "peak": 0.241,
+        "displacementPx": 5.744
+      }
     }
   ],
   "motions": [
@@ -130,7 +155,7 @@
   ],
   "customParts": {
     "ok": true,
-    "poses": 1111,
+    "poses": 1113,
     "parts": [
       {
         "id": "tail_R",

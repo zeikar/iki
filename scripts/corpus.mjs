@@ -7,7 +7,10 @@
  * `quantizeColors` 256, `rig-plan.json` verbatim, the whole `patches.json` list,
  * the `custom-parts.json` entries (their layers under the character's
  * `custom/`), `bakes.json`, the drawn eyes its `eye-sets.json` lists (already
- * lifted, one directory per expression) and no `turnTargets`. A directory with a
+ * lifted, one directory per expression) and no `turnTargets`. Its
+ * `extra-channels.json`, the plugin's working file of that name, adds the
+ * character's own channels: `extraParameters`, `extraPhysics` and `targets`,
+ * the last appended to the bakes' own. A directory with a
  * `picture.png` instead is one finished picture: it is cut first, with
  * `cutLayersFromIllustration` and its `landmarks.json` (and the lip set's
  * `mouth_keyed.png` and `mouth_interior.png`, from the plugin for Wave),
@@ -241,10 +244,19 @@ async function rig(name, outputPath) {
   }
 
   const picture = path.join(characterDir, "picture.png");
-  const { layers, customParts, bakes, cut, eyeSets, lifts, drawnArms } =
-    (await isFile(picture))
-      ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
-      : await layeredInputs(name, characterDir);
+  const {
+    layers,
+    customParts,
+    bakes,
+    extraParameters,
+    extraPhysics,
+    cut,
+    eyeSets,
+    lifts,
+    drawnArms,
+  } = (await isFile(picture))
+    ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
+    : await layeredInputs(name, characterDir);
 
   const result = await autoRigFromLayers({
     layers,
@@ -254,6 +266,8 @@ async function rig(name, outputPath) {
     ...(patches === undefined ? {} : { patches }),
     ...(customParts === undefined ? {} : { customParts }),
     ...(bakes === undefined ? {} : { bakes }),
+    ...(extraParameters === undefined ? {} : { extraParameters }),
+    ...(extraPhysics === undefined ? {} : { extraPhysics }),
     ...(eyeSets === undefined ? {} : { eyeSets }),
     ...(drawnArms === undefined ? {} : { drawnArms }),
     // Wave keeps the curve but the drawn corner ink doubles the lip tips.
@@ -498,6 +512,28 @@ async function layeredInputs(name, characterDir) {
   ) {
     throw new Error(`corpus/${name}/bakes.json: expected { "bakes": {...} }`);
   }
+  const channelsFile = await readIfExists(
+    path.join(characterDir, "extra-channels.json"),
+  );
+  const channels =
+    channelsFile === null ? undefined : JSON.parse(channelsFile.toString());
+  if (
+    channelsFile !== null &&
+    (channels === null ||
+      typeof channels !== "object" ||
+      !Array.isArray(channels.extraParameters) ||
+      (channels.targets !== undefined && !Array.isArray(channels.targets)))
+  ) {
+    throw new Error(
+      `corpus/${name}/extra-channels.json: expected { "extraParameters": [...], "extraPhysics"?: [...], "targets"?: [...] }`,
+    );
+  }
+  // The generator checks the entries themselves; the targets follow the
+  // bakes' own, as the plugin's artist assembles them.
+  const allBakes =
+    channels?.targets === undefined
+      ? bakes
+      : { ...bakes, targets: [...(bakes?.targets ?? []), ...channels.targets] };
 
   const eyesFile = await readIfExists(path.join(characterDir, "eye-sets.json"));
   const eyeEntries =
@@ -520,7 +556,14 @@ async function layeredInputs(name, characterDir) {
     return { expression, eyes: pair("eyes"), covers: pair("cover") };
   });
 
-  return { layers, customParts, bakes, eyeSets };
+  return {
+    layers,
+    customParts,
+    bakes: allBakes,
+    extraParameters: channels?.extraParameters,
+    extraPhysics: channels?.extraPhysics,
+    eyeSets,
+  };
 }
 
 /**
