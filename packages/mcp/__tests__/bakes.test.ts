@@ -265,7 +265,7 @@ describe.each([
   }, 120_000);
 
   it("reads one BAKE line per part and parameter, each under 0.1 px", () => {
-    const checks = baked.customParts!.bakes!;
+    const checks = baked.bakes!;
     expect(checks.map((b) => [b.part, b.param, b.stops])).toEqual([
       ["tail", "ParamAngleX", [-30, 30]],
       ["tail", "ParamAngleZ", [-30, 30]],
@@ -297,7 +297,8 @@ describe.each([
   it("adds warps to the custom part and changes nothing else", () => {
     const bareModel = readModel(f.dir, "bare.iki");
     expect(bareModel.parts.find((p) => p.id === "tail")!.warps).toBeUndefined();
-    expect(bare.customParts!.bakes).toBeUndefined();
+    expect(bare.bakes).toBeUndefined();
+    expect(bare.customParts).not.toHaveProperty("bakes");
 
     const model = readModel(f.dir, "baked.iki");
     const stripped: IkiModel = {
@@ -309,6 +310,145 @@ describe.each([
     expect(JSON.parse(JSON.stringify(stripped))).toEqual(
       JSON.parse(JSON.stringify(bareModel)),
     );
+  });
+});
+
+const LIFT = { id: "ParamLift", name: "Lift", min: -1, max: 1, default: 0 };
+/** One displacement for every control point. */
+const flat = (dx: number, dy: number): [number, number][] => [
+  [dx, dy],
+  [dx, dy],
+  [dx, dy],
+  [dx, dy],
+];
+const roleTarget = (part: string, dx: number, dy = 0) => ({
+  param: "ParamLift",
+  parts: [part],
+  grid: { cols: 1, rows: 1 },
+  stops: { "1": flat(dx, dy) },
+});
+
+describe("bakes on a declared parameter", () => {
+  let bust: Fixture;
+  let full: Fixture;
+  beforeAll(async () => {
+    const dir = tmpDir();
+    bust = await fixtureOf(dir, await writeBustRoles(dir));
+    const parts = fs.mkdtempSync(path.join(os.tmpdir(), "iki-bakes-parts-"));
+    createdDirs.push(parts);
+    await writeFullBodyParts(parts);
+    const fdir = tmpDir();
+    const composed = await composeLayersFromParts({
+      partsDir: parts,
+      outDir: fdir,
+      canvasHeight: 3650,
+      layout: { body: { w: 600, cy: 1585 } },
+    });
+    if (!composed.ok) throw new Error(composed.error);
+    full = await fixtureOf(
+      fdir,
+      composed.layers.map((l) => ({ path: l.path })),
+    );
+  }, 120_000);
+
+  const go = (f: Fixture, name: string, extra: object) =>
+    autoRigFromLayers({
+      layers: f.layers,
+      outputPath: path.join(f.dir, name),
+      ...extra,
+    });
+
+  it("moves hair_front with no customParts, and reports the checks at the top level", async () => {
+    const r = await go(bust, "hair.iki", {
+      extraParameters: [LIFT],
+      bakes: { targets: [roleTarget("hair_front", 3, -2)] },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bakes!.map((b) => [b.part, b.param, b.stops])).toEqual([
+      ["hair_front", "ParamLift", [1]],
+    ]);
+    expect(r.bakes![0].errorPx).toBeLessThan(0.1);
+    expect(r).not.toHaveProperty("customParts");
+    expect(
+      readModel(bust.dir, "hair.iki").parameters.find(
+        (p) => p.id === "ParamLift",
+      ),
+    ).toEqual({ id: "ParamLift", name: "Lift", min: -1, max: 1, default: 0 });
+  });
+
+  it("moves the body on a full body, and refuses a stop past the lattice with no file", async () => {
+    const r = await go(full, "body.iki", {
+      extraParameters: [LIFT],
+      bakes: { targets: [roleTarget("body", 2)] },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bakes!.map((b) => b.part)).toEqual(["body"]);
+    expect(r.bakes![0].errorPx).toBeLessThan(0.1);
+
+    const out = path.join(full.dir, "body-past.iki");
+    const past = await go(full, "body-past.iki", {
+      extraParameters: [LIFT],
+      bakes: { targets: [roleTarget("body", 80)] },
+    });
+    expect(past.ok).toBe(false);
+    if (!past.ok) expect(past.error).toMatch(/^bakes\.targets\[0\]/);
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it("declares a parameter with no bakes at all, and returns no bakes", async () => {
+    const r = await go(bust, "declared.iki", { extraParameters: [LIFT] });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bakes).toBeUndefined();
+    expect(
+      readModel(bust.dir, "declared.iki").parameters.map((p) => p.id),
+    ).toContain("ParamLift");
+  });
+
+  it("refuses an extraParameters the rig refuses, as ok: false at extraParameters[0], with no file", async () => {
+    const out = path.join(bust.dir, "bad-extra.iki");
+    const r = await go(bust, "bad-extra.iki", {
+      extraParameters: [{ ...LIFT, id: "ParamAngleX" }],
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/^extraParameters\[0\]/);
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it("lands the same channel again after a rigPlan retune", async () => {
+    const input = {
+      extraParameters: [LIFT],
+      bakes: { targets: [roleTarget("hair_front", 3, -2)] },
+    };
+    const a = await go(bust, "plan-a.iki", input);
+    const b = await go(bust, "plan-b.iki", {
+      ...input,
+      rigPlan: { turn: { amount: 0.8 } },
+    });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+    expect(b.bakes!.map((c) => [c.part, c.param, c.stops])).toEqual(
+      a.bakes!.map((c) => [c.part, c.param, c.stops]),
+    );
+    expect(b.bakes![0].errorPx).toBeLessThan(0.1);
+  });
+
+  it("lists every entry at the top level beside custom parts, and customParts is { parts, gate }", async () => {
+    const r = await go(bust, "both.iki", {
+      customParts: [bust.tail],
+      extraParameters: [LIFT],
+      bakes: {
+        targets: [
+          ...bakesFor(bust.box).targets,
+          roleTarget("hair_front", 3, -2),
+        ],
+      },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.bakes!.map((b) => [b.part, b.param])).toEqual([
+      ["tail", "ParamAngleX"],
+      ["tail", "ParamAngleZ"],
+      ["hair_front", "ParamLift"],
+    ]);
+    expect(Object.keys(r.customParts!).sort()).toEqual(["gate", "parts"]);
   });
 });
 

@@ -27,6 +27,7 @@ import {
   CustomPartError,
   DrawnArmError,
   EyeSetError,
+  ExtraParameterError,
   LayerGeometryError,
   PatchError,
   RigPlanError,
@@ -43,6 +44,7 @@ import {
   type DrawnArms,
   type EyeSet,
   type EyeSetReport,
+  type ExtraParameter,
   type RigBakes,
   type PatchReport,
   type RigPatch,
@@ -543,10 +545,15 @@ export interface AutoRigInput {
    *  (see @ikijs/editor's `CustomPart`). Their pixels never reach the role
    *  parse or the measurements the head's width and turn are fitted to. */
   customParts?: AutoRigCustomPartInput[];
-  /** Lattices that move the custom parts when a parameter does (see
-   *  @ikijs/editor's `RigBakes`); needs `customParts`. The written model is
-   *  landed through the engine and refused (`BAKE ERROR`, nothing written) when
-   *  a stop is off by 0.1 px or more. */
+  /** Parameters of the caller's own, appended to the model's list for a host
+   *  to drive (see @ikijs/editor's `ExtraParameter`); a `bakes` target may
+   *  move the hair and the body on one. */
+  extraParameters?: ExtraParameter[];
+  /** Lattices that move the custom parts, and on a declared `extraParameters`
+   *  parameter the hair and the body, when a parameter does (see
+   *  @ikijs/editor's `RigBakes`); needs custom parts or declared parameters.
+   *  The written model is landed through the engine and refused (`BAKE ERROR`,
+   *  nothing written) when a stop is off by 0.1 px or more. */
   bakes?: RigBakes;
   /** The picture's drawn closed mouth, for a lip set: `line` is @ikijs/editor's
    *  `ClosedMouth.line` (the lip set shuts on it), and `inkPath` an optional
@@ -664,17 +671,17 @@ export type AutoRigResult =
       /** Where each of `input.customParts` landed — present whenever
        *  `customParts` was passed, `[]` included, so a caller can tell this
        *  server from one that drops the field. `box` is the layer's alpha box
-       *  in canvas px; `page` is the atlas page, the last one. `bakes` is
-       *  present only when `bakes` was passed: one entry per baked part and
-       *  parameter, as the engine lands it. `gate` is the per-part gate over
+       *  in canvas px; `page` is the atlas page, the last one. `gate` is the per-part gate over
        *  the written model (`ok`, the limits, each part's measures); a failing
        *  one blocks the character loop's candidate, the model is written
        *  either way. Absent from a server before 0.34.0. */
       customParts?: {
         parts: CustomPartReport[];
-        bakes?: BakeCheck[];
         gate: CustomGateReport;
       };
+      /** Present only when `bakes` was passed: one entry per baked part and
+       *  parameter, as the engine lands it, custom or role part alike. */
+      bakes?: BakeCheck[];
       /** What `input.closedMouth` moved (@ikijs/editor's report, canvas px,
        *  y down) — present whenever `closedMouth` was passed. */
       closedMouth?: ClosedMouthReport;
@@ -1191,6 +1198,9 @@ export async function autoRigFromLayers(
                   }),
                 ),
               }),
+          ...(input.extraParameters === undefined
+            ? {}
+            : { extraParameters: input.extraParameters }),
           ...(input.bakes === undefined
             ? {}
             : {
@@ -1244,7 +1254,8 @@ export async function autoRigFromLayers(
           e instanceof BakeError ||
           e instanceof ClosedMouthError ||
           e instanceof DrawnArmError ||
-          e instanceof EyeSetError
+          e instanceof EyeSetError ||
+          e instanceof ExtraParameterError
         )
       ) {
         throw e;
@@ -1458,10 +1469,10 @@ export async function autoRigFromLayers(
                     : { occlusion: part.occlusion }),
                 };
               }),
-              ...(bakes === undefined ? {} : { bakes }),
               gate: gate!,
             },
           }),
+      ...(bakes === undefined ? {} : { bakes }),
       ...(closedMouthReport === undefined
         ? {}
         : { closedMouth: closedMouthReport }),

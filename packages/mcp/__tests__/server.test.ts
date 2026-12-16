@@ -619,10 +619,10 @@ describe("MCP server integration", () => {
     const sc = result.structuredContent as {
       ok: boolean;
       error?: string;
-      customParts?: { bakes?: { part: string; errorPx: number }[] };
+      bakes?: { part: string; errorPx: number }[];
     };
     expect(sc.error).toBeUndefined();
-    expect(sc.customParts!.bakes!.map((b) => b.part)).toEqual(["tail"]);
+    expect(sc.bakes!.map((b) => b.part)).toEqual(["tail"]);
     const lines = (
       result.content as { type: string; text: string }[]
     )[0].text.split("\n");
@@ -636,6 +636,75 @@ describe("MCP server integration", () => {
     expect(lines.some((l) => /^CUSTOM tail TIP ParamAngleX: /.test(l))).toBe(
       true,
     );
+  }, 60_000);
+
+  it("lists extraParameters in both generator tools' schemas, refuses a bad entry as INVALID and prints a role part's BAKE line", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    for (const name of ["auto_rig_from_layers", "render_rig_plan_ladder"]) {
+      const tool = tools.find((t) => t.name === name)!;
+      expect(Object.keys(tool.inputSchema.properties!)).toContain(
+        "extraParameters",
+      );
+    }
+    const dir = tmpDir();
+    const paths = await writeTurnLayers(dir);
+    const layers = paths.map((p) => ({ path: p }));
+    const bad = path.join(dir, "bad.iki");
+    const refused = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: bad,
+        extraParameters: [
+          { id: "ParamAngleX", name: "X", min: 0, max: 1, default: 0 },
+        ],
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect(
+      (refused.content as { type: string; text: string }[])[0].text,
+    ).toMatch(/^INVALID: extraParameters\[0\]/);
+    expect(fs.existsSync(bad)).toBe(false);
+
+    const result = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: path.join(dir, "model.iki"),
+        extraParameters: [
+          { id: "ParamLift", name: "Lift", min: -1, max: 1, default: 0 },
+        ],
+        bakes: {
+          targets: [
+            {
+              param: "ParamLift",
+              parts: ["hair_front"],
+              grid: { cols: 1, rows: 1 },
+              stops: {
+                "1": [
+                  [2, 0],
+                  [2, 0],
+                  [2, 0],
+                  [2, 0],
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const lines = (
+      result.content as { type: string; text: string }[]
+    )[0].text.split("\n");
+    expect(
+      lines.some((l) =>
+        /^BAKE hair_front ParamLift: \d+ vertices, stops 1, error 0(\.\d+)? px$/.test(
+          l,
+        ),
+      ),
+    ).toBe(true);
   }, 60_000);
 
   it("auto_rig_from_layers hands an unknown customParts key to the rig, which refuses it as INVALID: customParts[0]… naming the keys", async () => {

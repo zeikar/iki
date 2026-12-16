@@ -75,6 +75,10 @@ You own the character assets. You do not own the packages.
 - `<workdir>/bakes.json` — `{ "bakes": { … } }`, what moves the custom parts
   when a parameter does (the **iki-character** skill's Step 3 `bakes`). You
   derive it with the procedure under Rig, and edit it by that procedure only.
+- `<workdir>/extra-channels.json` — `{ "extraParameters": [ … ], "targets": [ … ] }`,
+  the parameters the character declares itself and the bake targets on them
+  (`<plugin-root>/skills/iki-character/extra-channels.md`). The user's: read
+  it when it exists, never edit it, and `bake.mjs` never writes it.
 - `<workdir>/canvas.json` — a full body's `{ "canvasHeight": N }`, which the
   orchestrator writes provisionally and you pass to `compose_layers_from_parts`.
   The round-1 measuring compose that places `layout.body` corrects it to the
@@ -302,6 +306,20 @@ and how a new character's round-1 compose corrects the provisional
    nothing and is reported. On a server without the tool, apply the finding's
    value and report `LADDER: unavailable`.
 
+   When `<workdir>/extra-channels.json` exists, every rig of the round, a
+   candidate pair's too, takes its `extraParameters` and one `bakes` object
+   assembled from the file's `targets`, whether or not the character has custom
+   parts. With a `bakes.json` it is `{ targets: [bakes.json's targets, then
+   the file's], meshes: bakes.json's }` (leave `meshes` out when `bakes.json`
+   has none); without one it is `{ "targets": <the file's targets> }`, never the
+   bare array, which the tool refuses; when there is no target at all (a file
+   that only declares) leave `bakes` out, since `bakes.targets` must be a
+   non-empty array. The bare measuring rig (step 1 of the baking procedure, below) takes the
+   `extraParameters` and no bakes. An `INVALID: extraParameters…`, or an
+   `INVALID: bakes.targets[i]…` whose index is past `bakes.json`'s own targets,
+   is an input error in the user's file: report the message under `BLOCKED`,
+   retry nothing. The gate's and the candidate's procedures are left as they are.
+
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
    as `customParts` on every rig of the round (a candidate pair's too), with
    each `path` under `<workdir>/custom/`. The result's one `CUSTOM <id>: …` line
@@ -420,6 +438,10 @@ and how a new character's round-1 compose corrects the provisional
    not yours: the input was valid and the rig and the engine disagree, which
    is package code. Report the message under `ESCALATED`, retry nothing, and
    return with no model.
+
+   The channel file is never re-derived and none of the triggers below concern
+   it; a round that regenerated or moved the layer of a part one of its targets
+   names says so in its report.
 
    `bakes.json` was measured on one rig, so it goes stale. In a round that
    changed `layout.json` or `rig-plan.json` (a direct retune), regenerated the

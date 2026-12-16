@@ -1,0 +1,134 @@
+# Iki Character — a channel of the character's own
+
+The path of the **iki-character** skill for a movement the rig does not make
+(a leg shift, a chest bounce, a bangs lag) on a parameter a host drives, and
+that must survive a re-rig. The character declares the parameter itself and
+bakes the hair or the body on it; the written `.iki` carries the parameter and
+the warps, and a host (the playground's slider, an app) sets the value. Every
+step of `SKILL.md` and the artist's pipeline still runs; this file says what
+the channel adds.
+
+## When
+
+A character takes this path when a movement is wanted that no rig parameter
+makes, on a parameter a host or a later physics chain drives, and its user
+keeps the channel in the working directory's `extra-channels.json`. A
+character with no such movement never reads this file.
+
+Needs `@ikijs/mcp` 0.48.0. An older server drops `extraParameters`, so the
+`bakes` that names the parameter is refused as `INVALID: bakes.targets[i].param…`.
+
+## The file
+
+`iki-char/extra-channels.json`, the user's, which nothing ever rewrites:
+
+```jsonc
+{
+  "extraParameters": [
+    {
+      "id": "ParamLegShift",
+      "name": "Leg Shift",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+    },
+  ],
+  "targets": [
+    {
+      "param": "ParamLegShift",
+      "parts": ["body"],
+      "grid": { "cols": 1, "rows": 3 },
+      "stops": {
+        "1": [
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [0, 0],
+          [4, 0],
+          [4, 0],
+          [4, 0],
+          [4, 0],
+        ],
+      },
+      "mirror": true,
+    },
+  ],
+}
+```
+
+It is kept out of `bakes.json` because the loop's artist writes that file from
+scratch with `bake.mjs`, and only for a character with custom parts.
+
+## Passing it
+
+Every rig takes the file's `extraParameters` as they are, and one `bakes`
+object assembled the same way everywhere: `{ targets, meshes? }`, where
+`targets` is `bakes.json`'s targets followed by the file's, and `meshes` is
+`bakes.json`'s when it has one.
+
+- With a `bakes.json`: `{ "targets": [ …bakes.json's…, …the file's… ], "meshes": bakes.json's }`.
+- Without one: `{ "targets": <the file's targets> }`, never the bare array.
+- A file that only declares has no target: leave `bakes` out, since
+  `bakes.targets` must be a non-empty array.
+
+The tool's `extraParameters` and `bakes` field descriptions hold the rules of
+the call (what an id may be, which parts a target may name, the body's room);
+this file does not restate them.
+
+## Judgement
+
+- **Which parts.** On a declared parameter a target names `hair_back`,
+  `hair_front`, `hair_side_L`, `hair_side_R`, `body` and custom parts, and
+  nothing else. The face plate, the features and the arms are refused.
+  A role part's motion on the rig's own parameters stays the rig's: tune the
+  hair with `rigPlan`, correct one stop with `patches`.
+- **A graded lag.** The tips of a lag move most, the roots hold: give the rows
+  of the lattice near the hairline zero and grade them to the full lag at the
+  tips, with a stop at the half value too. `hair_front`'s mesh has about 32 px
+  cells, so a field finer than that is read at its vertices only.
+- **The body's room.** The body's lattice ends 6 px past its box. Hold its
+  outer columns still, or keep their pull inside the room, and when several
+  body channels are declared keep the SUM of their largest pulls inside it:
+  two channels that each fit and leave together are refused. The head, the
+  neck and the arms do not follow a body bake; it moves the torso's drawing.
+  A vertex under the hips' line at rest keeps the written displacement at
+  every pose; one above it is carried by the body warp there.
+- **A custom part tied to a part the channel moves** (a hairpin on the
+  fringe) comes off it. Either keep the channel's field at zero over the tied
+  part's whole footprint on the anchor, or name the custom part in a target on
+  the same parameter: a `rigid` one takes one displacement for every control
+  point of a stop, the anchor's at the tie (a graded lattice that bends it past
+  the rigid rule is refused).
+
+## Reading the result
+
+- The `BAKE <part> <param>:` lines, one per part and channel, error under
+  0.1 px (the result's top-level `bakes`).
+- The `FOLD` lines read the channel at its range ends alone. Pass to
+  `render_poses`, as `poses`, each interior stop alone and each stop with the
+  ends of the turn, the nod and the roll (for `body`, of the body's angles
+  too), with a `crop` on a full body (a requested pose without one is framed as
+  the bust), and read that call's `FOLD` lines and pictures.
+- `probe_rig` gives a point's displacement: compare it with the lattice's value
+  there.
+- A custom part tied to a part the channel moves and not baked on it: the gate
+  reads the channel at its range ends only, so a tie that comes apart at an
+  interior stop is not seen. At each interior stop look at the tie in the
+  picture and compare `probe_rig`'s displacement of the anchor at the tie with
+  the part's.
+
+## What goes stale
+
+A stop on a declared parameter copies nothing off the rig, so a `rigPlan`
+retune, a `turnTargets` change or an accepted patch batch leave it as written.
+Look at it again when the part's layer was redrawn, or moved or resized by the
+layout while the target has an explicit `box` (a target without `box` follows
+the part's rest box). After any retune read the channel's `FOLD` lines again:
+the rig's own motion it adds to has changed.
+
+## How it is driven
+
+Nothing in the rig writes the parameter: the idle, the default expressions and
+a custom part's `occlusion` never read it. A host sets it (the playground
+shows a slider under the name given), and the player clamps the value to the
+declared range.
