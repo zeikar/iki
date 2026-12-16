@@ -6,7 +6,12 @@
  * reports either as `{ ok: false }` rather than a crash.
  */
 
-import { StandardParameter, type IkiParameter } from "@ikijs/format";
+import {
+  StandardParameter,
+  type IkiParameter,
+  type IkiPhysics,
+  type IkiPhysicsInput,
+} from "@ikijs/format";
 import { EYE_SET_EXPRESSIONS, eyeSetParameter } from "../animations";
 import { boxOfLayer, cx, type Box } from "./layout";
 import {
@@ -21,6 +26,7 @@ import {
 import { checkedKeys } from "./solve";
 import {
   ExtraParameterError,
+  ExtraPhysicsError,
   TurnTargetError,
   type ExtraParameter,
   type GenerateOptions,
@@ -404,4 +410,237 @@ export function checkExtraParameters(
     out.push({ id, name, min: lo, max: hi, default: d });
   });
   return out;
+}
+
+const EXTRA_PHYSICS_KEYS = [
+  "id",
+  "input",
+  "inputs",
+  "output",
+  "mass",
+  "stiffness",
+  "damping",
+] as const;
+const PHYSICS_INPUT_KEYS = ["parameter", "weight", "mode"] as const;
+const PHYSICS_OUTPUT_KEYS = ["parameter", "scale"] as const;
+
+/** Our own cap: each rig drives a distinct declared parameter, of which
+ *  `MAX_EXTRA_PARAMETERS` is the most there are. */
+const MAX_EXTRA_PHYSICS = MAX_EXTRA_PARAMETERS;
+
+/** The ids of the rig's own springs, whether or not this layer set builds
+ *  them, so a layer added later never breaks a caller's file. */
+const RIG_PHYSICS_IDS: ReadonlySet<string> = new Set([
+  "hairSway",
+  "hairTilt",
+  "hairBack",
+]);
+
+// The driver's step (`frame-clock.ts`) and the engine's tolerance
+// (`physics-check.ts`), restated: the editor does not import the engine.
+// `auto-rig-extra-physics.test.ts` holds `springWhy` equal to the engine's
+// `checkPhysics` verdict.
+const PHYSICS_STEP_S = 1 / 60;
+const PHYSICS_TOLERANCE = 1e-9;
+
+/** Why a spring's constants make it unstable at the driver's step, if they do:
+ *  `springWhy` of `packages/engine/src/physics-check.ts`, word for word. */
+function springWhy(mass: number, stiffness: number, damping: number) {
+  const k = (PHYSICS_STEP_S * PHYSICS_STEP_S * stiffness) / mass;
+  const c = (PHYSICS_STEP_S * damping) / mass;
+  const trace = 2 - k - c;
+  const det = 1 - c;
+  const disc = trace * trace - 4 * det;
+  const radius =
+    disc >= 0 ? (Math.abs(trace) + Math.sqrt(disc)) / 2 : Math.sqrt(det);
+  if (radius > 1 + PHYSICS_TOLERANCE) {
+    let digits = 2;
+    while (Number(radius.toFixed(digits)) <= 1) digits++;
+    return `spring step map radius ${radius.toFixed(digits)} over 1 at 1/60 s`;
+  }
+  if (damping === 0 && k >= 4 - PHYSICS_TOLERANCE) {
+    return `spring on its undamped boundary, dt²k/m ${k.toFixed(2)}`;
+  }
+  return undefined;
+}
+
+/**
+ * A caller's `extraPhysics`, checked before any rigging against the model's
+ * parameters (the rig's, then `extraParameters`'), the ids `extraParameters`
+ * declared and the springs the rig builds for this layer set. Returns the
+ * rigs with known keys only, `input` / `inputs` as given.
+ */
+export function checkExtraPhysics(
+  list: unknown,
+  declared: readonly IkiParameter[],
+  extraIds: ReadonlySet<string>,
+  rigSprings: readonly IkiPhysics[],
+): IkiPhysics[] {
+  if (!Array.isArray(list)) {
+    throw new ExtraPhysicsError(
+      `extraPhysics must be an array, got ${JSON.stringify(list)}`,
+    );
+  }
+  if (list.length > MAX_EXTRA_PHYSICS) {
+    throw new ExtraPhysicsError(
+      `extraPhysics has ${list.length} entries; at most ${MAX_EXTRA_PHYSICS}`,
+    );
+  }
+  const declaredIds = new Set(declared.map((p) => p.id));
+  const rigOutputs = new Map(
+    rigSprings.map((r) => [r.output.parameter, r.id] as const),
+  );
+  // Every entry's output, so an input naming a later one is refused too.
+  const outputs = new Map<string, number>();
+  list.forEach((entry: unknown, i) => {
+    const out = isObject(entry) ? entry.output : undefined;
+    if (isObject(out) && typeof out.parameter === "string") {
+      if (!outputs.has(out.parameter)) outputs.set(out.parameter, i);
+    }
+  });
+  const ids = new Set<string>();
+  const outs: IkiPhysics[] = [];
+  const num = (at: string, v: unknown): number => {
+    if (!finite(v)) {
+      throw new ExtraPhysicsError(
+        `${at} must be a finite number, got ${JSON.stringify(v)}`,
+      );
+    }
+    return v;
+  };
+  list.forEach((entry: unknown, i) => {
+    const at = `extraPhysics[${i}]`;
+    if (!isObject(entry) || Array.isArray(entry)) {
+      throw new ExtraPhysicsError(`${at} must be a plain object`);
+    }
+    checkedKeys(at, entry, EXTRA_PHYSICS_KEYS, ExtraPhysicsError);
+    const { id, input, inputs, output, mass, stiffness, damping } = entry;
+    if (typeof id !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(id)) {
+      throw new ExtraPhysicsError(
+        `${at}.id must be a plain identifier (letters, digits, underscore; not starting with a digit), got ${JSON.stringify(id)}`,
+      );
+    }
+    if (RIG_PHYSICS_IDS.has(id)) {
+      throw new ExtraPhysicsError(
+        `${at}.id "${id}" is the id of one of the rig's own hair springs, built or not for this layer set: pick a name of your own`,
+      );
+    }
+    if (ids.has(id)) {
+      throw new ExtraPhysicsError(`${at}.id "${id}" repeats an earlier entry`);
+    }
+
+    if (!isObject(output) || Array.isArray(output)) {
+      throw new ExtraPhysicsError(`${at}.output must be a plain object`);
+    }
+    checkedKeys(`${at}.output`, output, PHYSICS_OUTPUT_KEYS, ExtraPhysicsError);
+    const target = output.parameter;
+    if (typeof target !== "string") {
+      throw new ExtraPhysicsError(
+        `${at}.output.parameter must be a string, got ${JSON.stringify(target)}`,
+      );
+    }
+    if (rigOutputs.has(target)) {
+      throw new ExtraPhysicsError(
+        `${at}.output.parameter "${target}" is the output of the rig's spring "${rigOutputs.get(target)}"`,
+      );
+    }
+    if (!extraIds.has(target)) {
+      throw new ExtraPhysicsError(
+        declaredIds.has(target)
+          ? `${at}.output.parameter "${target}" is a parameter the rig declares: a spring drives only a parameter of extraParameters`
+          : `${at}.output.parameter "${target}" is not declared: add it to extraParameters`,
+      );
+    }
+    if (outputs.get(target) !== i) {
+      throw new ExtraPhysicsError(
+        `${at}.output.parameter "${target}" is already the output of extraPhysics[${outputs.get(target)}]`,
+      );
+    }
+    const scale = num(`${at}.output.scale`, output.scale);
+
+    if ((input === undefined) === (inputs === undefined)) {
+      throw new ExtraPhysicsError(
+        `${at} must carry exactly one of input and inputs`,
+      );
+    }
+    if (
+      inputs !== undefined &&
+      (!Array.isArray(inputs) || inputs.length === 0)
+    ) {
+      throw new ExtraPhysicsError(`${at}.inputs must be a non-empty array`);
+    }
+    const seen = new Set<string>();
+    const checkInput = (where: string, v: unknown): IkiPhysicsInput => {
+      if (!isObject(v) || Array.isArray(v)) {
+        throw new ExtraPhysicsError(`${where} must be a plain object`);
+      }
+      checkedKeys(where, v, PHYSICS_INPUT_KEYS, ExtraPhysicsError);
+      const { parameter, mode } = v;
+      if (typeof parameter !== "string" || !declaredIds.has(parameter)) {
+        throw new ExtraPhysicsError(
+          `${where}.parameter ${JSON.stringify(parameter)} is not a parameter the model declares`,
+        );
+      }
+      if (rigOutputs.has(parameter)) {
+        throw new ExtraPhysicsError(
+          `${where}.parameter "${parameter}" is the output of the rig's spring "${rigOutputs.get(parameter)}": a spring is not fed by a spring`,
+        );
+      }
+      if (outputs.has(parameter)) {
+        throw new ExtraPhysicsError(
+          `${where}.parameter "${parameter}" is the output of extraPhysics[${outputs.get(parameter)}]: a spring is not fed by a spring`,
+        );
+      }
+      if (seen.has(parameter)) {
+        throw new ExtraPhysicsError(
+          `${where}.parameter "${parameter}" repeats an earlier input of the rig`,
+        );
+      }
+      seen.add(parameter);
+      if (mode !== undefined && mode !== "follow" && mode !== "lag") {
+        throw new ExtraPhysicsError(
+          `${where}.mode must be "follow" or "lag", got ${JSON.stringify(mode)}`,
+        );
+      }
+      const weight = num(`${where}.weight`, v.weight);
+      return { parameter, weight, ...(mode !== undefined ? { mode } : {}) };
+    };
+    const driver =
+      inputs === undefined
+        ? { input: checkInput(`${at}.input`, input) }
+        : {
+            inputs: (inputs as unknown[]).map((v, j) =>
+              checkInput(`${at}.inputs[${j}]`, v),
+            ),
+          };
+
+    const m = num(`${at}.mass`, mass);
+    const k = num(`${at}.stiffness`, stiffness);
+    const c = num(`${at}.damping`, damping);
+    if (m <= 0) {
+      throw new ExtraPhysicsError(`${at}.mass ${m} must be above 0`);
+    }
+    if (k <= 0) {
+      throw new ExtraPhysicsError(`${at}.stiffness ${k} must be above 0`);
+    }
+    if (c < 0) {
+      throw new ExtraPhysicsError(`${at}.damping ${c} must be 0 or more`);
+    }
+    const why = springWhy(m, k, c);
+    if (why !== undefined) {
+      throw new ExtraPhysicsError(
+        `${at}: ${why}; the driver's 1/60 s step snaps such a spring back to rest again and again`,
+      );
+    }
+    ids.add(id);
+    outs.push({
+      id,
+      ...driver,
+      output: { parameter: target, scale },
+      mass: m,
+      stiffness: k,
+      damping: c,
+    });
+  });
+  return outs;
 }

@@ -4,7 +4,7 @@
  * lives in `layer-measure.ts`; everything here is already-decoded geometry.
  */
 
-import type { IkiParameter } from "@ikijs/format";
+import type { IkiParameter, IkiPhysics } from "@ikijs/format";
 import { TURN } from "./profile";
 import { type RigPlan, type RigPlanReport } from "./rig-plan";
 
@@ -400,6 +400,17 @@ export class ExtraParameterError extends Error {
   }
 }
 
+/** An `extraPhysics` entry that is malformed, names a parameter it may not,
+ *  or has constants the driver's 1/60 s step cannot hold. Its message starts
+ *  `extraPhysics[i].<field>` (`extraPhysics[i]` for the constants together,
+ *  `extraPhysics` alone for a non-array). */
+export class ExtraPhysicsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExtraPhysicsError";
+  }
+}
+
 /**
  * Eyes an image model drew for one expression, shown INSTEAD of the normal
  * eyes while it plays. `L` and `R` are the roles' sides (`eye_L`, `eye_R`).
@@ -555,9 +566,14 @@ export interface GenerateOptions {
   /** Parameters of the caller's own (a leg shift, a chest bounce), appended to
    *  the model's list after the eye-set parameters; at most 16. No id a
    *  standard parameter, an eye-set parameter or the rig already declares
-   *  (`ExtraParameterError`). Nothing in the rig reads them: a host drives
-   *  them. */
+   *  (`ExtraParameterError`). Nothing in the rig reads them: a host or a
+   *  spring of `extraPhysics` drives them. */
   extraParameters?: ExtraParameter[];
+  /** Springs of the caller's own, in the format's `IkiPhysics`, each driving
+   *  a parameter `extraParameters` declares from parameters the model
+   *  declares that no spring drives; appended to `physics` after the rig's
+   *  own springs, at most 16 (`ExtraPhysicsError`, before any rigging). */
+  extraPhysics?: IkiPhysics[];
   /** Lattices that move custom parts, and the hair and body on a declared
    *  `extraParameters` parameter, when a parameter does (`RigBakes`): written
    *  as warps on the parts, after the patches. A refused input throws

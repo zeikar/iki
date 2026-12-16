@@ -68,6 +68,7 @@ import {
 } from "./body";
 import {
   checkExtraParameters,
+  checkExtraPhysics,
   checkHeadEdges,
   checkLayers,
   checkStrandEdges,
@@ -288,6 +289,16 @@ export function generateIkiFromLayerSet(
       ? []
       : checkExtraParameters(options.extraParameters, parameters);
   parameters.push(...extraParameters);
+  // After the declared parameters exist and before any rigging, as the bakes.
+  const extraPhysics =
+    options.extraPhysics === undefined
+      ? []
+      : checkExtraPhysics(
+          options.extraPhysics,
+          parameters,
+          new Set(extraParameters.map((p) => p.id)),
+          physics ?? [],
+        );
   // Parsed here so a bad input fails before any rigging, as `customParts` does.
   const bakes =
     options.bakes === undefined
@@ -668,7 +679,9 @@ export function generateIkiFromLayerSet(
     parameters,
     parts,
     deformers: deformerList,
-    ...(physics !== undefined ? { physics } : {}),
+    ...(physics !== undefined || extraPhysics.length > 0
+      ? { physics: [...(physics ?? []), ...extraPhysics] }
+      : {}),
     ...defaultAnimations(new Set(parameters.map((p) => p.id))),
   };
 

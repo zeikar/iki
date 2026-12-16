@@ -6,6 +6,7 @@ export {
   DEFAULT_TURN_TARGETS,
   EyeSetError,
   ExtraParameterError,
+  ExtraPhysicsError,
   LayerGeometryError,
   PatchError,
   TurnTargetError,

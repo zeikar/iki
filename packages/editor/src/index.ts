@@ -82,6 +82,7 @@ export {
   DEFAULT_TURN_TARGETS,
   EyeSetError,
   ExtraParameterError,
+  ExtraPhysicsError,
   LayerGeometryError,
   LIP_INSIDE_ROLES,
   LIP_ROLES,

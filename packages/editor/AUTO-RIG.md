@@ -4,32 +4,32 @@
 rigged `.iki`. This note is the model behind it; the code comments say why
 each constant is what it is.
 
-| Module            | Job                                                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `types.ts`        | the public shapes: `LayerInput`, `TurnTargets`, `TurnSolveReport`, …                                                       |
-| `profile.ts`      | the defaults (our own: the head's picked by eye, the body's provisional)                                                   |
-| `rig-plan.ts`     | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                                |
-| `roles.ts`        | the role table (draw order, family) and `parseLayerRoles`                                                                  |
-| `layout.ts`       | boxes, rounding, grid meshes                                                                                               |
-| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut                                        |
-| `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                                     |
-| `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                          |
-| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                 |
-| `forearm-pose.ts` | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                        |
-| `mouth.ts`        | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor              |
-| `fields.ts`       | one displacement field per family, off the profile                                                                         |
-| `grid.ts`         | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                              |
-| `solve.ts`        | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                                        |
-| `context.ts`      | what the solve reads off the layers; the lander that reads a rig back as drawn                                             |
-| `checks.ts`       | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`, `extraParameters` `ExtraParameterError` |
-| `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                                        |
-| `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                                         |
-| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts and the hair and body; `rigidResidual`    |
-| `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                          |
-| `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                               |
-| `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                              |
-| `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters                            |
-| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                                       |
+| Module            | Job                                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`        | the public shapes: `LayerInput`, `TurnTargets`, `TurnSolveReport`, …                                                                                           |
+| `profile.ts`      | the defaults (our own: the head's picked by eye, the body's provisional)                                                                                       |
+| `rig-plan.ts`     | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                                                                    |
+| `roles.ts`        | the role table (draw order, family) and `parseLayerRoles`                                                                                                      |
+| `layout.ts`       | boxes, rounding, grid meshes                                                                                                                                   |
+| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut                                                                            |
+| `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                                                                         |
+| `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                                                              |
+| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
+| `forearm-pose.ts` | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
+| `mouth.ts`        | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
+| `fields.ts`       | one displacement field per family, off the profile                                                                                                             |
+| `grid.ts`         | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                                                                  |
+| `solve.ts`        | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                                                                            |
+| `context.ts`      | what the solve reads off the layers; the lander that reads a rig back as drawn                                                                                 |
+| `checks.ts`       | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`, `extraParameters` `ExtraParameterError`, `extraPhysics` `ExtraPhysicsError` |
+| `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                                                                            |
+| `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                                                                             |
+| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts and the hair and body; `rigidResidual`                                        |
+| `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                                                              |
+| `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                                                                   |
+| `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                                                                  |
+| `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters                                                                |
+| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                                                                           |
 
 ## Working on the rig
 
@@ -886,7 +886,8 @@ layer's), the role whose layer it is fixed against, where it meets that layer
 ## Extra parameters
 
 `options.extraParameters` declares parameters of the caller's own, a leg
-shift or a chest bounce a host drives, beside the rig's. It is a list of
+shift or a chest bounce a host or a spring of `extraPhysics` drives, beside
+the rig's. It is a list of
 `{ id, name, min, max, default }`, all five required (`ExtraParameter`), at
 most 16 (our own cap: each adds two fold poses and a panel slider). The
 `.iki` format and the engine do not change: the validator takes any
@@ -914,8 +915,136 @@ non-empty, unique parameter id with finite numbers.
   last two, so the generator does).
 - **What does not read them** — the idle, the default animations and a custom
   part's occlusion. A host (the playground's slider, an app) writes the
-  value; the motion driver writes only the ids it drives, so the write holds
-  and the store clamps it to the declared range.
+  value, or a spring of `extraPhysics` does, every update; the motion driver
+  writes only the ids it drives, so a host's write holds until a spring
+  overwrites it, and the store clamps it to the declared range.
+
+## Extra physics
+
+`options.extraPhysics` declares springs of the caller's own whose output is a
+parameter `extraParameters` declares, so a channel a user used to hand-write
+into the `.iki` (a bangs lag driven from the head's turn) survives a re-rig.
+It is a list of the format's own `IkiPhysics`: `{ id, input | inputs, output:
+{ parameter, scale }, mass, stiffness, damping }`, an input being `{ parameter,
+weight, mode? }` with `mode` `"follow"` (also when absent) or `"lag"`. The
+type is the format's, so a rig hand-written into a `.iki` pastes in as it is
+and there is no second shape to keep in step. The `.iki` format and the
+engine do not change: the validator takes a rig whose output is any declared
+parameter and whose inputs are declared parameters that are no rig's output,
+and the driver, `IkiMotion` and `checkPhysics` read `model.physics`
+generically.
+
+- **Where the rigs enter** — appended to `model.physics` after the rig's own
+  springs, in list order, `input` / `inputs` kept in the form given, once
+  `extraParameters` is checked and appended and before `bakes` is parsed. The
+  list `checkCustomParts` reads is the rig's springs alone. Absent or `[]` is
+  byte-identical; a set without `hair_front` (no rig springs) gets the
+  caller's list alone.
+- **Springs only** — a chain segment outputs an angle in degrees for a
+  rotation under a matrix `anchorDeformer`; a declared parameter is read by
+  lattice bakes on vertices, and a caller cannot declare a deformer.
+- **The output** is a parameter `extraParameters` declares, one spring per
+  parameter. Refused at `extraPhysics[i].output.parameter`: a parameter the
+  rig declares (the idle, the rig or a host owns it; a rig spring's output
+  names that spring), an id nothing declares (the message says to add it to
+  `extraParameters`), and an output an earlier entry drives (naming it).
+- **An input** is any parameter the model declares that no spring drives: a
+  rig parameter (`ParamAngleX`, `ParamBodyAngleX`, an arm, `ParamAmbientSway`
+  on a set with hair) or a declared parameter a host drives. Refused at
+  `extraPhysics[i].input.parameter` / `.inputs[j].parameter`: an id the model
+  does not declare, a rig spring's output, and any `extraPhysics` output,
+  this entry's own or another's, earlier or later. The format refuses any
+  physics output as any rig's input, and the driver reads every target before
+  it emits, so a spring fed by a spring would read last frame's value; cycles
+  are impossible by construction. A spring that should move like the hair
+  takes the hair spring's inputs (`ParamAngleX` in lag mode,
+  `ParamAmbientSway`), not its output. A parameter appears once per rig.
+- **Ids** are plain identifiers (printed space-separated in the `PHYSICS`
+  line), not `hairSway`, `hairTilt` or `hairBack` whether or not this layer
+  set builds them (so a layer added later never breaks the caller's file),
+  and not repeated.
+- **Numbers** — the format's rules: every number finite, `mass > 0`,
+  `stiffness > 0`, `damping >= 0`, any `weight` and `scale`. Stricter than
+  the format, as generator inputs are: an unknown key at any level is
+  refused, at most 16 entries (one per declared parameter), and constants the
+  driver's 1/60 s step cannot hold are refused at `extraPhysics[i]` with the
+  engine's phrase: a step map whose spectral radius is over 1, or `damping` 0
+  on the undamped boundary `dt²k/m = 4`. That verdict depends on `mass`,
+  `stiffness` and `damping` alone, and the driver's guard snaps such a spring
+  back to rest again and again, so it jitters in every host under any input.
+  `checks.ts` restates the closed form of `springWhy`
+  (`packages/engine/src/physics-check.ts`) because the editor does not import
+  the engine, and `auto-rig-extra-physics.test.ts`, which does, holds the two
+  equal over constants on both sides of the limit. A dead or pinned spring
+  is not refused.
+- **Errors** are `ExtraPhysicsError`, path-qualified
+  (`extraPhysics[i].<field>`, `extraPhysics[i]` for the constants together),
+  thrown before any rigging: the model's final `parseIkiModel` would report
+  the same faults as `physics[3]...`, a path the caller never wrote, as a
+  crash.
+- **What the output means, and picking `scale`** — each input is read as
+  -1..1 around its default, the wider side of its range being 1. The spring's
+  position chases `sum(weight * n)`; the driver writes `default + scale *
+(position - the lag inputs' share)` and the store clamps it to the declared
+  range. The part's warp is read at that value, so the bake's stops are the
+  picture at the spring's output and the end key is what a clamped swing
+  holds. A lag input moved by `d` in one frame moves the output by
+  `-scale * weight * d` at once (against the move: the trail), then it swings
+  back through the default, overshooting by `exp(-pi*z / sqrt(1 - z^2))` of
+  that with `z = damping / (2 * sqrt(stiffness * mass))`, and settles at the
+  default. A follow input settles at `default + scale * weight * n` and
+  overshoots the same fraction. `scale` is in the output parameter's units:
+  `scale * sum|weight|` over the room on the narrower side of the default is
+  the share of the range one instant full step of an input uses, 1 using all
+  of it. The bound for any motion is an instant end-to-end jump of the input,
+  `2 * scale * sum|weight|`; a turn over a few frames asks for less (a 0.3 s
+  eased turn peaks at 0.70 of the instant step's; the rig's own front hair,
+  at 0.7 of its range, reaches 19.8 of 20 on a 200 ms end-to-end sweep). Past
+  the range end the part holds the end key (a flat top); the spring's own
+  position is not clamped, so it comes back in without a jump. A lag spring
+  swings both ways, so declare its range symmetric about the default. Measured
+  on the hero model with a lag spring on `ParamAngleX` (weight 1, scale 1,
+  stiffness 34, damping 3.6): an instant step peaks at -0.99, overshoots to
+  +0.36 and stays within 0.02 of rest from 1.9 s; a 0.3 s eased turn peaks at
+  -0.70.
+- **Who writes the parameter, and what moves its input** — `IkiMotion.update`
+  flushes the idle, the loop, the one-shot and the expression, then physics,
+  which writes every output on every update. The idle writes standard ids only
+  and the default animations are filtered to ids the rig declares by name, so
+  none writes a declared parameter. A host's write before `update` is
+  overwritten in that update; one after `update` shows until the next update
+  and neither kicks nor damps the spring, whose state is its own. A host that
+  wants both reads the value after `update` and writes the sum. A spring moves
+  only when something moves its input: the idle moves the head's angles and
+  `ParamAmbientSway` (and the arms a model declares), the default motions and
+  loops the head's angles and `ParamBodyAngleY`. Nothing a model carries
+  moves `ParamBodyAngleX` or `ParamBodyAngleZ`: a spring fed by one stands
+  still until a host turns the body.
+- **Bakes and custom parts** — a part's warps add: a part baked on a
+  spring-driven declared parameter and on anything else gets one warp each,
+  summed in the head's frame. A custom part has no physics of its own
+  (`custom-parts.ts` builds plain unrigged meshes); baked on a declared
+  parameter a spring drives, it has a spring of its own. For a custom part tied
+  to a role part the channel moves, the gate reads the channel at its range
+  ends only, and a spring passes through every interior value in motion: a
+  bake's field is piecewise linear in the parameter, so a field zero over the
+  tied part's footprint at every stop is zero at every value; any other case
+  is the caller's to check at interior values with `render_poses` `poses` and
+  `probe_rig`.
+- **What reads no change** — the fold report poses every movable parameter
+  alone at min and max, so a spring-driven parameter is already posed; the
+  custom gate names no physics; `probe_rig` and `render_poses` `poses` set a
+  parameter directly, with no physics in a still; the `turn`, `roll` and
+  `turn-nod` sweeps let the motion write every `model.physics` output, so a
+  caller's spring runs in them (the motion check for a spring fed by the
+  head's angles; no preset moves the body's angles); `render_rig_plan_ladder`
+  spreads its arguments into the generator; `describe_iki` lists no physics.
+- **The physics report** reads a caller's spring as any other and refuses
+  nothing: one `PHYSICS` line per spring after the rig's own, report-only. The
+  readings and what to change for each are in `packages/mcp/README.md`.
+- **Nothing goes stale** — a spring copies nothing off the rig. Its inputs
+  are ids, so a re-rig on a layer set that lost one (no hair, so no
+  `ParamAmbientSway`) is refused by path.
 
 ## Bakes
 
@@ -1568,10 +1697,18 @@ Keys are `[t s, value]`.
   the arms do not follow a body bake: they hang from the warp's cells. A
   custom part tied to a baked role part comes off it unless the channel is
   still at the tie or the part is baked with it, and the custom gate sees
-  that at the channel's range ends only. A role part has no re-mesh: a field
+  that at the channel's range ends only (a spring of `extraPhysics` passes
+  through the interior values in motion, which neither reads). A role part has no re-mesh: a field
   finer than its mesh is read at its vertices. The fold report reads a
   channel at its range ends alone, so its interior stops and their crosses
   with the rig's own parameters are passed to `render_poses` as `poses`.
+- `extraPhysics` has limits. Springs only: no chain, since an angle needs a
+  rotation a caller can declare. An input is never a physics output, so a
+  spring cannot follow the hair sway's output. A dead or pinned spring is a
+  report line, not a refusal, and the report has no reading for a spring that
+  has not settled (`final` is one sample of a spring that may still be
+  swinging). Nothing a model carries moves `ParamBodyAngleX` or
+  `ParamBodyAngleZ`, so a spring fed by one waits for a host.
 - A drawn arm (`drawnArms`) has no elbow: it turns rigidly about its shoulder
   within `DRAWN_ARM_RANGE`, and a bent arm is one drawing that does not bend.
   Two drawn arms that cross, or one that crosses the body, do not know of each
@@ -1819,8 +1956,9 @@ Keys are `[t s, value]`.
   pose forearm). Where the part has left, the cover's own art shows. The gate
   does not limit where the amount starts to rise or how wide the band is;
   `HIDDEN` reports both.
-- A custom part has no spring of its own: it moves with the head and with
-  whatever parameter a bake keys it on, a hair spring's output among them. The
+- A custom part has no spring of the rig's: it moves with the head and with
+  whatever parameter a bake keys it on, a hair spring's output among them. One
+  baked on a declared parameter takes the spring `extraPhysics` gives it. The
   tie takes no lag.
 - A custom layer must arrive canvas-sized. The composer places only its fixed
   role list, so a newly drawn part has to be put on the canvas by the caller.
