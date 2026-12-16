@@ -125,7 +125,7 @@ parameter stop, `meshes` to re-mesh) writes warps on those parts that
 land them where the lattice asks, solved in closed form through the
 head's frame (on a parameter `extraParameters` declares it moves
 `hair_back`, `hair_front`, `hair_side_L`, `hair_side_R` and `body` too, and
-`bakes` then needs custom parts or declared parameters, not both); a `rigid` custom part refuses a bend over 0.0025 face
+`bakes` then needs custom parts or declared parameters, either being enough); a `rigid` custom part refuses a bend over 0.0025 face
 widths (`rigidResidual`), a refused input throws `BakeError`, and
 `options.onBakesApplied` gets what each part was asked for.
 `options.closedMouth` (`ClosedMouth`: a picture's drawn closed mouth line)

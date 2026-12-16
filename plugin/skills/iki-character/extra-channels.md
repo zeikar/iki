@@ -16,7 +16,9 @@ keeps the channel in the working directory's `extra-channels.json`. A
 character with no such movement never reads this file.
 
 Needs `@ikijs/mcp` 0.48.0. An older server drops `extraParameters`, so the
-`bakes` that names the parameter is refused as `INVALID: bakes.targets[i].param…`.
+`bakes` that names the parameter is refused: as `INVALID: bakes needs
+customParts…` on a character without custom parts, as
+`INVALID: bakes.targets[i].param…` on one with them.
 
 ## The file
 

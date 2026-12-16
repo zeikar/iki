@@ -929,9 +929,9 @@ over a canvas-px `box` (absent, the union of the named parts' rest boxes,
 a role part's being its layer's bbox, grown by 2 px), with a displacement per
 point at each stop of one parameter; it names custom parts and, on a declared
 parameter, the parts of the table below. It needs custom parts or declared
-parameters (`bakes needs customParts or extraParameters…`), not both. The
-whole input is checked first (`BakeError`, `bakes.targets[i]…`), so a refusal
-rigs nothing.
+parameters (`bakes needs customParts or extraParameters…`); either is enough.
+The whole input is checked first (`BakeError`, `bakes.targets[i]…`), so a
+refusal rigs nothing.
 
 - **A stop** — the part's TOTAL landed displacement in canvas px when that
   parameter alone is at the stop and every other is at its default. The

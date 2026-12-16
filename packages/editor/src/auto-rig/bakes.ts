@@ -288,6 +288,8 @@ function roleRefusal(
   if (refused !== undefined) {
     return `"${id}" is ${refused}`;
   }
+  // Unreachable while the two lists cover every family: it fails closed for
+  // a family the role table gains that neither list names.
   if (!(BAKEABLE_ROLES as readonly string[]).includes(id)) {
     return `"${id}" is not a part a bake can move`;
   }

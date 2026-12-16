@@ -318,7 +318,16 @@ and how a new character's round-1 compose corrects the provisional
    `extraParameters` and no bakes. An `INVALID: extraParameters…`, or an
    `INVALID: bakes.targets[i]…` whose index is past `bakes.json`'s own targets,
    is an input error in the user's file: report the message under `BLOCKED`,
-   retry nothing. The gate's and the candidate's procedures are left as they are.
+   retry nothing. One case is the server's, not the file's: an
+   `INVALID: bakes needs customParts…`, or an `INVALID: bakes.targets[i].param…`
+   naming a parameter the file declares, means a server before `@ikijs/mcp`
+   0.48.0 dropped `extraParameters`; report that under `BLOCKED` instead. The
+   gate's and the candidate's procedures are left as they are, with one
+   exception: a gate `FAIL` whose worst pose sets only a parameter the file
+   declares is not one `bake.mjs` can fix, since it derives no stop on those
+   (the file's lattice moves the part's anchor: `extra-channels.md`, "A custom
+   part tied to a part the channel moves"). Spend no retry on it: return
+   `BLOCKED: custom gate` with the `CUSTOM` lines and that note.
 
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
    as `customParts` on every rig of the round (a candidate pair's too), with
