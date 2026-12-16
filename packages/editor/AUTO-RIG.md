@@ -1530,7 +1530,17 @@ Keys are `[t s, value]`.
   0 to 0.5 and step 0.25 are the grid of the 2026-12-14 ladder, where 1 is the
   rig before the grade and 0.75 was never rendered; one step is about 3 px near
   the hero's hair top at `ParamAngleX` 30, which the stills do not show and
-  the sweeps do). A custom part baked off `hair_front`
+  the sweeps do). `render_rig_plan_ladder` read it on 2026-12-16: the hero's centre column at 30 turns 26.8 / 20.2 /
+  17.0 / 13.7 px at `hair.crown` 1 / 0.5 / 0.25 / 0, and the largest
+  `hair_front` vertex differs 3.8 px from the default at 0 and at 0.5 on the
+  hero, 4.0 px on stella and 4.1 px on mint; on the ladder's crops and sweep
+  frames the neighbours 0, 0.25 and 0.5 could not be told apart by eye on any
+  of the three (only the numbers showed them), and only 1 against the others
+  (11.4 px on the hero) was within reach of the eye. A three-value ladder took
+  8 to 12 s, the hero's four values with sweeps 31 s, and a search call of two
+  values with sweeps 16 s; the hero's search from 0.5 with the finding "the
+  bangs slide as one sheet" naming 0.25 ended on its first call, 0.25 against
+  0.5, as the two could not be told apart, and kept 0.5. A custom part baked off `hair_front`
   is stale after the default's change, as after any retune: the corpus's
   hairpin's `ParamAngleX` stops were measured again at its tie.
 - The crown binds nothing of its own: where the back hair above and beside
