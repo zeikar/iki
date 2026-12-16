@@ -528,10 +528,19 @@ async function layeredInputs(name, characterDir) {
       `corpus/${name}/extra-channels.json: expected { "extraParameters": [...], "extraPhysics"?: [...], "targets"?: [...] }`,
     );
   }
+  // A misspelt key would rig without its spring and pass as the baseline.
+  const unknownKey = Object.keys(channels ?? {}).find(
+    (key) => !["extraParameters", "extraPhysics", "targets"].includes(key),
+  );
+  if (unknownKey !== undefined) {
+    throw new Error(
+      `corpus/${name}/extra-channels.json: unknown key ${JSON.stringify(unknownKey)}`,
+    );
+  }
   // The generator checks the entries themselves; the targets follow the
   // bakes' own, as the plugin's artist assembles them.
   const allBakes =
-    channels?.targets === undefined
+    channels?.targets === undefined || channels.targets.length === 0
       ? bakes
       : { ...bakes, targets: [...(bakes?.targets ?? []), ...channels.targets] };
 
