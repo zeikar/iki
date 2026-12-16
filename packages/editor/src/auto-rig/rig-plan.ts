@@ -85,7 +85,7 @@ export interface RigPlanField {
   range: [number, number];
   /** Where a character's tuning stays: the span that still reads well. */
   recommended: [number, number];
-  /** One step is a visible change on the turn renders. */
+  /** The increment a search starts its comparisons with; not a promise that one step shows on a render. */
   step: number;
   /** Parameter settings where the field shows, as `render_poses` takes them. */
   poses: Record<string, number>[];
@@ -306,12 +306,15 @@ const keysOf = (group: string) =>
 const span = ([lo, hi]: [number, number]) =>
   lo === hi ? `${lo}` : `${lo}–${hi}`;
 
+/** The plan's fields as the rig reads them: no profile. */
+export type RigPlanValues = Omit<ResolvedRigPlan, "profile">;
+
 /** The plan resolved against the catalog: an absent or empty plan is the
  *  catalog's defaults; anything malformed throws `RigPlanError`. The product
  *  rule `amount × eyeForeshorten ≤ 4` is checked on the plan's structure
  *  before any target is read, so it also refuses a plan whose `amount` an
  *  `eyeShift` target would then override. */
-export function resolveRigPlan(plan: unknown): ResolvedRigPlan {
+export function resolveRigPlanValues(plan: unknown): RigPlanValues {
   checkedKeys("rigPlan", plan, GROUPS, RigPlanError);
   const given = (plan ?? {}) as Record<string, unknown>;
   const out: Record<string, Record<string, number>> = {};
@@ -341,10 +344,15 @@ export function resolveRigPlan(plan: unknown): ResolvedRigPlan {
       `rigPlan.turn.eyeForeshorten ${eyeForeshorten} with turn.amount ${amount}: amount × eyeForeshorten must stay ≤ ${FORE_PRODUCT_MAX} (the fit's foreshortening bound)`,
     );
   }
+  return out as unknown as RigPlanValues;
+}
+
+/** The plan's fields with the profile derived once for the rig. */
+export function resolveRigPlan(plan: unknown): ResolvedRigPlan {
   return {
-    ...out,
+    ...resolveRigPlanValues(plan),
     profile: deriveProfile(PROFILE_VALUES),
-  } as unknown as ResolvedRigPlan;
+  };
 }
 
 /** The message for a caller still passing the removed `style` input: the

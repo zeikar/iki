@@ -27,16 +27,15 @@ const settle = (v: number) => Number(v.toFixed(6));
 
 /**
  * The columns and cell size that make `count` cells of `source` px largest
- * inside `max` px a side, each cell with its label band; or, with `cols` given,
+ * inside `SHEET_MAX_SIDE` px a side, each cell with its label band; or, with `cols` given,
  * that column count scaled to fit. A cell is only scaled down, never up. Among
  * equal cells the fewer rows win.
  */
 export function sheetGrid(
   count: number,
   source: { w: number; h: number },
-  opts: { cols?: number; max?: number } = {},
+  opts: { cols?: number } = {},
 ): SheetGrid {
-  const max = opts.max ?? SHEET_MAX_SIDE;
   const m = SHEET_MARGIN;
   const options = opts.cols
     ? [opts.cols]
@@ -46,8 +45,8 @@ export function sheetGrid(
     const rows = Math.ceil(count / cols);
     const scale = Math.min(
       1,
-      (max - 2 * m) / (cols * source.w),
-      (max - 2 * m - rows * SHEET_LABEL_BAND) / (rows * source.h),
+      (SHEET_MAX_SIDE - 2 * m) / (cols * source.w),
+      (SHEET_MAX_SIDE - 2 * m - rows * SHEET_LABEL_BAND) / (rows * source.h),
     );
     if (!best || scale > best.scale + 1e-9) best = { cols, rows, scale };
   }
@@ -77,7 +76,7 @@ export interface SheetCell {
  */
 export async function composeSheet(
   cells: SheetCell[],
-  opts: { cols?: number; max?: number } = {},
+  opts: { cols?: number } = {},
 ): Promise<Buffer> {
   const first = await sharp(cells[0].path).metadata();
   const grid = sheetGrid(

@@ -7,7 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { IKI_FORMAT_VERSION, type IkiModel } from "@ikijs/format";
 import { detectAlphaBbox, EDITOR_VERSION } from "@ikijs/editor";
-import { PLUGIN_ENV } from "../src/generator";
+import { PLUGIN_ENV, toolGenerator } from "../src/generator";
 import { createIkiMcpServer } from "../src/server";
 import { findBrowser } from "../src/render-browser";
 import { autoRigFromLayers } from "../src/tools";
@@ -2083,6 +2083,14 @@ describe("MCP server integration", () => {
       const [text] = result.content as { type: string; text: string }[];
       expect(text.text).toMatch(/^LADDER turn\.amount: current 1,/);
       expect(text.text).toContain(`SHEET ${sc.sheet}`);
+      // Its models carry the server's generator, as auto_rig_from_layers' do.
+      const written = JSON.parse(
+        fs.readFileSync(
+          (sc as unknown as { values: { model: string }[] }).values[0].model,
+          "utf8",
+        ),
+      ) as IkiModel;
+      expect(written.generator).toEqual(toolGenerator());
     },
     120_000,
   );

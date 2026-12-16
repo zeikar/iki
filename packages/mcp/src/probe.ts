@@ -182,38 +182,134 @@ export interface Located {
   w: [number, number, number];
 }
 
-/** Each point's triangle at rest (the first that holds it), or null off the mesh. */
-export function locatePoints(
+/** A uniform grid over a mesh's triangle boxes, so a point is tried against
+ *  the triangles near it only. Each cell lists its triangles in index order. */
+export interface TriangleGrid {
+  x0: number;
+  y0: number;
+  size: number;
+  n: number;
+  cells: number[][];
+}
+
+// The box test's slack (see `locateIn`) widens each triangle's cells too.
+const SLACK = 1e-6;
+/** A grid is built only when it lists at most this many triangles a triangle
+ *  on average (a long thin triangle fills a row of cells; a fan fills all). */
+export const GRID_ENTRIES_PER_TRIANGLE = 8;
+/** Fewest points a grid pays for: under it the plain scan is cheaper. */
+export const GRID_MIN_POINTS = 16;
+const grids = new WeakMap<RestMesh, TriangleGrid | null>();
+
+/** The mesh's grid, or null when its boxes would make it too big to list
+ *  (counted before anything is allocated). */
+export function triangleGrid(mesh: RestMesh): TriangleGrid | null {
+  if (grids.has(mesh)) return grids.get(mesh)!;
+  const { boxes } = mesh;
+  const count = boxes.length / 4;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let t = 0; t < count; t++) {
+    x0 = Math.min(x0, boxes[t * 4]);
+    y0 = Math.min(y0, boxes[t * 4 + 1]);
+    x1 = Math.max(x1, boxes[t * 4 + 2]);
+    y1 = Math.max(y1, boxes[t * 4 + 3]);
+  }
+  // Half the cells a square mesh has along a side: flat or narrow cells then
+  // still list a triangle in a few of them, and stay under the budget.
+  const n = Math.max(1, Math.ceil(Math.sqrt(count) / 2));
+  const size = Math.max(x1 - x0, y1 - y0) / n || 1;
+  const at = (v: number, from: number) =>
+    Math.min(n - 1, Math.max(0, Math.floor((v - from) / size)));
+  const span = (t: number) => {
+    const b = t * 4;
+    return [
+      at(boxes[b + 1] - SLACK, y0),
+      at(boxes[b + 3] + SLACK, y0),
+      at(boxes[b] - SLACK, x0),
+      at(boxes[b + 2] + SLACK, x0),
+    ];
+  };
+  let entries = 0;
+  for (let t = 0; t < count; t++) {
+    const [r0, r1, c0, c1] = span(t);
+    entries += (r1 - r0 + 1) * (c1 - c0 + 1);
+  }
+  let g: TriangleGrid | null = null;
+  if (entries <= GRID_ENTRIES_PER_TRIANGLE * count) {
+    g = { x0, y0, size, n, cells: Array.from({ length: n * n }, () => []) };
+    for (let t = 0; t < count; t++) {
+      const [r0, r1, c0, c1] = span(t);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) g.cells[r * n + c].push(t);
+      }
+    }
+  }
+  grids.set(mesh, g);
+  return g;
+}
+
+/** The first of `triangles` (in the order given) that holds the point; of
+ *  every triangle, in index order, when no list is given. */
+function locateIn(
   mesh: RestMesh,
-  points: ProbePoint[],
-): (Located | null)[] {
+  triangles: readonly number[] | null,
+  x: number,
+  y: number,
+): Located | null {
   const { indices, rest, boxes } = mesh;
   // A little slack, so the box test does not reject a point sitting on a
   // triangle's edge. `locate`'s own tolerance is in barycentric weight and
   // reaches a few 1e-6 px past the outline of a very large triangle; a point
   // that far outside the mesh reads off it here, which is what it is.
-  const slack = 1e-6;
-  return points.map(([x, y]) => {
-    for (let t = 0; t < indices.length / 3; t++) {
-      const b = t * 4;
-      if (
-        x < boxes[b] - slack ||
-        x > boxes[b + 2] + slack ||
-        y < boxes[b + 1] - slack ||
-        y > boxes[b + 3] + slack
-      ) {
-        continue;
-      }
-      const tri: [number, number, number] = [
-        indices[t * 3],
-        indices[t * 3 + 1],
-        indices[t * 3 + 2],
-      ];
-      const w = locate(rest, tri, x, y);
-      if (w) return { tri, w };
+  const count = triangles ? triangles.length : boxes.length / 4;
+  for (let i = 0; i < count; i++) {
+    const t = triangles ? triangles[i] : i;
+    const b = t * 4;
+    if (
+      x < boxes[b] - SLACK ||
+      x > boxes[b + 2] + SLACK ||
+      y < boxes[b + 1] - SLACK ||
+      y > boxes[b + 3] + SLACK
+    ) {
+      continue;
     }
-    return null;
-  });
+    const tri: [number, number, number] = [
+      indices[t * 3],
+      indices[t * 3 + 1],
+      indices[t * 3 + 2],
+    ];
+    const w = locate(rest, tri, x, y);
+    if (w) return { tri, w };
+  }
+  return null;
+}
+
+/** Each point's triangle at rest (the first that holds it) by trying every
+ *  triangle in index order, or null off the mesh. */
+export function locatePointsScan(
+  mesh: RestMesh,
+  points: ProbePoint[],
+): (Located | null)[] {
+  return points.map(([x, y]) => locateIn(mesh, null, x, y));
+}
+
+/** The same, through the mesh's grid when there are points enough to pay for
+ *  it and the grid is small; else by the scan. */
+export function locatePoints(
+  mesh: RestMesh,
+  points: ProbePoint[],
+): (Located | null)[] {
+  const grid = points.length >= GRID_MIN_POINTS ? triangleGrid(mesh) : null;
+  if (!grid) return locatePointsScan(mesh, points);
+  const { x0, y0, size, n, cells } = grid;
+  const at = (v: number, from: number) =>
+    Math.min(n - 1, Math.max(0, Math.floor((v - from) / size)));
+  return points.map(([x, y]) =>
+    locateIn(mesh, cells[at(y, y0) * n + at(x, x0)], x, y),
+  );
 }
 
 /** A located point on a part's posed vertices (canvas px). */
