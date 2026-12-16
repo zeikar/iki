@@ -34,6 +34,7 @@ import { SWEEP_PRESETS } from "./sweep";
 import { measureLayers, formatMeasureReport } from "./measure";
 import { measureTurnReference, formatTurnReport } from "./measure-turn";
 import { renderPoses } from "./render-poses";
+import { renderRigPlanLadder } from "./rig-plan-ladder";
 import { probeRig, type ProbeInput } from "./probe";
 import { viewIllustrationGrid } from "./illustration-grid";
 import { formatLiftReport, liftEyeSet } from "./eye-set-lift";
@@ -135,6 +136,276 @@ function formatBakeChecks(bakes: BakeCheck[]): string[] {
   );
 }
 
+/** The generator inputs `auto_rig_from_layers` and `render_rig_plan_ladder`
+ *  share, so each description is written once. */
+const GENERATOR_INPUTS = {
+  layers: z
+    .array(
+      z.object({
+        fileName: z
+          .string()
+          .optional()
+          .describe(
+            "Role-bearing filename; defaults to the basename of `path`.",
+          ),
+        path: z.string().describe("PNG file path (resolved against cwd)."),
+      }),
+    )
+    .describe("Full-canvas PNG layers; all must share the same size."),
+  quantizeColors: z
+    .number()
+    .int()
+    .min(2)
+    .max(256)
+    .optional()
+    .describe(
+      "Palette-quantize the atlas PNG to this many colours (2..256). Flat-shaded art keeps its look at 256 and the model shrinks to about a quarter; omit for lossless. A `nose` layer and the lip set stay lossless on a second atlas page of their own, since the palette rims a soft-shaded nose's feather and a lip's soft shade; that page adds a content-dependent amount, since splitting it off also changes how page 0 re-quantizes without it; the result's `atlasBytes` sums every page.",
+    ),
+  turnTargets: z
+    .object({
+      eyeShift: z.number().optional(),
+      farEyeRatio: z.number().optional(),
+      silhouetteRatio: z.number().optional(),
+      noseShift: z.number().optional(),
+      mouthShift: z.number().optional(),
+    })
+    .passthrough()
+    .optional()
+    .describe(
+      "What the head turn is fitted to, as `measure_turn_reference` reports it off a front/turned reference pair. `eyeShift` (and the optional `noseShift`/`mouthShift`) is how far that feature slides across the head at full turn, as a fraction of the head's half-width — a MAGNITUDE: the rig turns both ways, so the sign is ignored. `farEyeRatio` is the far/near eye width at full turn over that same ratio at rest, `silhouetteRatio` the head's half-width turned over at rest. The half-width the shifts are fractions of is measured off the layers themselves, so it is not an input. An omitted field leaves that part of the turn at the profile the rig defaults to. A passed `eyeShift` is fitted by the turn's amount and clamped to the room the art leaves the far eye — the face plate's edge, or the bangs' side strand over the far iris (the result's `turn.clamped` lists every clamped field, `turn.achieved` what the rig reaches, and `turn.strandOverlap` how much of a far iris the bangs still cover). A passed `silhouetteRatio` is clamped too, only on a face drawn without hair and with ear islands, where narrowing the head that far would no longer cover the far ear's slide. Any other passed target this layer set cannot reach comes back as `INVALID: …` naming the field and the attainable range, since it is a measurement rather than a preference. A field not named here is refused the same way. A pair that shows a custom part crossing the eye row reads a wider head than the rig fits to, since the rig measures the role layers alone: measure a pair drawn without the custom parts.",
+    ),
+  style: z
+    .unknown()
+    .optional()
+    .describe(
+      "Removed in @ikijs/mcp 0.30.0: pass `rigPlan`. Any value here is refused with the field map.",
+    ),
+  rigPlan: z
+    .object({
+      turn: z
+        .object({
+          amount: z.number().optional(),
+          featureLead: z.number().optional(),
+          eyeForeshorten: z.number().optional(),
+          noseLead: z.number().optional(),
+          farEar: z.number().optional(),
+        })
+        .passthrough()
+        .optional(),
+      hair: z
+        .object({
+          follow: z.number().optional(),
+          outlineFollow: z.number().optional(),
+          crown: z.number().optional(),
+          sway: z.number().optional(),
+        })
+        .passthrough()
+        .optional(),
+      eyes: z.object({ blink: z.number().optional() }).passthrough().optional(),
+    })
+    .passthrough()
+    .optional()
+    .describe(
+      "Per-character tuning from the profile the rig defaults to, in three groups: `turn` (`amount`, `featureLead`, `eyeForeshorten`, `noseLead`: the last two turn only, the nod untouched, and fitted by `turnTargets.farEyeRatio` / `turnTargets.noseShift` when those are given, which the `RIGPLAN:` line then reports as overridden; `farEar`: how far the far ear's outer edge follows the face on the turn), `hair` (`follow`, `outlineFollow`, `crown`, `sway`) and `eyes` (`blink`). `describe_rig_plan` lists every field's default, range, recommended span, step and poses. A value out of range, or a group or key not named there, comes back as `INVALID: rigPlan.<path> …`; an object left out or `{}` is the profile. The result reports what the rig built with as `rigPlan` and a `RIGPLAN:` line.",
+    ),
+  customParts: z
+    .array(
+      z
+        .object({
+          id: z
+            .string()
+            .describe(
+              "The part's id: a plain identifier, not a role's name or a part id.",
+            ),
+          path: z
+            .string()
+            .describe(
+              "The part's own PNG, the same size as the role layers (resolved against cwd), drawn alone and whole on a transparent ground.",
+            ),
+          anchor: z
+            .string()
+            .describe("The role whose layer the part is fixed against."),
+          tie: z
+            .array(z.number())
+            .length(2)
+            .describe(
+              "[x, y] in canvas px where the part meets the anchor: inside both the part's alpha box and the anchor layer's.",
+            ),
+          after: z
+            .string()
+            .describe(
+              "A role of the set: the part is drawn right after that role's last part.",
+            ),
+          deformer: z
+            .string()
+            .optional()
+            .describe(
+              "The matrix deformer it hangs on; only `headDeformer` (the default) is accepted.",
+            ),
+          rigid: z
+            .boolean()
+            .optional()
+            .describe(
+              "The art does not bend (a hairpin, a ribbon): a bake that bends it by more than 0.0025 face widths at a stop, from its best-fit rotation and translation, is refused as `INVALID: bakes…` with nothing written. Give a rigid part one displacement for every control point, or a rotation.",
+            ),
+          occlusion: z
+            .object({
+              by: z
+                .array(z.string())
+                .describe(
+                  "Roles of the set whose paint hides the part (an arm role is its three parts); a non-empty list with no role repeated, each a role of the set. A role with a clipped or meshless part (`iris_L`, a brow drawn on the face, `forearm_pose_L`) is refused.",
+                ),
+              parameter: z
+                .string()
+                .describe(
+                  "Any declared parameter but a physics output (a spring's or a chain segment's).",
+                ),
+              stops: z
+                .array(
+                  z
+                    .object({
+                      value: z.number(),
+                      amount: z
+                        .number()
+                        .describe(
+                          "0 to 1: 1 hides the part wherever the roles' paint lies over it.",
+                        ),
+                    })
+                    .passthrough(),
+                )
+                .describe(
+                  "At least one, `value` strictly ascending and inside the parameter's range. The amount is linear between stops and held before the first and after the last.",
+                ),
+            })
+            .passthrough()
+            .optional()
+            .describe(
+              "Hide the part where the named roles' paint covers it, by an amount keyed on a parameter: `{ by, parameter, stops: [{ value, amount }] }`. Cover is where a role's drawn alpha at that pose is at least 0.5, a hard edge; a role that fades (`mouth_open`, a blush, a pose forearm) covers only while drawn at half strength or more. Use the stops as a short switch starting a degree or more off rest (so the rest pose never sits on it; the idle turns the head through the switch), the hiding's progress coming from the part's baked motion. Needs @ikijs/mcp 0.35.0; an older server refuses the key as an unknown key (`INVALID: customParts[i]…`). An unknown key, a bad stop or a part the key cannot be written for comes back as `INVALID: customParts[i].occlusion…` with nothing written.",
+            ),
+        })
+        .passthrough(),
+    )
+    .optional()
+    .describe(
+      "Parts the auto-rigger has no role for, each `{ id, path, anchor, tie, after, deformer?, rigid?, occlusion? }`. A custom layer is read apart from `layers`: never role-parsed or measured, so its name is free and it does not widen the head the turn is fitted to; it counts toward the layer and pixel limits. All custom parts share one extra atlas page, the last, quantized on a palette of its own, so the other pages keep their bytes. An entry the rig refuses (an unknown key, a bad tie) comes back as `INVALID: customParts[i]…` with nothing written; a missing field or one of the wrong type (a `tie` that is not two numbers, say) is refused by the schema itself, as the SDK's input validation error. `[]` is the same rig as leaving the field out, plus an empty `customParts` in the result.",
+    ),
+  bakes: z
+    .object({
+      targets: z.array(
+        z
+          .object({
+            id: z.string().optional(),
+            param: z.string(),
+            parts: z.array(z.string()),
+            box: z
+              .object({
+                x: z.number(),
+                y: z.number(),
+                w: z.number(),
+                h: z.number(),
+              })
+              .passthrough()
+              .optional(),
+            grid: z
+              .object({ cols: z.number(), rows: z.number() })
+              .passthrough(),
+            stops: z.record(z.string(), z.array(z.array(z.number()).length(2))),
+            mirror: z.boolean().optional(),
+            why: z.string().optional(),
+          })
+          .passthrough(),
+      ),
+      meshes: z
+        .record(
+          z.string(),
+          z
+            .object({
+              rows: z.array(z.number()).optional(),
+              cols: z.number().optional(),
+              cellPx: z.number().optional(),
+            })
+            .passthrough(),
+        )
+        .optional(),
+    })
+    .passthrough()
+    .optional()
+    .describe(
+      "Lattices that move the CUSTOM parts when a parameter does, which an unrigged custom part otherwise does not: `{ targets, meshes? }`; it needs `customParts` and names no other part. A target `{ id?, param, parts, box?, grid: { cols, rows }, stops, mirror?, why? }` is `(cols + 1) x (rows + 1)` control points laid evenly over `box` (canvas px; absent, the union of the parts' rest boxes grown by 2 px), listed row-major from the top-left; `stops` is `{ \"<value>\": [[dx, dy], … one per control point] }`. FRAME: every position and displacement is in canvas px, origin top-left, x right, y DOWN, the frame of the layer PNGs and of `describe_iki`'s boxes and `probe_rig`. A STOP is the part's TOTAL landed displacement from rest when `param` alone is at that value and every other parameter is at its default: the head's own carry is inside it, so a neighbour's displacement as `probe_rig` measures it is written as it is. Stop keys are values of `param` inside its range, never its default (rest is implicit). The landing is exact at rest, at each stop and at one end key at the range end on a side whose outermost stop is inside the range (it holds that stop's displacement); a side with no stop is not moved by the target. Between keys the offsets blend linearly, so under the head's roll (ParamAngleZ) the path bows off the line, about 1 px midway over 15°: put a stop where the path matters. Each vertex takes the bilinear value of the lattice at its REST position, and a vertex outside `box` takes the nearest edge's value. `mirror: true` fills a missing stop from the one at the value mirrored about the rest value, when that value is inside the parameter's range: the lattice reflected about the box's vertical centre line, `dx` negated; a stop you wrote is never overwritten. Targets that name the same part and parameter SUM; a part in targets on two parameters gets one warp per parameter, and the two add in the head's frame, so under a roll a sway tilts with the head. `meshes` re-meshes a custom part before the bake, `{ <id>: { rows: [canvas-px y, …], cols } }` (the first row at the part's top and the last at its bottom, within 0.5 px) or `{ <id>: { cellPx } }`; the rest picture is unchanged. The written model is then landed through the engine at every stop and at the range end each side holds its outermost stop to, and refused when one is off by 0.1 px or more. An input the rig refuses comes back as `INVALID: bakes…` (`bakes.targets[2].stops[\"30\"][7]…`) and nothing is written; a field of the wrong type is refused by the schema itself, as the SDK's input validation error. A bake is measured on one rig: after a retune of the layout or `rigPlan`, a regenerated anchor, a changed custom layer or an accepted patch batch, measure the stops again.",
+    ),
+  patches: z
+    .array(
+      z
+        .object({
+          target: z.string(),
+          at: z.record(z.string(), z.number()),
+          region: z
+            .object({
+              role: z.string(),
+              // Not z.tuple: its JSON Schema is the array-form `items`
+              // draft 2020-12 forbids. The rig checks the pair's order.
+              x: z.array(z.number()).length(2),
+              y: z.array(z.number()).length(2),
+            })
+            .passthrough(),
+          by: z.object({ dx: z.number(), dy: z.number() }).passthrough(),
+          falloff: z.number().optional(),
+          why: z.string().optional(),
+        })
+        .passthrough(),
+    )
+    .optional()
+    .describe(
+      "Displacements ADDED to EXISTING keyform stops of the freshly generated rig, each op `{ target, at, region, by, falloff?, why? }`. They are replayed on every rig of these inputs, over whatever the rig now bakes, so they hold through a layout or `rigPlan` retune; ops on one stop add up, whatever their order. `target` is a feature grid — `eyeWarp_L`, `eyeWarp_R`, `browWarp_L`, `browWarp_R`, `noseWarp`, `mouthWarp`, whose `at` names both `ParamAngleX` and `ParamAngleY`, each -30, 0 or 30, never both 0 — or a mesh part with warps (`face`, `hair_front`, …), whose `at` names exactly one parameter at one of that part's warp keyform values, never the parameter's default nor the stop where the rig shuts the part on purpose (`eye_*` and `lash_lower_*` at their `ParamEye*Open` 0, the lip set and its tongue and teeth at `ParamMouthOpenY` 0), which the fold check exempts, nor a `ParamAngleZ` or `ParamBodyAngleZ` stop (they roll the deformers the part hangs under, so a displacement there is turned off the screen axes). The rest pose is the drawn art and no patch changes it. `bodyWarp` and the matrix deformers are not targets, and a patch adds no stop and changes no parameter range. `region` `{ role, x: [from, to], y: [from, to] }` is a rectangle in fractions of the REST layer box (the opaque crop) of `role`, origin top-left, x right, y DOWN, and may reach past the box: the target's points whose REST position lies inside take the whole of `by`, those within `falloff` of it a smooth share, the rest nothing. `by` `{ dx, dy }` and `falloff` are in face widths (the `face` layer's crop width), on screen axes: +dx toward the viewer's right (a character's `_L` side), +dy DOWN. Between stops the engine blends linearly, so a fix at ParamAngleX -30 shows at half strength at -15 and none at rest. `why` is a note the rig ignores. An op this schema accepts but the rig refuses — an unknown key, target, role or stop, the rest stop or a shut stop, a region running backwards or catching none of the target's points — comes back as `INVALID: patches[i]…`, listing the keys, targets, stops or roles there are, or where the target's points lie in the role's box, and nothing is written; a missing field or one of the wrong type is refused by the schema itself, as the SDK's input validation error.",
+    ),
+  closedMouth: z
+    .object({
+      line: z.array(z.array(z.number()).length(2)),
+      inkPath: z.string().optional(),
+    })
+    .passthrough()
+    .optional()
+    .describe(
+      "The picture's drawn closed mouth, for a lip set: `{ line, inkPath? }`, the JSON of `cut_layers_from_illustration`'s `CLOSEDMOUTH {…}` line passed as it is, or its `line` alone where the set's own tips already reach the corners (the ink would double them). `line` is the drawn mouth's centre line as `[x, y]` points in canvas px (origin top-left, y down, a pixel's centre at +0.5), x strictly ascending, linear between points. Each lip part's `ParamMouthOpenY` warp then has the stops 0, 0.1, 0.2, 0.3 and 1: shut, the set lies on the line; the line's straight part (the chord through its two ends, where the corners go) is held at every stop and its curvature eases out by 0.3, so the corners stay still while it talks; a lip tip that droops where the line rises into its corner is lifted onto it up to 0.3 and let down by 1. `inkPath` is a PNG the size of the layers (the drawn mouth's corner ink): once the rig is built, every texel of `lip_upper`, painted or clear, whose rest landing is a pixel of it over alpha 128 takes that pixel's colour, opaque; the layer files and the rig's meshes and warps are the same as without it. The `CLOSEDMOUTH:` line (the result's `closedMouth`: `span`, `straight`, `curvature`, canvas px, y down) and, with `inkPath`, the `MOUTHINK: painted <n> texels, <c> of <w> ink px covered` line (the result's `mouthInk`: `painted`, `covered`, `inkPixels`) follow the `RIGPLAN:` line. A line the rig refuses (under 2 points, a point off the canvas, x not ascending, no lip set, covering under half the opening's columns, or further from the set's closed line than the set is tall), an unknown key, or an ink that is missing, not the layers' size or without a pixel over alpha 128 comes back as `INVALID: closedMouth…` with nothing written; a point that is not two numbers is the SDK's input validation error. Needs @ikijs/mcp 0.40.0: an older server drops the field, rigs the lip set on its own line and prints no `CLOSEDMOUTH:` line.",
+    ),
+  drawnArms: z
+    .object({
+      L: z
+        .object({ shoulder: z.array(z.number()).length(2) })
+        .passthrough()
+        .optional(),
+      R: z
+        .object({ shoulder: z.array(z.number()).length(2) })
+        .passthrough()
+        .optional(),
+    })
+    .passthrough()
+    .optional()
+    .describe(
+      "Arms the picture drew away from the body, in the pose they were drawn in: `{ L?: { shoulder }, R?: { shoulder } }`, the JSON of `cut_layers_from_illustration`'s `DRAWNARMS {…}` line passed as it is (`L` is `arm_L`, `R` is `arm_R`). `shoulder` is `[column, row]`, a canvas pixel (origin top-left, y down) on the arm's shoulder round, inside that arm layer's bounding box; the arm turns about the pixel's centre. A side given rigs as ONE rigid part `arm_<side>` with no elbow, no `forearm_<side>` or `elbow_<side>` part and no `ParamElbow<side>`, turning on `ParamArmL` / `ParamArmR` over -12..12 degrees; a side left out is read as a hanging arm, which puts the shoulder and an elbow where a hanging arm's would be (wrong for an arm drawn raised or bent), and `{}` is the rig without the field. The `DRAWNARMS:` line (the result's `drawnArms`: per given side the `shoulder` as passed, the `parameter` and its declared `range`) follows the `RIGPLAN:` line. A shoulder off the canvas or outside its arm layer, a side without its arm layer, a side that also has a `forearm_pose_<side>` layer (a pose forearm hangs from a hanging arm's elbow), or an unknown key comes back as `INVALID: drawnArms…` with nothing written; a shoulder that is not two numbers is the SDK's input validation error. Needs @ikijs/mcp 0.45.0 on: an older server's schema has no such key, drops it and rigs the layer as a hanging arm, and prints no `DRAWNARMS:` line.",
+    ),
+  eyeSets: z
+    .array(
+      z
+        .object({
+          expression: z.string(),
+          eyes: z.object({ L: z.string(), R: z.string() }).passthrough(),
+          covers: z
+            .object({ L: z.string(), R: z.string() })
+            .passthrough()
+            .optional(),
+        })
+        .passthrough(),
+    )
+    .optional()
+    .describe(
+      "Eyes an image model drew for an expression, shown INSTEAD of the normal eyes while that expression plays, each `{ expression, eyes: { L, R }, covers?: { L, R } }` (`EyeSet` in @ikijs/editor, with a PNG path in place of each layer). `expression` is `squeeze` (the `> <` face), `laugh` (the `^^` eyes) or `surprised` (shocked eyes), each once; `L` and `R` are the roles' sides (`eye_L`, `eye_R`). Every path is a PNG the size of the role layers holding that eye drawn alone on a transparent ground (the tool takes its box from the layer's alpha); `covers` is optional, both sides or neither: the redraw's own skin over what the picture's face keeps around its eyes (a lid crease, lash specks), shown only with the set. The rig gains the parameter `ParamEyeSet<Expression>` (0..1, default 0: `ParamEyeSetSqueeze`, `ParamEyeSetLaugh`, `ParamEyeSetSurprised`), the parts `eyes_<expression>_L/R` (and `eyes_<expression>_cover_L/R`), and the expression reads that parameter, so a host plays the expression and never writes the parameter; `squeeze` exists only with its set, while `laugh` and `surprised` exist in every rig and show the drawn eyes when they have one. The normal eyes fade out as the set fades in, the set's eyes follow the head's turn and nod but do not blink or look around, and an expression with a set fades in over 0.12 s and out over 0.2 s. Under `quantizeColors` the set's crops are on the lossless page. Each set prints one `EYESET <expression>: parameter <id>, parts <ids>, eyes L <x>,<y> <w>x<h> R …, covers L … R …, eye lattice grew L left <px> right <px> up <px> down <px> R … px` line after the `CLOSEDMOUTH:` and `MOUTHINK:` lines (the result's `eyeSets`: `expression`, `parameter`, `parts`, `eyes`, `covers?`, `grown`, present whenever the input was passed, `[]` included). An empty or wrong-size layer, a path that is not there, or an entry the rig refuses (an expression that is not one of the three or is given twice, one side of `covers`, an eye that does not overlap its side's `eye_<side>` layer: a swapped pair) comes back as `INVALID: eyeSets[i]…` with nothing written. The rig is the same without the field. Needs @ikijs/mcp 0.43.0: an older server drops the field and prints no `EYESET` line.",
+    ),
+};
+
+// `auto_rig_from_layers` lists `outputPath` between the two, as it always has.
+const { layers: LAYERS_INPUT, ...OTHER_GENERATOR_INPUTS } = GENERATOR_INPUTS;
+
 export function createIkiMcpServer(): McpServer {
   const server = new McpServer({ name: "iki", version: __MCP_VERSION__ });
 
@@ -232,7 +503,7 @@ export function createIkiMcpServer(): McpServer {
     "describe_rig_plan",
     {
       description:
-        "Lists the fields of the `rigPlan` input of auto_rig_from_layers: each one's path, default, range, recommended span, step, unit, the poses it shows at, the report reading that shows it and the `turnTargets` cue that fits it when given. The one source of those numbers.",
+        "Lists the fields of the `rigPlan` input of auto_rig_from_layers: each one's path, default, range, recommended span, step, unit, the poses it shows at, the report reading that shows it and the `turnTargets` cue that fits it when given. The one source of those numbers. `render_rig_plan_ladder` rigs and renders one of these fields at several values.",
       inputSchema: {},
     },
     async () => {
@@ -256,282 +527,14 @@ export function createIkiMcpServer(): McpServer {
       description:
         "Auto-rigs role-named PNG layers (face, eye_L/eye_R and either mouth or the lip set (mouth_inner + lip_lower + lip_upper, a mouth that folds open instead of crossfading) required; iris_L/R, brow_L/R, hair_front, body, arm_L/arm_R, forearm_pose_L/forearm_pose_R, hair_side_L/hair_side_R, mouth_tongue/mouth_teeth (only with the lip set: drawn under its lips and clipped to mouth_inner), etc. optional; an arm needs the body, a pose forearm needs its arm, a side lock needs hair_front, and a partial lip set, one mixed with mouth/mouth_open, or mouth_tongue/mouth_teeth without it is refused) into a renderable .iki written to disk. Pass full-canvas PNG file paths; returns the output path + summary (the model is NOT inlined). Filenames map to roles unless `fileName` is given. The result's `folds` is the written rig's fold report, printed after the path the way render_poses prints it, and report-only: a fold never refuses the rig. The `RIGPLAN:` line (the result's `rigPlan`: `effective`, `clamped`, `overriddenBy`) follows the path and precedes the `PATCH` lines. With `drawnArms` (see its field) its `DRAWNARMS:` line comes right after the `RIGPLAN:` line, and with `closedMouth` (see its field) its `CLOSEDMOUTH:` and `MOUTHINK:` lines come right after that, and with `eyeSets` (see its field) one `EYESET <expression>:` line per set follows them. The `PHYSICS` lines follow the fold report (the result's `physics`), one per physics rig output — a spring's, or each chain segment's — reading ok, frozen or unstable with the step and idle amplitudes, or `PHYSICS: no rigs`; report-only too. With side locks and a `nose` (which `turn` needs) the `HAIRSIDE` lines follow the `PHYSICS` lines (the result's `turn.hairSide`), each naming the lock's role, report-only as well. `patches` (see its field) adds displacements to existing keyform stops of the freshly generated rig; each op then prints one line between the path and the fold report — `PATCH <i> <target> at <Param=v …>: <moved> of <of> points (cols a-b, rows c-d), largest move <maxPx> model px`, with `(vertices)` in place of the columns and rows for a mesh part — and the result's `patches` carries the same reports (`index`, `target`, `at`, `moved`, `of`, `cols`/`rows` for a grid, `maxPx`), present whenever `patches` was passed, `[]` included. An op the input schema accepts but the rig refuses comes back as `INVALID: patches[i]…` and nothing is written; an op with a missing field or a field of the wrong type is the SDK's input validation error. `customParts` adds parts the rig has no role for (a twin tail, a hairpin), each from a canvas-sized PNG of its own, as an unrigged mesh on `headDeformer` after its `after` role's parts; it needs @ikijs/mcp 0.34.0, and an older server drops the field and returns no `customParts`. A part can declare `occlusion` (hidden where named roles' paint covers it, by an amount keyed on a parameter; it needs 0.35.0, and an older server refuses the key as `INVALID: customParts[i]…`); its `CUSTOM <id>:` line then ends `, hidden by <id>,<id>… on <parameter> at <value>:<amount> <value>:<amount>…`, and the result's part carries `occlusion` (`by` as the part ids written, `parameter`, `stops`). The result's `customParts` (`parts`: `id`, rest `box`, `mesh`, `order`, atlas `page`) is present whenever the input was passed, `[]` included, and one `CUSTOM <id>: …` line per part follows the `HAIRSIDE` lines. `bakes` (see its field) moves the custom parts with a parameter and needs `customParts`; each part and parameter it moves then prints one `BAKE <part> <param>: <n> vertices, stops <values>, error <px> px` line after the `CUSTOM` lines (the result's `customParts.bakes`: `part`, `param`, `vertices`, `stops`, `errorPx`), the written model having been landed through the engine, and a stop off by 0.1 px or more comes back as `INVALID: BAKE ERROR <part> <param>=<value>: …`, and a part the bake moves at rest as `INVALID: BAKE ERROR <part> at rest: …`, with nothing written (the rig and the engine disagree: report it as a bug in the packages). Whenever `customParts` was passed, the written model is also measured per custom part (the result's `customParts.gate`: `ok`, `limits`, `parts`, `failed`) and the text ends with its lines, `CUSTOM <id> FOLDS|TIE|SLIDE|EXPOSED|RIGID|TIP: …` then `CUSTOM GATE pass` or `CUSTOM GATE FAIL: <part LINE, …>`, always the last line: a part's least triangle area ratio, its tie's displacement against the anchor where the head does not turn and where it does, the hidden art showing, how far a rigid part bends and where its free end lands, each in px and face widths with its worst pose; `TIP` never fails the gate and the other lines do. The model is written either way; from 0.34.0 on `customParts` always carries `gate` (a gate that throws still writes the file and ends the text `CUSTOM GATE FAIL: gate error: <message>`), so a result without `customParts` is from an older server and was never gated. The custom layers are not role layers: they are left out of the head's width and turn measurements, and an empty or wrong-size one, or an entry the rig refuses, comes back as `INVALID: customParts[i]…` with nothing written. A missing field or one of the wrong type (a `tie` that is not two numbers, say) is refused by the schema itself, as the SDK's input validation error. The written model records what made it as `generator`: this server and the auto-rigger, each name@version, and the plugin named in the server's IKI_PLUGIN environment variable, if any; it is no input.",
       inputSchema: {
-        layers: z
-          .array(
-            z.object({
-              fileName: z
-                .string()
-                .optional()
-                .describe(
-                  "Role-bearing filename; defaults to the basename of `path`.",
-                ),
-              path: z
-                .string()
-                .describe("PNG file path (resolved against cwd)."),
-            }),
-          )
-          .describe("Full-canvas PNG layers; all must share the same size."),
+        layers: LAYERS_INPUT,
         outputPath: z
           .string()
           .optional()
           .describe(
             "Output .iki path (resolved against cwd; parent dir must exist).",
           ),
-        quantizeColors: z
-          .number()
-          .int()
-          .min(2)
-          .max(256)
-          .optional()
-          .describe(
-            "Palette-quantize the atlas PNG to this many colours (2..256). Flat-shaded art keeps its look at 256 and the model shrinks to about a quarter; omit for lossless. A `nose` layer and the lip set stay lossless on a second atlas page of their own, since the palette rims a soft-shaded nose's feather and a lip's soft shade; that page adds a content-dependent amount, since splitting it off also changes how page 0 re-quantizes without it; the result's `atlasBytes` sums every page.",
-          ),
-        turnTargets: z
-          .object({
-            eyeShift: z.number().optional(),
-            farEyeRatio: z.number().optional(),
-            silhouetteRatio: z.number().optional(),
-            noseShift: z.number().optional(),
-            mouthShift: z.number().optional(),
-          })
-          .passthrough()
-          .optional()
-          .describe(
-            "What the head turn is fitted to, as `measure_turn_reference` reports it off a front/turned reference pair. `eyeShift` (and the optional `noseShift`/`mouthShift`) is how far that feature slides across the head at full turn, as a fraction of the head's half-width — a MAGNITUDE: the rig turns both ways, so the sign is ignored. `farEyeRatio` is the far/near eye width at full turn over that same ratio at rest, `silhouetteRatio` the head's half-width turned over at rest. The half-width the shifts are fractions of is measured off the layers themselves, so it is not an input. An omitted field leaves that part of the turn at the profile the rig defaults to. A passed `eyeShift` is fitted by the turn's amount and clamped to the room the art leaves the far eye — the face plate's edge, or the bangs' side strand over the far iris (the result's `turn.clamped` lists every clamped field, `turn.achieved` what the rig reaches, and `turn.strandOverlap` how much of a far iris the bangs still cover). A passed `silhouetteRatio` is clamped too, only on a face drawn without hair and with ear islands, where narrowing the head that far would no longer cover the far ear's slide. Any other passed target this layer set cannot reach comes back as `INVALID: …` naming the field and the attainable range, since it is a measurement rather than a preference. A field not named here is refused the same way. A pair that shows a custom part crossing the eye row reads a wider head than the rig fits to, since the rig measures the role layers alone: measure a pair drawn without the custom parts.",
-          ),
-        style: z
-          .unknown()
-          .optional()
-          .describe(
-            "Removed in @ikijs/mcp 0.30.0: pass `rigPlan`. Any value here is refused with the field map.",
-          ),
-        rigPlan: z
-          .object({
-            turn: z
-              .object({
-                amount: z.number().optional(),
-                featureLead: z.number().optional(),
-                eyeForeshorten: z.number().optional(),
-                noseLead: z.number().optional(),
-                farEar: z.number().optional(),
-              })
-              .passthrough()
-              .optional(),
-            hair: z
-              .object({
-                follow: z.number().optional(),
-                outlineFollow: z.number().optional(),
-                crown: z.number().optional(),
-                sway: z.number().optional(),
-              })
-              .passthrough()
-              .optional(),
-            eyes: z
-              .object({ blink: z.number().optional() })
-              .passthrough()
-              .optional(),
-          })
-          .passthrough()
-          .optional()
-          .describe(
-            "Per-character tuning from the profile the rig defaults to, in three groups: `turn` (`amount`, `featureLead`, `eyeForeshorten`, `noseLead`: the last two turn only, the nod untouched, and fitted by `turnTargets.farEyeRatio` / `turnTargets.noseShift` when those are given, which the `RIGPLAN:` line then reports as overridden; `farEar`: how far the far ear's outer edge follows the face on the turn), `hair` (`follow`, `outlineFollow`, `crown`, `sway`) and `eyes` (`blink`). `describe_rig_plan` lists every field's default, range, recommended span, step and poses. A value out of range, or a group or key not named there, comes back as `INVALID: rigPlan.<path> …`; an object left out or `{}` is the profile. The result reports what the rig built with as `rigPlan` and a `RIGPLAN:` line.",
-          ),
-        customParts: z
-          .array(
-            z
-              .object({
-                id: z
-                  .string()
-                  .describe(
-                    "The part's id: a plain identifier, not a role's name or a part id.",
-                  ),
-                path: z
-                  .string()
-                  .describe(
-                    "The part's own PNG, the same size as the role layers (resolved against cwd), drawn alone and whole on a transparent ground.",
-                  ),
-                anchor: z
-                  .string()
-                  .describe("The role whose layer the part is fixed against."),
-                tie: z
-                  .array(z.number())
-                  .length(2)
-                  .describe(
-                    "[x, y] in canvas px where the part meets the anchor: inside both the part's alpha box and the anchor layer's.",
-                  ),
-                after: z
-                  .string()
-                  .describe(
-                    "A role of the set: the part is drawn right after that role's last part.",
-                  ),
-                deformer: z
-                  .string()
-                  .optional()
-                  .describe(
-                    "The matrix deformer it hangs on; only `headDeformer` (the default) is accepted.",
-                  ),
-                rigid: z
-                  .boolean()
-                  .optional()
-                  .describe(
-                    "The art does not bend (a hairpin, a ribbon): a bake that bends it by more than 0.0025 face widths at a stop, from its best-fit rotation and translation, is refused as `INVALID: bakes…` with nothing written. Give a rigid part one displacement for every control point, or a rotation.",
-                  ),
-                occlusion: z
-                  .object({
-                    by: z
-                      .array(z.string())
-                      .describe(
-                        "Roles of the set whose paint hides the part (an arm role is its three parts); a non-empty list with no role repeated, each a role of the set. A role with a clipped or meshless part (`iris_L`, a brow drawn on the face, `forearm_pose_L`) is refused.",
-                      ),
-                    parameter: z
-                      .string()
-                      .describe(
-                        "Any declared parameter but a physics output (a spring's or a chain segment's).",
-                      ),
-                    stops: z
-                      .array(
-                        z
-                          .object({
-                            value: z.number(),
-                            amount: z
-                              .number()
-                              .describe(
-                                "0 to 1: 1 hides the part wherever the roles' paint lies over it.",
-                              ),
-                          })
-                          .passthrough(),
-                      )
-                      .describe(
-                        "At least one, `value` strictly ascending and inside the parameter's range. The amount is linear between stops and held before the first and after the last.",
-                      ),
-                  })
-                  .passthrough()
-                  .optional()
-                  .describe(
-                    "Hide the part where the named roles' paint covers it, by an amount keyed on a parameter: `{ by, parameter, stops: [{ value, amount }] }`. Cover is where a role's drawn alpha at that pose is at least 0.5, a hard edge; a role that fades (`mouth_open`, a blush, a pose forearm) covers only while drawn at half strength or more. Use the stops as a short switch starting a degree or more off rest (so the rest pose never sits on it; the idle turns the head through the switch), the hiding's progress coming from the part's baked motion. Needs @ikijs/mcp 0.35.0; an older server refuses the key as an unknown key (`INVALID: customParts[i]…`). An unknown key, a bad stop or a part the key cannot be written for comes back as `INVALID: customParts[i].occlusion…` with nothing written.",
-                  ),
-              })
-              .passthrough(),
-          )
-          .optional()
-          .describe(
-            "Parts the auto-rigger has no role for, each `{ id, path, anchor, tie, after, deformer?, rigid?, occlusion? }`. A custom layer is read apart from `layers`: never role-parsed or measured, so its name is free and it does not widen the head the turn is fitted to; it counts toward the layer and pixel limits. All custom parts share one extra atlas page, the last, quantized on a palette of its own, so the other pages keep their bytes. An entry the rig refuses (an unknown key, a bad tie) comes back as `INVALID: customParts[i]…` with nothing written; a missing field or one of the wrong type (a `tie` that is not two numbers, say) is refused by the schema itself, as the SDK's input validation error. `[]` is the same rig as leaving the field out, plus an empty `customParts` in the result.",
-          ),
-        bakes: z
-          .object({
-            targets: z.array(
-              z
-                .object({
-                  id: z.string().optional(),
-                  param: z.string(),
-                  parts: z.array(z.string()),
-                  box: z
-                    .object({
-                      x: z.number(),
-                      y: z.number(),
-                      w: z.number(),
-                      h: z.number(),
-                    })
-                    .passthrough()
-                    .optional(),
-                  grid: z
-                    .object({ cols: z.number(), rows: z.number() })
-                    .passthrough(),
-                  stops: z.record(
-                    z.string(),
-                    z.array(z.array(z.number()).length(2)),
-                  ),
-                  mirror: z.boolean().optional(),
-                  why: z.string().optional(),
-                })
-                .passthrough(),
-            ),
-            meshes: z
-              .record(
-                z.string(),
-                z
-                  .object({
-                    rows: z.array(z.number()).optional(),
-                    cols: z.number().optional(),
-                    cellPx: z.number().optional(),
-                  })
-                  .passthrough(),
-              )
-              .optional(),
-          })
-          .passthrough()
-          .optional()
-          .describe(
-            "Lattices that move the CUSTOM parts when a parameter does, which an unrigged custom part otherwise does not: `{ targets, meshes? }`; it needs `customParts` and names no other part. A target `{ id?, param, parts, box?, grid: { cols, rows }, stops, mirror?, why? }` is `(cols + 1) x (rows + 1)` control points laid evenly over `box` (canvas px; absent, the union of the parts' rest boxes grown by 2 px), listed row-major from the top-left; `stops` is `{ \"<value>\": [[dx, dy], … one per control point] }`. FRAME: every position and displacement is in canvas px, origin top-left, x right, y DOWN, the frame of the layer PNGs and of `describe_iki`'s boxes and `probe_rig`. A STOP is the part's TOTAL landed displacement from rest when `param` alone is at that value and every other parameter is at its default: the head's own carry is inside it, so a neighbour's displacement as `probe_rig` measures it is written as it is. Stop keys are values of `param` inside its range, never its default (rest is implicit). The landing is exact at rest, at each stop and at one end key at the range end on a side whose outermost stop is inside the range (it holds that stop's displacement); a side with no stop is not moved by the target. Between keys the offsets blend linearly, so under the head's roll (ParamAngleZ) the path bows off the line, about 1 px midway over 15°: put a stop where the path matters. Each vertex takes the bilinear value of the lattice at its REST position, and a vertex outside `box` takes the nearest edge's value. `mirror: true` fills a missing stop from the one at the value mirrored about the rest value, when that value is inside the parameter's range: the lattice reflected about the box's vertical centre line, `dx` negated; a stop you wrote is never overwritten. Targets that name the same part and parameter SUM; a part in targets on two parameters gets one warp per parameter, and the two add in the head's frame, so under a roll a sway tilts with the head. `meshes` re-meshes a custom part before the bake, `{ <id>: { rows: [canvas-px y, …], cols } }` (the first row at the part's top and the last at its bottom, within 0.5 px) or `{ <id>: { cellPx } }`; the rest picture is unchanged. The written model is then landed through the engine at every stop and at the range end each side holds its outermost stop to, and refused when one is off by 0.1 px or more. An input the rig refuses comes back as `INVALID: bakes…` (`bakes.targets[2].stops[\"30\"][7]…`) and nothing is written; a field of the wrong type is refused by the schema itself, as the SDK's input validation error. A bake is measured on one rig: after a retune of the layout or `rigPlan`, a regenerated anchor, a changed custom layer or an accepted patch batch, measure the stops again.",
-          ),
-        patches: z
-          .array(
-            z
-              .object({
-                target: z.string(),
-                at: z.record(z.string(), z.number()),
-                region: z
-                  .object({
-                    role: z.string(),
-                    // Not z.tuple: its JSON Schema is the array-form `items`
-                    // draft 2020-12 forbids. The rig checks the pair's order.
-                    x: z.array(z.number()).length(2),
-                    y: z.array(z.number()).length(2),
-                  })
-                  .passthrough(),
-                by: z.object({ dx: z.number(), dy: z.number() }).passthrough(),
-                falloff: z.number().optional(),
-                why: z.string().optional(),
-              })
-              .passthrough(),
-          )
-          .optional()
-          .describe(
-            "Displacements ADDED to EXISTING keyform stops of the freshly generated rig, each op `{ target, at, region, by, falloff?, why? }`. They are replayed on every rig of these inputs, over whatever the rig now bakes, so they hold through a layout or `rigPlan` retune; ops on one stop add up, whatever their order. `target` is a feature grid — `eyeWarp_L`, `eyeWarp_R`, `browWarp_L`, `browWarp_R`, `noseWarp`, `mouthWarp`, whose `at` names both `ParamAngleX` and `ParamAngleY`, each -30, 0 or 30, never both 0 — or a mesh part with warps (`face`, `hair_front`, …), whose `at` names exactly one parameter at one of that part's warp keyform values, never the parameter's default nor the stop where the rig shuts the part on purpose (`eye_*` and `lash_lower_*` at their `ParamEye*Open` 0, the lip set and its tongue and teeth at `ParamMouthOpenY` 0), which the fold check exempts, nor a `ParamAngleZ` or `ParamBodyAngleZ` stop (they roll the deformers the part hangs under, so a displacement there is turned off the screen axes). The rest pose is the drawn art and no patch changes it. `bodyWarp` and the matrix deformers are not targets, and a patch adds no stop and changes no parameter range. `region` `{ role, x: [from, to], y: [from, to] }` is a rectangle in fractions of the REST layer box (the opaque crop) of `role`, origin top-left, x right, y DOWN, and may reach past the box: the target's points whose REST position lies inside take the whole of `by`, those within `falloff` of it a smooth share, the rest nothing. `by` `{ dx, dy }` and `falloff` are in face widths (the `face` layer's crop width), on screen axes: +dx toward the viewer's right (a character's `_L` side), +dy DOWN. Between stops the engine blends linearly, so a fix at ParamAngleX -30 shows at half strength at -15 and none at rest. `why` is a note the rig ignores. An op this schema accepts but the rig refuses — an unknown key, target, role or stop, the rest stop or a shut stop, a region running backwards or catching none of the target's points — comes back as `INVALID: patches[i]…`, listing the keys, targets, stops or roles there are, or where the target's points lie in the role's box, and nothing is written; a missing field or one of the wrong type is refused by the schema itself, as the SDK's input validation error.",
-          ),
-        closedMouth: z
-          .object({
-            line: z.array(z.array(z.number()).length(2)),
-            inkPath: z.string().optional(),
-          })
-          .passthrough()
-          .optional()
-          .describe(
-            "The picture's drawn closed mouth, for a lip set: `{ line, inkPath? }`, the JSON of `cut_layers_from_illustration`'s `CLOSEDMOUTH {…}` line passed as it is, or its `line` alone where the set's own tips already reach the corners (the ink would double them). `line` is the drawn mouth's centre line as `[x, y]` points in canvas px (origin top-left, y down, a pixel's centre at +0.5), x strictly ascending, linear between points. Each lip part's `ParamMouthOpenY` warp then has the stops 0, 0.1, 0.2, 0.3 and 1: shut, the set lies on the line; the line's straight part (the chord through its two ends, where the corners go) is held at every stop and its curvature eases out by 0.3, so the corners stay still while it talks; a lip tip that droops where the line rises into its corner is lifted onto it up to 0.3 and let down by 1. `inkPath` is a PNG the size of the layers (the drawn mouth's corner ink): once the rig is built, every texel of `lip_upper`, painted or clear, whose rest landing is a pixel of it over alpha 128 takes that pixel's colour, opaque; the layer files and the rig's meshes and warps are the same as without it. The `CLOSEDMOUTH:` line (the result's `closedMouth`: `span`, `straight`, `curvature`, canvas px, y down) and, with `inkPath`, the `MOUTHINK: painted <n> texels, <c> of <w> ink px covered` line (the result's `mouthInk`: `painted`, `covered`, `inkPixels`) follow the `RIGPLAN:` line. A line the rig refuses (under 2 points, a point off the canvas, x not ascending, no lip set, covering under half the opening's columns, or further from the set's closed line than the set is tall), an unknown key, or an ink that is missing, not the layers' size or without a pixel over alpha 128 comes back as `INVALID: closedMouth…` with nothing written; a point that is not two numbers is the SDK's input validation error. Needs @ikijs/mcp 0.40.0: an older server drops the field, rigs the lip set on its own line and prints no `CLOSEDMOUTH:` line.",
-          ),
-        drawnArms: z
-          .object({
-            L: z
-              .object({ shoulder: z.array(z.number()).length(2) })
-              .passthrough()
-              .optional(),
-            R: z
-              .object({ shoulder: z.array(z.number()).length(2) })
-              .passthrough()
-              .optional(),
-          })
-          .passthrough()
-          .optional()
-          .describe(
-            "Arms the picture drew away from the body, in the pose they were drawn in: `{ L?: { shoulder }, R?: { shoulder } }`, the JSON of `cut_layers_from_illustration`'s `DRAWNARMS {…}` line passed as it is (`L` is `arm_L`, `R` is `arm_R`). `shoulder` is `[column, row]`, a canvas pixel (origin top-left, y down) on the arm's shoulder round, inside that arm layer's bounding box; the arm turns about the pixel's centre. A side given rigs as ONE rigid part `arm_<side>` with no elbow, no `forearm_<side>` or `elbow_<side>` part and no `ParamElbow<side>`, turning on `ParamArmL` / `ParamArmR` over -12..12 degrees; a side left out is read as a hanging arm, which puts the shoulder and an elbow where a hanging arm's would be (wrong for an arm drawn raised or bent), and `{}` is the rig without the field. The `DRAWNARMS:` line (the result's `drawnArms`: per given side the `shoulder` as passed, the `parameter` and its declared `range`) follows the `RIGPLAN:` line. A shoulder off the canvas or outside its arm layer, a side without its arm layer, a side that also has a `forearm_pose_<side>` layer (a pose forearm hangs from a hanging arm's elbow), or an unknown key comes back as `INVALID: drawnArms…` with nothing written; a shoulder that is not two numbers is the SDK's input validation error. Needs @ikijs/mcp 0.45.0 on: an older server's schema has no such key, drops it and rigs the layer as a hanging arm, and prints no `DRAWNARMS:` line.",
-          ),
-        eyeSets: z
-          .array(
-            z
-              .object({
-                expression: z.string(),
-                eyes: z.object({ L: z.string(), R: z.string() }).passthrough(),
-                covers: z
-                  .object({ L: z.string(), R: z.string() })
-                  .passthrough()
-                  .optional(),
-              })
-              .passthrough(),
-          )
-          .optional()
-          .describe(
-            "Eyes an image model drew for an expression, shown INSTEAD of the normal eyes while that expression plays, each `{ expression, eyes: { L, R }, covers?: { L, R } }` (`EyeSet` in @ikijs/editor, with a PNG path in place of each layer). `expression` is `squeeze` (the `> <` face), `laugh` (the `^^` eyes) or `surprised` (shocked eyes), each once; `L` and `R` are the roles' sides (`eye_L`, `eye_R`). Every path is a PNG the size of the role layers holding that eye drawn alone on a transparent ground (the tool takes its box from the layer's alpha); `covers` is optional, both sides or neither: the redraw's own skin over what the picture's face keeps around its eyes (a lid crease, lash specks), shown only with the set. The rig gains the parameter `ParamEyeSet<Expression>` (0..1, default 0: `ParamEyeSetSqueeze`, `ParamEyeSetLaugh`, `ParamEyeSetSurprised`), the parts `eyes_<expression>_L/R` (and `eyes_<expression>_cover_L/R`), and the expression reads that parameter, so a host plays the expression and never writes the parameter; `squeeze` exists only with its set, while `laugh` and `surprised` exist in every rig and show the drawn eyes when they have one. The normal eyes fade out as the set fades in, the set's eyes follow the head's turn and nod but do not blink or look around, and an expression with a set fades in over 0.12 s and out over 0.2 s. Under `quantizeColors` the set's crops are on the lossless page. Each set prints one `EYESET <expression>: parameter <id>, parts <ids>, eyes L <x>,<y> <w>x<h> R …, covers L … R …, eye lattice grew L left <px> right <px> up <px> down <px> R … px` line after the `CLOSEDMOUTH:` and `MOUTHINK:` lines (the result's `eyeSets`: `expression`, `parameter`, `parts`, `eyes`, `covers?`, `grown`, present whenever the input was passed, `[]` included). An empty or wrong-size layer, a path that is not there, or an entry the rig refuses (an expression that is not one of the three or is given twice, one side of `covers`, an eye that does not overlap its side's `eye_<side>` layer: a swapped pair) comes back as `INVALID: eyeSets[i]…` with nothing written. The rig is the same without the field. Needs @ikijs/mcp 0.43.0: an older server drops the field and prints no `EYESET` line.",
-          ),
+        ...OTHER_GENERATOR_INPUTS,
       },
     },
     async (args) => {
@@ -582,6 +585,62 @@ export function createIkiMcpServer(): McpServer {
               ...(r.customParts ? formatCustomGate(r.customParts.gate) : []),
             ].join("\n")
           : `INVALID: ${r.error}`;
+        return { content: [{ type: "text", text }], structuredContent: r };
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        return {
+          content: [{ type: "text", text: `Unexpected error: ${error}` }],
+          structuredContent: { ok: false, error },
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "render_rig_plan_ladder",
+    {
+      description:
+        "Rigs ONE `rigPlan` field (a `describe_rig_plan` path) at several values, renders the rigs side by side and prints what moved, so a value is picked from pictures and numbers instead of by guessing. Takes `auto_rig_from_layers`' generator inputs (the layers, `rigPlan`, `customParts`, `bakes`, `turnTargets`, `patches` and the rest) and no `outputPath`: it never writes your model. Each value is rigged into `<outDir>/v<value>/model.iki` (`outDir` an existing directory under the working directory). `values` are any numbers inside the field's range, on its catalog step grid or off it; the current value (your `rigPlan` at the field, else the catalog default) is always added and is the baseline of every difference. Without `values` the ladder is the field's recommended span in catalog steps (an overview, not a ranking: an image model tells two clearly different pictures apart reliably and a whole ladder of near ones not). Two or three values make a side-by-side comparison. At least 2 values and at most 10, or 4 with `sweep: true`, else `INVALID: \u2026`. Poses are the field's own plus the halfway pose either side of its default (the turn fields: -30, -15, 15, 30 on ParamAngleX); a pose parameter the model does not declare is dropped. Needs a browser as `render_poses` does (Chrome, Edge or Chromium, or CHROME_PATH). A value takes about 2 to 2.4 s to rig and 1.1 to 1.4 s to render, and a sweep about 4 s more, so a default call stays under the 60 s request timeout. Files: `<outDir>/sheet.png` (a row per value, a column per pose, the whole frame), `<outDir>/crops-<pose>.png` (that pose's moved region at every value, current one marked; none when no region), the per-value stills `<outDir>/v<value>/<pose>.png` and `<pose>-crop.png`, and with `sweep: true` (the turn sweep cropped to the region) `<outDir>/v<value>/turn/sheet.png`, whose directory is cleared first. Only the paths this call's text lists are this call's pictures. Text: `LADDER` header (field, current, values, recommended span, step, poses); `SHEET` and `CROP` paths and the `REGION` (or `NO REGION`: no sample moved over 0.5 px between the lowest and highest value, so no crops, and the values may rig the same picture on this character); one `VALUE` line per value (the field's effective value and its clamp, the turn's achieved readings and clamps or `turn none`, the fold offenders' count and the new ones against the current value, the model path and the sweep sheet); one `MOVED <part>` line per part that moved 0.05 px or more (per value: largest px, its rest point and pose, mean px: check it with `probe_rig` at that pose), a count of parts that did not, and an `UNMEASURED` line for parts with no rest point in both models (judge them on the pictures); with `customParts`, one `CUSTOM <id>` line per part (each value's tie and slide and gate verdict from that value's own rig) and with `bakes` a `BAKES` line: the bakes were applied unchanged at every value and not measured again per value, so a custom part's slide can read worse at values the bakes were not measured at. A refusal is `INVALID: \u2026` (an unknown field, a value out of range, too few or too many values, a bad `outDir`, no browser, a value the rig refuses, a field a `turnTargets` cue fitted on this layer set); a rig whose custom gate threw, or a render that could not load a texture, is `LADDER STOPPED: \u2026`. Neither is an `isError`. No model call. Needs @ikijs/mcp 0.47.0.",
+      inputSchema: {
+        ...GENERATOR_INPUTS,
+        field: z
+          .string()
+          .describe("A `describe_rig_plan` path, e.g. `hair.crown`."),
+        values: z
+          .array(z.number())
+          .optional()
+          .describe(
+            "The values to rig, any inside the field's range; the current value is added. Default: the recommended span in catalog steps.",
+          ),
+        outDir: z
+          .string()
+          .describe(
+            "An existing directory under the working directory; the models, stills and sheets are written into it.",
+          ),
+        sweep: z
+          .boolean()
+          .optional()
+          .describe(
+            "Also render each value's turn sweep cropped to the moved region (about 4 s more a value; at most 4 values). Default false.",
+          ),
+      },
+    },
+    async (args) => {
+      try {
+        const r = await renderRigPlanLadder({
+          ...args,
+          patches: args.patches as RigPatch[] | undefined,
+          customParts: args.customParts as AutoRigCustomPartInput[] | undefined,
+          bakes: args.bakes as RigBakes | undefined,
+          closedMouth: args.closedMouth as AutoRigInput["closedMouth"],
+          drawnArms: args.drawnArms as AutoRigInput["drawnArms"],
+        });
+        const text = r.ok
+          ? r.report
+          : r.kind === "refusal"
+            ? `INVALID: ${r.error}`
+            : r.error;
         return { content: [{ type: "text", text }], structuredContent: r };
       } catch (err) {
         const error = err instanceof Error ? err.message : String(err);

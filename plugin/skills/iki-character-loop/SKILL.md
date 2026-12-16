@@ -123,6 +123,8 @@ it to `.gitignore` before the first run, or the generated art lands in a commit.
 mkdir -p iki-char/parts iki-char/layers iki-char/renders/debug \
   iki-char/renders/patch/before iki-char/renders/patch/after \
   iki-char/renders/plan/before iki-char/renders/plan/after iki-char/renders/judge \
+  iki-char/renders/ladder/c1 iki-char/renders/ladder/c2 iki-char/renders/ladder/c3 \
+  iki-char/renders/ladder/c4 \
   iki-char/renders/face
 [ -f iki-char/layout.json ] || echo '{}' > iki-char/layout.json
 [ -f iki-char/rig-plan.json ] || echo '{}' > iki-char/rig-plan.json
@@ -653,7 +655,8 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    echo, verbatim, in the form it came: the candidate's after an accepted plan
    gate (the artist's `RIGPLAN-CANDIDATE:` line), the base's after a rejected one
    (its `RIGPLAN:` line); `unavailable` from an old server),
-   `scores` (the previous rounds' `SCORES:` lines),
+   `scores` (the previous rounds' `SCORES:` lines), `ladder-report` (the previous
+   round's artist `LADDER` lines verbatim, `none` without them),
    and `turn-clamped` (the KEPT model's turn line, verbatim: the artist's
    `TURN:`, or its `TURN-CANDIDATE:` when item 3 accepted — its
    `turn.achieved`, `turn.clamped` and `turn.strandOverlap`, or "none" when no
@@ -748,7 +751,8 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    (resolved from `before/turn-nod/`) — the flipbook, not a GIF. When the nod view
    was unavailable the message says the box needs `@ikijs/mcp` 0.32.0 and the
    pin has not moved yet (the face-cropped turn is still there) — with the
-   critic's `SCORES:` and `VERDICT:` lines and the appeal critic's `IMPRESSION:`,
+   critic's `SCORES:` and `VERDICT:` lines, the artist's `LADDER` lines verbatim
+   when it ran a search (its sheets are under `<workdir>/renders/ladder/`) and the appeal critic's `IMPRESSION:`,
    `APPEAL:` and `MOTION:` lines, and ask for a one-line reaction ("fine" if none). When the appeal
    critic named a `regenerate`, or its `refer` was typed as one above, the same
    question names the part and the billed job once (a `refer` riding on the
@@ -787,7 +791,7 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    an op sized against this round's renders would land on a rig the gate may
    have just changed, so nothing is carried — the next round's critic
    re-raises whatever still shows). At most one plan field of ANY kind per
-   round: the critic's first plan `retune` goes, later ones are dropped and
+   round (so also one `render_rig_plan_ladder` search a round): the critic's first plan `retune` goes, later ones are dropped and
    named the same way, so a gated field is never judged on top of same-round
    plan changes. A gated `retune` whose move `plan-rejected.json` rules out is
    dropped and named in item 6's message too. On a server that returned no

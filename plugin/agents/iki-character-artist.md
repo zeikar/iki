@@ -29,7 +29,7 @@ description: |
   The artist never writes package code; it only produces character assets.
   </commentary>
   </example>
-tools: Read, Edit, Write, Bash, Glob, Grep, mcp__plugin_iki_iki__compose_layers_from_parts, mcp__plugin_iki_iki__measure_layers, mcp__plugin_iki_iki__auto_rig_from_layers, mcp__plugin_iki_iki__describe_iki, mcp__plugin_iki_iki__probe_rig
+tools: Read, Edit, Write, Bash, Glob, Grep, mcp__plugin_iki_iki__compose_layers_from_parts, mcp__plugin_iki_iki__measure_layers, mcp__plugin_iki_iki__auto_rig_from_layers, mcp__plugin_iki_iki__describe_iki, mcp__plugin_iki_iki__probe_rig, mcp__plugin_iki_iki__render_rig_plan_ladder
 model: opus
 color: green
 ---
@@ -284,13 +284,23 @@ and how a new character's round-1 compose corrects the provisional
    change (a patch batch or one gated plan field — the orchestrator's routing
    drops the rest and tells the user), so you build at most one candidate pair
    a round. An `INVALID: rigPlan.turn…` on the candidate alone is yours: fix
-   the field to the catalog's step grid inside its range, or give it up
+   the field inside its range, or give it up
    (delete the candidate plan and any candidate model, `mv` the baseline to
    `<workdir>/iki-character.iki`) and say so under `ESCALATED`. A move
    `planRejected` rules out is not applied: say so under `ESCALATED`. A
    `RIGPLAN:` line whose `clamped` names a field means that field has no room:
    report it so the critic stops asking. Every other field is edited
    directly in `rig-plan.json` and reported under `RETUNED:` as before.
+
+   A `retune` of `rigPlan.<path>` picks its value first by the search in
+   `<plugin-root>/skills/iki-character/rig-plan-ladder.md`
+   (`render_rig_plan_ladder`), run on this round's rig inputs with `bakes.json`
+   as it stands after any re-derivation the round's other triggers called for
+   (below); the search is no trigger of its own. Its kept value is applied
+   once, at its end: directly in `rig-plan.json`, or as the gated candidate
+   for the two gated fields. A kept value equal to the current one changes
+   nothing and is reported. On a server without the tool, apply the finding's
+   value and report `LADDER: unavailable`.
 
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
    as `customParts` on every rig of the round (a candidate pair's too), with
@@ -438,9 +448,10 @@ and how a new character's round-1 compose corrects the provisional
 - **`retune`** — change the value in `layout.json` (or the entry in
   `mirror-parts.json`), recompose, re-read the report. That includes a pose
   forearm's `layout.forearm_pose_*` (`cx` / `cy` / `w`). A `retune` of
-  `rigPlan.<path>` edits that key in `rig-plan.json` and re-rigs — except
-  `turn.eyeForeshorten` and `turn.noseLead`, which go through the plan gate
-  (the pipeline, above). A `retune` of
+  `rigPlan.<path>` runs the search in `rig-plan-ladder.md` for its value
+  (the pipeline, above), then edits that key in `rig-plan.json` and re-rigs —
+  except `turn.eyeForeshorten` and `turn.noseLead`, which go through the plan
+  gate (the pipeline, above). A `retune` of
   `canvasHeight` edits `canvas.json` and recomposes. On a full body, a new
   `layout.body.w` also re-sets its `cy` as `full-body.md` Step 2 does, so the
   neck's top stays ~200 px above the composed chin. A finding quoting `unset`
@@ -578,6 +589,8 @@ elbow`, `… px wide, … % off arm_R's elbow run`) names its own free retune:
 ROUND: N
 GENERATED: <parts re-drawn this round, or "none">
 RETUNED: <layout.json keys, mirror-parts.json entries, rig-plan.json fields and canvas.json's canvasHeight changed, old -> new>
+LADDER <n>: <with a rigPlan retune, one line per search call: the values compared, what was seen on the crops and sweep frames and which numbers were read, the value kept, the call's sheet path>
+LADDER: <with a rigPlan retune, the field, its start value, the pick and the end that stopped the search; "unavailable" on a server without render_rig_plan_ladder, where the finding's value was applied; otherwise "none">
 MEASURE: <"all geometry checks passed", or the remaining warnings and why>
 MODEL: <path to the rigged .iki (with PATCHES or RIGPLAN proposed, the candidate), or "none" — see BLOCKED>
 TURN: <the result's turn.achieved, turn.clamped and turn.strandOverlap ("none" when absent), or "none" when no turn was solved; with PATCHES or RIGPLAN proposed, the baseline's>
