@@ -1045,6 +1045,70 @@ generically.
 - **Nothing goes stale** — a spring copies nothing off the rig. Its inputs
   are ids, so a re-rig on a layer set that lost one (no hair, so no
   `ParamAmbientSway`) is refused by path.
+- **Measured on twin-tails and mint** (the acceptance run of this slice;
+  scratch scripts `iki-char/extra-channel-springs/`, git-ignored; every number
+  below is a script's printed output, copied). The rigs are the corpus inputs
+  with `quantizeColors` 256, one spring each, mass 1, `PHYSICS` line `ok`
+  throughout, no fold offender, each rig call 2.1 to 2.6 s.
+  - _Twin-tails_ — `ParamBangsLagX` (-1 to 1) on `hair_front`, the lattice
+    zero down to canvas y 317.5 (under the hairpin's box), 1.6 px at y 366,
+    3.2 px at 414.5 and 8 px at the box's bottom row (y 560), stops 0.5 and 1,
+    `mirror`; spring `ParamAngleX` lag, weight 1, scale 1. The `PHYSICS` line
+    (`rig-twin.out`): drives `hair_front`, step peak -0.9906 / -0.9786 /
+    -0.9906 and `displacementPx` 7.86 / 7.76 / 7.86 for stiffness / damping
+    34 / 3.6, 77 / 7 and 34 / 7. The series (`series-twin.out`, the engine's
+    `PhysicsMotion` at 1/60 s, `ParamAngleX` 0 to 30 after 0.5 s at rest, no
+    raw value outside the range in any run):
+
+    | pair     | schedule    | peak (at)         | overshoot (at)    | within 0.02 of rest from |
+    | -------- | ----------- | ----------------- | ----------------- | ------------------------ |
+    | 34 / 3.6 | one frame   | -0.9906 (0.017 s) | +0.3551 (0.550 s) | 1.883 s                  |
+    | 34 / 3.6 | eased 0.3 s | -0.6891 (0.250 s) | +0.3278 (0.700 s) | 2.033 s                  |
+    | 77 / 7   | one frame   | -0.9786 (0.017 s) | +0.2431 (0.367 s) | 0.933 s                  |
+    | 77 / 7   | eased 0.3 s | -0.5242 (0.217 s) | +0.2019 (0.533 s) | 1.067 s                  |
+    | 34 / 7   | one frame   | -0.9906 (0.017 s) | +0.0843 (0.650 s) | 1.000 s                  |
+    | 34 / 7   | eased 0.3 s | -0.7221 (0.267 s) | +0.0778 (0.817 s) | 1.150 s                  |
+
+    The `turn` sweep (`sweep-twin.out`, the channel over the 90 frames):
+    -0.2533 to +0.3422, -0.1713 to +0.2375, -0.4235 to +0.4122, in that
+    order. The hairpin's tie (`tie.out`, `probe_rig` displacement of
+    `hair_front` and of `hairpin` at canvas (428, 284), the eased run's peak
+    sample, t = 0.1 s and the overshoot's sample, the gate's limit 2.01 px):
+    0.025, 0.011 and 0.003 px for 34 / 3.6; 0.025, 0.011 and 0.009 px for
+    77 / 7; 0.022, 0.011 and 0.001 px for 34 / 7. The re-rig of 34 / 3.6 with
+    `rigPlan` `{ turn: { amount: 0.8 }, hair: { crown: 0.5 } }` writes the
+    spring as given, reads `ok` and has `displacementPx` 7.859222 beside the
+    first rig's 7.859222 (difference 0). One look by the acceptance run, at
+    the 3600 px sheet `twin-compare.png` and the close-ups: against the
+    same turn without the spring, no pixel above canvas y 265 or
+    in the hairpin's rows differs (the hairline and the hairpin hold; at most 6
+    stray pixels at t = 0.2 s), and the strands
+    below it, which are what the lattice moves, sit back by up to about 5 px
+    at the peak (`tips-probe.out`: at canvas y 540 a strand is 5.83 px along
+    with the spring and 10.89 px without it, at y 480 10.66 and 14.36, at the
+    fringe's edge near y 400 14.74 and 16.61); a still strip shows this only as small shifts of
+    the strands beside the cheeks and the right eye, so the three pairs are
+    told apart here by the series; this run did not watch the flipbook.
+
+  - _Mint_ — `ParamLegShift` on `body`, the waistband-peak lattice (30 px at
+    the waistband's row falling straight to zero above the shoes, the two rows
+    over it at 0.4 and 0.1, the outer columns held), stiffness 34, damping
+    3.6. `ParamBodyAngleX` ranges -10 to 10, and nothing a model carries moves
+    it: its two drivers read what a host's body turn would show and stand
+    still in the playground (idle `peak` 0). `ParamAngleX`, follow, weight 1,
+    scale 0.5: `ok`, drives `body`, step peak 0.6775 (0.55 s), `final`
+    0.5000, `displacementPx` 20.16, idle peak 0.2355 and 7.00 px.
+    `ParamBodyAngleX`, lag, weight 1, scale 1: step peak -0.9906,
+    `displacementPx` 29.47. `ParamBodyAngleX`, follow, weight 1, scale 0.5:
+    as the first (0.6775, 20.16). The eased series (`series-mint.out`): the
+    follow drivers rise to 0.6639 at 0.700 s with no swing below, settle to
+    their held 0.500 and stay within 0.02 of it from 1.867 s; the lag driver
+    reads as twin's 34 / 3.6 (-0.6891, +0.3278, 2.033 s). No raw value leaves
+    the range. The `turn` sweep of the `ParamAngleX` driver spans -0.5896 to
+    +0.5540. One look by the acceptance run at `mint-hips-sheet.png`: the
+    shorts and legs slide sideways as one under the held jacket, the feet
+    planted, so the legs lean; it reads as a weight shift, and it is clear
+    on the hips-to-feet crop and faint on the whole figure.
 
 ## Bakes
 
