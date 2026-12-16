@@ -115,6 +115,16 @@ function Editor() {
           >
             Star on GitHub
           </a>
+          <br />
+          Made by{" "}
+          <a
+            href="https://zeikar.dev/"
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: "inherit" }}
+          >
+            Singular Gadget Lab
+          </a>
         </p>
         <PartsTree />
       </aside>

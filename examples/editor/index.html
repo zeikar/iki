@@ -58,6 +58,32 @@
         display: flex;
       }
     </style>
+    <!-- Page views on the published site only, in zeikar.dev's own GA4
+         property. A browser that once opened zeikar.dev/?internal is tagged so
+         the property's internal-traffic filter drops it. -->
+    <script>
+      if (location.hostname === "zeikar.dev") {
+        var gaScript = document.createElement("script");
+        gaScript.async = true;
+        gaScript.src =
+          "https://www.googletagmanager.com/gtag/js?id=G-TL9N5ZKRN2";
+        document.head.appendChild(gaScript);
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () {
+          dataLayer.push(arguments);
+        };
+        gtag("js", new Date());
+        var gaInternal = false;
+        try {
+          gaInternal = localStorage.getItem("ga_internal") === "1";
+        } catch (e) {}
+        gtag(
+          "config",
+          "G-TL9N5ZKRN2",
+          gaInternal ? { traffic_type: "internal" } : {},
+        );
+      }
+    </script>
   </head>
   <body>
     <!-- What a crawler or a reader without JavaScript sees; React replaces it
@@ -75,6 +101,12 @@
           <a href="../" style="color: inherit">Iki home</a> ·
           <a href="https://github.com/zeikar/iki" style="color: inherit"
             >Star on GitHub</a
+          >
+        </p>
+        <p>
+          Made by
+          <a href="https://zeikar.dev/" style="color: inherit"
+            >Singular Gadget Lab</a
           >
         </p>
       </div>
