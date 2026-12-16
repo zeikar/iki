@@ -46,7 +46,9 @@ each constant is what it is.
   not stills. Offer the user a few clearly different variants: a ±30 %
   strength sweep of a subtle motion reads alike, a change of shape does not.
   A character that looks off under a rule that suits the rest may have
-  outlier art.
+  outlier art. To render one plan field's candidates and read what moved,
+  use `render_rig_plan_ladder` (`@ikijs/mcp`): it rigs the field at each value
+  into a directory of its own, side by side, with the measured displacements.
 - Change this note in the same commit as the behaviour it describes.
 
 ## The model: the default rig

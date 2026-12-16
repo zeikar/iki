@@ -118,6 +118,9 @@ artist agent applies your findings; the orchestrator arbitrates.
   A field it lists as `overriddenBy` is not retuned, and a `clamped` one is
   not increased past its clamp (a reduction inside the recommended span is
   allowed).
+- `ladder-report` — the previous round's `LADDER` lines from the artist's
+  report, or `none`. Read them so that a value the search turned down for a
+  defect is not named again for the same one.
 - `turn-clamped` — the kept model's turn line, verbatim (this round's artist's
   own `TURN:`, or its `TURN-CANDIDATE:` when a gate kept the
   candidate): its `turn.achieved`, `turn.clamped` and `turn.strandOverlap`,
@@ -765,10 +768,15 @@ sweep: raise it; named only when `plan-catalog` lists the path). `reference-30.p
 itself turned. The rig starts every character on the profile,
 and how far the face turns, the features lead it and the front hair follows it
 are what differs between characters. So a turn amount that reads wrong on the
-renders is a `retune` of a `rigPlan.<path>` that names its new value, with
-the evidence from the renders, a value one `plan-catalog` step from the field's
-current value in `rig-plan-report` (its effective value) and inside that
-field's recommended span: a turn too weak or
+renders is a `retune` of a `rigPlan.<path>` that names the defect, the pose
+where it reads and the direction, with the evidence from the renders, and a
+new value: one `plan-catalog` step from the field's current effective value in
+`rig-plan-report` in that direction, or the recommended span's edge where a
+whole step would pass it, never a value outside the span. That value is the
+first candidate of the artist's search (`rig-plan-ladder.md`, beside the
+**iki-character** skill) and what is applied on a server without
+`render_rig_plan_ladder`; the kept model's field may have moved further than
+a step or by half a step, so count from the effective value. A turn too weak or
 too strong is `rigPlan.turn.amount`; features leading too much or too little,
 `rigPlan.turn.featureLead`; the front hair following too much or too little,
 `rigPlan.hair.follow` (where the front hair draws the head's outline,
@@ -782,12 +790,12 @@ finding. The nose leading too much or too little over the eyes on the TURN
 renders (±30 and +15, never the nod) is a `retune` of `rigPlan.turn.noseLead`,
 and the far eye narrowing too much or too little against the near one (your
 `TURN:` `far` reading against the report) is a `retune` of
-`rigPlan.turn.eyeForeshorten`; both one catalog step at a time, inside the
-recommended span. The far ear going almost wholly under the cheek at ±30, or
+`rigPlan.turn.eyeForeshorten`; both a value as above (a step or the span's edge, inside the
+recommended span). The far ear going almost wholly under the cheek at ±30, or
 staying whole where the head should slide over it, is a `retune` of
 `rigPlan.turn.farEar` (0: the ear holds and the head slides over it; each
 step up keeps more of it showing; hair over the ear's outer half makes what
-is left go under sooner), one catalog step at a time. Name at most ONE plan field of any kind per round (a gated
+is left go under sooner), a value as above. Name at most ONE plan field of any kind per round (a gated
 one is judged alone, never on top of another plan change), never a field the
 `rig-plan-report` lists as `overriddenBy`, never an increase of one it lists as
 `clamped` past its clamp (a reduction inside the recommended span is allowed),

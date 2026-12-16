@@ -9,6 +9,7 @@ import { IKI_FORMAT_VERSION, type IkiModel } from "@ikijs/format";
 import { detectAlphaBbox, EDITOR_VERSION } from "@ikijs/editor";
 import { PLUGIN_ENV } from "../src/generator";
 import { createIkiMcpServer } from "../src/server";
+import { findBrowser } from "../src/render-browser";
 import { autoRigFromLayers } from "../src/tools";
 import { decodePng } from "../src/node-images";
 import {
@@ -2005,4 +2006,84 @@ describe("MCP server integration", () => {
     );
     expect(texts[0].text).toMatch(/^INVALID:/);
   });
+
+  it("registers render_rig_plan_ladder with auto_rig_from_layers' inputs but outputPath, plus field, values, outDir and sweep", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const keys = (name: string) =>
+      Object.keys(
+        (
+          tools.find((t) => t.name === name)?.inputSchema as {
+            properties: object;
+          }
+        ).properties,
+      ).sort();
+    expect(keys("render_rig_plan_ladder")).toEqual(
+      [
+        ...keys("auto_rig_from_layers").filter((k) => k !== "outputPath"),
+        "field",
+        "values",
+        "outDir",
+        "sweep",
+      ].sort(),
+    );
+  });
+
+  it("render_rig_plan_ladder refuses an unknown field as INVALID, not an error", async () => {
+    pair = await createPair();
+    const result = await pair.client.callTool({
+      name: "render_rig_plan_ladder",
+      arguments: {
+        layers: [{ path: "package.json" }],
+        field: "turn.bogus",
+        outDir: os.tmpdir(),
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      ok: false,
+      kind: "refusal",
+    });
+    const [text] = result.content as { type: string; text: string }[];
+    expect(text.text).toMatch(/^INVALID: field "turn.bogus"/);
+  });
+
+  it.skipIf(findBrowser() === undefined)(
+    "render_rig_plan_ladder returns its report and structured result through the SDK client's default request timeout",
+    async () => {
+      pair = await createPair();
+      const partsDir = tmpDir();
+      await writePartsSet(partsDir);
+      const outDir = tmpDir();
+      const composed = await pair.client.callTool({
+        name: "compose_layers_from_parts",
+        arguments: { partsDir, outDir },
+      });
+      const { layers } = composed.structuredContent as {
+        layers: { path: string }[];
+      };
+      const ladderDir = tmpDir();
+      const result = await pair.client.callTool({
+        name: "render_rig_plan_ladder",
+        arguments: {
+          layers: layers.map((l) => ({ path: l.path })),
+          field: "turn.amount",
+          values: [1.3],
+          outDir: ladderDir,
+        },
+      });
+      expect(result.isError).toBeFalsy();
+      const sc = result.structuredContent as {
+        ok: boolean;
+        sheet: string;
+        values: { value: number }[];
+      };
+      expect(sc.ok).toBe(true);
+      expect(sc.values.map((v) => v.value)).toEqual([1, 1.3]);
+      const [text] = result.content as { type: string; text: string }[];
+      expect(text.text).toMatch(/^LADDER turn\.amount: current 1,/);
+      expect(text.text).toContain(`SHEET ${sc.sheet}`);
+    },
+    120_000,
+  );
 });
