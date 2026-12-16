@@ -88,11 +88,11 @@ later and Chrome, Edge or Chromium
 
 ### Draw every part
 
-Ask for a character — _"make me an iki character: short copper bob, green
-eyes, school uniform"_. The plugin draws each part on its own (face, eyes,
-irises, brows, mouth, nose, front and back hair, torso), composes and checks
-them on one canvas, and rigs them. A character is fifteen to twenty images, a
-few minutes each.
+Ask for a character — _"make me an iki character: pink twin tails with red
+ribbons, amber eyes, sailor uniform"_. The plugin draws each part on its own
+(face, eyes, irises, brows, mouth, nose, front and back hair, torso), composes
+and checks them on one canvas, and rigs them. A character is fifteen to twenty
+images, a few minutes each.
 
 One pass gives a first draft at `iki-char/iki-character.iki` in the folder you
 ran it from ([open it](#see-your-model-move)). Twin, at the top of this page,
