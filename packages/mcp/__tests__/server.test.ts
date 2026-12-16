@@ -707,6 +707,63 @@ describe("MCP server integration", () => {
     ).toBe(true);
   }, 60_000);
 
+  it("lists extraPhysics in both generator tools' schemas, refuses a bad entry as INVALID, hands an unknown nested key to the rig and prints an accepted spring's PHYSICS line", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    for (const name of ["auto_rig_from_layers", "render_rig_plan_ladder"]) {
+      const tool = tools.find((t) => t.name === name)!;
+      expect(Object.keys(tool.inputSchema.properties!)).toContain(
+        "extraPhysics",
+      );
+    }
+    const dir = tmpDir();
+    const layers = (await writeTurnLayers(dir)).map((p) => ({ path: p }));
+    const spring = (extra: Record<string, unknown> = {}) => ({
+      id: "liftLag",
+      inputs: [{ parameter: "ParamAngleX", weight: 1, mode: "lag" }],
+      output: { parameter: "ParamLift", scale: 1 },
+      mass: 1,
+      stiffness: 34,
+      damping: 3.6,
+      ...extra,
+    });
+    const extraParameters = [
+      { id: "ParamLift", name: "Lift", min: -1, max: 1, default: 0 },
+    ];
+    const call = async (name: string, extraPhysics: unknown[]) => {
+      const out = path.join(dir, name);
+      const r = await pair!.client.callTool({
+        name: "auto_rig_from_layers",
+        arguments: { layers, outputPath: out, extraParameters, extraPhysics },
+      });
+      expect(r.isError).toBeFalsy();
+      return {
+        out,
+        text: (r.content as { type: string; text: string }[])[0].text,
+      };
+    };
+
+    const bad = await call("bad.iki", [
+      spring({ output: { parameter: "ParamAngleX", scale: 1 } }),
+    ]);
+    expect(bad.text).toMatch(/^INVALID: extraPhysics\[0\]/);
+    expect(fs.existsSync(bad.out)).toBe(false);
+
+    const nested = await call("nested.iki", [
+      spring({ output: { parameter: "ParamLift", scale: 1, extra: 1 } }),
+    ]);
+    expect(nested.text).toMatch(/^INVALID: extraPhysics\[0\]\.output\.extra/);
+    expect(fs.existsSync(nested.out)).toBe(false);
+
+    const ok = await call("spring.iki", [spring()]);
+    expect(ok.text).not.toMatch(/^INVALID/);
+    const lines = ok.text.split("\n").filter((l) => l.startsWith("PHYSICS"));
+    expect(lines[lines.length - 1]).toMatch(
+      /^PHYSICS (ok|frozen) liftLag ParamAngleX -> ParamLift:/,
+    );
+    expect(lines.length).toBeGreaterThan(1);
+  }, 60_000);
+
   it("auto_rig_from_layers hands an unknown customParts key to the rig, which refuses it as INVALID: customParts[0]… naming the keys", async () => {
     pair = await createPair();
     const dir = tmpDir();

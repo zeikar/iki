@@ -171,7 +171,10 @@ artist agent applies your findings; the orchestrator arbitrates.
 - `physics` — the physics report `render_poses` printed, verbatim and
   complete: the engine's check of every physics rig (the auto-rig's hair
   springs, which a `hair_front` layer brings — two for the front hair and,
-  with `hair_back`, one for the back) driven by its real drivers.
+  with `hair_back`, one for the back) and any spring the character's
+  `extra-channels.json` declares, driven by its real drivers. A line whose
+  output is not `ParamHairSwayX`, `ParamHairSwayZ` or `ParamHairBackSway` is the
+  user's channel, not the rig's.
   One `PHYSICS` line per spring and per chain segment reads `ok`, `frozen` or
   `unstable`, the rig and `input -> output`; then `step` (an input held at its
   far end for 5 s, the run that moves the parts most: that setting, the
@@ -559,8 +562,11 @@ for a part sliding over its neighbour. Every `FOLD` line in `folds` is a
 renders are poses, and physics moves only in a running idle), so for the stills
 `physics` is its only evidence; with `sweep`, the sheet, the frames and the
 kymograph show the hair moving under the physics beside the `PHYSICS` lines.
-The finding rule for those lines is unchanged: every `PHYSICS` line reading `frozen` or `unstable` is a `rig`
-finding (Step 3). An `ok` line and `PHYSICS: no rigs` are none, and neither
+The finding rule for those lines is unchanged: every `PHYSICS` line of the rig's
+three sway outputs reading `frozen` or `unstable` is a `rig`
+finding (Step 3); a line of any other output, whatever its kind, is the user's
+channel and no finding (a spring whose bake is still to come reads `frozen`
+legitimately). An `ok` line and `PHYSICS: no rigs` are none, and neither
 are the step and idle amounts: a swing that reads small is the rig's tuning,
 the same on every character. When `physics` is `unavailable`, name no physics
 finding.
@@ -928,7 +934,8 @@ Every finding carries a `type`, and the type decides who acts:
   `patches`. **Free** — it re-rigs and spends no generation, but the
   orchestrator keeps it only when a blind judge prefers it and nothing new
   folds. What a patch cannot fix stays `escalate`: a seam from draw order,
-  ghosting, a texture sliding on its UVs, a `FOLD` line, a `PHYSICS` line,
+  ghosting, a texture sliding on its UVs, a `FOLD` line, a `PHYSICS` line of the
+  rig's three sway outputs,
   anything across the whole head. With `rig-view` `unavailable`, name no `patch`.
 - **`bake`** — a custom part moves wrongly where the gate cannot say so: it
   swings out with a roll, lags or leads its anchor in a sway, or bares what
@@ -955,7 +962,8 @@ the line verbatim — the deformer or part, its cell or triangle, the ratio and
 the pose — unless a `measure_layers` warning this round already names that
 part: then it routes as that warning does.
 
-A `frozen` or `unstable` `PHYSICS` line is an `escalate` on
+A `frozen` or `unstable` `PHYSICS` line of `ParamHairSwayX`, `ParamHairSwayZ` or
+`ParamHairBackSway` is an `escalate` on
 `packages/editor/src/auto-rig/` that quotes the line verbatim — its kind, the
 rig, `input -> output`, the step's move and the ` — <why>`. Unlike a `FOLD`
 line, it never routes as a `measure_layers` warning on a part it drives: the
@@ -1001,8 +1009,8 @@ EYES-WHITE: white/opening render <r> vs reference <r>; iris h/opening render <r>
 MEASUREMENTS
 <the measure_layers check lines, the measure_turn_reference lines quoted
 verbatim, the zoom lines (Step 1, the root lines included), the `HAIRSIDE` lines (or `turn.hairSide`
-entries) quoted verbatim, the `SWEEP` lines quoted verbatim (evidence only),
-plus any number you quoted from either table>
+entries) quoted verbatim, the `SWEEP` lines quoted verbatim (evidence only), the `PHYSICS` lines of the user's
+channel quoted verbatim, plus any number you quoted from either table>
 
 FINDINGS
 1. [regenerate] part=<role>

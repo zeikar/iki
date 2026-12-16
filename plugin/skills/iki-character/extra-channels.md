@@ -1,24 +1,28 @@
 # Iki Character — a channel of the character's own
 
 The path of the **iki-character** skill for a movement the rig does not make
-(a leg shift, a chest bounce, a bangs lag) on a parameter a host drives, and
-that must survive a re-rig. The character declares the parameter itself and
-bakes the hair or the body on it; the written `.iki` carries the parameter and
-the warps, and a host (the playground's slider, an app) sets the value. Every
+(a leg shift, a chest bounce, a bangs lag) on a parameter a host or a spring of
+the character's own drives, and that must survive a re-rig. The character
+declares the parameter itself, bakes the hair or the body on it and, for a
+movement that should come by itself, gives it a spring; the written `.iki`
+carries the parameter, the warps and the spring, and a host (the playground's
+slider, an app) sets the value otherwise. Every
 step of `SKILL.md` and the artist's pipeline still runs; this file says what
 the channel adds.
 
 ## When
 
 A character takes this path when a movement is wanted that no rig parameter
-makes, on a parameter a host or a later physics chain drives, and its user
+makes, on a parameter a host or a spring of its own drives, and its user
 keeps the channel in the working directory's `extra-channels.json`. A
 character with no such movement never reads this file.
 
 Needs `@ikijs/mcp` 0.48.0. An older server drops `extraParameters`, so the
 `bakes` that names the parameter is refused: as `INVALID: bakes needs
 customParts…` on a character without custom parts, as
-`INVALID: bakes.targets[i].param…` on one with them.
+`INVALID: bakes.targets[i].param…` on one with them. A spring (`extraPhysics`)
+needs 0.49.0: an older server drops the key without a word, so the file's
+spring has no `PHYSICS` line with its id in the result.
 
 ## The file
 
@@ -33,6 +37,16 @@ customParts…` on a character without custom parts, as
       "min": -1,
       "max": 1,
       "default": 0,
+    },
+  ],
+  "extraPhysics": [
+    {
+      "id": "legShiftLag",
+      "inputs": [{ "parameter": "ParamAngleX", "weight": 1, "mode": "lag" }],
+      "output": { "parameter": "ParamLegShift", "scale": 0.7 },
+      "mass": 1,
+      "stiffness": 34,
+      "damping": 3.6,
     },
   ],
   "targets": [
@@ -63,7 +77,9 @@ scratch with `bake.mjs`, and only for a character with custom parts.
 
 ## Passing it
 
-Every rig takes the file's `extraParameters` as they are, and one `bakes`
+Every rig, the bare measuring rig too, takes the file's `extraParameters` and
+`extraPhysics` as they are (leave `extraPhysics` out when the file has none),
+and one `bakes`
 object assembled the same way everywhere: `{ targets, meshes? }`, where
 `targets` is `bakes.json`'s targets followed by the file's, and `meshes` is
 `bakes.json`'s when it has one.
@@ -73,9 +89,10 @@ object assembled the same way everywhere: `{ targets, meshes? }`, where
 - A file that only declares has no target: leave `bakes` out, since
   `bakes.targets` must be a non-empty array.
 
-The tool's `extraParameters` and `bakes` field descriptions hold the rules of
-the call (what an id may be, which parts a target may name, the body's room);
-this file does not restate them.
+The tool's `extraParameters`, `extraPhysics` and `bakes` field descriptions hold
+the rules of the call (what an id may be, which parts a target may name, the
+body's room, what a spring may read and write) and how a spring's `PHYSICS`
+line reads; this file does not restate them.
 
 ## Judgement
 
@@ -104,6 +121,15 @@ this file does not restate them.
   follow a body bake; it moves the torso's drawing.
   A vertex under the hips' line at rest keeps the written displacement at
   every pose; one above it is carried by the body warp there.
+- **A spring.** Lag for a movement that trails and returns to rest, follow for
+  one that holds while the input is held. Pick an input something moves: the
+  idle moves the head's angles and `ParamAmbientSway`, the default motions the
+  head's angles and `ParamBodyAngleY`; nothing a model carries moves
+  `ParamBodyAngleX`, so a spring on it stands still until a host turns the
+  body. `ParamAmbientSway` is the follow input for a drift in idle. Pick
+  `scale` from the parameter's range and the bake's outermost stop, starting
+  near 0.7 of the range; stiffness is how fast it swings and damping how soon
+  it settles.
 - **A custom part tied to a part the channel moves** (a hairpin on the
   fringe) comes off it. Either keep the channel's field at zero over the tied
   part's whole footprint on the anchor, or name the custom part in a target on
@@ -120,13 +146,18 @@ this file does not restate them.
   ends of the turn, the nod and the roll (for `body`, of the body's angles
   too), with a `crop` on a full body (a requested pose without one is framed as
   the bust), and read that call's `FOLD` lines and pictures.
+- One `PHYSICS` line per spring of the file: a spring with none means a server
+  before 0.49.0 dropped it, which is `BLOCKED`. Run a `sweep` (`turn`, `roll`)
+  as the motion check for a spring fed by the head: look at the flipbook and
+  read the parameter's values frame by frame in its `manifest.json`.
 - `probe_rig` gives a point's displacement: compare it with the lattice's value
   there.
 - A custom part tied to a part the channel moves and not baked on it: the gate
   reads the channel at its range ends only, so a tie that comes apart at an
   interior stop is not seen. At each interior stop look at the tie in the
   picture and compare `probe_rig`'s displacement of the anchor at the tie with
-  the part's.
+  the part's. A spring passes through every interior value in motion, so check
+  those too.
 
 ## What goes stale
 
@@ -139,7 +170,8 @@ the rig's own motion it adds to has changed.
 
 ## How it is driven
 
-Nothing in the rig writes the parameter: the idle, the default expressions and
-a custom part's `occlusion` never read it. A host sets it (the playground
+The idle, the default expressions and a custom part's `occlusion` never read
+the parameter and the idle never writes it. A host sets it (the playground
 shows a slider under the name given), and the player clamps the value to the
-declared range.
+declared range. A spring of the file writes it on every update, over a host's
+earlier write; a host's write after the update shows until the next one.

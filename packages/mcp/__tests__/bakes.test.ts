@@ -11,7 +11,7 @@ import path from "node:path";
 import sharp from "sharp";
 import type { BakeReport, RigBakes } from "@ikijs/editor";
 import { loadIkiModel, type IkiModel } from "@ikijs/format";
-import { landParts } from "@ikijs/engine";
+import { IkiMotion, landParts } from "@ikijs/engine";
 import { checkBakes } from "../src/bake-report";
 import { composeLayersFromParts } from "../src/compose";
 import { decodePng } from "../src/node-images";
@@ -449,6 +449,156 @@ describe("bakes on a declared parameter", () => {
       ["hair_front", "ParamLift"],
     ]);
     expect(Object.keys(r.customParts!).sort()).toEqual(["gate", "parts"]);
+  });
+
+  describe("a spring of extraPhysics", () => {
+    const LAG = {
+      id: "liftLag",
+      inputs: [{ parameter: "ParamAngleX", weight: 1, mode: "lag" }],
+      output: { parameter: "ParamLift", scale: 1 },
+      mass: 1,
+      stiffness: 34,
+      damping: 3.6,
+    };
+    // Both sides keyed: the trail (side -1) needs a stop of its own.
+    const baked = {
+      targets: [{ ...roleTarget("hair_front", 3), mirror: true }],
+    };
+    const lagTarget = (r: AutoRigResult & { ok: true }) =>
+      r.physics.targets.find((t) => t.rig.id === "liftLag");
+
+    it("is ok when its parameter moves hair_front: the target is last, and the rig's own are as without it", async () => {
+      const r = await go(bust, "spring.iki", {
+        extraParameters: [LIFT],
+        extraPhysics: [LAG],
+        bakes: baked,
+      });
+      if (!r.ok) throw new Error(r.error);
+      const base = await go(bust, "spring-base.iki", {
+        extraParameters: [LIFT],
+        bakes: baked,
+      });
+      if (!base.ok) throw new Error(base.error);
+      const last = r.physics.targets[r.physics.targets.length - 1];
+      expect(last.rig).toEqual({ kind: "spring", id: "liftLag" });
+      expect(last.input).toEqual(["ParamAngleX"]);
+      expect(last.kind).toBe("ok");
+      expect(last.drives.map((d) => d.id)).toEqual(["hair_front"]);
+      expect(Math.abs(last.step.peak + 1)).toBeLessThan(0.05);
+      expect(Math.abs(last.step.final)).toBeLessThan(0.01);
+      expect(last.step.displacementPx).toBeGreaterThan(2.5);
+      expect(last.step.displacementPx).toBeLessThan(3.1);
+      expect(r.physics.targets.slice(0, -1)).toEqual(base.physics.targets);
+      expect(r.physics.targets).toHaveLength(3);
+      const phys = readModel(bust.dir, "spring.iki").physics!;
+      expect(phys[phys.length - 1]).toEqual(LAG);
+    });
+
+    it("with no bake is ok with the file written, and reads frozen: drives nothing", async () => {
+      const r = await go(bust, "spring-frozen.iki", {
+        extraParameters: [LIFT],
+        extraPhysics: [LAG],
+      });
+      if (!r.ok) throw new Error(r.error);
+      expect(fs.existsSync(path.join(bust.dir, "spring-frozen.iki"))).toBe(
+        true,
+      );
+      const t = lagTarget(r)!;
+      expect(t.kind).toBe("frozen");
+      expect(t.why).toMatch(/drives nothing/);
+    });
+
+    it("a slow spring with a large scale is ok with the file written, and reads unstable: pinned", async () => {
+      const r = await go(bust, "spring-pinned.iki", {
+        extraParameters: [LIFT],
+        extraPhysics: [
+          {
+            ...LAG,
+            stiffness: 1,
+            damping: 2,
+            output: { parameter: "ParamLift", scale: 50 },
+          },
+        ],
+        bakes: baked,
+      });
+      if (!r.ok) throw new Error(r.error);
+      expect(fs.existsSync(path.join(bust.dir, "spring-pinned.iki"))).toBe(
+        true,
+      );
+      const t = lagTarget(r)!;
+      expect(t.kind).toBe("unstable");
+      expect(t.why).toMatch(/^pinned at/);
+    });
+
+    it("refuses an output on a rig parameter and constants the step cannot hold, with no file", async () => {
+      const out = path.join(bust.dir, "spring-refused.iki");
+      const onRig = await go(bust, "spring-refused.iki", {
+        extraParameters: [LIFT],
+        extraPhysics: [
+          { ...LAG, output: { parameter: "ParamAngleX", scale: 1 } },
+        ],
+      });
+      expect(onRig.ok).toBe(false);
+      if (!onRig.ok) {
+        expect(onRig.error).toMatch(/^extraPhysics\[0\]\.output\.parameter/);
+      }
+      const heavy = await go(bust, "spring-refused.iki", {
+        extraParameters: [LIFT],
+        extraPhysics: [{ ...LAG, mass: 0.01 }],
+      });
+      expect(heavy.ok).toBe(false);
+      if (!heavy.ok) {
+        expect(heavy.error).toMatch(
+          /^extraPhysics\[0\]: spring step map radius/,
+        );
+      }
+      expect(fs.existsSync(out)).toBe(false);
+    });
+
+    it("on the real IkiMotion: still at rest under no input, swings against a held step, and a host's write is overwritten", async () => {
+      const r = await go(bust, "spring-drive.iki", {
+        extraParameters: [LIFT],
+        extraPhysics: [LAG],
+        bakes: baked,
+      });
+      if (!r.ok) throw new Error(r.error);
+      const model = readModel(bust.dir, "spring-drive.iki");
+      // Keep IkiMotion's own writes to the one input out of the store, so
+      // the idle's seed never enters the reading.
+      vi.spyOn(Math, "random").mockReturnValue(0.5);
+      const values = new Map(model.parameters.map((p) => [p.id, p.default]));
+      const motion = new IkiMotion(
+        model,
+        (id) => values.get(id) ?? 0,
+        (id, v) => {
+          if (id === "ParamAngleX") return;
+          values.set(id, v);
+        },
+      );
+      const FRAME_MS = 1000 / 60;
+      let now = 0;
+      const step = () => {
+        motion.update(now);
+        now += FRAME_MS;
+        return values.get("ParamLift")!;
+      };
+      values.set("ParamAngleX", 0);
+      for (let i = 0; i < 30; i++) expect(step()).toBe(0);
+
+      values.set("ParamAngleX", 30);
+      const seen: number[] = [];
+      for (let i = 0; i < 3; i++) seen.push(step());
+      expect(Math.min(...seen)).toBeLessThan(-0.9);
+      for (let i = 3; i < 150; i++) step();
+      for (let i = 150; i < 300; i++) {
+        expect(Math.abs(step())).toBeLessThan(0.02);
+      }
+
+      values.set("ParamLift", 0.8);
+      expect(step()).not.toBe(0.8);
+      expect(Math.abs(values.get("ParamLift")!)).toBeLessThan(0.02);
+      vi.restoreAllMocks();
+    });
   });
 });
 

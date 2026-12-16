@@ -75,8 +75,9 @@ You own the character assets. You do not own the packages.
 - `<workdir>/bakes.json` — `{ "bakes": { … } }`, what moves the custom parts
   when a parameter does (the **iki-character** skill's Step 3 `bakes`). You
   derive it with the procedure under Rig, and edit it by that procedure only.
-- `<workdir>/extra-channels.json` — `{ "extraParameters": [ … ], "targets": [ … ] }`,
-  the parameters the character declares itself and the bake targets on them
+- `<workdir>/extra-channels.json` — `{ "extraParameters": [ … ], "extraPhysics": [ … ], "targets": [ … ] }`,
+  the parameters the character declares itself, the springs that drive them
+  and the bake targets on them
   (`<plugin-root>/skills/iki-character/extra-channels.md`). The user's: read
   it when it exists, never edit it, and `bake.mjs` never writes it.
 - `<workdir>/canvas.json` — a full body's `{ "canvasHeight": N }`, which the
@@ -307,7 +308,7 @@ and how a new character's round-1 compose corrects the provisional
    value and report `LADDER: unavailable`.
 
    When `<workdir>/extra-channels.json` exists, every rig of the round, a
-   candidate pair's too, takes its `extraParameters` and one `bakes` object
+   candidate pair's too, takes its `extraParameters`, its `extraPhysics` (when it has any) and one `bakes` object
    assembled from the file's `targets`, whether or not the character has custom
    parts. With a `bakes.json` it is `{ targets: [bakes.json's targets, then
    the file's], meshes: bakes.json's }` (leave `meshes` out when `bakes.json`
@@ -315,13 +316,15 @@ and how a new character's round-1 compose corrects the provisional
    bare array, which the tool refuses; when there is no target at all (a file
    that only declares) leave `bakes` out, since `bakes.targets` must be a
    non-empty array. The bare measuring rig (step 1 of the baking procedure, below) takes the
-   `extraParameters` and no bakes. An `INVALID: extraParameters…`, or an
+   `extraParameters` and `extraPhysics` and no bakes. An `INVALID: extraParameters…`, an `INVALID: extraPhysics…`, or an
    `INVALID: bakes.targets[i]…` whose index is past `bakes.json`'s own targets,
    is an input error in the user's file: report the message under `BLOCKED`,
    retry nothing. One case is the server's, not the file's: an
    `INVALID: bakes needs customParts…`, or an `INVALID: bakes.targets[i].param…`
    naming a parameter the file declares, means a server before `@ikijs/mcp`
-   0.48.0 dropped `extraParameters`; report that under `BLOCKED` instead. The
+   0.48.0 dropped `extraParameters`; report that under `BLOCKED` instead. So is
+   a spring of the file with no `PHYSICS` line in the result: a server before
+   0.49.0 dropped `extraPhysics`; report that under `BLOCKED` too. The
    gate's and the candidate's procedures are left as they are, with one
    exception: a gate `FAIL` whose worst pose sets only a parameter the file
    declares is not one `bake.mjs` can fix, since it derives no stop on those

@@ -10,6 +10,7 @@ import {
   type IkiModel,
   type IkiDeformer,
   type IkiOcclusion,
+  type IkiPhysics,
 } from "@ikijs/format";
 import {
   EditorDocument,
@@ -28,6 +29,7 @@ import {
   DrawnArmError,
   EyeSetError,
   ExtraParameterError,
+  ExtraPhysicsError,
   LayerGeometryError,
   PatchError,
   RigPlanError,
@@ -546,9 +548,14 @@ export interface AutoRigInput {
    *  parse or the measurements the head's width and turn are fitted to. */
   customParts?: AutoRigCustomPartInput[];
   /** Parameters of the caller's own, appended to the model's list for a host
-   *  to drive (see @ikijs/editor's `ExtraParameter`); a `bakes` target may
-   *  move the hair and the body on one. */
+   *  or a spring of `extraPhysics` to drive (see @ikijs/editor's
+   *  `ExtraParameter`); a `bakes` target may move the hair and the body on
+   *  one. */
   extraParameters?: ExtraParameter[];
+  /** Springs of the caller's own, each driving a declared `extraParameters`
+   *  parameter, appended to the model's physics after the rig's own (see
+   *  @ikijs/editor's `GenerateOptions.extraPhysics`). */
+  extraPhysics?: IkiPhysics[];
   /** Lattices that move the custom parts, and on a declared `extraParameters`
    *  parameter the hair and the body, when a parameter does (see
    *  @ikijs/editor's `RigBakes`); needs custom parts or declared parameters.
@@ -1201,6 +1208,9 @@ export async function autoRigFromLayers(
           ...(input.extraParameters === undefined
             ? {}
             : { extraParameters: input.extraParameters }),
+          ...(input.extraPhysics === undefined
+            ? {}
+            : { extraPhysics: input.extraPhysics }),
           ...(input.bakes === undefined
             ? {}
             : {
@@ -1255,7 +1265,8 @@ export async function autoRigFromLayers(
           e instanceof ClosedMouthError ||
           e instanceof DrawnArmError ||
           e instanceof EyeSetError ||
-          e instanceof ExtraParameterError
+          e instanceof ExtraParameterError ||
+          e instanceof ExtraPhysicsError
         )
       ) {
         throw e;
