@@ -17,6 +17,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    // `iki-char/` is git-ignored scratch; a test left there is not the repo's.
+    exclude: [...configDefaults.exclude, "iki-char/**"],
     // A full auto-rig turn solve inside an async @ikijs/mcp test runs 6–8 s
     // under CI coverage, past vitest's 5 s default (sync tests are never cut).
     testTimeout: 30_000,
