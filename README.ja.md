@@ -210,6 +210,8 @@ Iki で何か作ったら、[Discussions で見せてください](https://githu
 - **Live2D プレイヤーではありません。** Live2D のモデルは読み込めません。
 - **まだ安定版ではありません。** 1.0 までは `.iki` 形式が変わる可能性があり、新しいリリースが古いリリースで保存したモデルを受け付けないこともあります（[詳細](./packages/format#stability)）。
 
+Iki は今も活発に改善を続けていて、最近の変更の多くは、実際に使った人がつまずいた点から生まれました。足りない機能や物足りないところがあれば、気軽に [Issue を立ててください](https://github.com/zeikar/iki/issues/new)。簡単なメモで構いません。目を通します。
+
 <a id="how-iki-compares-to-live2d-and-inochi2d"></a>
 
 ## Live2D・Inochi2D との比較

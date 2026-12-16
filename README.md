@@ -285,6 +285,11 @@ Made something with Iki? [Show it in Discussions](https://github.com/zeikar/iki/
   release may refuse a model an older one saved
   ([details](./packages/format#stability)).
 
+Iki is being worked on actively, and much of what changed lately came from what
+people ran into while building with it. If something you need is missing or
+falls short, [open an issue](https://github.com/zeikar/iki/issues/new): a rough
+note is enough, and it gets read.
+
 ## How Iki compares to Live2D and Inochi2D
 
 Live2D Cubism is the industry standard and far more mature than Iki.

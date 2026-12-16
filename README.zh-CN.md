@@ -210,6 +210,8 @@ player.start();
 - **不是 Live2D 播放器。** 它不能加载 Live2D 模型。
 - **还不稳定。** 在 1.0 之前 `.iki` 格式仍可能变化：新版本可能会拒绝旧版本保存的模型（[详情](./packages/format#stability)）。
 
+Iki 仍在积极改进，最近的很多改动都来自大家在使用中遇到的问题。如果缺少你需要的功能，或者哪里做得不够好，欢迎随手[提一个 issue](https://github.com/zeikar/iki/issues/new)：写几句就行，我们会看。
+
 <a id="how-iki-compares-to-live2d-and-inochi2d"></a>
 
 ## Iki 与 Live2D、Inochi2D 对比
