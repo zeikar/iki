@@ -310,21 +310,31 @@ footer {
   color: var(--muted);
 }
 
+.colophon,
+.hub {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
 .colophon {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.875rem;
-  color: var(--muted);
 }
 
-.colophon a {
+.hub {
+  margin: 1rem 0 0;
+}
+
+.colophon a,
+.hub a {
   text-decoration: none;
   border-bottom: 1px solid var(--rule);
 }
 
-.colophon a:hover {
+.colophon a:hover,
+.hub a:hover {
   color: var(--paper);
   border-bottom-color: var(--muted);
 }

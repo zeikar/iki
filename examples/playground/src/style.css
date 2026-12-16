@@ -310,6 +310,17 @@ footer {
   justify-content: space-between;
   gap: 12px;
 }
+footer {
+  flex-wrap: wrap;
+}
+footer .hub {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 12px;
+}
+footer .hub a:hover {
+  color: var(--accent);
+}
 .control label {
   font-size: 13px;
   overflow-wrap: anywhere;
