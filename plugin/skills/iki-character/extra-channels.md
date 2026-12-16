@@ -88,6 +88,11 @@ this file does not restate them.
   of the lattice near the hairline zero and grade them to the full lag at the
   tips, with a stop at the half value too. `hair_front`'s mesh has about 32 px
   cells, so a field finer than that is read at its vertices only.
+- **A weight shift.** Put the largest pull at the pelvis (the waistband's
+  row) and let it fall in a straight line to zero at the ankles, the feet
+  held, with the rows just above the waistband following a little. A peak at
+  the thigh under a held waistband bows the legs and shears the shorts, and
+  reads as knees swaying under a still pelvis.
 - **The body's room.** The body's lattice ends 6 px past its box, and no
   vertex may land outside it. That limits the body's outline at the box's
   edges, not the size of a pull: legs that stand well inside the box of a

@@ -1094,8 +1094,13 @@ moved)`) throws `BakeError` naming every target on that part and
     at -1, 0 and 1; no vertex probes taken). One blind look at those pictures
     found no tear, seam or foot slide, and read the motion as the legs bowing
     under a still torso, not a weight shift: that lattice holds the waistband
-    and peaks at the thigh (19 px there, 2 px at the waistband). The shape of
-    a channel's lattice is its caller's.
+    and peaks at the thigh (19 px there, 2 px at the waistband). A second
+    lattice, 30 px at the waistband's row falling straight to zero above the
+    shoes with the two rows over it at 0.4 and 0.1 of that, is accepted the
+    same (`errorPx` 0.0004, no fold); a second blind look, given both
+    unlabelled, read it as a hip shift and the better of the two, and marked
+    the jacket's hem, whose outer columns the room holds, moving less than
+    its zipper. The shape of a channel's lattice is its caller's.
   - Twin-tails, `ParamBangsLagX` (-1 to 1, "Bangs Lag X"): one `hair_front`
     target with `mirror` appended to the corpus `bakes`, a 4 x 8 lattice over
     the fringe's box grown 2 px, zero through the row under the hairpin's box
