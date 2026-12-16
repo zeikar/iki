@@ -587,6 +587,11 @@ export type LadderResult =
 
 class LadderStop extends Error {}
 
+/** A sheet cell's label from the bitmap font, which has no space (it would
+ *  draw as `?`): the value's mark and the pose's name, joined by `_`. */
+export const overviewLabel = (mark: string, pose: LadderPose): string =>
+  `${mark}_${pose.name.replace(/^Param/, "")}`;
+
 const GATE_ERROR = "gate error: ";
 const name = (v: number) => String(round(v));
 
@@ -717,11 +722,10 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
   // The sheets: a row a value and a column a pose, then one crop sheet a pose.
   const mark = (i: number) =>
     i === currentIndex ? `[${name(values[i])}]` : name(values[i]);
-  const shortName = (p: LadderPose) => p.name.replace(/^Param/, "");
   const overview: SheetCell[] = values.flatMap((_, i) =>
     poses.map((p) => ({
       path: path.join(dirs[i], `${p.name}.png`),
-      label: `${mark(i)} ${shortName(p)}`,
+      label: overviewLabel(mark(i), p),
     })),
   );
   const sheet = path.join(outDir, "sheet.png");
