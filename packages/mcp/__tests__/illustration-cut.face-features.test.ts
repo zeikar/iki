@@ -155,6 +155,11 @@ describe.each([
 
   it("passes, and the report reads used with all seven checks passing", () => {
     expect(used.passed).toBe(true);
+    // Eyes and lashes drawn apart are not split from one source: the measure
+    // must not ask them to share a frame.
+    expect(used.measure.warnings.join("\n")).not.toMatch(
+      /split from one source/,
+    );
     expect(used.faceFeatures).toMatchObject({
       used: true,
       keptBack: [],
@@ -331,16 +336,29 @@ describe("the lash corner", () => {
       const after = await rawOf(corner, `lash_${side}`);
       const lower = await rawOf(corner, `lash_lower_${side}`);
       let moved = 0;
+      let outside: number | null = null;
+      let notMoved: number | null = null;
       for (let i = 0; i < W * W; i++) {
         if (!inBox(ff.lashCorner[side], i)) {
-          expect(after[i * 4 + 3], `${side} ${i}`).toBe(before[i * 4 + 3]);
+          if (outside === null && after[i * 4 + 3] !== before[i * 4 + 3]) {
+            outside = i;
+          }
           continue;
         }
         if (before[i * 4 + 3] === 0) continue;
         moved++;
-        expect(after[i * 4 + 3], `${side} ${i}`).toBe(0);
-        expect(lower[i * 4 + 3], `${side} ${i}`).toBeGreaterThan(0);
+        if (
+          notMoved === null &&
+          (after[i * 4 + 3] !== 0 || lower[i * 4 + 3] === 0)
+        ) {
+          notMoved = i;
+        }
       }
+      expect(
+        outside,
+        `${side}: first pixel outside the box that changed`,
+      ).toBeNull();
+      expect(notMoved, `${side}: first pixel in the box not moved`).toBeNull();
       const report = corner.faceFeatures!.lashCorner[side]!;
       expect(report).toMatchObject({ applied: true, moved });
       expect(report.left).toBe(
@@ -507,6 +525,7 @@ describe("the other answers that are used", () => {
     const after = await pixelsOf(layer(r, "face").path);
     for (const [side, e] of Object.entries(SIDES)) {
       let cleared = 0;
+      let stillInk: string | null = null;
       for (let y = 380; y < 440; y++) {
         for (let x = e.cx - 45; x < e.cx + 45; x++) {
           const ink = pic.at(Math.floor(x / scale), Math.floor(y / scale));
@@ -515,12 +534,15 @@ describe("the other answers that are used", () => {
           }
           if (off(before.at(x, y), colours.skin) <= 60) continue;
           cleared++;
-          expect(
-            off(after.at(x, y), colours.skin),
-            `${side} ${x},${y}`,
-          ).toBeLessThan(NEAR);
+          if (stillInk === null && off(after.at(x, y), colours.skin) >= NEAR) {
+            stillInk = `${x},${y}`;
+          }
         }
       }
+      expect(
+        stillInk,
+        `${side}: first lash pixel still on the face`,
+      ).toBeNull();
       expect(cleared, side).toBeGreaterThan(10);
     }
   });

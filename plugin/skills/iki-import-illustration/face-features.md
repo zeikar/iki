@@ -44,8 +44,11 @@ that crop is `faceFeatures.crop`, not the one you asked for.
 
 The cut refuses a crop that does not hold both landmark eye boxes and every
 point of each brow's line (`INVALID: faceFeatures.crop …`), and a crop that
-misses one cannot be repaired by the cut: its answer is a request spent. Check
-the crop against the eyes' and brows' landmarks as soon as Step 3 has them.
+misses one cannot be repaired by the cut: its answer is a request spent. So the
+request waits for the eyes and brows: from Step 2's zoomed views read both eye
+boxes and each brow's line (Step 3's `eyes` and `brows`, in the order it fills
+them in), and check that the crop holds every one of them. Widen the crop if it
+does not. Only then make the request; the rest of Steps 2 to 4 runs while it does.
 
 ## The prompt
 
@@ -81,8 +84,9 @@ the cut (the six register without it).
 
 Each attempt takes a NEW, EMPTY directory made first; the script refuses a used
 one. Run the **iki-create-image** skill's `decompose-layers.mjs` from the project
-root as a background Bash job with a timeout of 600 s or more, and carry on with
-Steps 2 to 4 while it runs. The crop is square, so `--aspect 1:1`:
+root, once the crop holds the eyes and brows (above), as a background Bash job
+with a timeout of 600 s or more, and carry on with the rest of Steps 2 to 4 while
+it runs. The crop is square, so `--aspect 1:1`:
 
 ```bash
 mkdir -p iki-char/face/a
@@ -120,7 +124,8 @@ Give `lashCorner` when the picture draws an upper lash with a wing whose lower
 outer corner hangs below the lid's outer end, as twin's and mint's do. Left in the
 upper lash that corner rides the lid down when the eye shuts, and on a shut
 eye the wing folds. With a box per side the upper-lash paint inside it is written
-in `lash_lower_<side>` instead, which stays put. A picture with no such wing
+in `lash_lower_<side>` instead, which follows the lower lid's fold, not the
+upper lash's. A picture with no such wing
 takes no `lashCorner`.
 
 A box is read off the eye's zoomed grid view of the picture (Step 2's eye view,
@@ -193,16 +198,16 @@ brows stand: <checks>` (with `; accept cannot overturn <checks>` when `accept`
 **The checks**, all warn level (none changes `CUT pass`; together they decide
 whether the layers are used):
 
-| id                          | measures                                                                                                                                                  |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `faceFeatures.registration` | the six layers' luma correlation with the picture where they were laid; also not passing when the search ended on its edge                                |
-| `faceFeatures.whites`       | the share of the white's paint outside the landmark cut's eye; the iris left drawn in the white                                                           |
-| `faceFeatures.irises`       | the share outside the eye; the iris's centre off the landmark iris's; paint outside the white                                                             |
-| `faceFeatures.lashes_lower` | the share outside the eye or well inside its edge                                                                                                         |
-| `faceFeatures.lashes_upper` | the share away from the landmark cut's lash; the lash the layer misses; the lid line drawn into it as well as the lower layer                             |
-| `faceFeatures.creases`      | the share on or under the upper lash's top edge or far from the landmark cut's lash                                                                       |
-| `faceFeatures.brows`        | the share off the landmark brow line; the landmark cut's brow the layer misses                                                                            |
-| `faceFeatures.stack`        | the share of the pixels under the layers where the layers stacked over the filled skin differ from the picture; recorded with no limit, so it never warns |
+| id                          | measures                                                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `faceFeatures.registration` | the six layers' luma correlation with the picture where they were laid; also not passing when the search ended on its edge                                                               |
+| `faceFeatures.whites`       | the share of the white's paint outside the landmark cut's eye; the iris left drawn in the white; the landmark cut's visible white the opaque whites (alpha 128 and over) and lashes miss |
+| `faceFeatures.irises`       | the share outside the eye; the iris's centre off the landmark iris's; paint outside the white (its alpha 128 and over); a layer with no paint at alpha 128 and over                      |
+| `faceFeatures.lashes_lower` | the share outside the eye or well inside its edge; a layer with no paint at alpha 128 and over                                                                                           |
+| `faceFeatures.lashes_upper` | the share away from the landmark cut's lash; the lash the layer misses (at alpha 128 and over); the lid line drawn into it as well as the lower layer                                    |
+| `faceFeatures.creases`      | the share on or under the upper lash's top edge or far from the landmark cut's lash                                                                                                      |
+| `faceFeatures.brows`        | the share off the landmark brow line; the landmark cut's brow the layer misses (at alpha 128 and over)                                                                                   |
+| `faceFeatures.stack`        | the share of the pixels under the layers where the layers stacked over the filled skin differ from the picture; recorded with no limit, so it never warns                                |
 
 A part's check also does not pass for a side with no paint, paint on the
 column between the eyes, or a mark standing clear of its part as a piece of its

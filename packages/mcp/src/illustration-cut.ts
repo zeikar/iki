@@ -2622,7 +2622,10 @@ export async function cutLayersFromIllustration(
 
     let measure: CutMeasure;
     try {
-      const report = await measureDir(outDir, undefined, { inPlace: true });
+      const report = await measureDir(outDir, undefined, {
+        inPlace: true,
+        independentLashes: landmarkCut.faceFeatures?.report.used === true,
+      });
       measure = {
         warnings: report.warnings,
         ...(report.lips && { lips: report.lips }),

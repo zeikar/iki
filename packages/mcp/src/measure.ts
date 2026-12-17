@@ -310,11 +310,17 @@ async function lashOffSclera(
  * row is off its sclera's, a side lock without hair_front), the side locks'
  * root and lean checks, each naming the landmark to move, the missing
  * optional roles, and the lip set's opening facts.
+ * `independentLashes` is for a cut whose eyes and lashes were drawn apart
+ * (`faceFeatures` used): they are not split from one source, so check 5's
+ * shared frame and top row do not hold between them and are left out.
  */
 export async function measureDir(
   absDir: string,
   noseSpeck?: NoseSpeck,
-  { inPlace = false }: { inPlace?: boolean } = {},
+  {
+    inPlace = false,
+    independentLashes = false,
+  }: { inPlace?: boolean; independentLashes?: boolean } = {},
 ): Promise<MeasureReport> {
   const files = fs
     .readdirSync(absDir)
@@ -498,7 +504,7 @@ export async function measureDir(
     // widens the frame far more than it moves the centroid, which reads a
     // correctly drawn eye as reversed. Only a lash in sync is read — a drift
     // moves the ends too, and is check 5's to report, not the drawing's.
-    if (lash) {
+    if (lash && !independentLashes) {
       const { opaque, off } = await lashOffSclera(
         path.join(absDir, `eye_${side}.png`),
         path.join(absDir, `lash_${side}.png`),

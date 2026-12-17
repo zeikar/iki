@@ -29,6 +29,8 @@ import {
   type Point,
 } from "./illustration";
 import {
+  LAYER_OPAQUE,
+  REGISTRATION_MIN,
   registrationCheck,
   registrationEdges,
   type PixelBudget,
@@ -498,6 +500,9 @@ export interface SideReferences {
   eye: Mask | null;
   lash: Mask | null;
   lashLower: Mask | null;
+  /** The eye's visible white: the `eye` role minus the `iris`, `lash` and
+   *  `lash_lower` roles; null without the `eye` role. */
+  white: Mask | null;
   /** `lash` and `lash_lower` together (`lash` alone without the second); null
    *  without `lash`. */
   lashes: Mask | null;
@@ -531,6 +536,7 @@ export function sideReferences(
       eye: union([role(`eye_${side}`), role(`iris_${side}`), lash, lashLower]),
       lash,
       lashLower,
+      white: visibleWhite(cut.roles, side, canvas.width * canvas.height),
       lashes: lash && union([lash, lashLower]),
       brow: role(`brow_${side}`),
       iris: landmarks.eyes[side].iris,
@@ -575,6 +581,10 @@ const UPPER_LID_SHARE = 0.5;
 /** A crease away from the landmark cut's lash, px; share. */
 const CREASE_FROM_PX = 16;
 const CREASE_SHARE = 0.3;
+/** The landmark cut's visible white away from the paint of the side's whites
+ *  and lash layers, px; share. */
+const WHITE_REF_PX = 2;
+const WHITE_REF_SHARE = 0.2;
 /** A brow away from the landmark line, px beyond its half-width; share. */
 const BROW_BEYOND_PX = 4;
 const BROW_SHARE = 0.2;
@@ -592,14 +602,6 @@ const PART_LIMIT: Record<FaceFeaturePart, number> = {
   brows: BROW_SHARE,
 };
 
-/** The registration check's limit, the decomposition's own. */
-const REGISTRATION_LIMIT = registrationCheck({
-  scale: 1,
-  dx: 0,
-  dy: 0,
-  correlation: 0,
-}).limit as number;
-
 const fmt = (v: number, digits = 3) => Number(v.toFixed(digits));
 
 /** `faceFeatures.registration`: the flattened layers' luma correlation with
@@ -615,7 +617,7 @@ export function faceFeaturesRegistrationCheck(
       level: "warn",
       pass: false,
       value: null,
-      limit: REGISTRATION_LIMIT,
+      limit: REGISTRATION_MIN,
       hint: "no registration of the six layers flattened on the picture was found: the layers are not the crop's drawing, so ask for them again at the crop's framing",
     };
   }
@@ -694,19 +696,25 @@ function locate(
   ];
 }
 
-/** Each piece (joined by a side or a corner) of the side's paint that lies
- *  wholly out of place, as a sentence. */
+/** The pieces of one part's paint a hint spells out: a noisy layer has
+ *  thousands, and the hint has to stay readable. */
+const PIECES_SHOWN = 5;
+
+/** The pieces (joined by a side or a corner) of the side's paint that lie
+ *  wholly out of place: how many, and the first `PIECES_SHOWN` as sentences. */
 function standingPieces(
   ctx: Ctx,
   layer: SplitLayer,
   paint: Mask,
   out: Mask,
-): string[] {
+): { total: number; shown: string[] } {
   const { label, sizes } = pieces(ctx.canvas, paint);
-  const outs = new Array<number>(sizes.length).fill(0);
-  const box = sizes.map(
-    () => [Infinity, Infinity, -Infinity, -Infinity] as Box,
-  );
+  const outs = new Int32Array(sizes.length);
+  const box = new Int32Array(sizes.length * 4);
+  for (let id = 0; id < sizes.length; id++) {
+    box[id * 4] = box[id * 4 + 1] = 1 << 30;
+    box[id * 4 + 2] = box[id * 4 + 3] = -1;
+  }
   const w = ctx.canvas.width;
   for (let i = 0; i < label.length; i++) {
     const id = label[i];
@@ -714,21 +722,30 @@ function standingPieces(
     if (out[i]) outs[id]++;
     const x = i % w;
     const y = (i / w) | 0;
-    const b = box[id];
-    b[0] = Math.min(b[0], x);
-    b[1] = Math.min(b[1], y);
-    b[2] = Math.max(b[2], x);
-    b[3] = Math.max(b[3], y);
+    const o = id * 4;
+    box[o] = Math.min(box[o], x);
+    box[o + 1] = Math.min(box[o + 1], y);
+    box[o + 2] = Math.max(box[o + 2], x);
+    box[o + 3] = Math.max(box[o + 3], y);
   }
-  const found: string[] = [];
+  const shown: string[] = [];
+  let total = 0;
   sizes.forEach((size, id) => {
     if (outs[id] !== size) return;
-    const [lx0, ly0, lx1, ly1] = locate(box[id], ctx, layer.file);
-    found.push(
-      `a piece of ${px(size)} at [${box[id].join(", ")}] stands wholly clear of its part (about [${lx0}, ${ly0}, ${lx1}, ${ly1}] in the file as passed)`,
+    total++;
+    if (shown.length >= PIECES_SHOWN) return;
+    const b: Box = [
+      box[id * 4],
+      box[id * 4 + 1],
+      box[id * 4 + 2],
+      box[id * 4 + 3],
+    ];
+    const [lx0, ly0, lx1, ly1] = locate(b, ctx, layer.file);
+    shown.push(
+      `a piece of ${px(size)} at [${b.join(", ")}] stands wholly clear of its part (about [${lx0}, ${ly0}, ${lx1}, ${ly1}] in the file as passed)`,
     );
   });
-  return found;
+  return { total, shown };
 }
 
 /** The side's paint that is more than `r` px from the polyline. */
@@ -760,6 +777,20 @@ function farFromLine(
   }
   return out;
 }
+
+/** `mask` less the pixels too faint to clip an iris or show as white: the rig
+ *  clips the iris to the white, and the engine's stencil needs `LAYER_OPAQUE`
+ *  alpha there. The layer's soft edges are kept in what is written. */
+function opaque(layer: SplitLayer, mask: Mask): Mask {
+  const out: Mask = new Uint8Array(mask.length);
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] && layer.rgba[i * 4 + 3] >= LAYER_OPAQUE) out[i] = 1;
+  }
+  return out;
+}
+
+const faint = (side: Side, part: FaceFeaturePart) =>
+  `${side}'s ${part} has no paint at alpha ${LAYER_OPAQUE} or over: too faint to show as the part the cut found`;
 
 const missing = (side: Side, what: string) =>
   `the landmark cut wrote no ${what} on ${side} to read the part against`;
@@ -876,6 +907,24 @@ function readSide(ctx: Ctx, part: FaceFeaturePart, side: Side): SideRead {
           `${fmt(left)} of ${side}'s whites paint under the iris layer's paint is within ${STACK_LEVELS} levels of the iris layer there: the iris is left drawn in the white (limit ${WHITE_IRIS_SHARE})`,
         );
       }
+      if (refs.white) {
+        // The landmark cut's eye role reaches under the lash wing and the lid
+        // too, where the drawn white stops short: what the lash layers paint
+        // is not a white the whites miss.
+        const drawn = [ctx.split.lashes_upper, ctx.split.lashes_lower].reduce(
+          (m, l) => or(m, opaque(l, l.sides[side].mask)),
+          opaque(layer, paint),
+        );
+        const far = share(
+          count(andNot(refs.white, dilate(size, drawn, WHITE_REF_PX))),
+          count(refs.white),
+        );
+        if (over(far, WHITE_REF_SHARE)) {
+          readings.push(
+            `${fmt(far)} of the landmark cut's visible white on ${side} lies more than ${px(WHITE_REF_PX)} from the paint of the whites and lash layers: the whites lack the white the cut found (limit ${WHITE_REF_SHARE})`,
+          );
+        }
+      }
       break;
     }
     case "irises": {
@@ -902,10 +951,22 @@ function readSide(ctx: Ctx, part: FaceFeaturePart, side: Side): SideRead {
           `the centre of ${side}'s irises paint is ${fmt(off)} of the landmark ellipse's radii from its centre (limit ${IRIS_CENTRE_RADII})`,
         );
       }
+      if (count(opaque(layer, paint)) === 0) {
+        readings.push(faint(side, part));
+      }
       const white = other("whites");
       if (white.pixels > 0) {
         const beyond = share(
-          count(andNot(paint, dilate(size, white.mask, IRIS_OFF_WHITE_PX))),
+          count(
+            andNot(
+              paint,
+              dilate(
+                size,
+                opaque(ctx.split.whites, white.mask),
+                IRIS_OFF_WHITE_PX,
+              ),
+            ),
+          ),
           total,
         );
         if (over(beyond, IRIS_OFF_WHITE_SHARE)) {
@@ -916,8 +977,14 @@ function readSide(ctx: Ctx, part: FaceFeaturePart, side: Side): SideRead {
       }
       break;
     }
+    case "lashes_lower": {
+      if (count(opaque(layer, paint)) === 0) {
+        readings.push(faint(side, part));
+      }
+      break;
+    }
     case "lashes_upper": {
-      const reach = dilate(size, paint, UPPER_REF_PX);
+      const reach = dilate(size, opaque(layer, paint), UPPER_REF_PX);
       const far = share(count(andNot(refs.lash!, reach)), count(refs.lash!));
       if (over(far, UPPER_REF_SHARE)) {
         readings.push(
@@ -936,7 +1003,7 @@ function readSide(ctx: Ctx, part: FaceFeaturePart, side: Side): SideRead {
       break;
     }
     case "brows": {
-      const reach = dilate(size, paint, BROW_REF_PX);
+      const reach = dilate(size, opaque(layer, paint), BROW_REF_PX);
       const far = share(count(andNot(refs.brow!, reach)), count(refs.brow!));
       if (over(far, BROW_REF_SHARE)) {
         readings.push(
@@ -947,11 +1014,13 @@ function readSide(ctx: Ctx, part: FaceFeaturePart, side: Side): SideRead {
     }
   }
 
-  readings.push(
-    ...standingPieces(ctx, layer, paint, out).map(
-      (s) => `${side}'s ${part}: ${s}`,
-    ),
-  );
+  const { total: stray, shown } = standingPieces(ctx, layer, paint, out);
+  for (const sentence of shown) readings.push(`${side}'s ${part}: ${sentence}`);
+  if (stray > shown.length) {
+    readings.push(
+      `${side}'s ${part}: ${stray - shown.length} more pieces stand wholly clear of its part (${stray} in all)`,
+    );
+  }
   return { share: first, readings, structural };
 }
 
@@ -1394,8 +1463,8 @@ export function applyFaceFeatures(args: {
   const toned = shiftWhites(cornered.layers, {
     pic,
     eye: {
-      R: roleMask(features.roles.get("eye_R"), n),
-      L: roleMask(features.roles.get("eye_L"), n),
+      R: visibleWhite(features.roles, "R", n),
+      L: visibleWhite(features.roles, "L", n),
     },
     hair: labels.hair,
   });
@@ -1457,6 +1526,22 @@ export function applyFaceFeatures(args: {
     zone,
     report,
   };
+}
+
+/** The eye role's pixels that no iris or lash role covers: the white the
+ *  picture shows. */
+function visibleWhite(
+  roles: ReadonlyMap<string, LayerPaint>,
+  side: Side,
+  n: number,
+): Mask | null {
+  const white = roleMask(roles.get(`eye_${side}`), n);
+  if (!white) return null;
+  for (const name of [`iris_${side}`, `lash_${side}`, `lash_lower_${side}`]) {
+    const cover = roleMask(roles.get(name), n);
+    if (cover) for (let i = 0; i < n; i++) if (cover[i]) white[i] = 0;
+  }
+  return count(white) > 0 ? white : null;
 }
 
 const roleMask = (paint: LayerPaint | undefined, n: number): Mask | null => {

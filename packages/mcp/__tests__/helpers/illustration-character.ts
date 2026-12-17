@@ -1437,6 +1437,16 @@ export interface FaceFeaturesOptions {
   stroke?: (typeof FACE_FEATURE_PARTS)[number];
   /** A small translucent patch on the right cheek, in that layer. */
   patch?: "whites" | "creases";
+  /** Those sides' whites drawn only under the iris, none of the white
+   *  beside it. */
+  whiteBesideIris?: "R" | "L" | "both";
+  /** That side's white drawn at alpha 10: under the floor of what clips an
+   *  iris, yet over the paint floor, so it is paint. */
+  faintWhite?: "R" | "L";
+  /** Both upper lashes drawn at alpha 10, as faint as `faintWhite`. */
+  faintUpper?: boolean;
+  /** Isolated faint specks over the whole of that layer: a noisy answer. */
+  specks?: (typeof FACE_FEATURE_PARTS)[number];
 }
 
 type FaceItem = [Inside, RGB, number?];
@@ -1507,7 +1517,11 @@ export async function writeFaceFeatures(
     [rect(e.cx - lo.half, lo.y0 + dy, e.cx + lo.half, lo.y1 + dy), c.ink],
   ];
   const lashOf = (e: (typeof EYES)[number]): FaceItem[] => [
-    [(x, y) => inLash(e.cx, e.outer, x, y), c.ink],
+    [
+      (x, y) => inLash(e.cx, e.outer, x, y),
+      c.ink,
+      options.faintUpper ? 10 : 255,
+    ],
   ];
   const cheek = (side: "whites" | "creases"): FaceItem[] =>
     options.patch === side
@@ -1559,7 +1573,14 @@ export async function writeFaceFeatures(
         ],
     whites: [
       ...eyeItems((e) => [
-        [ellipse(e.cx, w.cy, w.rx, w.ry), WHITE] as FaceItem,
+        [
+          options.whiteBesideIris === "both" ||
+          options.whiteBesideIris === (e === EYE.R ? "R" : "L")
+            ? ellipse(e.cx, ir.cy, ir.rx, ir.ry)
+            : ellipse(e.cx, w.cy, w.rx, w.ry),
+          WHITE,
+          options.faintWhite === (e === EYE.R ? "R" : "L") ? 10 : 255,
+        ] as FaceItem,
         ...(options.irisInWhite ? irisOf(e) : []),
       ]),
       ...cheek("whites"),
@@ -1589,7 +1610,24 @@ export async function writeFaceFeatures(
     [];
   for (const part of FACE_FEATURE_PARTS) {
     const file = path.join(dir, `${part}.png`);
-    await sharp(faceLayerPixels(drawn[part], options.offset), {
+    const pixels = faceLayerPixels(drawn[part], options.offset);
+    if (options.specks === part) {
+      // 2 px blocks every 4 px: one canvas px each, two apart, none joined.
+      for (let y = 0; y < FACE_LAYER; y += 4) {
+        for (let x = 0; x < FACE_LAYER; x += 4) {
+          for (const [dx, dy] of [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [1, 1],
+          ]) {
+            const i = ((y + dy) * FACE_LAYER + x + dx) * 4;
+            if (!pixels[i + 3]) pixels.set([90, 90, 90, 40], i);
+          }
+        }
+      }
+    }
+    await sharp(pixels, {
       raw: { width: FACE_LAYER, height: FACE_LAYER, channels: 4 },
     })
       .png()

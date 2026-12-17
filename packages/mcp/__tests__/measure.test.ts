@@ -258,6 +258,13 @@ describe("measureLayers", () => {
     expect(warned(await inPlaceWarnings(dir), /^lash_L: .* lie off/)).toBe(
       true,
     );
+    // Eyes and lashes drawn apart (a used `faceFeatures`) are not split from
+    // one source, so the check is left out for them.
+    const apart = await measureDir(dir, undefined, {
+      inPlace: true,
+      independentLashes: true,
+    });
+    expect(warned(apart.warnings, /^lash_L:/)).toBe(false);
   });
 
   it("names the free move for a flush edge and the redraw for a cropped one", async () => {

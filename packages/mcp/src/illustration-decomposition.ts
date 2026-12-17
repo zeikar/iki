@@ -1269,7 +1269,7 @@ const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 /** The luma correlation of the registered stack with the picture's figure:
  *  0.93 on twin's decomposition, the spike's second picture 0.88; a stack
  *  reframed or restyled by the model reads well under. */
-const REGISTRATION_MIN = 0.8;
+export const REGISTRATION_MIN = 0.8;
 /** The share of the figure's pixels no layer covers: the spike read 0.027 on
  *  twin, so a stack leaving twice that has dropped a part of the figure. */
 const COVERAGE_MAX = 0.05;
@@ -1279,7 +1279,6 @@ const COVERAGE_MAX = 0.05;
  *  it a fault a person sees. */
 const SHARE_MAX = 0.1;
 
-/** A registration found on the edge of the search was cut off by it. */
 /** The ends of the search a registration came to rest on: a fit found there
  *  may lie beyond it. */
 export function registrationEdges(

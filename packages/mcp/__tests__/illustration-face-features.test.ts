@@ -836,7 +836,93 @@ describe("faceFeatures.<part>: the rows of the table", () => {
     const o = partOf(out, "irises");
     expect(o.check.pass).toBe(false);
     expect(o.check.hint).toMatch(/outside its white/);
-    expect(partOf(out, "whites").check.pass).toBe(true);
+    // The short white is also short of the landmark cut's white: its own rule.
+    expect(partOf(out, "whites").check.hint).toMatch(/lack the white/);
+  });
+
+  it("a white too faint to clip the iris is no white for the iris, nor for the landmark white", () => {
+    const faint = read(
+      withPart("whites", {
+        R: [st(34, 53, 86, 77, undefined, 10)],
+        L: PLACE.whites.L,
+      }),
+    );
+    expect(partOf(faint, "irises").check.hint).toMatch(
+      /R's irises paint lies more than 2 px outside its white/,
+    );
+    expect(partOf(faint, "whites").check.hint).toMatch(
+      /visible white on R lies more than 2 px/,
+    );
+    const edge = read(
+      withPart("whites", {
+        R: [st(34, 53, 86, 77), st(33, 53, 33, 77, undefined, 40)],
+        L: PLACE.whites.L,
+      }),
+    );
+    expect(partOf(edge, "whites").check.pass).toBe(true);
+    expect(partOf(edge, "irises").check.pass).toBe(true);
+  });
+
+  it.each([
+    ["lashes_upper", /lacks the lash the cut found/],
+    ["brows", /lacks the brow the cut found/],
+    ["irises", /R's irises has no paint at alpha 128 or over/],
+    ["lashes_lower", /R's lashes_lower has no paint at alpha 128 or over/],
+  ] as const)(
+    "%s: a layer at alpha 10 on one side does not pass, and `accept` overturns it",
+    (part, rule) => {
+      const faint = PLACE[part].R.map((s) => ({ ...s, a: 10 }));
+      const r = read(withPart(part, { R: faint, L: PLACE[part].L }));
+      const p = partOf(r, part);
+      expect(p.check.pass).toBe(false);
+      expect(p.structural).toBe(false);
+      expect(p.check.hint).toMatch(rule);
+      expect(decideFaceFeatures(r.registration, r.parts, [part]).used).toBe(
+        true,
+      );
+    },
+  );
+
+  it("a faint upper lash does not stand for the white a lash covers", () => {
+    // A white that passes only because the lash's paint covers the rest.
+    const whites = { R: [st(42, 53, 86, 77)], L: PLACE.whites.L };
+    expect(partOf(read({ ...PLACE, whites }), "whites").check.pass).toBe(true);
+    const lash = PLACE.lashes_upper.R.map((s) => ({ ...s, a: 10 }));
+    const r = read({
+      ...PLACE,
+      whites,
+      lashes_upper: { R: lash, L: PLACE.lashes_upper.L },
+    });
+    expect(partOf(r, "whites").check.pass).toBe(false);
+    expect(partOf(r, "whites").check.hint).toMatch(/visible white on R lies/);
+  });
+
+  it("whites: a white missing outside the iris's footprint does not pass, one side or both, and `accept` overturns it", () => {
+    const footprint = [st(49, 54, 71, 76)];
+    const oneSide = read(
+      withPart("whites", { R: footprint, L: PLACE.whites.L }),
+    );
+    const w = partOf(oneSide, "whites");
+    expect(w.check.pass).toBe(false);
+    expect(w.structural).toBe(false);
+    expect(w.check.hint).toMatch(
+      /of the landmark cut's visible white on R lies more than 2 px from the paint of the whites and lash layers: the whites lack the white the cut found \(limit 0.2\)/,
+    );
+    expect(w.check.hint).not.toMatch(/white on L lies/);
+    expect(w.check.value).toBe(0);
+
+    const bothSides = read(withPart("whites", both(footprint)));
+    const b = partOf(bothSides, "whites");
+    expect(b.check.pass).toBe(false);
+    expect(b.check.hint).toMatch(/white on R lies/);
+    expect(b.check.hint).toMatch(/white on L lies/);
+    expect(
+      decideFaceFeatures(bothSides.registration, bothSides.parts).used,
+    ).toBe(false);
+    expect(
+      decideFaceFeatures(bothSides.registration, bothSides.parts, ["whites"])
+        .used,
+    ).toBe(true);
   });
 
   it("lashes_lower: 12 px down and 12 px up into the eye do not pass", () => {
@@ -1139,6 +1225,46 @@ describe("the pieces", () => {
     expect(p.check.pass).toBe(false);
     expect(p.structural).toBe(false);
     expect(p.check.hint).toMatch(/piece of 9 px at \[30, 74, 32, 76\]/);
+  });
+
+  it("a layer of thousands of isolated specks is read as one hint, not a crash", () => {
+    const big = { width: 1100, height: 1100 };
+    const n = big.width * big.height;
+    const eyeRole = (x0: number, x1: number): LayerPaint => {
+      const alpha = new Float32Array(n);
+      for (let y = 500; y < 540; y++)
+        alpha.fill(1, y * big.width + x0, y * big.width + x1);
+      return { rgb: new Float32Array(n * 3), alpha };
+    };
+    const roles = new Map([
+      ["eye_R", eyeRole(100, 200)],
+      ["eye_L", eyeRole(900, 1000)],
+    ]);
+    const rgba = Buffer.alloc(n * 4);
+    // Every other pixel of every other row, far from both eyes: 300k pieces.
+    for (let y = 0; y < 400; y += 2) {
+      for (let x = 0; x < big.width; x += 2)
+        rgba.set([9, 9, 9, 40], (y * big.width + x) * 4);
+    }
+    const layers = FACE_FEATURE_PARTS.map(
+      (part): FaceFeatureLayer => ({
+        part,
+        rgba: part === "whites" ? rgba : Buffer.alloc(n * 4),
+        file: big,
+      }),
+    );
+    const r = readFaceFeatureParts({
+      layers,
+      canvas: big,
+      crop: { x: 0, y: 0, w: big.width, h: big.height },
+      landmarks: lm3(),
+      cut: { roles },
+      registration: IDENTITY,
+    });
+    const hint = partOf(r, "whites").check.hint;
+    expect(partOf(r, "whites").check.pass).toBe(false);
+    expect(hint).toMatch(/R's whites: \d+ more pieces stand wholly clear/);
+    expect(hint.length).toBeLessThan(5000);
   });
 
   it("reads a piece on the L side, and only there", () => {
@@ -1673,6 +1799,38 @@ describe("applying a used set to the feature cut", () => {
     expect(roles.get("nose")).toBe(features.roles.get("nose"));
     expect(r.features.mouth).toBe(features.mouth);
     expect(r.features.checks).toBe(features.checks);
+  });
+
+  it("samples the white's tone only where the landmark cut shows white, not under its iris and lashes", () => {
+    // The generated iris is smaller than the landmark cut's: the ring of the
+    // landmark iris it leaves bare, and the landmark lashes, are 50 in the
+    // picture, the white beside them 200.
+    const ctx = ctxOf();
+    const dark = (x: number, y: number) =>
+      [0, 120].some(
+        (ox) =>
+          (x >= 48 + ox && x <= 72 + ox && y >= 53 && y <= 77) ||
+          (x >= 32 + ox && x <= 88 + ox && y >= 50 && y <= 54) ||
+          (x >= 30 + ox && x <= 34 + ox && y >= 55 && y <= 64),
+      );
+    for (let y = 0; y < CW.height; y++) {
+      for (let x = 0; x < CW.width; x++) {
+        ctx.pic.rgb.fill(
+          dark(x, y) ? 50 : 200,
+          at3(x, y) * 3,
+          at3(x, y) * 3 + 3,
+        );
+      }
+    }
+    const small = { ...PLACE, irises: both([st(52, 57, 68, 73)]) };
+    const args = applyArgs({ ctx, ...decided(small) });
+    expect(args.decision.used).toBe(true);
+    const r = applyFaceFeatures(args as never);
+    // The white layer is 240: 200 - 240 on both sides.
+    expect(r.report.whitesShift).toEqual({
+      R: [-40, -40, -40],
+      L: [-40, -40, -40],
+    });
   });
 
   it("adds the paint to the holes, grown by the cutter's edge, and fills the skin again", () => {

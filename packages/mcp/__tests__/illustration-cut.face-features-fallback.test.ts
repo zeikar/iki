@@ -153,6 +153,36 @@ describe("face-feature layers the cut does not use", () => {
       /within 24 levels of the iris layer there: the iris is left drawn in the white/,
     ],
     [
+      "the right white missing beside the iris",
+      { whiteBesideIris: "R" },
+      "whites",
+      /of the landmark cut's visible white on R lies more than 2 px from the paint of the whites and lash layers: the whites lack the white the cut found/,
+    ],
+    [
+      "both whites missing beside the irises",
+      { whiteBesideIris: "both" },
+      "whites",
+      /visible white on R lies.*visible white on L lies/,
+    ],
+    [
+      "the right white nearly transparent",
+      { faintWhite: "R" },
+      "whites",
+      /visible white on R lies more than 2 px/,
+    ],
+    [
+      "both upper lashes nearly transparent",
+      { faintUpper: true },
+      "lashes_upper",
+      /the layer lacks the lash the cut found/,
+    ],
+    [
+      "a noisy whites layer of thousands of faint specks",
+      { specks: "whites" },
+      "whites",
+      /R's whites: \d+ more pieces stand wholly clear of its part/,
+    ],
+    [
       "the two lash layers swapped",
       { swapLashes: true },
       "lashes_upper",

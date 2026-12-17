@@ -5,9 +5,9 @@
   },
   "partCount": 30,
   "parameterCount": 24,
-  "atlasBytes": 998086,
-  "modelBytes": 2070796,
-  "modelSha256": "ab6aa34466dfb11d7ed29f1b6da32681f81af159cd938d6216b9fbeabd0f8295",
+  "atlasBytes": 987426,
+  "modelBytes": 2060136,
+  "modelSha256": "cc950cad5ac887207d149d10121a4159b66bf056419392e753c8b8b36fb8c195",
   "turn": {
     "achieved": {
       "eyeShift": 0.2033,
@@ -560,14 +560,14 @@
       },
       "whitesShift": {
         "R": [
-          -1.35,
-          -1.17,
-          -1.21
+          -0.76,
+          -0.82,
+          -0.83
         ],
         "L": [
-          -1.52,
-          -1.18,
-          -1.19
+          -1.42,
+          -1.53,
+          -1.57
         ]
       },
       "lashCorner": {

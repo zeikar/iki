@@ -240,7 +240,8 @@ my own cut of the eyes and brows instead and tell you, at no further charge. I
 ask again before any further request, two more at most. Shall I make the
 request?"
 
-**On a yes, read `face-features.md`** and follow it: it has the crop, the
+**On a yes, read `face-features.md`** and follow it: it has the crop (the
+request waits for the eyes' and brows' landmarks from Steps 2 and 3), the
 prompt, the checks and what the layers change in the later steps.
 
 ### Step 2 — One zoomed view per part
