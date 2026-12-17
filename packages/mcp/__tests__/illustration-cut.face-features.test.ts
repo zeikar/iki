@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { readLayerOnCanvas } from "../src/illustration";
 import {
   cutLayersFromIllustration,
+  formatCutReport,
   type CutLayersFromIllustrationResult,
 } from "../src/illustration-cut";
 import { warpDrawing } from "../src/merge-generated";
@@ -376,6 +377,31 @@ describe("the lash corner", () => {
       }
       expect(worst, side).toBeLessThanOrEqual(2);
     }
+  });
+
+  it("prints the FACEFEATURES lines before the last line, and none without the key", async () => {
+    const lines = formatCutReport(corner).split("\n");
+    const ff = lines.filter((l) => l.startsWith("FACEFEATURES"));
+    const report = corner.faceFeatures!;
+    expect(ff).toEqual([
+      expect.stringMatching(
+        /^FACEFEATURES registration scale [\d.]+ shift \(-?\d+, -?\d+\), correlation 0\.\d{3}$/,
+      ),
+      "FACEFEATURES used",
+      expect.stringMatching(
+        /^FACEFEATURES white shift L \(-?[\d.]+, -?[\d.]+, -?[\d.]+\) R \(-?[\d.]+, -?[\d.]+, -?[\d.]+\)$/,
+      ),
+      `FACEFEATURES lash corner L ${report.lashCorner.L!.moved} px to the lower lash, ${report.lashCorner.L!.left} px left; R ${report.lashCorner.R!.moved} px to the lower lash, ${report.lashCorner.R!.left} px left`,
+    ]);
+    expect(lines.indexOf(ff[0])).toBeGreaterThan(
+      lines.findIndex((l) => l.startsWith("CHECK ")),
+    );
+    expect(lines.at(-1)).toBe("CUT pass");
+    expect(lines.at(-2)).toBe(ff.at(-1));
+    expect(formatCutReport(plain)).not.toMatch(/lash corner/);
+    expect(formatCutReport(await cutOk(file, undefined as never))).not.toMatch(
+      /FACEFEATURES/,
+    );
   });
 
   it("changes no other file, and no part check's reading", async () => {

@@ -135,6 +135,15 @@ export type {
   DecompositionRole,
   EntryRole,
 } from "./illustration-decomposition";
+export type {
+  FaceFeatureEntry,
+  FaceFeaturePart,
+  FaceFeaturesInput,
+  FaceFeaturesRegistration,
+  FaceFeaturesReport,
+  LashCorner,
+  LashCornerReport,
+} from "./illustration-face-features";
 export {
   mergeGeneratedLayer,
   formatMergeReport,

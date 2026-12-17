@@ -2699,13 +2699,64 @@ function decompositionLines(d: DecompositionReport): string[] {
   ];
 }
 
+/** Where the face-feature layers were laid, whether they were used and why,
+ *  what a used set took of the picture's tone and of the lash corner. */
+function faceFeaturesLines(f: FaceFeaturesReport): string[] {
+  const { scale, dx, dy, correlation } = f.registration ?? {};
+  const lines = [
+    f.registration
+      ? `FACEFEATURES registration scale ${scale} shift (${dx}, ${dy}), correlation ${correlation!.toFixed(3)}`
+      : "FACEFEATURES registration: none found",
+  ];
+  if (!f.used) {
+    const kept = f.keptBack.join(", ");
+    lines.push(
+      `FACEFEATURES not used, the landmark cut's eyes and brows stand: ${kept}${f.couldNotOverturn.length > 0 ? `; accept cannot overturn ${f.couldNotOverturn.join(", ")}` : ""}`,
+    );
+  } else if (f.accepted.length > 0) {
+    lines.push(
+      `FACEFEATURES used on the caller's word, although: ${f.accepted.map((a) => `${a.id} (${a.rule})`).join(", ")}`,
+    );
+  } else {
+    lines.push("FACEFEATURES used");
+  }
+  if (f.notNeeded.length > 0) {
+    lines.push(`FACEFEATURES accept not needed: ${f.notNeeded.join(", ")}`);
+  }
+  if (f.used) {
+    const sides = ["L", "R"] as const;
+    lines.push(
+      `FACEFEATURES white shift ${sides
+        .map(
+          (s) =>
+            `${s} ${f.whitesShift[s] ? `(${f.whitesShift[s]!.join(", ")})` : "none"}`,
+        )
+        .join(" ")}`,
+    );
+    const corners = sides.filter((s) => f.lashCorner[s]);
+    if (corners.length > 0) {
+      lines.push(
+        `FACEFEATURES lash corner ${corners
+          .map((s) => {
+            const c = f.lashCorner[s]!;
+            return c.applied
+              ? `${s} ${c.moved} px to the lower lash, ${c.left} px left`
+              : `${s} not applied: the box would leave no upper lash`;
+          })
+          .join("; ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
 /**
  * A cut as the tool's text: the written files one per line, a `CHECK` line
  * per check (`WARN` a warn-level check that did not pass, `FAIL` a
  * fail-level one), the `MEASURE:` lines, with `keepDrawnLine` the
  * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, with a `decomposition` its
- * `DECOMPOSITION` lines, with `drawnArms` the `DRAWNARMS {…}` line after
- * them, and last `CUT pass` or
+ * `DECOMPOSITION` lines, with `faceFeatures` its `FACEFEATURES` lines, with
+ * `drawnArms` the `DRAWNARMS {…}` line after them, and last `CUT pass` or
  * `CUT FAIL:` with the failed fail-level checks.
  */
 export function formatCutReport(
@@ -2743,6 +2794,7 @@ export function formatCutReport(
         ]
       : []),
     ...(r.decomposition ? decompositionLines(r.decomposition) : []),
+    ...(r.faceFeatures ? faceFeaturesLines(r.faceFeatures) : []),
     ...(r.drawnArms ? [`DRAWNARMS ${JSON.stringify(r.drawnArms)}`] : []),
     failed.length === 0 ? "CUT pass" : `CUT FAIL: ${failed.join(", ")}`,
   ].join("\n");

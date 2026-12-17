@@ -1575,6 +1575,41 @@ describe("MCP server integration", () => {
     expect(fs.readdirSync(outputDir)).toEqual([]);
   });
 
+  it("cut_layers_from_illustration lists a faceFeatures input, and refuses a bad entry as INVALID: faceFeatures.layers[0] before writing anything", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const tool = tools.find((t) => t.name === "cut_layers_from_illustration")!;
+    expect(Object.keys(tool.inputSchema.properties!)).toContain("faceFeatures");
+    const described = (
+      tool.inputSchema.properties!.faceFeatures as { description: string }
+    ).description;
+    expect(described).toMatch(/`lashCorner`/);
+    expect(described).toMatch(/`accept`/);
+    expect(tool.description).toMatch(/FACEFEATURES/);
+    const dir = tmpDir();
+    const imagePath = path.join(dir, "character.png");
+    await writeCharacter(imagePath, PINK_ON_PEACH);
+    const outputDir = path.join(dir, "layers");
+    fs.mkdirSync(outputDir);
+    const refused = await pair.client.callTool({
+      name: "cut_layers_from_illustration",
+      arguments: {
+        imagePath,
+        outputDir,
+        landmarks: characterLandmarks(),
+        faceFeatures: {
+          crop: { x: 300, y: 200, w: 500, h: 500 },
+          layers: [{ path: "a.png" }],
+        },
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    expect(refused.structuredContent).toMatchObject({ ok: false });
+    const [msg] = refused.content as { type: string; text: string }[];
+    expect(msg.text).toMatch(/^INVALID: faceFeatures\.layers\[0\]/);
+    expect(fs.readdirSync(outputDir)).toEqual([]);
+  });
+
   it("cut_layers_from_illustration lists keyedFrom and passes it on: an opaque picture is refused as INVALID: keyedFrom before writing anything", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();

@@ -8,7 +8,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { cutLayersFromIllustration } from "../src/illustration-cut";
+import {
+  cutLayersFromIllustration,
+  formatCutReport,
+} from "../src/illustration-cut";
 import {
   characterLandmarks,
   CHEEK_PATCH,
@@ -253,6 +256,59 @@ describe("face-feature layers the cut does not use", () => {
       const shift = r.faceFeatures!.whitesShift.R ?? [0, 0, 0];
       const want = shift.map((d) => Math.max(0, Math.min(255, 255 + d)));
       expect(off(px, want)).toBeLessThanOrEqual(3);
+    });
+
+    it("prints what was used on the caller's word, with the rule that did not pass and no value pair", async () => {
+      const { r } = await cutWith({ creasesDy: 20 }, { accept: ["creases"] });
+      const lines = formatCutReport(r)
+        .split("\n")
+        .filter((l) => l.startsWith("FACEFEATURES"));
+      expect(lines[1]).toBe(
+        `FACEFEATURES used on the caller's word, although: faceFeatures.creases (${r.faceFeatures!.accepted[0].rule})`,
+      );
+      expect(lines[1]).toMatch(/on or under the upper lash's top edge/);
+      expect(lines[1]).not.toMatch(/\(limit 0\.3\) \(limit/);
+    });
+
+    it("prints not used with the checks, and what accept cannot overturn", async () => {
+      const kept = formatCutReport((await cutWith({ lowerDy: 20 })).r);
+      expect(kept).toMatch(
+        /^FACEFEATURES not used, the landmark cut's eyes and brows stand: faceFeatures\.lashes_lower$/m,
+      );
+      expect(kept).not.toMatch(/white shift|lash corner/);
+      const { r } = await cutWith({ noIris: "R" }, { accept: ["irises"] });
+      expect(formatCutReport(r)).toMatch(
+        /^FACEFEATURES not used, the landmark cut's eyes and brows stand: .*faceFeatures\.irises; accept cannot overturn .*faceFeatures\.irises$/m,
+      );
+    });
+
+    it("prints that accept was not needed beside a set that is used", async () => {
+      const { r } = await cutWith({}, { accept: ["brows"] });
+      const lines = formatCutReport(r)
+        .split("\n")
+        .filter((l) => l.startsWith("FACEFEATURES"));
+      expect(lines[1]).toBe("FACEFEATURES used");
+      expect(lines[2]).toBe("FACEFEATURES accept not needed: brows");
+    });
+
+    it("prints registration: none found when the search finds nothing", () => {
+      const f = { ...without } as Ok;
+      f.faceFeatures = {
+        crop: { x: 0, y: 0, w: 1, h: 1 },
+        registration: null,
+        used: false,
+        keptBack: ["faceFeatures.registration"],
+        accepted: [],
+        notNeeded: [],
+        couldNotOverturn: [],
+        paint: {} as never,
+        whitesShift: { R: null, L: null },
+        lashCorner: {},
+        zone: 0,
+      };
+      expect(formatCutReport(f)).toMatch(
+        /^FACEFEATURES registration: none found\nFACEFEATURES not used/m,
+      );
     });
 
     it("does not use a set with one side of the irises missing, whatever is named", async () => {
