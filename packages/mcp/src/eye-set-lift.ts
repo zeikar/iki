@@ -449,7 +449,7 @@ async function placeRedraw(
 
 /** 8-connected pieces of a mask: each pixel's piece id (-1 off the mask) and
  *  the pieces' sizes. */
-function pieces(
+export function pieces(
   { width, height }: CanvasSize,
   mask: Mask,
 ): { label: Int32Array; sizes: number[] } {

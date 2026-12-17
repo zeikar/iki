@@ -9,14 +9,27 @@ import { afterAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { ALPHA_BBOX_THRESHOLD } from "@ikijs/editor";
 import {
   FACE_FEATURE_PARTS,
+  clearUnderPaintFloor,
+  decideFaceFeatures,
+  faceFeaturesRegistrationCheck,
+  readFaceFeatureParts,
   readFaceFeatures,
   registerFaceFeatures,
+  sideReferences,
+  splitBySide,
+  splitColumn,
   validateFaceFeatures,
   type FaceFeatureLayer,
+  type FaceFeaturePart,
   type FaceFeaturesInput,
+  type FaceFeaturesRegistration,
+  type PartReading,
 } from "../src/illustration-face-features";
+import { SEARCH_SCALES, SEARCH_SHIFT } from "../src/merge-generated";
+import type { LayerPaint } from "../src/illustration-context";
 import type { IllustrationLandmarks } from "../src/illustration-landmarks";
 import { MAX_INPUT_PIXELS, MAX_TOTAL_PIXELS } from "../src/limits";
 
@@ -510,5 +523,796 @@ describe("registerFaceFeatures", () => {
     );
     expect(registration).toBeNull();
     expect(layers).toBe(given);
+  });
+});
+
+// ---- Task 3: the sides, the references, the readings, the decision ----
+
+type Rgb = [number, number, number];
+type Stroke = { r: [number, number, number, number]; c?: Rgb; a?: number };
+type Sides = { R: Stroke[]; L: Stroke[] };
+type Spec = Record<FaceFeaturePart, Sides>;
+
+const CW = { width: 240, height: 140 };
+const CROP3 = { x: 10, y: 10, w: 220, h: 120 };
+const SPLIT = 120;
+const IDENTITY: FaceFeaturesRegistration = {
+  scale: 1,
+  dx: 0,
+  dy: 0,
+  correlation: 0.95,
+};
+const lm3 = (): Lm => {
+  const e = (ox: number) => ({
+    box: [30 + ox, 50, 90 + ox, 80] as [number, number, number, number],
+    iris: { cx: 60 + ox, cy: 65, rx: 12, ry: 12 },
+  });
+  const b = (ox: number) => ({
+    line: [
+      [34 + ox, 32],
+      [60 + ox, 30],
+      [86 + ox, 32],
+    ] as [number, number][],
+    halfWidth: 6,
+    tailHalfWidth: 4,
+  });
+  return { eyes: { R: e(0), L: e(120) }, brows: { R: b(0), L: b(120) } };
+};
+
+const COLOUR: Record<FaceFeaturePart, Rgb> = {
+  creases: [150, 90, 80],
+  whites: [240, 240, 240],
+  irises: [60, 90, 140],
+  lashes_lower: [40, 30, 30],
+  lashes_upper: [30, 20, 20],
+  brows: [70, 50, 40],
+};
+const st = (
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  c?: Rgb,
+  a?: number,
+): Stroke => ({ r: [x0, y0, x1, y1], c, a });
+const mirror = (ss: Stroke[], dx = 120, dy = 0): Stroke[] =>
+  ss.map(({ r: [x0, y0, x1, y1], c, a }) => ({
+    r: [x0 + dx, y0 + dy, x1 + dx, y1 + dy],
+    c,
+    a,
+  }));
+const both = (ss: Stroke[]): Sides => ({ R: ss, L: mirror(ss) });
+const PLACE: Spec = {
+  creases: both([st(36, 44, 84, 45)]),
+  whites: both([st(34, 53, 86, 77)]),
+  irises: both([st(49, 54, 71, 76)]),
+  lashes_lower: both([st(36, 74, 84, 76)]),
+  lashes_upper: both([st(32, 50, 88, 54), st(30, 55, 34, 64)]),
+  brows: both([st(36, 29, 84, 35)]),
+};
+
+function stackOf(spec: Spec, file = { width: 440, height: 240 }) {
+  return FACE_FEATURE_PARTS.map((part): FaceFeatureLayer => {
+    const rgba = Buffer.alloc(CW.width * CW.height * 4);
+    for (const { r, c, a } of [...spec[part].R, ...spec[part].L]) {
+      for (let y = r[1]; y <= r[3]; y++) {
+        for (let x = r[0]; x <= r[2]; x++) {
+          const i = (y * CW.width + x) * 4;
+          rgba.set([...(c ?? COLOUR[part]), a ?? 255], i);
+        }
+      }
+    }
+    return { part, rgba, file };
+  });
+}
+
+type RoleRects = Record<string, [number, number, number, number][] | null>;
+const ROLE_RECTS: RoleRects = {
+  eye: [[30, 52, 90, 78]],
+  iris: [[48, 53, 72, 77]],
+  lash: [[32, 50, 88, 54]],
+  lash_lower: [[30, 55, 34, 64]],
+  brow: [[34, 28, 86, 36]],
+};
+function rolesOf(over: RoleRects = {}): Map<string, LayerPaint> {
+  const out = new Map<string, LayerPaint>();
+  const rects = { ...ROLE_RECTS, ...over };
+  for (const [name, list] of Object.entries(rects)) {
+    if (list === null) continue;
+    for (const [side, ox] of [
+      ["R", 0],
+      ["L", 120],
+    ] as const) {
+      const n = CW.width * CW.height;
+      const alpha = new Float32Array(n);
+      for (const [x0, y0, x1, y1] of list) {
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0 + ox; x <= x1 + ox; x++) {
+            alpha[y * CW.width + x] = 1;
+          }
+        }
+      }
+      out.set(`${name}_${side}`, { rgb: new Float32Array(n * 3), alpha });
+    }
+  }
+  return out;
+}
+
+function read(
+  spec: Spec = PLACE,
+  opts: {
+    roles?: Map<string, LayerPaint>;
+    landmarks?: Lm;
+    registration?: FaceFeaturesRegistration | null;
+    file?: { width: number; height: number };
+  } = {},
+) {
+  return readFaceFeatureParts({
+    layers: stackOf(spec, opts.file),
+    canvas: CW,
+    crop: CROP3,
+    landmarks: opts.landmarks ?? lm3(),
+    cut: { roles: opts.roles ?? rolesOf() },
+    registration:
+      opts.registration === undefined ? IDENTITY : opts.registration,
+  });
+}
+const partOf = (r: { parts: PartReading[] }, part: FaceFeaturePart) =>
+  r.parts.find((p) => p.part === part)!;
+const withPart = (part: FaceFeaturePart, sides: Sides): Spec => ({
+  ...PLACE,
+  [part]: sides,
+});
+const rgbaAt = (layer: FaceFeatureLayer, x: number, y: number) => [
+  ...layer.rgba.subarray((y * CW.width + x) * 4, (y * CW.width + x) * 4 + 4),
+];
+
+describe("the paint floor", () => {
+  it("clears a pixel under ALPHA_BBOX_THRESHOLD, keeps one at it at its own alpha, and keeps a lone pixel", () => {
+    const layers = stackOf({
+      ...PLACE,
+      whites: {
+        R: [
+          st(40, 60, 40, 60, [10, 20, 30], ALPHA_BBOX_THRESHOLD - 1),
+          st(42, 60, 42, 60, [10, 20, 30], ALPHA_BBOX_THRESHOLD),
+          st(80, 100, 80, 100, [9, 9, 9], 200),
+        ],
+        L: [],
+      },
+    });
+    const [, whites] = clearUnderPaintFloor(layers);
+    expect(rgbaAt(whites, 40, 60)).toEqual([0, 0, 0, 0]);
+    expect(rgbaAt(whites, 42, 60)).toEqual([10, 20, 30, ALPHA_BBOX_THRESHOLD]);
+    expect(rgbaAt(whites, 80, 100)).toEqual([9, 9, 9, 200]);
+    expect(whites.part).toBe("whites");
+    expect(whites.file).toEqual(layers[1].file);
+    // The layer as read is not written to.
+    expect(rgbaAt(layers[1], 40, 60)[3]).toBe(ALPHA_BBOX_THRESHOLD - 1);
+  });
+});
+
+describe("the split column and the sides", () => {
+  const eyes = (rr: number, ll: number): Lm => ({
+    eyes: { R: eye([20, 40, rr, 60]), L: eye([ll, 40, 130, 60]) },
+  });
+  it("is the half of the sum of the eye boxes' inner edges, rounded down", () => {
+    expect(splitColumn(eyes(60, 90))).toBe(75);
+    expect(splitColumn(eyes(61, 90))).toBe(75);
+    expect(splitColumn(eyes(61, 91))).toBe(76);
+  });
+
+  it("puts the columns left of it on R, right of it on L, and counts the column apart, on an off-centre face", () => {
+    const canvas = { width: 160, height: 80 };
+    const lm = eyes(61, 90);
+    const column = splitColumn(lm);
+    const rgba = Buffer.alloc(160 * 80 * 4);
+    for (const x of [column - 1, column, column + 1, column + 1]) {
+      rgba.set([1, 2, 3, 255], (10 * 160 + x) * 4);
+    }
+    rgba.set([1, 2, 3, 255], (11 * 160 + column) * 4);
+    const split = splitBySide(
+      { part: "whites", rgba, file: canvas },
+      canvas,
+      column,
+    );
+    expect(column).toBe(75);
+    expect(split.sides.R.pixels).toBe(1);
+    expect(split.sides.R.mask[10 * 160 + 74]).toBe(1);
+    expect(split.sides.L.pixels).toBe(1);
+    expect(split.sides.L.mask[10 * 160 + 76]).toBe(1);
+    expect(split.onColumn).toBe(2);
+  });
+});
+
+describe("a side's references", () => {
+  const n = CW.width * CW.height;
+  const on = (m: Uint8Array) => m.reduce((s, v) => s + v, 0);
+  it("reads E, the lash parts, the brow, the ellipse and the line off the roles and landmarks", () => {
+    const refs = sideReferences({ roles: rolesOf() }, lm3(), CW);
+    const R = refs.R;
+    expect(R.eye![60 * CW.width + 31]).toBe(1);
+    expect(R.eye![51 * CW.width + 31]).toBe(0);
+    expect(R.eye![50 * CW.width + 40]).toBe(1);
+    expect(R.eye![79 * CW.width + 60]).toBe(0);
+    expect(on(R.lash!)).toBe(57 * 5);
+    expect(on(R.lashLower!)).toBe(5 * 10);
+    expect(on(R.lashes!)).toBe(57 * 5 + 50);
+    expect(on(R.brow!)).toBe(53 * 9);
+    expect(R.iris).toEqual({ cx: 60, cy: 65, rx: 12, ry: 12 });
+    expect(R.browLine).toEqual({ line: lm3().brows!.R!.line, halfWidth: 6 });
+    expect(refs.L.eye![60 * CW.width + 151]).toBe(1);
+    expect(R.eye!.length).toBe(n);
+  });
+
+  it("takes an unwritten role as an absent reference, not an empty one", () => {
+    const refs = sideReferences(
+      { roles: rolesOf({ lash_lower: null, brow: null, iris: null }) },
+      lm3(),
+      CW,
+    );
+    expect(refs.R.lashLower).toBeNull();
+    expect(on(refs.R.lashes!)).toBe(57 * 5);
+    expect(refs.R.brow).toBeNull();
+    expect(on(refs.R.eye!)).toBe(
+      on(sideReferences({ roles: rolesOf() }, lm3(), CW).R.eye!),
+    );
+    const none = sideReferences(
+      {
+        roles: rolesOf({ eye: null, iris: null, lash: null, lash_lower: null }),
+      },
+      lm3(),
+      CW,
+    );
+    expect(none.R.eye).toBeNull();
+    expect(none.R.lashes).toBeNull();
+    const noBrows = sideReferences(
+      { roles: rolesOf() },
+      { eyes: lm3().eyes },
+      CW,
+    );
+    expect(noBrows.R.browLine).toBeNull();
+  });
+});
+
+describe("faceFeatures.<part>: the rows of the table", () => {
+  it("reads every part in place as passing, under its limit", () => {
+    const r = read();
+    expect(r.column).toBe(SPLIT);
+    for (const p of r.parts) {
+      expect(p.check.pass, `${p.part}: ${p.check.hint}`).toBe(true);
+      expect(p.check.id).toBe(`faceFeatures.${p.part}`);
+      expect(p.check.level).toBe("warn");
+      expect(p.structural).toBe(false);
+    }
+    expect(r.registration.pass).toBe(true);
+    expect(r.parts.map((p) => p.part)).toEqual([...FACE_FEATURE_PARTS]);
+  });
+
+  it("whites: 20 px down is outside the eye; the iris drawn in the white does not pass", () => {
+    const down = read(withPart("whites", both([st(34, 73, 86, 97)])));
+    const w = partOf(down, "whites");
+    expect(w.check.pass).toBe(false);
+    expect(w.structural).toBe(false);
+    expect(w.check.value).toBeGreaterThan(0.05);
+    expect(w.check.limit).toBe(0.05);
+    expect(w.check.hint).toMatch(
+      /more than 2 px outside the landmark cut's eye/,
+    );
+
+    const left = read(
+      withPart(
+        "whites",
+        both([st(34, 53, 86, 77), st(49, 54, 71, 76, COLOUR.irises)]),
+      ),
+    );
+    const l = partOf(left, "whites");
+    expect(l.check.pass).toBe(false);
+    expect(l.check.value).toBe(0);
+    expect(l.check.hint).toMatch(/iris layer's paint/);
+    expect(l.structural).toBe(false);
+  });
+
+  it("irises: a third of the ellipse sideways does not pass; hanging out of its white does not pass", () => {
+    const side = read(withPart("irises", both([st(53, 54, 75, 76)])));
+    const i = partOf(side, "irises");
+    expect(i.check.pass).toBe(false);
+    expect(i.check.hint).toMatch(/centre/);
+    expect(i.check.value).toBe(0);
+
+    const out = read({
+      ...PLACE,
+      whites: both([st(34, 53, 86, 62)]),
+    });
+    const o = partOf(out, "irises");
+    expect(o.check.pass).toBe(false);
+    expect(o.check.hint).toMatch(/outside its white/);
+    expect(partOf(out, "whites").check.pass).toBe(true);
+  });
+
+  it("lashes_lower: 12 px down and 12 px up into the eye do not pass", () => {
+    for (const dy of [12, -12]) {
+      const r = read(
+        withPart("lashes_lower", both([st(36, 74 + dy, 84, 76 + dy)])),
+      );
+      const p = partOf(r, "lashes_lower");
+      expect(p.check.pass, `dy ${dy}`).toBe(false);
+      expect(p.check.value).toBeGreaterThan(0.1);
+      expect(p.check.hint).toMatch(
+        /outside or .* inside .*edge of the landmark cut's eye/,
+      );
+    }
+  });
+
+  it("lashes_upper: 20 px up does not pass; the lower outer corner in the landmark lash_lower reads in place", () => {
+    const up = read(
+      withPart("lashes_upper", both([st(32, 30, 88, 34), st(30, 35, 34, 44)])),
+    );
+    const u = partOf(up, "lashes_upper");
+    expect(u.check.pass).toBe(false);
+    expect(u.check.hint).toMatch(
+      /more than 8 px from the landmark cut's lash and lash_lower/,
+    );
+    const inPlace = partOf(read(), "lashes_upper");
+    expect(inPlace.check.pass).toBe(true);
+    expect(inPlace.check.value).toBe(0);
+  });
+
+  it("lashes_upper: the lid line drawn into the upper layer as well as the lower does not pass", () => {
+    // The landmark cut's lash_lower holds the lid line here so that the
+    // first column reads in place and only the second rule can fail.
+    const roles = rolesOf({
+      lash_lower: [
+        [30, 55, 34, 64],
+        [36, 74, 84, 76],
+      ],
+    });
+    const r = read(
+      withPart(
+        "lashes_upper",
+        both([st(32, 50, 88, 54), st(30, 55, 34, 64), st(36, 74, 84, 76)]),
+      ),
+      { roles },
+    );
+    const p = partOf(r, "lashes_upper");
+    expect(p.check.value).toBe(0);
+    expect(p.check.pass).toBe(false);
+    expect(p.structural).toBe(false);
+    expect(p.check.hint).toMatch(
+      /lower-lash layer's paint .* painted in this layer too/,
+    );
+  });
+
+  it("lashes_upper: a lash far from the landmark lash fails the reverse rule", () => {
+    const r = read(
+      withPart("lashes_upper", both([st(32, 50, 50, 54), st(30, 55, 34, 64)])),
+    );
+    const p = partOf(r, "lashes_upper");
+    expect(p.check.pass).toBe(false);
+    expect(p.check.value).toBe(0);
+    expect(p.check.hint).toMatch(
+      /of the landmark cut's lash on R lies more than 4 px from the upper-lash layer/,
+    );
+  });
+
+  it("creases: 20 px down onto the upper lash and 20 px up do not pass; in place passes", () => {
+    for (const dy of [20, -20]) {
+      const r = read(withPart("creases", both([st(36, 44 + dy, 84, 45 + dy)])));
+      const p = partOf(r, "creases");
+      expect(p.check.pass, `dy ${dy}`).toBe(false);
+      expect(p.check.value).toBeGreaterThan(0.3);
+      expect(p.check.limit).toBe(0.3);
+      expect(p.check.hint).toMatch(/top edge/);
+    }
+  });
+
+  it("brows: 10 px down and 10 px up do not pass", () => {
+    for (const dy of [10, -10]) {
+      const r = read(withPart("brows", both([st(36, 29 + dy, 84, 35 + dy)])));
+      const p = partOf(r, "brows");
+      expect(p.check.pass, `dy ${dy}`).toBe(false);
+      expect(p.structural).toBe(false);
+    }
+    const down = partOf(
+      read(withPart("brows", both([st(36, 39, 84, 45)]))),
+      "brows",
+    );
+    expect(down.check.value).toBeGreaterThan(0.2);
+    expect(down.check.hint).toMatch(
+      /more than 6\+4 px from the landmark brow line/,
+    );
+    const up = partOf(
+      read(withPart("brows", both([st(36, 19, 84, 25)]))),
+      "brows",
+    );
+    expect(up.check.hint).toMatch(
+      /of the landmark cut's brow on R lies more than 4 px from it/,
+    );
+  });
+});
+
+describe("faceFeatures.<part>: structural faults", () => {
+  const structural = (r: ReturnType<typeof read>, part: FaceFeaturePart) => {
+    const p = partOf(r, part);
+    expect(p.check.pass).toBe(false);
+    expect(p.structural).toBe(true);
+    return p.check.hint;
+  };
+
+  it("a required side with no paint, and a side only under the floor", () => {
+    for (const part of [
+      "whites",
+      "irises",
+      "lashes_upper",
+      "lashes_lower",
+      "brows",
+    ] as const) {
+      const hint = structural(
+        read(withPart(part, { R: PLACE[part].R, L: [] })),
+        part,
+      );
+      expect(hint).toMatch(/L has no paint/);
+    }
+    const faint = read(
+      withPart("whites", {
+        R: PLACE.whites.R,
+        L: [st(154, 53, 206, 77, undefined, ALPHA_BBOX_THRESHOLD - 1)],
+      }),
+    );
+    expect(structural(faint, "whites")).toMatch(/L has no paint/);
+  });
+
+  it("creases on one side only; none on either side passes saying none was drawn", () => {
+    expect(
+      structural(
+        read(withPart("creases", { R: PLACE.creases.R, L: [] })),
+        "creases",
+      ),
+    ).toMatch(/L has no paint/);
+    const none = partOf(read(withPart("creases", { R: [], L: [] })), "creases");
+    expect(none.check.pass).toBe(true);
+    expect(none.check.hint).toMatch(/none was drawn/);
+    expect(none.check.value).toBeNull();
+  });
+
+  it("paint on the split column", () => {
+    const r = read(
+      withPart("whites", both([st(34, 53, 86, 77), st(SPLIT, 60, SPLIT, 61)])),
+    );
+    expect(structural(r, "whites")).toMatch(/2 px on the split column 120/);
+  });
+
+  it("no role of the landmark cut's to read the part against", () => {
+    const roles = rolesOf({
+      eye: null,
+      iris: null,
+      lash: null,
+      lash_lower: null,
+      brow: null,
+    });
+    const r = read(PLACE, { roles });
+    for (const part of FACE_FEATURE_PARTS) {
+      expect(structural(r, part)).toMatch(/landmark cut wrote no/);
+    }
+  });
+
+  it("brow paint on a side the landmarks leave out is not handed on, and says so; none declared passes saying the layer is not used", () => {
+    const lm = lm3();
+    delete lm.brows!.L;
+    const r = read(PLACE, { landmarks: lm });
+    const p = partOf(r, "brows");
+    expect(p.check.pass).toBe(true);
+    expect(p.check.hint).toMatch(/L .* not handed on/);
+    expect(r.layers.find((l) => l.part === "brows")!.sides.L.pixels).toBe(0);
+    expect(
+      r.layers.find((l) => l.part === "brows")!.sides.R.pixels,
+    ).toBeGreaterThan(0);
+
+    const none = partOf(
+      read(PLACE, { landmarks: { eyes: lm3().eyes } }),
+      "brows",
+    );
+    expect(none.check.pass).toBe(true);
+    expect(none.check.hint).toMatch(/not used/);
+    expect(none.check.value).toBeNull();
+  });
+});
+
+describe("the pieces", () => {
+  const patch = (part: FaceFeaturePart) =>
+    read(
+      withPart(part, {
+        R: [...PLACE[part].R, st(20, 100, 22, 102, undefined, 100)],
+        L: PLACE[part].L,
+      }),
+    );
+
+  it("a small patch on the cheek keeps whites, upper lashes and creases from passing though it is under the share's limit, and is handed on", () => {
+    for (const part of ["whites", "lashes_upper", "creases"] as const) {
+      const r = patch(part);
+      const p = partOf(r, part);
+      expect(p.check.value, part).toBeLessThan(p.check.limit!);
+      expect(p.check.pass, part).toBe(false);
+      expect(p.structural).toBe(false);
+      expect(p.check.hint).toMatch(/piece of 9 px at \[20, 100, 22, 102\]/);
+      expect(p.check.hint).toMatch(/about \[\d+, \d+, \d+, \d+\]/);
+      const layer = r.layers.find((l) => l.part === part)!;
+      expect(layer.sides.R.mask[101 * CW.width + 21]).toBe(1);
+      expect(rgbaAt(layer as unknown as FaceFeatureLayer, 21, 101)[3]).toBe(
+        100,
+      );
+    }
+  });
+
+  it("carries the locator back through the registration, the crop and the file's size", () => {
+    // The patch sits at canvas x 20..22 once laid back; as the model drew it,
+    // 4 px right of that, in a file at twice the crop's size.
+    const r = read(
+      withPart("whites", {
+        R: [...PLACE.whites.R, st(20, 100, 22, 102, undefined, 100)],
+        L: PLACE.whites.L,
+      }),
+      { registration: { scale: 1, dx: -4, dy: 0, correlation: 0.95 } },
+    );
+    const hint = partOf(r, "whites").check.hint;
+    const m = /about \[(\d+), (\d+), (\d+), (\d+)\]/.exec(hint)!;
+    const [fx0, fy0, fx1, fy1] = m.slice(1).map(Number);
+    // As passed: canvas x 24..26, y 100..102 -> file ((x - crop.x) * 2).
+    const want = [
+      (24 - CROP3.x) * 2,
+      (100 - CROP3.y) * 2,
+      (27 - CROP3.x) * 2 - 1,
+      (103 - CROP3.y) * 2 - 1,
+    ];
+    expect(fx0 <= want[2] && fx1 >= want[0]).toBe(true);
+    expect(fy0 <= want[3] && fy1 >= want[1]).toBe(true);
+  });
+
+  it("a single pixel 20 px off its part does not pass; one touching by a corner is no piece of its own", () => {
+    const lone = read(
+      withPart("whites", {
+        R: [...PLACE.whites.R, st(20, 110, 20, 110)],
+        L: PLACE.whites.L,
+      }),
+    );
+    const l = partOf(lone, "whites");
+    expect(l.check.pass).toBe(false);
+    expect(l.check.hint).toMatch(/piece of 1 px at \[20, 110, 20, 110\]/);
+
+    // The white's right edge runs down to (86, 81), more than 2 px below E.
+    // (87, 82) touches that paint by a corner only: it joins it, so it counts
+    // in the share and is no piece of its own. One column further it touches
+    // nothing and is a piece.
+    const strip = st(86, 53, 86, 81);
+    const joined = partOf(
+      read(
+        withPart("whites", {
+          R: [...PLACE.whites.R, strip, st(87, 82, 87, 82)],
+          L: PLACE.whites.L,
+        }),
+      ),
+      "whites",
+    );
+    expect(joined.check.value).toBeGreaterThan(
+      partOf(
+        read(
+          withPart("whites", {
+            R: [...PLACE.whites.R, strip],
+            L: PLACE.whites.L,
+          }),
+        ),
+        "whites",
+      ).check.value!,
+    );
+    expect(joined.check.hint).not.toMatch(/piece of/);
+    const apart = partOf(
+      read(
+        withPart("whites", {
+          R: [...PLACE.whites.R, strip, st(88, 82, 88, 82)],
+          L: PLACE.whites.L,
+        }),
+      ),
+      "whites",
+    );
+    expect(apart.check.pass).toBe(false);
+    expect(apart.check.hint).toMatch(/piece of 1 px at \[88, 82, 88, 82\]/);
+  });
+
+  it("a patch on the cheek just under the upper lash's outer end does not pass as a piece", () => {
+    const r = read(
+      withPart("lashes_upper", {
+        R: [...PLACE.lashes_upper.R, st(30, 74, 32, 76, undefined, 100)],
+        L: PLACE.lashes_upper.L,
+      }),
+    );
+    const p = partOf(r, "lashes_upper");
+    expect(p.check.value).toBeLessThan(p.check.limit!);
+    expect(p.check.pass).toBe(false);
+    expect(p.structural).toBe(false);
+    expect(p.check.hint).toMatch(/piece of 9 px at \[30, 74, 32, 76\]/);
+  });
+
+  it("reads a piece on the L side, and only there", () => {
+    const r = read(
+      withPart("whites", {
+        R: PLACE.whites.R,
+        L: [...PLACE.whites.L, st(210, 100, 212, 102, undefined, 100)],
+      }),
+    );
+    const p = partOf(r, "whites");
+    expect(p.check.pass).toBe(false);
+    expect(p.check.hint).toMatch(
+      /L's whites: a piece of 9 px at \[210, 100, 212, 102\]/,
+    );
+    expect(p.check.hint).not.toMatch(/R's whites: a piece/);
+  });
+
+  it("out-of-place paint joined to paint in place counts in the share and is no piece", () => {
+    const r = read(
+      withPart("whites", {
+        R: [st(34, 53, 86, 77), st(34, 78, 86, 85)],
+        L: PLACE.whites.L,
+      }),
+    );
+    const p = partOf(r, "whites");
+    expect(p.check.value).toBeGreaterThan(0.05);
+    expect(p.check.pass).toBe(false);
+    expect(p.check.hint).not.toMatch(/piece of/);
+  });
+});
+
+describe("faceFeatures.registration", () => {
+  it("reads the correlation against REGISTRATION_MIN and passes in place", () => {
+    const c = faceFeaturesRegistrationCheck({
+      scale: 1,
+      dx: 0,
+      dy: 0,
+      correlation: 0.9,
+    });
+    expect(c).toMatchObject({
+      id: "faceFeatures.registration",
+      level: "warn",
+      pass: true,
+      value: 0.9,
+      limit: 0.8,
+    });
+    const low = faceFeaturesRegistrationCheck({
+      scale: 1,
+      dx: 0,
+      dy: 0,
+      correlation: 0.7,
+    });
+    expect(low.pass).toBe(false);
+    expect(low.value).toBe(0.7);
+  });
+
+  it("does not pass on the search's edge, and with no registration", () => {
+    const edge = faceFeaturesRegistrationCheck({
+      scale: SEARCH_SCALES[0],
+      dx: 0,
+      dy: 0,
+      correlation: 0.95,
+    });
+    expect(edge.pass).toBe(false);
+    expect(edge.hint).toMatch(/edge of the search/);
+    expect(
+      faceFeaturesRegistrationCheck({
+        scale: 1,
+        dx: SEARCH_SHIFT,
+        dy: 0,
+        correlation: 0.95,
+      }).pass,
+    ).toBe(false);
+    const both = faceFeaturesRegistrationCheck({
+      scale: SEARCH_SCALES[0],
+      dx: 0,
+      dy: 0,
+      correlation: 0.5,
+    });
+    expect(both.pass).toBe(false);
+    expect(both.hint).toMatch(/correlate 0\.5 /);
+    expect(both.hint).toMatch(/on the edge of the search \(scale /);
+    const none = faceFeaturesRegistrationCheck(null);
+    expect(none).toMatchObject({
+      pass: false,
+      value: null,
+      limit: 0.8,
+      level: "warn",
+    });
+  });
+});
+
+describe("the decision", () => {
+  const reg = faceFeaturesRegistrationCheck(IDENTITY);
+  const okParts = () => read().parts;
+  const decide = (spec: Spec, accept: FaceFeaturePart[] = [], regCheck = reg) =>
+    decideFaceFeatures(regCheck, read(spec).parts, accept);
+
+  it("uses the set when all seven checks pass", () => {
+    expect(decideFaceFeatures(reg, okParts())).toEqual({
+      used: true,
+      keptBack: [],
+      accepted: [],
+      notNeeded: [],
+      couldNotOverturn: [],
+    });
+  });
+
+  it("does not use it when a reading is over its limit or a piece stands out of place", () => {
+    const d = decide(withPart("creases", both([st(36, 64, 84, 65)])));
+    expect(d.used).toBe(false);
+    expect(d.keptBack).toEqual(["faceFeatures.creases"]);
+    const piece = decide({
+      ...PLACE,
+      whites: {
+        R: [...PLACE.whites.R, st(20, 100, 22, 102)],
+        L: PLACE.whites.L,
+      },
+    });
+    expect(piece.keptBack).toEqual(["faceFeatures.whites"]);
+  });
+
+  it("uses it with that part in accept, handing on the rule overturned", () => {
+    const spec = withPart("creases", both([st(36, 64, 84, 65)]));
+    const parts = read(spec).parts;
+    const d = decideFaceFeatures(reg, parts, ["creases"]);
+    expect(d.used).toBe(true);
+    expect(d.keptBack).toEqual([]);
+    expect(d.accepted).toEqual([
+      {
+        id: "faceFeatures.creases",
+        rule: partOf({ parts }, "creases").check.hint,
+      },
+    ]);
+    expect(partOf({ parts }, "creases").check.pass).toBe(false);
+  });
+
+  it("uses it when the only failure is a piece and the part is named in accept", () => {
+    const parts = read({
+      ...PLACE,
+      whites: {
+        R: [...PLACE.whites.R, st(20, 100, 22, 102)],
+        L: PLACE.whites.L,
+      },
+    }).parts;
+    const d = decideFaceFeatures(reg, parts, ["whites"]);
+    const check = partOf({ parts }, "whites").check;
+    expect(d.used).toBe(true);
+    expect(check.pass).toBe(false);
+    expect(check.hint).toMatch(/piece of 9 px/);
+    expect(d.accepted).toEqual([
+      { id: "faceFeatures.whites", rule: check.hint },
+    ]);
+  });
+
+  it("does not use it when the named part's fault is structural, or another part fails, or the registration fails", () => {
+    const gone = withPart("irises", { R: PLACE.irises.R, L: [] });
+    const s = decide(gone, ["irises"]);
+    expect(s.used).toBe(false);
+    expect(s.couldNotOverturn).toEqual(["faceFeatures.irises"]);
+    expect(s.keptBack).toEqual(["faceFeatures.irises"]);
+
+    const other = decide(withPart("creases", both([st(36, 64, 84, 65)])), [
+      "brows",
+    ]);
+    expect(other.used).toBe(false);
+    expect(other.keptBack).toEqual(["faceFeatures.creases"]);
+    expect(other.notNeeded).toEqual(["brows"]);
+
+    const lost = decideFaceFeatures(
+      faceFeaturesRegistrationCheck(null),
+      okParts(),
+      [...FACE_FEATURE_PARTS],
+    );
+    expect(lost.used).toBe(false);
+    expect(lost.keptBack).toEqual(["faceFeatures.registration"]);
+    expect(lost.couldNotOverturn).toEqual(["faceFeatures.registration"]);
+    expect(lost.notNeeded).toEqual([...FACE_FEATURE_PARTS]);
+  });
+
+  it("returns a named part whose check passed as not needed", () => {
+    const d = decideFaceFeatures(reg, okParts(), ["brows", "whites"]);
+    expect(d.used).toBe(true);
+    expect(d.notNeeded).toEqual(["whites", "brows"]);
+    expect(d.accepted).toEqual([]);
   });
 });

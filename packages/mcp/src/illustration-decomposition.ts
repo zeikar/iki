@@ -1256,12 +1256,20 @@ const COVERAGE_MAX = 0.05;
 const SHARE_MAX = 0.1;
 
 /** A registration found on the edge of the search was cut off by it. */
-export function registrationCheck(r: DecompositionRegistration): CutCheck {
-  const edges = [
+/** The ends of the search a registration came to rest on: a fit found there
+ *  may lie beyond it. */
+export function registrationEdges(
+  r: Pick<DecompositionRegistration, "scale" | "dx" | "dy">,
+): string[] {
+  return [
     ...(SEARCH_SCALES.includes(r.scale) ? [`scale ${r.scale}`] : []),
     ...(Math.abs(r.dx) >= SEARCH_SHIFT ? [`dx ${r.dx}`] : []),
     ...(Math.abs(r.dy) >= SEARCH_SHIFT ? [`dy ${r.dy}`] : []),
   ];
+}
+
+export function registrationCheck(r: DecompositionRegistration): CutCheck {
+  const edges = registrationEdges(r);
   const pass = r.correlation >= REGISTRATION_MIN && edges.length === 0;
   return {
     id: "decomposition.registration",

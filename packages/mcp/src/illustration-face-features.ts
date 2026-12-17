@@ -11,16 +11,35 @@
  */
 
 import path from "node:path";
-import { ASPECT_TOLERANCE, checkCrop } from "./eye-set-lift";
+import { ALPHA_BBOX_THRESHOLD } from "@ikijs/editor";
+import { ASPECT_TOLERANCE, checkCrop, pieces } from "./eye-set-lift";
 import {
+  and,
+  andNot,
+  count,
+  dilate,
+  erode,
+  or,
   readImageSize,
   readLayerOnCanvas,
   type Box,
   type CanvasSize,
+  type Mask,
+  type Point,
 } from "./illustration";
-import type { PixelBudget } from "./illustration-decomposition";
+import {
+  registrationCheck,
+  registrationEdges,
+  type PixelBudget,
+} from "./illustration-decomposition";
+import { STACK_LEVELS, type CutCheck } from "./illustration-context";
+import type { FeatureCut } from "./illustration-features";
 import type { GridCrop } from "./illustration-grid";
-import type { IllustrationLandmarks } from "./illustration-landmarks";
+import type {
+  IllustrationBrow,
+  IllustrationEye,
+  IllustrationLandmarks,
+} from "./illustration-landmarks";
 import { AutoRigInputError, MAX_TOTAL_PIXELS } from "./limits";
 import {
   registerOnPaint,
@@ -383,5 +402,731 @@ export function registerFaceFeatures(
       }).rgba,
     })),
     registration,
+  };
+}
+
+// ---- reading the layers against the landmark cut ----
+
+export type Side = "L" | "R";
+const SIDES: readonly Side[] = ["R", "L"];
+
+/**
+ * Clear, per layer, every pixel under the paint floor (`ALPHA_BBOX_THRESHOLD`,
+ * what the rig's bounding-box scan takes as coverage): what is left is the one
+ * set every later reading, role and hole is made of. A pixel at the floor
+ * keeps its own alpha; no pixel is dropped for its size or its place. The
+ * layers as read are not written to.
+ */
+export function clearUnderPaintFloor(
+  layers: FaceFeatureLayer[],
+): FaceFeatureLayer[] {
+  return layers.map((l) => {
+    const rgba = Buffer.from(l.rgba);
+    for (let i = 3; i < rgba.length; i += 4) {
+      if (rgba[i] < ALPHA_BBOX_THRESHOLD) rgba.fill(0, i - 3, i + 1);
+    }
+    return { ...l, rgba };
+  });
+}
+
+/** The column midway between the eyes: half the sum of R's box's right edge
+ *  and L's box's left edge, rounded down. */
+export function splitColumn(landmarks: Pick<IllustrationLandmarks, "eyes">) {
+  return Math.floor((landmarks.eyes.R.box[2] + landmarks.eyes.L.box[0]) / 2);
+}
+
+/** One side's paint of a layer: the pixels left of the split column are R's,
+ *  right of it L's. */
+export interface SidePaint {
+  mask: Mask;
+  pixels: number;
+}
+
+/** A layer (floor-cleared) split by side; `onColumn` counts the paint on the
+ *  split column itself, which belongs to neither. */
+export interface SplitLayer {
+  part: FaceFeaturePart;
+  rgba: Buffer;
+  file: CanvasSize;
+  sides: Record<Side, SidePaint>;
+  onColumn: number;
+}
+
+export function splitBySide(
+  layer: FaceFeatureLayer,
+  canvas: CanvasSize,
+  column: number,
+): SplitLayer {
+  const n = canvas.width * canvas.height;
+  const masks = { R: new Uint8Array(n), L: new Uint8Array(n) };
+  const pixels = { R: 0, L: 0 };
+  let onColumn = 0;
+  for (let i = 0; i < n; i++) {
+    if (layer.rgba[i * 4 + 3] === 0) continue;
+    const x = i % canvas.width;
+    if (x === column) onColumn++;
+    else {
+      const side = x < column ? "R" : "L";
+      masks[side][i] = 1;
+      pixels[side]++;
+    }
+  }
+  return {
+    part: layer.part,
+    rgba: layer.rgba,
+    file: layer.file,
+    sides: {
+      R: { mask: masks.R, pixels: pixels.R },
+      L: { mask: masks.L, pixels: pixels.L },
+    },
+    onColumn,
+  };
+}
+
+/** Where the landmark cut found a side's features. A reference the cut did not
+ *  write is null, never empty. */
+export interface SideReferences {
+  /** `E`: the pixels the `eye`, `iris`, `lash` and `lash_lower` roles hold. */
+  eye: Mask | null;
+  lash: Mask | null;
+  lashLower: Mask | null;
+  /** `lash` and `lash_lower` together (`lash` alone without the second); null
+   *  without `lash`. */
+  lashes: Mask | null;
+  brow: Mask | null;
+  iris: IllustrationEye["iris"];
+  browLine: { line: Point[]; halfWidth: number } | null;
+}
+
+export function sideReferences(
+  cut: Pick<FeatureCut, "roles">,
+  landmarks: Pick<IllustrationLandmarks, "eyes" | "brows">,
+  canvas: CanvasSize,
+): Record<Side, SideReferences> {
+  const role = (name: string): Mask | null => {
+    const paint = cut.roles.get(name);
+    if (!paint) return null;
+    const m: Mask = new Uint8Array(canvas.width * canvas.height);
+    for (let i = 0; i < m.length; i++) if (paint.alpha[i] > 0) m[i] = 1;
+    return count(m) > 0 ? m : null;
+  };
+  const union = (masks: (Mask | null)[]): Mask | null => {
+    const present = masks.filter((m): m is Mask => m !== null);
+    return present.length > 0 ? present.reduce(or) : null;
+  };
+  const out = {} as Record<Side, SideReferences>;
+  for (const side of SIDES) {
+    const lash = role(`lash_${side}`);
+    const lashLower = role(`lash_lower_${side}`);
+    const brow: IllustrationBrow | undefined = landmarks.brows?.[side];
+    out[side] = {
+      eye: union([role(`eye_${side}`), role(`iris_${side}`), lash, lashLower]),
+      lash,
+      lashLower,
+      lashes: lash && union([lash, lashLower]),
+      brow: role(`brow_${side}`),
+      iris: landmarks.eyes[side].iris,
+      browLine: brow ? { line: brow.line, halfWidth: brow.halfWidth } : null,
+    };
+  }
+  return out;
+}
+
+// Every distance and share below is a default verdict read off two requests
+// (twin's and mint's, Decision 7 of the plan), not a fact about every picture:
+// it decides whether the set is used, shapes no pixel, and the caller
+// overturns it by part name with `accept`. A distance is the Chebyshev reach
+// of `dilate` and `erode`, never longer than the Euclidean one.
+
+/** A white outside the landmark cut's eye (its E), px and share. */
+const WHITE_OUTSIDE_PX = 2;
+const WHITE_OUTSIDE_SHARE = 0.05;
+/** A white's paint under the iris layer's paint within `STACK_LEVELS` of it:
+ *  the iris left drawn in the white. */
+const WHITE_IRIS_SHARE = 0.5;
+/** An iris outside E, px and share. */
+const IRIS_OUTSIDE_PX = 2;
+const IRIS_OUTSIDE_SHARE = 0.05;
+/** An iris box's centre off the ellipse's, in the ellipse's radii. */
+const IRIS_CENTRE_RADII = 0.25;
+/** An iris outside its own white, px and share. */
+const IRIS_OFF_WHITE_PX = 2;
+const IRIS_OFF_WHITE_SHARE = 0.05;
+/** A lower lash outside E, or deep inside it, px; share. */
+const LOWER_OUTSIDE_PX = 4;
+const LOWER_INSIDE_PX = 6;
+const LOWER_SHARE = 0.1;
+/** An upper lash away from the landmark cut's lash and lash_lower, px; share. */
+const UPPER_FROM_PX = 8;
+const UPPER_SHARE = 0.03;
+/** The landmark cut's lash away from the upper-lash layer, px; share. */
+const UPPER_REF_PX = 4;
+const UPPER_REF_SHARE = 0.15;
+/** The share of a lower-lash layer's paint also painted in the upper layer. */
+const UPPER_LID_SHARE = 0.5;
+/** A crease away from the landmark cut's lash, px; share. */
+const CREASE_FROM_PX = 16;
+const CREASE_SHARE = 0.3;
+/** A brow away from the landmark line, px beyond its half-width; share. */
+const BROW_BEYOND_PX = 4;
+const BROW_SHARE = 0.2;
+/** The landmark cut's brow away from the brow layer, px; share. */
+const BROW_REF_PX = 4;
+const BROW_REF_SHARE = 0.2;
+
+/** The first-column limit each part's check carries. */
+const PART_LIMIT: Record<FaceFeaturePart, number> = {
+  creases: CREASE_SHARE,
+  whites: WHITE_OUTSIDE_SHARE,
+  irises: IRIS_OUTSIDE_SHARE,
+  lashes_lower: LOWER_SHARE,
+  lashes_upper: UPPER_SHARE,
+  brows: BROW_SHARE,
+};
+
+/** The registration check's limit, the decomposition's own. */
+const REGISTRATION_LIMIT = registrationCheck({
+  scale: 1,
+  dx: 0,
+  dy: 0,
+  correlation: 0,
+}).limit as number;
+
+const fmt = (v: number, digits = 3) => Number(v.toFixed(digits));
+
+/** `faceFeatures.registration`: the flattened layers' luma correlation with
+ *  the picture at the registration found. The decomposition's check does the
+ *  limit and the search's edge; no registration is handled here. */
+export function faceFeaturesRegistrationCheck(
+  r: FaceFeaturesRegistration | null,
+): CutCheck {
+  const id = "faceFeatures.registration";
+  if (r === null) {
+    return {
+      id,
+      level: "warn",
+      pass: false,
+      value: null,
+      limit: REGISTRATION_LIMIT,
+      hint: "no registration of the six layers flattened on the picture was found: the layers are not the crop's drawing, so ask for them again at the crop's framing",
+    };
+  }
+  const c = registrationCheck(r);
+  const edges = registrationEdges(r);
+  return {
+    ...c,
+    id,
+    hint: c.pass
+      ? "the six layers lie on the picture over the crop"
+      : `the six layers flattened correlate ${fmt(r.correlation)} with the picture's luma over the crop at scale ${r.scale}, shift (${r.dx}, ${r.dy})${edges.length > 0 ? `, on the edge of the search (${edges.join(", ")})` : ""}: the layers are not where the crop says, so ask for them again at the crop's framing`,
+  };
+}
+
+/** One part's check, and whether its failure is a structural fault (a side
+ *  with no paint, paint on the split column, no role to read it against) as
+ *  against a reading of a limit. `accept` overturns readings only. */
+export interface PartReading {
+  part: FaceFeaturePart;
+  check: CutCheck;
+  structural: boolean;
+}
+
+export interface FaceFeatureReading {
+  column: number;
+  /** The floor-cleared layers split by side, in draw order: the paint handed
+   *  on. A brow side the landmarks leave out is empty here. */
+  layers: SplitLayer[];
+  parts: PartReading[];
+  registration: CutCheck;
+}
+
+interface SideRead {
+  /** Out-of-place share of the side's paint, null when not read. */
+  share: number | null;
+  /** Readings that did not pass, each naming its rule. */
+  readings: string[];
+  structural: string[];
+}
+
+interface Ctx {
+  canvas: CanvasSize;
+  column: number;
+  crop: GridCrop;
+  registration: FaceFeaturesRegistration | null;
+  split: Record<FaceFeaturePart, SplitLayer>;
+  refs: Record<Side, SideReferences>;
+}
+
+const px = (n: number) => `${n} px`;
+const share = (n: number, of: number) => (of === 0 ? 0 : n / of);
+
+/** A canvas box carried back to the layer's file as it was passed: through the
+ *  registration (the pixel the registered canvas read it from), the crop and
+ *  the file's size. An approximation: the resampling and the paint floor keep
+ *  it from being the paint's exact edge. */
+function locate(
+  [x0, y0, x1, y1]: Box,
+  { canvas, crop, registration }: Ctx,
+  file: CanvasSize,
+): Box {
+  const back = (e: number, half: number, d: number, s: number) =>
+    half + (e - d - half) / s;
+  const r = registration ?? { scale: 1, dx: 0, dy: 0 };
+  const fx = (e: number) =>
+    ((back(e, canvas.width / 2, r.dx, r.scale) - crop.x) * file.width) / crop.w;
+  const fy = (e: number) =>
+    ((back(e, canvas.height / 2, r.dy, r.scale) - crop.y) * file.height) /
+    crop.h;
+  const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+  return [
+    clamp(Math.floor(fx(x0)), file.width - 1),
+    clamp(Math.floor(fy(y0)), file.height - 1),
+    clamp(Math.ceil(fx(x1 + 1)) - 1, file.width - 1),
+    clamp(Math.ceil(fy(y1 + 1)) - 1, file.height - 1),
+  ];
+}
+
+/** Each piece (joined by a side or a corner) of the side's paint that lies
+ *  wholly out of place, as a sentence. */
+function standingPieces(
+  ctx: Ctx,
+  layer: SplitLayer,
+  paint: Mask,
+  out: Mask,
+): string[] {
+  const { label, sizes } = pieces(ctx.canvas, paint);
+  const outs = new Array<number>(sizes.length).fill(0);
+  const box = sizes.map(
+    () => [Infinity, Infinity, -Infinity, -Infinity] as Box,
+  );
+  const w = ctx.canvas.width;
+  for (let i = 0; i < label.length; i++) {
+    const id = label[i];
+    if (id < 0) continue;
+    if (out[i]) outs[id]++;
+    const x = i % w;
+    const y = (i / w) | 0;
+    const b = box[id];
+    b[0] = Math.min(b[0], x);
+    b[1] = Math.min(b[1], y);
+    b[2] = Math.max(b[2], x);
+    b[3] = Math.max(b[3], y);
+  }
+  const found: string[] = [];
+  sizes.forEach((size, id) => {
+    if (outs[id] !== size) return;
+    const [lx0, ly0, lx1, ly1] = locate(box[id], ctx, layer.file);
+    found.push(
+      `a piece of ${px(size)} at [${box[id].join(", ")}] stands wholly clear of its part (about [${lx0}, ${ly0}, ${lx1}, ${ly1}] in the file as passed)`,
+    );
+  });
+  return found;
+}
+
+/** The side's paint that is more than `r` px from the polyline. */
+function farFromLine(
+  paint: Mask,
+  width: number,
+  line: Point[],
+  r: number,
+): Mask {
+  const out: Mask = new Uint8Array(paint.length);
+  for (let i = 0; i < paint.length; i++) {
+    if (!paint[i]) continue;
+    const x = i % width;
+    const y = (i / width) | 0;
+    let best = Infinity;
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [ax, ay] = line[k];
+      const [bx, by] = line[k + 1];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len = dx * dx + dy * dy;
+      const t =
+        len === 0
+          ? 0
+          : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len));
+      best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
+    }
+    if (best > r) out[i] = 1;
+  }
+  return out;
+}
+
+const missing = (side: Side, what: string) =>
+  `the landmark cut wrote no ${what} on ${side} to read the part against`;
+
+function readSide(ctx: Ctx, part: FaceFeaturePart, side: Side): SideRead {
+  const layer = ctx.split[part];
+  const paint = layer.sides[side].mask;
+  const total = layer.sides[side].pixels;
+  const refs = ctx.refs[side];
+  const w = ctx.canvas.width;
+  const size = ctx.canvas;
+  const readings: string[] = [];
+  const structural: string[] = [];
+  const over = (value: number, limit: number) => value > limit;
+  const other = (p: FaceFeaturePart) => ctx.split[p].sides[side];
+
+  let out: Mask | null = null;
+  let phrase = "";
+  const limit = PART_LIMIT[part];
+  switch (part) {
+    case "whites":
+    case "irises": {
+      if (!refs.eye) {
+        structural.push(missing(side, "eye, iris or lash role"));
+        break;
+      }
+      const px_ = part === "whites" ? WHITE_OUTSIDE_PX : IRIS_OUTSIDE_PX;
+      out = andNot(paint, dilate(size, refs.eye, px_));
+      phrase = `lies more than ${px(px_)} outside the landmark cut's eye`;
+      break;
+    }
+    case "lashes_lower": {
+      if (!refs.eye) {
+        structural.push(missing(side, "eye, iris or lash role"));
+        break;
+      }
+      out = or(
+        andNot(paint, dilate(size, refs.eye, LOWER_OUTSIDE_PX)),
+        and(paint, erode(size, refs.eye, LOWER_INSIDE_PX)),
+      );
+      phrase = `lies more than ${px(LOWER_OUTSIDE_PX)} outside or more than ${px(LOWER_INSIDE_PX)} inside the edge of the landmark cut's eye`;
+      break;
+    }
+    case "lashes_upper": {
+      if (!refs.lashes) {
+        structural.push(missing(side, "lash role"));
+        break;
+      }
+      out = andNot(paint, dilate(size, refs.lashes, UPPER_FROM_PX));
+      phrase = `lies more than ${px(UPPER_FROM_PX)} from the landmark cut's lash and lash_lower`;
+      break;
+    }
+    case "creases": {
+      if (!refs.lash) {
+        structural.push(missing(side, "lash role"));
+        break;
+      }
+      const upper = ctx.split.lashes_upper;
+      const top = new Int32Array(w).fill(-1);
+      for (let i = upper.rgba.length / 4 - 1; i >= 0; i--) {
+        if (upper.rgba[i * 4 + 3] > 0) top[i % w] = (i / w) | 0;
+      }
+      out = andNot(paint, dilate(size, refs.lash, CREASE_FROM_PX));
+      for (let i = 0; i < paint.length; i++) {
+        const t = top[i % w];
+        if (paint[i] && t >= 0 && ((i / w) | 0) >= t) out[i] = 1;
+      }
+      phrase = `lies on or under the upper lash's top edge in its column, or more than ${px(CREASE_FROM_PX)} from the landmark cut's lash`;
+      break;
+    }
+    case "brows": {
+      if (!refs.brow) {
+        structural.push(missing(side, "brow role"));
+        break;
+      }
+      const line = refs.browLine!;
+      const reach = line.halfWidth + BROW_BEYOND_PX;
+      out = farFromLine(paint, w, line.line, reach);
+      phrase = `lies more than ${line.halfWidth}+${BROW_BEYOND_PX} px from the landmark brow line`;
+      break;
+    }
+  }
+  if (out === null) return { share: null, readings, structural };
+
+  const first = share(count(out), total);
+  if (over(first, limit)) {
+    readings.push(
+      `${fmt(first)} of ${side}'s ${part} paint ${phrase} (limit ${limit})`,
+    );
+  }
+
+  // Rules for a layer that holds another part's drawing.
+  switch (part) {
+    case "whites": {
+      const iris = ctx.split.irises;
+      const irisPaint = iris.sides[side].mask;
+      let under = 0;
+      let same = 0;
+      for (let i = 0; i < paint.length; i++) {
+        if (!paint[i] || !irisPaint[i]) continue;
+        under++;
+        let worst = 0;
+        for (let c = 0; c < 3; c++) {
+          worst = Math.max(
+            worst,
+            Math.abs(layer.rgba[i * 4 + c] - iris.rgba[i * 4 + c]),
+          );
+        }
+        if (worst <= STACK_LEVELS) same++;
+      }
+      const left = share(same, under);
+      if (over(left, WHITE_IRIS_SHARE)) {
+        readings.push(
+          `${fmt(left)} of ${side}'s whites paint under the iris layer's paint is within ${STACK_LEVELS} levels of the iris layer there: the iris is left drawn in the white (limit ${WHITE_IRIS_SHARE})`,
+        );
+      }
+      break;
+    }
+    case "irises": {
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (let i = 0; i < paint.length; i++) {
+        if (!paint[i]) continue;
+        const x = i % w;
+        const y = (i / w) | 0;
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+      const { cx, cy, rx, ry } = refs.iris;
+      const off = Math.hypot(
+        ((x0 + x1) / 2 - cx) / rx,
+        ((y0 + y1) / 2 - cy) / ry,
+      );
+      if (off > IRIS_CENTRE_RADII) {
+        readings.push(
+          `the centre of ${side}'s irises paint is ${fmt(off)} of the landmark ellipse's radii from its centre (limit ${IRIS_CENTRE_RADII})`,
+        );
+      }
+      const white = other("whites");
+      if (white.pixels > 0) {
+        const beyond = share(
+          count(andNot(paint, dilate(size, white.mask, IRIS_OFF_WHITE_PX))),
+          total,
+        );
+        if (over(beyond, IRIS_OFF_WHITE_SHARE)) {
+          readings.push(
+            `${fmt(beyond)} of ${side}'s irises paint lies more than ${px(IRIS_OFF_WHITE_PX)} outside its white (limit ${IRIS_OFF_WHITE_SHARE})`,
+          );
+        }
+      }
+      break;
+    }
+    case "lashes_upper": {
+      const reach = dilate(size, paint, UPPER_REF_PX);
+      const far = share(count(andNot(refs.lash!, reach)), count(refs.lash!));
+      if (over(far, UPPER_REF_SHARE)) {
+        readings.push(
+          `${fmt(far)} of the landmark cut's lash on ${side} lies more than ${px(UPPER_REF_PX)} from the upper-lash layer: the layer lacks the lash the cut found (limit ${UPPER_REF_SHARE})`,
+        );
+      }
+      const lower = other("lashes_lower");
+      if (lower.pixels > 0) {
+        const lid = share(count(and(lower.mask, paint)), lower.pixels);
+        if (over(lid, UPPER_LID_SHARE)) {
+          readings.push(
+            `${fmt(lid)} of ${side}'s lower-lash layer's paint is painted in this layer too: the lid line is drawn into the upper lash (limit ${UPPER_LID_SHARE})`,
+          );
+        }
+      }
+      break;
+    }
+    case "brows": {
+      const reach = dilate(size, paint, BROW_REF_PX);
+      const far = share(count(andNot(refs.brow!, reach)), count(refs.brow!));
+      if (over(far, BROW_REF_SHARE)) {
+        readings.push(
+          `${fmt(far)} of the landmark cut's brow on ${side} lies more than ${px(BROW_REF_PX)} from it: the layer lacks the brow the cut found (limit ${BROW_REF_SHARE})`,
+        );
+      }
+      break;
+    }
+  }
+
+  readings.push(
+    ...standingPieces(ctx, layer, paint, out).map(
+      (s) => `${side}'s ${part}: ${s}`,
+    ),
+  );
+  return { share: first, readings, structural };
+}
+
+function readPart(
+  ctx: Ctx,
+  part: FaceFeaturePart,
+  brows: Record<Side, boolean>,
+) {
+  const layer = ctx.split[part];
+  const structural: string[] = [];
+  const readings: string[] = [];
+  const notes: string[] = [];
+  const shares: number[] = [];
+
+  if (part === "brows" && !brows.L && !brows.R) {
+    return {
+      part,
+      structural: false,
+      check: {
+        id: `faceFeatures.${part}`,
+        level: "warn" as const,
+        pass: true,
+        value: null,
+        limit: PART_LIMIT[part],
+        hint: "the landmarks declare no brow: the brow layer is not used",
+      },
+    };
+  }
+
+  if (layer.onColumn > 0) {
+    structural.push(
+      `${px(layer.onColumn)} on the split column ${ctx.column} belong to neither eye's side: keep the ${part} layer off the middle of the face`,
+    );
+  }
+  const required = (side: Side): boolean => {
+    if (part === "brows") return brows[side];
+    if (part === "creases") {
+      return ctx.split.creases.sides[side === "L" ? "R" : "L"].pixels > 0;
+    }
+    return true;
+  };
+  for (const side of SIDES) {
+    if (part === "brows" && !brows[side]) {
+      if (layer.sides[side].pixels > 0) {
+        notes.push(
+          `${side} has ${px(layer.sides[side].pixels)} of brow paint but the landmarks declare no brow there: not handed on`,
+        );
+      }
+      continue;
+    }
+    if (layer.sides[side].pixels === 0) {
+      if (required(side)) {
+        structural.push(
+          `${side} has no paint in the ${part} layer (under the paint floor counts as none): the rig needs it drawn`,
+        );
+      }
+      continue;
+    }
+    const r = readSide(ctx, part, side);
+    structural.push(...r.structural);
+    readings.push(...r.readings);
+    if (r.share !== null) shares.push(r.share);
+  }
+  const pass = structural.length === 0 && readings.length === 0;
+  const none =
+    part === "creases" &&
+    layer.sides.L.pixels === 0 &&
+    layer.sides.R.pixels === 0;
+  const hint = pass
+    ? none
+      ? "no crease paint on either side, none was drawn: the face keeps the crease the cutter left"
+      : [`${part} are where the landmark cut has them`, ...notes].join("; ")
+    : [...structural, ...readings, ...notes].join("; ");
+  return {
+    part,
+    structural: structural.length > 0,
+    check: {
+      id: `faceFeatures.${part}`,
+      level: "warn" as const,
+      pass,
+      value: shares.length > 0 ? fmt(Math.max(...shares)) : null,
+      limit: PART_LIMIT[part],
+      hint,
+    },
+  };
+}
+
+/**
+ * Read the six registered layers as the model returned them, against where
+ * the landmark cut found each feature: clear what is under the paint floor,
+ * split by the column between the eyes, read every part (Decision 7). Nothing
+ * is deleted from the paint it hands on.
+ */
+export function readFaceFeatureParts(args: {
+  layers: FaceFeatureLayer[];
+  canvas: CanvasSize;
+  crop: GridCrop;
+  landmarks: Pick<IllustrationLandmarks, "eyes" | "brows">;
+  cut: Pick<FeatureCut, "roles">;
+  registration: FaceFeaturesRegistration | null;
+}): FaceFeatureReading {
+  const { canvas, crop, landmarks, registration } = args;
+  const column = splitColumn(landmarks);
+  const split = {} as Record<FaceFeaturePart, SplitLayer>;
+  for (const layer of clearUnderPaintFloor(args.layers)) {
+    split[layer.part] = splitBySide(layer, canvas, column);
+  }
+  const brows = {
+    L: landmarks.brows?.L !== undefined,
+    R: landmarks.brows?.R !== undefined,
+  };
+  const ctx: Ctx = {
+    canvas,
+    crop,
+    registration,
+    split,
+    refs: sideReferences(args.cut, landmarks, canvas),
+    column,
+  };
+  const parts = FACE_FEATURE_PARTS.map((part) => readPart(ctx, part, brows));
+  for (const side of SIDES) {
+    if (!brows[side]) {
+      split.brows.sides[side] = {
+        mask: new Uint8Array(canvas.width * canvas.height),
+        pixels: 0,
+      };
+    }
+  }
+  return {
+    column,
+    layers: FACE_FEATURE_PARTS.map((p) => split[p]),
+    parts,
+    registration: faceFeaturesRegistrationCheck(registration),
+  };
+}
+
+/** What the decision of Decisions 8 and 9 came to. */
+export interface FaceFeaturesDecision {
+  used: boolean;
+  /** The ids of the checks that keep the set back. */
+  keptBack: string[];
+  /** In a used set: each check `accept` overturned and the rule that did not
+   *  pass, from its hint. */
+  accepted: { id: string; rule: string }[];
+  /** Parts `accept` named whose check passed. */
+  notNeeded: FaceFeaturePart[];
+  /** Ids `accept` could not overturn: a structural fault, or the
+   *  registration when parts were named. */
+  couldNotOverturn: string[];
+}
+
+/** Decide whether the layers are used: all seven checks pass, or the ones that
+ *  do not are readings of parts the caller named in `accept`. */
+export function decideFaceFeatures(
+  registration: CutCheck,
+  parts: PartReading[],
+  accept: readonly FaceFeaturePart[] = [],
+): FaceFeaturesDecision {
+  const keptBack: string[] = [];
+  const overturned: { id: string; rule: string }[] = [];
+  const couldNotOverturn: string[] = [];
+  if (!registration.pass) {
+    keptBack.push(registration.id);
+    if (accept.length > 0) couldNotOverturn.push(registration.id);
+  }
+  for (const { part, check, structural } of parts) {
+    if (check.pass) continue;
+    if (accept.includes(part) && !structural) {
+      overturned.push({ id: check.id, rule: check.hint });
+      continue;
+    }
+    keptBack.push(check.id);
+    if (accept.includes(part)) couldNotOverturn.push(check.id);
+  }
+  const used = keptBack.length === 0;
+  return {
+    used,
+    keptBack,
+    accepted: used ? overturned : [],
+    notNeeded: FACE_FEATURE_PARTS.filter(
+      (part) =>
+        accept.includes(part) && parts.find((p) => p.part === part)!.check.pass,
+    ),
+    couldNotOverturn,
   };
 }
