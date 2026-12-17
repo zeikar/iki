@@ -399,6 +399,8 @@ export interface BuiltLayers {
     checks: CutCheck[];
     report: FaceFeaturesReport;
     zone: Mask | null;
+    /** The landmark cut's own holes, before a used set widened `features`'. */
+    landmarkHoles: Mask;
   };
 }
 
@@ -816,6 +818,7 @@ function buildLayers(
           checks: [reading.registration, ...reading.parts.map((p) => p.check)],
           report: applied.report,
           zone: applied.zone,
+          landmarkHoles: landmarkFeatures.holes,
         },
       }),
   };

@@ -1004,6 +1004,16 @@ export interface DecompositionReport {
   markCleared?: string[];
 }
 
+/** The features' owned pixels: `own`, and the pixels `widened` adds that no
+ *  layer in `above` paints at LAYER_OPAQUE or over. */
+function widenedHoles(own: Mask, widened: Mask, above: Buffer[]): Mask {
+  return Uint8Array.from(own, (o, i) =>
+    o || (widened[i] && !above.some((rgba) => rgba[i * 4 + 3] >= LAYER_OPAQUE))
+      ? 1
+      : 0,
+  );
+}
+
 /** The owner of the features' pixels. Not a plain identifier, so no custom
  *  part's id (`ID_PATTERN`) can be it. */
 export const FEATURES_OWNER = "$features";
@@ -1106,6 +1116,20 @@ export function composeDecomposition(
     "hair_front",
   ];
   const strand = and(labels.strandThrough, labels.hairFront);
+  // The landmark cut's holes are the features' own. The pixels a used set of
+  // face-feature layers widens them by keep the decomposition's face off
+  // (`keepOff` below) but not the layers drawn over the face: where one of
+  // those paints, it owns the pixel, as the rig draws hair over lashes.
+  const featuresOwn = built.faceFeatures
+    ? widenedHoles(
+        built.faceFeatures.landmarkHoles,
+        built.features.holes,
+        ["hair_side_L", "hair_side_R", "hair_front"].flatMap((id) => {
+          const rgba = generated.get(id);
+          return rgba ? [rgba] : [];
+        }),
+      )
+    : built.features.holes;
   const roots = built.fills.filter((f) => /^hair_side_[LR]\.root$/.test(f.id));
   const fixed = [
     ...(["L", "R"] as const).flatMap((side) => {
@@ -1122,7 +1146,7 @@ export function composeDecomposition(
         ),
       ),
     },
-    { id: FEATURES_OWNER, mask: built.features.holes },
+    { id: FEATURES_OWNER, mask: featuresOwn },
   ];
   const { owner, uncovered } = assignOwners({
     fg: labels.fg,

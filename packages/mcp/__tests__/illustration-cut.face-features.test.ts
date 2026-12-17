@@ -25,6 +25,7 @@ import {
   CREASE_COLOUR,
   EYE,
   STRAND,
+  WIDE_FRONT_BOX,
   WHITE,
   writeDecomposition,
   writeFaceFeatures,
@@ -256,6 +257,39 @@ describe.each([
       ).toBe(true);
     }
     expect(without.faceFeatures).toBeUndefined();
+  });
+});
+
+describe("a decomposition's front hair wider than the picture's strand", () => {
+  it("keeps every hair layer as the cut without faceFeatures has it, and the face's skin under the lash", async () => {
+    const file = await picture(colours);
+    const ff = await writeFaceFeatures(tmpDir(), colours);
+    const decomposition = await writeDecomposition(tmpDir(), colours, {
+      wideFront: true,
+    });
+    const without = await cut(file, characterLandmarks(), decomposition);
+    const used = await cutOk(file, ff.input, decomposition);
+    expect(used.faceFeatures?.used).toBe(true);
+    const a = filesOf(without.outputDir);
+    const b = filesOf(used.outputDir);
+    const hair = [...a.keys()].filter((f) => /^hair_/.test(f));
+    expect(hair).toContain("hair_front.png");
+    for (const f of hair) expect(a.get(f)!.equals(b.get(f)!), f).toBe(true);
+    // The block is hair above the face; the face under it is still the cut's
+    // own skin, the generated face never shown.
+    const face = await pixelsOf(layer(used, "face").path);
+    const blockless = await cutOk(
+      file,
+      ff.input,
+      await writeDecomposition(tmpDir(), colours),
+    );
+    const plain = await pixelsOf(layer(blockless, "face").path);
+    const { x0, y0, x1, y1 } = WIDE_FRONT_BOX;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        expect(face.at(x, y), `${x},${y}`).toEqual(plain.at(x, y));
+      }
+    }
   });
 });
 

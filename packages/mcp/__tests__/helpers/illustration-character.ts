@@ -1114,6 +1114,10 @@ export interface DecompositionOptions {
   shift?: [number, number];
   /** The two tails joined by a band of hair. */
   tailsJoined?: boolean;
+  /** The front hair painted a few px wider than the picture's, in a block
+   *  of skin just outside the right eye's lash wing, inside what a generated
+   *  lash's paint grown by the cutter's edge reaches. */
+  wideFront?: boolean;
   /** The front hair stops short of the side locks' roots, the face layer
    *  painted there. */
   shortFront?: boolean;
@@ -1150,6 +1154,15 @@ const SHORT_FRONT: Inside[] = [
   rect(340, 330, 400, 350),
   rect(700, 330, 760, 350),
 ];
+
+/** The block `wideFront` adds to the front hair's layer, canvas px. */
+export const WIDE_FRONT_BOX = { x0: 426, y0: 404, x1: 436, y1: 414 };
+const WIDE_FRONT = rect(
+  WIDE_FRONT_BOX.x0,
+  WIDE_FRONT_BOX.y0,
+  WIDE_FRONT_BOX.x1,
+  WIDE_FRONT_BOX.y1,
+);
 
 /** The shapes painted alone, hard-edged, on a clear canvas drawn at the
  *  picture's own size, as `writeCharacter` draws it: the loader scales the
@@ -1303,6 +1316,9 @@ export async function writeDecomposition(
       [capInside, c.hair, true],
       [highlightBand, c.hairHighlight, false],
       ...strand(c),
+      ...(options.wideFront
+        ? [[WIDE_FRONT, c.hair, false] as [Inside, RGB, boolean]]
+        : []),
     ],
     c.ink,
   );
