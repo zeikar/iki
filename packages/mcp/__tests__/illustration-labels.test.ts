@@ -351,7 +351,7 @@ describe("hairRungPockets and a paint seed beside a pocket", () => {
     // A square of 16 x 16 (256 px, over POCKET_PX) in hair, columns 30..45;
     // the seed is 10 px off its edge (the reach is 10 px here).
     const { pic, labels, source } = scene(1, (put) => put("G", 30, 30, 45, 45));
-    expect(keyReach(200, 200)).toBe(10);
+    expect(keyReach(200, 200, pic.backdrop!)).toBe(10);
     expect(hairRungPockets(pic, labels, [[55, 38]], source, [])).toHaveLength(
       1,
     );

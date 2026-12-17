@@ -227,6 +227,27 @@ const CLIMB = 3;
  *  by a near zero alpha amplifies noise into colours the paint never had. */
 const DECONTAM_MIN_ALPHA = 0.05;
 
+/** A backdrop is a green screen when its greenness (`g - max(r, b)`) is at
+ *  least this: #00FF00 has 255, a studio green (0, 177, 64) 113. */
+const SCREEN_GREEN = 90;
+/** How far from half clear, canvas px, a figure's edge may hold the screen's
+ *  green: the mixed px of the drawn edge and the resize's spread of it. */
+const SPILL_REACH = 4;
+/** Greenness that is neither spill nor green paint: grain and rounding. */
+const SPILL_TOLERANCE = 6;
+/** Green paint is flat where spill is a ramp a picture px or two wide off the
+ *  edge: a picture px is green paint when the greenness of the 3 x 3 px round
+ *  it varies by at most this share of its greatest. */
+const GREEN_FLAT_SHARE = 0.25;
+/** And when at least this many of the 8 px beside it are not clear: a lone
+ *  edge px, or one in a run a px wide, has nothing to differ from. */
+const GREEN_FLAT_BESIDE = 6;
+/** A transparent picture says nothing of the ground it was keyed from. Its
+ *  edge is read as a green screen's when at least this share of it is green
+ *  away from green paint, and no less of it than is green beside some: on a
+ *  green-haired figure a fine lock looks the same as spill. */
+const SPILLED_EDGE_SHARE = 0.03;
+
 /** The pixel indices of the ring RING px in from every edge. */
 function borderRing({ width, height }: CanvasSize): number[] {
   const out: number[] = [];
@@ -283,6 +304,7 @@ export async function matteIllustration(
     if (srcAlpha[i] < 0.5) clear++;
   }
   if (clear / n >= TRANSPARENT_SHARE) {
+    pullGreenSpill(pic, source, rgb, srcAlpha);
     return { width, height, rgb, alpha: srcAlpha, background: "transparent" };
   }
 
@@ -318,10 +340,8 @@ export async function matteIllustration(
     return i;
   });
 
-  const keyed = await toCanvas(
-    { ...source, rgba: keySource(source, backdrop, seeds) },
-    height,
-  );
+  const cutOut = { ...source, rgba: keySource(source, backdrop, seeds) };
+  const keyed = await toCanvas(cutOut, height);
   const alpha = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const a = keyed[i * 4 + 3] / 255;
@@ -338,7 +358,116 @@ export async function matteIllustration(
           : keyed[i * 4 + c];
     }
   }
+  pullGreenSpill(pic, cutOut, rgb, alpha, backdrop);
   return { width, height, rgb, alpha, background: "flat", backdrop };
+}
+
+/** Whether a keyed backdrop is a green screen, whose spill is pulled. */
+function isGreenScreen(backdrop: readonly number[]): boolean {
+  return greenness(backdrop[0], backdrop[1], backdrop[2]) >= SCREEN_GREEN;
+}
+
+/**
+ * Take a green screen's spill out of the figure's edge, in place. The key
+ * reads an edge px as the backdrop and ONE paint, so a px that mixes the
+ * backdrop, an outline and the paint behind it stays opaque with the green in
+ * it; and a picture keyed elsewhere comes with whatever its remover left.
+ * Within SPILL_REACH of half clear and of no green paint (read off `picture`,
+ * the same picture at its own size), a px's share of the screen's greenness is
+ * the screen's share of the px, taken out of its alpha and its colour together,
+ * so over the screen the px is as it was. `screen` is the backdrop's colour;
+ * without one (a transparent picture) pure green is assumed, and only when the
+ * edge as a whole shows it (SPILLED_EDGE_SHARE).
+ * Green paint under three picture px wide, with grain past GREEN_FLAT_SHARE, or
+ * fading over a few px at the edge cannot be told from spill.
+ */
+function pullGreenSpill(
+  size: CanvasSize,
+  picture: CanvasSize & { rgba: Buffer },
+  rgb: Float32Array,
+  alpha: Float32Array,
+  screen?: readonly number[],
+): void {
+  const { width, height } = size;
+  const n = width * height;
+  const ground = screen ?? [0, 255, 0];
+  if (!isGreenScreen(ground)) return;
+  const full = greenness(ground[0], ground[1], ground[2]);
+  const green = new Float32Array(n);
+  const outside = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const at = i * 3;
+    green[i] = greenness(rgb[at], rgb[at + 1], rgb[at + 2]);
+    // From half clear: where a strand leaves the figure the gap closes over a
+    // few px that are never wholly clear.
+    outside[i] = alpha[i] < 0.5 ? 1 : 0;
+  }
+  const nearClear = dilate(size, outside, SPILL_REACH);
+
+  // Read before the resize, whose ripple off an edge no paint is flat through.
+  // A gap the key did not reach is flat green too, so it stays whole with its
+  // rim, for a seed to key or the cut to list.
+  const { width: w, height: h, rgba } = picture;
+  const own = new Float32Array(w * h);
+  for (let i = 0; i < own.length; i++) {
+    own[i] = greenness(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+  }
+  const shown = (i: number) => rgba[i * 4 + 3] >= DECONTAM_MIN_ALPHA * 255;
+  const paint = new Uint8Array(n);
+  const around = new Int32Array(8);
+  for (let i = 0; i < own.length; i++) {
+    if (own[i] <= SPILL_TOLERANCE || !shown(i)) continue;
+    let lo = own[i];
+    let hi = own[i];
+    let beside = 0;
+    for (let k = neighbours8(picture, i, around) - 1; k >= 0; k--) {
+      const j = around[k];
+      if (!shown(j)) continue;
+      beside++;
+      lo = Math.min(lo, own[j]);
+      hi = Math.max(hi, own[j]);
+    }
+    if (beside < GREEN_FLAT_BESIDE || hi - lo > hi * GREEN_FLAT_SHARE) continue;
+    const x = Math.floor((((i % w) + 0.5) * width) / w);
+    const y = Math.floor(((Math.floor(i / w) + 0.5) * height) / h);
+    paint[y * width + x] = 1;
+  }
+  const nearPaint = dilate(size, paint, SPILL_REACH);
+
+  let edge = 0;
+  let greenPaint = 0;
+  const spilled: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (alpha[i] < DECONTAM_MIN_ALPHA || !nearClear[i]) continue;
+    edge++;
+    if (green[i] <= SPILL_TOLERANCE) continue;
+    if (nearPaint[i]) greenPaint++;
+    else spilled.push(i);
+  }
+  if (
+    !screen &&
+    spilled.length < Math.max(edge * SPILLED_EDGE_SHARE, greenPaint)
+  ) {
+    return;
+  }
+
+  for (const i of spilled) {
+    const share = Math.min(1, green[i] / full);
+    alpha[i] *= 1 - share;
+    if (alpha[i] < DECONTAM_MIN_ALPHA) {
+      alpha[i] = 0;
+      continue;
+    }
+    for (let c = 0; c < 3; c++) {
+      const own = (rgb[i * 3 + c] - share * ground[c]) / (1 - share);
+      rgb[i * 3 + c] = Math.max(0, Math.min(255, own));
+    }
+  }
+}
+
+/** How much greener than anything else a colour is; under 0 when it is not. */
+function greenness(r: number, g: number, b: number): number {
+  return g - Math.max(r, b);
 }
 
 /** Whether the key floods through a picture pixel: under KEY_FLOOD from the
@@ -531,11 +660,20 @@ export function enclosedRegions(
  * the footprint, s = canvas width / picture width, so nothing changes
  * farther than ceil(RAMP * s) + ceil(3 * max(1, s)) + 1, the last px for
  * rounding: 10 px for a 1254 px picture on the 1100 px canvas, 19 for a
- * 550 px one, 7 for a 2200 px one.
+ * 550 px one, 7 for a 2200 px one. On a green screen the spill is pulled
+ * after that, off what it changed: a px newly near clear is SPILL_REACH away,
+ * one near paint that is newly flat or no longer so a picture px more.
  */
-export function keyReach(canvasWidth: number, pictureWidth: number): number {
+export function keyReach(
+  canvasWidth: number,
+  pictureWidth: number,
+  backdrop: readonly number[],
+): number {
   const s = canvasWidth / pictureWidth;
-  return Math.ceil(RAMP * s) + Math.ceil(3 * Math.max(1, s)) + 1;
+  const key = Math.ceil(RAMP * s) + Math.ceil(3 * Math.max(1, s)) + 1;
+  return isGreenScreen(backdrop)
+    ? key + Math.ceil(Math.max(1, s)) + SPILL_REACH
+    : key;
 }
 
 /** Fill `out` with the in-picture 8-neighbours of pixel `i`; how many. */

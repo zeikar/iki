@@ -831,6 +831,253 @@ describe("loadIllustration's edge, against the picture drawn on transparency", (
   );
 });
 
+describe("a green screen's spill on the figure's edge", () => {
+  const GREEN: RGB = [0, 255, 0];
+  const HAIR: RGB = [244, 176, 180];
+  const S = 550;
+
+  /** At half size, supersampled: hair `fill` in a disc with an ink outline
+   *  0.8 px wide and fine strands standing off it, over GREEN. An edge px
+   *  mixes the ground, the ink and the hair: no one paint. */
+  function screenFigure(fill: RGB): Buffer {
+    const rgba = Buffer.alloc(S * S * 4, 255);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const sum = [0, 0, 0];
+        for (let k = 0; k < 64; k++) {
+          const px = x + ((k % 8) + 0.5) / 8;
+          const py = y + ((k >> 3) + 0.5) / 8;
+          const d = Math.hypot(px - 275, py - 275);
+          // Strands 1.6 px wide out of the disc, on a slant.
+          const strand = d < 220 && Math.abs((px + py * 0.3) % 40) < 1.6;
+          const on = d < 160.8 || strand;
+          const col = !on ? GREEN : d >= 160 && d < 160.8 ? INK : fill;
+          for (let c = 0; c < 3; c++) sum[c] += col[c] / 64;
+        }
+        for (let c = 0; c < 3; c++) {
+          rgba[(y * S + x) * 4 + c] = Math.round(sum[c]);
+        }
+      }
+    }
+    return rgba;
+  }
+
+  async function write(rgba: Buffer): Promise<string> {
+    const file = path.join(tmpDir(), "screen.png");
+    await sharp(rgba, { raw: { width: S, height: S, channels: 4 } })
+      .png()
+      .toFile(file);
+    return file;
+  }
+
+  /** Pixels that show green over a black page, by more than 20 levels. */
+  function greenPx(pic: { rgb: Float32Array; alpha: Float32Array }): number {
+    let n = 0;
+    for (let i = 0; i < pic.alpha.length; i++) {
+      const [r, g, b] = [0, 1, 2].map((c) => pic.rgb[i * 3 + c]);
+      if ((g - Math.max(r, b)) * pic.alpha[i] > 20) n++;
+    }
+    return n;
+  }
+
+  /** As a background remover leaves it: the green gone, the mixed edge
+   *  opaque with the green in it. */
+  function hardKeyed(rgba: Buffer): Buffer {
+    const out = Buffer.from(rgba);
+    for (let i = 0; i < out.length; i += 4) {
+      if (out[i + 1] - Math.max(out[i], out[i + 2]) > 100) out[i + 3] = 0;
+    }
+    return out;
+  }
+
+  it("leaves next to none on an opaque green picture, and stacks back over the green", async () => {
+    const file = await write(screenFigure(HAIR));
+    const source = await readPictureOnCanvas(file);
+    const pic = await loadIllustration(file);
+    // 1450 before the pull; a few px stay where a strand meets the disc.
+    expect(greenPx(pic)).toBeLessThan(10);
+    let off = 0;
+    for (let i = 0; i < pic.alpha.length; i++) {
+      for (let c = 0; c < 3; c++) {
+        const over =
+          pic.rgb[i * 3 + c] * pic.alpha[i] +
+          pic.backdrop![c] * (1 - pic.alpha[i]);
+        if (Math.abs(over - source.rgba[i * 4 + c]) > 24) {
+          off++;
+          break;
+        }
+      }
+    }
+    // The cut's `stack` check allows 0.003.
+    expect(off / pic.alpha.length).toBeLessThan(0.001);
+  });
+
+  it("leaves none on a picture keyed before with the green left in its edge", async () => {
+    const pic = await loadIllustration(
+      await write(hardKeyed(screenFigure(HAIR))),
+    );
+    expect(pic.background).toBe("transparent");
+    expect(greenPx(pic)).toBe(0);
+  });
+
+  it("leaves a gap the key did not reach whole, until a seed keys it", async () => {
+    // A ring 2 px wide, the screen inside it: every px near clear.
+    const rgba = Buffer.alloc(S * S * 4, 255);
+    let gap = 0;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const d = Math.hypot(x - 275, y - 275);
+        if (d < 10) gap++;
+        rgba.set(d >= 10 && d < 12 ? HAIR : GREEN, (y * S + x) * 4);
+      }
+    }
+    const file = await write(rgba);
+    const left = (pic: { rgb: Float32Array; alpha: Float32Array }) => {
+      let n = 0;
+      for (let i = 0; i < pic.alpha.length; i++) {
+        if (pic.alpha[i] === 1 && pic.rgb[i * 3 + 1] > 250) {
+          if (pic.rgb[i * 3] < 5 && pic.rgb[i * 3 + 2] < 5) n++;
+        }
+      }
+      return n;
+    };
+    // Four canvas px to a picture px, less the resize's spread at its rim.
+    expect(left(await loadIllustration(file))).toBeGreaterThan(gap * 4 * 0.7);
+    expect(
+      left(await loadIllustration(file, { backgroundSeeds: [[550, 550]] })),
+    ).toBe(0);
+  });
+
+  it("leaves next to none on wisps that taper to nothing, whose last px stand alone", async () => {
+    const rgba = Buffer.alloc(S * S * 4, 255);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        let on = 0;
+        for (let k = 0; k < 16; k++) {
+          const dx = x + ((k % 4) + 0.5) / 4 - 275;
+          const dy = y + ((k >> 2) + 0.5) / 4 - 275;
+          const d = Math.hypot(dx, dy);
+          // 40 wisps 4 px wide at the disc, pointed 120 px out.
+          const turn = (Math.atan2(dy, dx) / (2 * Math.PI)) * 40;
+          const aside = Math.abs(turn - Math.round(turn)) / 40;
+          const half = 2 * (1 - (d - 120) / 120);
+          if (d < 120 || aside * 2 * Math.PI * d < half) on += 1 / 16;
+        }
+        for (let c = 0; c < 3; c++) {
+          rgba[(y * S + x) * 4 + c] = Math.round(
+            HAIR[c] * on + GREEN[c] * (1 - on),
+          );
+        }
+      }
+    }
+    for (const file of [await write(rgba), await write(hardKeyed(rgba))]) {
+      // A few px a wisp at most, of 40; 2812 when a lone px reads as paint.
+      expect(greenPx(await loadIllustration(file))).toBeLessThan(120);
+    }
+  });
+
+  /** A disc with strands 3 picture px wide off it, no outline: `fill` over
+   *  `ground`, or on transparency. */
+  function strandFigure(fill: RGB, ground?: RGB): Buffer {
+    const rgba = Buffer.alloc(S * S * 4);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const d = Math.hypot(x - 275, y - 275);
+        const on = d < 100 || (d < 230 && x % 14 < 3);
+        if (on) rgba.set([...fill, 255], (y * S + x) * 4);
+        else if (ground) rgba.set([...ground, 255], (y * S + x) * 4);
+      }
+    }
+    return rgba;
+  }
+
+  it.each([
+    ["dark", [70, 140, 80]],
+    ["pale", [190, 225, 195]],
+    ["teal", [40, 170, 140]],
+  ] as [string, RGB][])(
+    "leaves thin strands of %s green paint as drawn, on transparency and on a screen",
+    async (_what, fill) => {
+      const file = await write(strandFigure(fill));
+      const truth = await readPictureOnCanvas(file);
+      const clear = await loadIllustration(file);
+      let changed = 0;
+      for (let i = 0; i < clear.alpha.length; i++) {
+        if (Math.round(clear.alpha[i] * 255) !== truth.rgba[i * 4 + 3]) {
+          changed++;
+        }
+        for (let c = 0; c < 3; c++) {
+          if (clear.rgb[i * 3 + c] !== truth.rgba[i * 4 + c]) changed++;
+        }
+      }
+      expect(changed).toBe(0);
+      // Opaque in the truth, so opaque and of its colour off either screen.
+      for (const ground of [GREEN, [0, 177, 64] as RGB]) {
+        const pic = await loadIllustration(
+          await write(strandFigure(fill, ground)),
+        );
+        let full = 0;
+        let harmed = 0;
+        for (let i = 0; i < pic.alpha.length; i++) {
+          if (truth.rgba[i * 4 + 3] < 255) continue;
+          full++;
+          const off = Math.max(
+            ...[0, 1, 2].map((c) => Math.abs(pic.rgb[i * 3 + c] - fill[c])),
+          );
+          if (pic.alpha[i] < 0.9 || off > 24) harmed++;
+        }
+        expect(full).toBeGreaterThan(100000);
+        expect(harmed / full).toBeLessThan(0.001);
+      }
+    },
+  );
+
+  it("leaves the fine locks of green hair on transparency as drawn", async () => {
+    // Every fifth strand a picture px wide: too thin to be flat.
+    const rgba = strandFigure([70, 140, 80]);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const d = Math.hypot(x - 275, y - 275);
+        if (d < 230 && d >= 100 && x % 70 === 8) {
+          rgba.set([70 + (y % 3) * 30, 140, 80, 255], (y * S + x) * 4);
+        }
+      }
+    }
+    const file = await write(rgba);
+    const source = await readPictureOnCanvas(file);
+    const pic = await loadIllustration(file);
+    const faded = pic.alpha.some(
+      (a, i) => Math.round(a * 255) !== source.rgba[i * 4 + 3],
+    );
+    expect(faded).toBe(false);
+  });
+
+  it("leaves a transparent picture with a little green at its edge byte for byte", async () => {
+    // A pink disc on transparency with a green stem off it a picture px wide:
+    // too thin to be flat, and under the share of the edge that is spill.
+    const rgba = Buffer.alloc(S * S * 4);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const stem = x === 275 && y >= 103 && y < 120;
+        const disc = Math.hypot(x - 275, y - 275) < 160;
+        if (stem) rgba.set([40, 160, 60, 255], (y * S + x) * 4);
+        else if (disc) rgba.set([...HAIR, 255], (y * S + x) * 4);
+      }
+    }
+    const file = await write(rgba);
+    const source = await readPictureOnCanvas(file);
+    const pic = await loadIllustration(file);
+    let changed = 0;
+    for (let i = 0; i < pic.alpha.length; i++) {
+      if (Math.round(pic.alpha[i] * 255) !== source.rgba[i * 4 + 3]) changed++;
+      for (let c = 0; c < 3; c++) {
+        if (pic.rgb[i * 3 + c] !== source.rgba[i * 4 + c]) changed++;
+      }
+    }
+    expect(changed).toBe(0);
+  });
+});
+
 describe("the reach of a key on an enclosed region", () => {
   /** The picture on a flat backdrop, a paint block holding the gap, where
    *  `gap` gives the gap's own pixels (the backdrop's colour, one px of ink
@@ -873,10 +1120,13 @@ describe("the reach of a key on an enclosed region", () => {
 
   it("gives the reach for a picture half, equal to and twice the canvas's width", () => {
     // ceil(RAMP * s) + ceil(3 * max(1, s)) + 1, s = canvas / picture.
-    expect(keyReach(1100, 550)).toBe(19);
-    expect(keyReach(1100, 1100)).toBe(10);
-    expect(keyReach(1100, 1254)).toBe(10);
-    expect(keyReach(1100, 2200)).toBe(7);
+    expect(keyReach(1100, 550, WHITE)).toBe(19);
+    expect(keyReach(1100, 1100, WHITE)).toBe(10);
+    expect(keyReach(1100, 1254, WHITE)).toBe(10);
+    expect(keyReach(1100, 2200, WHITE)).toBe(7);
+    // A green screen's spill: + ceil(max(1, s)) + SPILL_REACH.
+    expect(keyReach(1100, 2200, [0, 255, 0])).toBe(12);
+    expect(keyReach(1100, 550, [0, 255, 0])).toBe(25);
   });
 
   /** Mattes `file` with and without a seed in its gap, and checks that no
@@ -892,7 +1142,7 @@ describe("the reach of a key on an enclosed region", () => {
     expect(regions).toContain(region);
     const near = new Uint8Array(before.width * before.height);
     for (const i of region.footprint) near[i] = 1;
-    const reach = keyReach(canvas.width, canvas.source.width);
+    const reach = keyReach(canvas.width, canvas.source.width, before.backdrop!);
     const within = dilate(before, near, reach);
     let moved = 0;
     let inside = 0;
@@ -910,6 +1160,18 @@ describe("the reach of a key on an enclosed region", () => {
       ),
     ).toBe(true);
   }
+
+  it("moves no pixel farther than the reach on a green screen, whose spill is pulled after the key", async () => {
+    // Paint a little green all round a pocket 4 px off the outer edge.
+    const side = 2200;
+    const file = path.join(tmpDir(), "screen.png");
+    await writeOpaque(file, side, (x, y) => {
+      const pocket = x >= 412 && x < 440 && y >= 1000 && y < 1040;
+      const block = x >= 400 && x < 1800 && y >= 400 && y < 1800;
+      return pocket || !block ? [0, 255, 0] : [110, 140, 110];
+    });
+    await movesNoFurther(file, [213, 510]);
+  });
 
   it("moves no pixel farther than the reach from the footprint, on a picture half the canvas's width", async () => {
     // A strip 20 x 3 picture px, 1 px of ink round it, inside the block.

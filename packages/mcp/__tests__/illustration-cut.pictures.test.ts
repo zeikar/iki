@@ -628,3 +628,38 @@ describe("cutting an iris squarer than its ellipse, and a white shaded under the
     expect(Number(found[3])).toBeLessThanOrEqual(EYE.lower.y1);
   });
 });
+
+describe("a picture keyed from a green screen before the cut", () => {
+  it("stacks back into itself less the green its remover left", async () => {
+    const opaque = await sharp(
+      await picture({ ...PINK_ON_PEACH, backdrop: [0, 255, 0] }),
+    )
+      // The soft edge a drawn picture has: the character's is a hard step.
+      .blur(0.7)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const { data, info } = opaque;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 1] - Math.max(data[i], data[i + 2]) > 180) data[i + 3] = 0;
+    }
+    const file = path.join(tmpDir(), "keyed.png");
+    await sharp(data, {
+      raw: { width: info.width, height: info.height, channels: 4 },
+    })
+      .png()
+      .toFile(file);
+    const r = await cut(file);
+    expect(check(r, "stack").pass).toBe(true);
+    expect(check(r, "stack").value).toBeLessThan(0.001);
+    // Opaque px as green as a fifth of the screen, over every layer.
+    let green = 0;
+    for (const l of await stackOf(r)) {
+      for (let i = 0; i < l.length; i += 4) {
+        if (l[i + 3] < 128) continue;
+        if (l[i + 1] - Math.max(l[i], l[i + 2]) > 50) green++;
+      }
+    }
+    expect(green).toBeLessThan(20);
+  });
+});

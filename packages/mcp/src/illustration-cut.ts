@@ -1153,10 +1153,14 @@ function stackCheck(ctx: CutContext, stacked: Buffer[]): CutCheck {
     }
     // `acc` is premultiplied, which over the opaque backdrop is the colour
     // itself.
-    const sa = source.rgba[i * 4 + 3] / 255;
-    let worst = Math.abs(acc[3] - source.rgba[i * 4 + 3]);
+    // Against the matte on a transparent picture: the source's own alpha and
+    // colour, less a green screen's spill where its edge held one, which has
+    // no backdrop to go back over.
+    const sa = flat ? source.rgba[i * 4 + 3] / 255 : pic.alpha[i];
+    let worst = Math.abs(acc[3] - sa * 255);
     for (let c = 0; c < 3; c++) {
-      worst = Math.max(worst, Math.abs(acc[c] - source.rgba[i * 4 + c] * sa));
+      const own = flat ? source.rgba[i * 4 + c] : pic.rgb[i * 3 + c];
+      worst = Math.max(worst, Math.abs(acc[c] - own * sa));
     }
     if (worst <= STACK_LEVELS) continue;
     if (mouth[i]) mouthOff++;
@@ -1605,7 +1609,9 @@ function pocketsCheck(ctx: CutContext): CutCheck {
       ])
     : undefined;
   const declared = seedPixels(pic, declaredPaint(lm));
-  const reach = keyReach(ctx.source.width, ctx.source.source.width);
+  const reach = pic.backdrop
+    ? keyReach(ctx.source.width, ctx.source.source.width, pic.backdrop)
+    : 0;
   // A pocket named for a seed is held, like a smaller region, when its
   // picture region is within the key's reach of a declared paint point.
   const regionOf = (p: Pocket) => enclosed?.at(p.at[0], p.at[1]);
