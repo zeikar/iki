@@ -170,7 +170,8 @@ still visible after the cut's composition, with the arms layer the arms drawn
 joined or a hole in the body under an arm that shows). A face that kept its
 features is not one: the cut fills the skin under them. Ask the user before each
 further request, naming the fault, the cost and the time again, at most two more
-(three requests in all for the import), each into its own new directory (`b`,
+(three layer requests in all for the import; Step 1c's face request is counted
+on its own, `face-features.md`), each into its own new directory (`b`,
 `c`). A `refused` or `unknown` attempt counts toward the three: tell the user
 how it ended, as recorded, and let them decide. The cut takes ONE attempt's
 layers, all of them, never a mix of two (layers from the web app are drawn one

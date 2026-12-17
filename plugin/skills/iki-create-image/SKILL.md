@@ -173,6 +173,10 @@ Nothing retries. Report a `refused`, `unknown` or `incomplete` attempt to the
 user and let them decide on another; count attempts apart from the requests known
 to be billed.
 
+The same script serves the import skill's face crop (`face-features.md`, `@ikijs/mcp` 0.51.0): the
+picture argument is the crop, `--aspect 1:1`, a new empty directory per attempt,
+and the same key, cost and outcomes apply.
+
 Without a key, or to avoid the charge, the user can draw the layers in the
 Gemini web app by hand, one prompt per layer: the import skill's `layers.md` has
 the prompts. Any other tool that returns the picture as in-place transparent layers

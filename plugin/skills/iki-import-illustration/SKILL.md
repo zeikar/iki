@@ -1,6 +1,6 @@
 ---
 name: iki-import-illustration
-description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing) into an animated Iki character (`.iki`) with a bundled lip set for talking — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key). Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
+description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing) into an animated Iki character (`.iki`) with a bundled lip set for talking — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key), and, after asking, the eyes and brows as layers from one more request on a crop of the face. Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
 ---
 
 # Iki Import Illustration (one finished picture → rigged `.iki`)
@@ -24,7 +24,7 @@ finds every part from **landmarks you read off the picture**, and it reports
 numeric checks that name the landmark to move. The work is reading coordinates
 carefully; most of this file is how.
 
-This file is the whole path on landmarks alone. Five files beside it (resolve
+This file is the whole path on landmarks alone. Six files beside it (resolve
 them from the loaded skill directory) hold what only some pictures need. **Read
 one when its row comes true, and not before:**
 
@@ -32,13 +32,14 @@ one when its row comes true, and not before:**
 | -------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `custom-parts.md`    | tails, a ponytail, a long braid cut and rigged as parts of their own                                          | the survey (Step 1) shows one, or `hidden-paint.md` sends you there |
 | `layers.md`          | the picture's layers drawn by an image model, and its arms as parts that move                                 | the user said yes to Step 1b                                        |
+| `face-features.md`   | the eyes and brows as layers drawn from a crop of the face by one more request, and what they change          | the user said yes to Step 1c                                        |
 | `custom-mouth.md`    | a new lip set drawn to match this picture                                                                     | the user requests a custom mouth                                    |
 | `hidden-paint.md`    | the fixes for what a tilt or a swing uncovers, an image model's drawing of hidden hair and clothes among them | Step 10 finds something                                             |
 | `expression-eyes.md` | eyes drawn for `squeeze`, `laugh` and `surprised`                                                             | the user said yes to Step 11                                        |
 
-What an image model draws is always asked for first: the layers (Step 1b), a
-custom mouth (Step 5), the hidden hair and clothes (Step 10), the
-expression eyes (Step 11).
+What an image model draws is always asked for first: the layers (Step 1b), the
+eyes and brows as layers (Step 1c), a custom mouth (Step 5), the hidden hair and
+clothes (Step 10), the expression eyes (Step 11).
 
 ## When to use
 
@@ -174,7 +175,7 @@ otherwise fills it in from the paint around it. The decomposition only supplies 
 | **the Gemini web app**, by the user's own hand | `cut_layers_from_illustration`'s listed `landmarks` schema has an `arms` key (`@ikijs/mcp` **0.45.0** or later)                                                                                                               | nothing more, within their account's limits; four prompts to paste                        | back hair, body, face, front hair; the arms stay on the body; tails untried                |
 | **one request to Google's Gemini API**         | its input schema has a `decomposition` property (**0.44.0** or later), and `GEMINI_API_KEY` is set (the **iki-create-image** skill's `decompose-layers.mjs --check` says so; never print the key or put it on a command line) | about US$0.40 on their own key (measured 2026-12-12), 2 to 3 minutes, beside Steps 2 to 4 | the same, plus a custom-parts layer or, from 0.45.0, the two arms apart so that each moves |
 
-Offer nothing, and go on to Step 2, when neither way is open (say the option
+Offer nothing, and go on to Step 1c, when neither way is open (say the option
 exists, and that the plugin's server needs updating when that is why), or when
 the survey shows hair lying over the clothes that you will cut as a part of its
 own (Step 10's table): the layers cover parts behind the body only.
@@ -198,8 +199,49 @@ at most. Shall I make the request?" (With the arms, add that the same request
 draws them apart, so that each moves about its shoulder.)
 
 **On a yes, read `layers.md`** and follow it: it has the prompts, and what the
-layers change in every later step. If they decline or do not answer, go on
-with Step 2: everything below is the cut on landmarks alone.
+layers change in every later step; then come to Step 1c. If they decline or do
+not answer, go on to Step 1c: everything below is the cut on landmarks alone.
+
+### Step 1c — Offer the eyes and brows as layers (optional, only after asking)
+
+A cut from the picture alone leaves dotted bits of the lid crease and flecks of
+lash on the skin when an eye shuts, a jagged lash half shut, and brows broken
+where the bangs cross them. An image model can draw the brows, eye whites,
+irises, lashes and lid creases as layers from an enlarged crop of the face, and
+the cut then uses them in place of its own eyes and brows, over the face's own
+skin. This is a request of its own to Google's Gemini API. It does not depend on
+Step 1b's answer. It applies only when all of these hold:
+
+- `cut_layers_from_illustration`'s listed schema has a `faceFeatures` property
+  and `view_illustration_grid`'s has `outputWidth` (`@ikijs/mcp` **0.51.0**).
+  Without them, do not offer it, make no request, and say that the plugin's
+  server needs updating.
+- `GEMINI_API_KEY` is set (the **iki-create-image** skill's
+  `decompose-layers.mjs --check` says so; never print the key or put it on a
+  command line).
+- Both eyes are drawn open, each with a lower lid line or lower lashes drawn,
+  read off one zoomed view of the eyes taken for this question (`view_illustration_grid`
+  on the eyes' rows, zoom 3 to 4, step 10). The cut needs lower-lash paint on both
+  sides, so a picture without it would be billed and then fall back: do not
+  offer it, and say why.
+
+The web app is not a way for these layers. When it does not apply, or the user
+declines or does not answer, go on with Step 2.
+
+Ask on its own, after Step 1b's answer, in plain words: "I can also have the eyes
+and brows drawn as layers, which a cut from the picture alone does not do as
+cleanly: it leaves dotted bits of the lid crease and flecks of lash on the skin
+when an eye shuts, a jagged lash half shut, and brows broken where the bangs
+cross them. With the layers the crease is one line that stays on the face. That
+sends the face of your picture to Google's Gemini API, a second service besides
+the image tool, with your own key: one more request, which costs about US$0.40
+(as measured 2026-12-17) and takes 2 to 3 minutes. If the answer is faulty I use
+my own cut of the eyes and brows instead and tell you, at no further charge. I
+ask again before any further request, two more at most. Shall I make the
+request?"
+
+**On a yes, read `face-features.md`** and follow it: it has the crop, the
+prompt, the checks and what the layers change in the later steps.
 
 ### Step 2 — One zoomed view per part
 
@@ -402,7 +444,7 @@ drawn in their picture's style (sent to the image service, may cost money). Ever
 re-cut keeps the mouth last chosen. Replace
 `<skill-dir>` with the absolute directory of this loaded `SKILL.md`. Read
 both PNGs directly from there. No image service or confirmation is needed
-for this mouth. Keep any `decomposition` from Step 1b.
+for this mouth. Keep any `decomposition` from Step 1b and any `faceFeatures` from Step 1c.
 
 - For a mouth already open, omit `keepDrawnLine` and tell the user the set
   supplies the closed line.
@@ -843,13 +885,14 @@ and follow it.
 - Which mouth was used (bundled, custom or original), whether it follows the
   drawn curve and any fallback. Say what came from their picture and what
   `layers.md`, `hidden-paint.md` and `expression-eyes.md` added.
-- Each option skipped, and why: Step 1b, Step 10's drawings or Step 11 declined, not open here, or
+- Each option skipped, and why: Step 1b, Step 1c, Step 10's drawings or Step 11 declined, not open here, or
   its tool older than it needs.
 - The three or four landmarks you are least sure of (a soft-edged brow, an iris
   half under the lash, a tail's knot), with the coordinates, so they know where
   to look.
 - With `closedMouth`, the cut's `MOUTHLINE` residual. Only with `inkPath`,
   include the rig's `MOUTHINK` cover (`<c> of <w>` ink px).
+- With Step 1c's layers: what `face-features.md` says to report.
 - Each script of your own: what it fixed, and that a new cut needs it run again.
 - For a transparent picture, `rim.green` and `rim.pale` from the last cut.
 - What still warns (the `WARN` lines left, any hint you chose not to follow and
@@ -1168,6 +1211,10 @@ A limit of `none` means the check only reports.
 - `sideHair.L`, `sideHair.R` (warn (one per polygon given); limit 0): the number of problems with the lock. Fix: a polygon holding no hair: move it onto the lock, or add `samples.hair` points on the lock's tones if the preview shows it not as hair; a top row with no front hair right above it (the root shows at rest): move the polygon's top up into `frontHair`, or bring `frontHair` down over it; the lock over its eye's outer corner at rest: move the polygon's inner edge outward and widen `frontHair` over the hair it leaves.
 - `pockets` (warn; limit 0): the pockets it keyed as backdrop by itself, the backdrop-coloured regions the border's flood cannot reach, the likely gaps under 200 px (each at a point for `backgroundSeeds`), the other regions it left beside clear backdrop, the regions held by a declared paint point (no point to seed) and the regions too thin to seed, all counted; pale paint near the backdrop's colour is named, not counted. Fix: a region named for `backgroundSeeds`, a likely gap or a region listed as left, that is backdrop: its point there; a keyed point that is really paint: `paintSeeds`; pale paint: nothing.
 - `rim.green`, `rim.pale` (warn (a transparent picture only); limit 0.2): the share of the silhouette's edge px greener, or paler, than the paint just inside them, with their median colour and the place they are thickest. Fix: Step 5.
+
+With a `faceFeatures`, `faceFeatures.registration`, one `faceFeatures.<part>` per
+part and `faceFeatures.stack` follow, all warn only: `face-features.md` describes
+them.
 
 **The last line.** `CUT pass` means no fail-level check failed; `CUT FAIL:
 <ids>` lists the ones that did. `CUT pass` with `WARN` lines is normal. On most
