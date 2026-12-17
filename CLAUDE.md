@@ -9,6 +9,7 @@ Read [README.md](./README.md) first for what Iki is, the package map, and the ro
 - `@ikijs/format` is the single source of truth for the `.iki` model contract. Engine code reads the format types; it does not redefine them.
 - Validate external/model input in `@ikijs/format` and throw `IkiFormatError` with a path-qualified message. Never let unchecked data reach the renderer, and do not fail silently.
 - Generator inputs — `rigPlan`, `turnTargets`, `patches` — are not part of the `.iki` contract; `@ikijs/editor` validates them and throws its own path-qualified errors (`RigPlanError`, `TurnTargetError`, `PatchError`).
+- What suits one character is the work of the agent rigging it: it passes the choice as an input (landmarks, `rigPlan`, `customParts`, an option), or writes a script of its own for that character. Package code holds what is true of every character. When a rule would have to guess what a picture is, or needs constants tuned on a few characters, take it as an input or leave it to the agent's script.
 - Match the surrounding style. Keep changes surgical — every changed line should trace to the request.
 - Auto-rig changes (`packages/editor/src/auto-rig`): read the "Working on the rig" section of `packages/editor/AUTO-RIG.md` and the section you touch, and update it in the same commit. Changes there or in `packages/mcp/src` run `pnpm corpus:check` (`CONTRIBUTING.md`).
 

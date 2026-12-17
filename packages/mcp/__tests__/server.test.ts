@@ -1549,6 +1549,31 @@ describe("MCP server integration", () => {
     expect(fs.readdirSync(outputDir)).toEqual([]);
   });
 
+  it("cut_layers_from_illustration lists keyedFrom and passes it on: an opaque picture is refused as INVALID: keyedFrom before writing anything", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    const tool = tools.find((t) => t.name === "cut_layers_from_illustration")!;
+    expect(Object.keys(tool.inputSchema.properties!)).toContain("keyedFrom");
+    const dir = tmpDir();
+    const imagePath = path.join(dir, "character.png");
+    await writeCharacter(imagePath, PINK_ON_PEACH);
+    const outputDir = path.join(dir, "layers");
+    fs.mkdirSync(outputDir);
+    const refused = await pair.client.callTool({
+      name: "cut_layers_from_illustration",
+      arguments: {
+        imagePath,
+        outputDir,
+        landmarks: characterLandmarks(),
+        keyedFrom: "green",
+      },
+    });
+    expect(refused.isError).toBeFalsy();
+    const [msg] = refused.content as { type: string; text: string }[];
+    expect(msg.text).toMatch(/^INVALID: keyedFrom is for a picture that came/);
+    expect(fs.readdirSync(outputDir)).toEqual([]);
+  });
+
   it("cut_layers_from_illustration lists landmarks.arms, and refuses an arms entry without it as INVALID: decomposition.layers[1] before writing anything", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();

@@ -435,6 +435,12 @@ the message names the field. Fix it and call again. A refusal writes nothing.
   (Wave needed 47 px instead of 44). If the mouth is still too small or the
   set runs off the canvas, keep the drawn mouth by omitting all three options
   and report the limit. Never widen the face or invent corners.
+- For a transparent picture whose edge shows green on a dark page (its
+  background was a green screen someone removed), add `"keyedFrom": "green"`
+  (`@ikijs/mcp` 0.50.0) and look again. If the character has thin green lines,
+  a green rim light or grainy pale green paint, which it softens, or the rim
+  is another colour, clean the picture with a script of your own instead
+  (Step 6), and cut the cleaned copy.
 - For a missing bundled file, check the loaded skill path and installation.
   Report a broken bundle. Never generate a replacement without permission.
 
@@ -503,6 +509,31 @@ looping. A cut that still ends `CUT FAIL` after three rounds is not rigged:
 report the failing lines and the preview to the user.
 
 `CUT pass` with `WARN` lines is normal (The checks, below).
+
+**What no landmark and no tool option fixes, fix with a script of your own.**
+The tools hold what is true of every character; what is peculiar to this one
+(a coloured rim, stray specks, a patch under one lock) is yours to write for it,
+at this step or any later one. Do not report "the tool cannot do it" before
+trying one, except for the limits this file says to report. It fixes how a
+passing cut looks: the cut's checks never see a layer script's work, so it does
+not turn a `CUT FAIL` into a cut to rig, and a re-cut for a cleaned picture or a
+`keyedFrom` is one of the three rounds (with none left, run a script on the
+layers).
+
+- Work on a copy of the picture before the cut, or on the layer PNGs after it.
+  Never edit the written `.iki`, nor the user's own file. A cleaned copy keeps
+  the picture's size and framing, and stands for the picture in every later call
+  (`imagePath`, a drawing's `--ref`).
+- Keep what the next tool reads: each PNG's name and pixel size, its paint where
+  it was, real transparency (no flattening onto a colour).
+- Change only the place at fault, and take its colours from the picture's own
+  paint. Then look: rig, render the pose that showed it on a dark page, before
+  beside after, and view the rest pose too. Drop a script that does not plainly
+  help.
+- Keep it in `iki-char/scripts/`, its inputs and numbers in it. A cut writes the
+  layers anew, so run the layer scripts again after every cut, after
+  `iki-char/merges.json` is replayed if there is one, and look at the spot again:
+  a script written before the merges now runs on merged paint.
 
 ### Step 7 — The mouth
 
@@ -640,7 +671,9 @@ shows, add `"background": "#101014"`. Render the cut model on a dark page
 like this before calling it done, and look at the silhouette for leftover
 backdrop (a rim or a speck of the picture's ground between strands or along
 the hair): each gap the `pockets` hint lists that shows as leftover backdrop
-goes in `backgroundSeeds`, as Step 5 says.
+goes in `backgroundSeeds`, as Step 5 says. Seeds do nothing on a transparent
+picture: a green rim there is Step 5's `keyedFrom`, a rim of another colour a
+script of your own (Step 6).
 
 560 px is too small to judge a brow, a blink's leftovers or the neck's edge,
 so render close-ups too: `poses` (which replaces the standard set) with a
@@ -784,6 +817,7 @@ and follow it.
   to look.
 - With `closedMouth`, the cut's `MOUTHLINE` residual. Only with `inkPath`,
   include the rig's `MOUTHINK` cover (`<c> of <w>` ink px).
+- Each script of your own: what it fixed, and that a new cut needs it run again.
 - What still warns (the `WARN` lines left, any hint you chose not to follow and
   why, a clamped `turn.amount`, a `FOLD` line, the `HAIRSIDE` lines, an
   `EXPOSED` gate line) and what
@@ -1160,7 +1194,8 @@ Otherwise:
 - **A brow drawn through the bangs** is fine: the strand over it is refilled
   and the brow passes under it. Keep the band no wider than the brow.
 - **Never pad, stretch or repaint the picture** to get past a refusal: tell
-  the user what the picture needs.
+  the user what the picture needs. (Cleaning a rim or a speck off a copy, Step
+  6, is not that.)
 - **A brow drawn past the face's paint shows over the side hair on a wide
   turn.** The rig clips a brow that lies on the face to the face
   (`@ikijs/mcp` 0.38.2 on), so the end of a brow drawn right out to the face's

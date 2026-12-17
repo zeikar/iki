@@ -810,6 +810,10 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    run's `patch` findings as `escalate`; after a gate that found the baseline
    folding, route them so until item 4's fold report has no offender again,
    since the critic would name the same patch every round.
+   A defect peculiar to this character that no input reaches (a coloured rim,
+   stray specks) goes to neither the artist nor a billed redraw: note it for the
+   script after the last round (Step 2), and name it in item 6's message. When
+   nothing else is left to route, go to Step 2.
    Handle `escalate` yourself — decide whether the package change is
    warranted, and if it is, make it as normal code work with a test and a
    changeset. A render-vs-report `escalate` (the critic's Δ beyond ±0.05)
@@ -865,8 +869,18 @@ A round run on the user's finding counts like any other: toward the billed cap
 when it spends generation, and a new maximum on any axis resets the
 no-new-maximum streak.
 
-Then report to the user: the final render, the per-axis score trajectory across
-rounds, what remains unfixed, and every escalation with your recommendation.
+Then the fixes noted for a script of your own (Step 1, item 7), if any. Keep the
+accepted `.iki` and a copy of `layers/`. Write the script in the workdir by the
+rules in the **iki-character** skill's Pitfalls, run it on `layers/`, rig again
+with every input of the accepted model (`extra-channels.json`'s included) and
+render the same poses into `<workdir>/renders/script/` (`mkdir -p` first). Where
+the script does not plainly help beside the earlier renders, put the copy and
+the earlier model back. A later compose writes the layers anew: run the script
+again after it.
+
+Then report to the user: the final render, each script and what it fixed, the
+per-axis score trajectory across rounds, what remains unfixed, and every
+escalation with your recommendation.
 
 ## Escalations you should expect
 

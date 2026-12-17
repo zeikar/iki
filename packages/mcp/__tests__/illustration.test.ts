@@ -913,9 +913,8 @@ describe("a green screen's spill on the figure's edge", () => {
   });
 
   it("leaves none on a picture keyed before with the green left in its edge", async () => {
-    const pic = await loadIllustration(
-      await write(hardKeyed(screenFigure(HAIR))),
-    );
+    const file = await write(hardKeyed(screenFigure(HAIR)));
+    const pic = await loadIllustration(file, { keyedFrom: "green" });
     expect(pic.background).toBe("transparent");
     expect(greenPx(pic)).toBe(0);
   });
@@ -970,10 +969,13 @@ describe("a green screen's spill on the figure's edge", () => {
         }
       }
     }
-    for (const file of [await write(rgba), await write(hardKeyed(rgba))]) {
-      // A few px a wisp at most, of 40; 2812 when a lone px reads as paint.
-      expect(greenPx(await loadIllustration(file))).toBeLessThan(120);
-    }
+    const opaque = await loadIllustration(await write(rgba));
+    const keyed = await loadIllustration(await write(hardKeyed(rgba)), {
+      keyedFrom: "green",
+    });
+    // A few px a wisp at most, of 40; 2812 when a lone px reads as paint.
+    expect(greenPx(opaque)).toBeLessThan(120);
+    expect(greenPx(keyed)).toBeLessThan(120);
   });
 
   /** A disc with strands 3 picture px wide off it, no outline: `fill` over
@@ -1000,22 +1002,12 @@ describe("a green screen's spill on the figure's edge", () => {
     async (_what, fill) => {
       const file = await write(strandFigure(fill));
       const truth = await readPictureOnCanvas(file);
-      const clear = await loadIllustration(file);
-      let changed = 0;
-      for (let i = 0; i < clear.alpha.length; i++) {
-        if (Math.round(clear.alpha[i] * 255) !== truth.rgba[i * 4 + 3]) {
-          changed++;
-        }
-        for (let c = 0; c < 3; c++) {
-          if (clear.rgb[i * 3 + c] !== truth.rgba[i * 4 + c]) changed++;
-        }
-      }
-      expect(changed).toBe(0);
-      // Opaque in the truth, so opaque and of its colour off either screen.
-      for (const ground of [GREEN, [0, 177, 64] as RGB]) {
-        const pic = await loadIllustration(
-          await write(strandFigure(fill, ground)),
-        );
+      // Opaque in the truth, so opaque and of its colour on each.
+      for (const pic of [
+        await loadIllustration(file, { keyedFrom: "green" }),
+        await loadIllustration(await write(strandFigure(fill, GREEN))),
+        await loadIllustration(await write(strandFigure(fill, [0, 177, 64]))),
+      ]) {
         let full = 0;
         let harmed = 0;
         for (let i = 0; i < pic.alpha.length; i++) {
@@ -1027,44 +1019,14 @@ describe("a green screen's spill on the figure's edge", () => {
           if (pic.alpha[i] < 0.9 || off > 24) harmed++;
         }
         expect(full).toBeGreaterThan(100000);
-        expect(harmed / full).toBeLessThan(0.001);
+        // A few px at the strands' corners; 0.45 when flat green is not spared.
+        expect(harmed / full).toBeLessThan(0.002);
       }
     },
   );
 
-  it("leaves the fine locks of green hair on transparency as drawn", async () => {
-    // Every fifth strand a picture px wide: too thin to be flat.
-    const rgba = strandFigure([70, 140, 80]);
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const d = Math.hypot(x - 275, y - 275);
-        if (d < 230 && d >= 100 && x % 70 === 8) {
-          rgba.set([70 + (y % 3) * 30, 140, 80, 255], (y * S + x) * 4);
-        }
-      }
-    }
-    const file = await write(rgba);
-    const source = await readPictureOnCanvas(file);
-    const pic = await loadIllustration(file);
-    const faded = pic.alpha.some(
-      (a, i) => Math.round(a * 255) !== source.rgba[i * 4 + 3],
-    );
-    expect(faded).toBe(false);
-  });
-
-  it("leaves a transparent picture with a little green at its edge byte for byte", async () => {
-    // A pink disc on transparency with a green stem off it a picture px wide:
-    // too thin to be flat, and under the share of the edge that is spill.
-    const rgba = Buffer.alloc(S * S * 4);
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const stem = x === 275 && y >= 103 && y < 120;
-        const disc = Math.hypot(x - 275, y - 275) < 160;
-        if (stem) rgba.set([40, 160, 60, 255], (y * S + x) * 4);
-        else if (disc) rgba.set([...HAIR, 255], (y * S + x) * 4);
-      }
-    }
-    const file = await write(rgba);
+  it("leaves a transparent picture byte for byte unless told it was keyed from green", async () => {
+    const file = await write(hardKeyed(screenFigure(HAIR)));
     const source = await readPictureOnCanvas(file);
     const pic = await loadIllustration(file);
     let changed = 0;
@@ -1075,6 +1037,16 @@ describe("a green screen's spill on the figure's edge", () => {
       }
     }
     expect(changed).toBe(0);
+  });
+
+  it("refuses keyedFrom on an opaque picture, and a screen it does not know", async () => {
+    const opaque = await write(screenFigure(HAIR));
+    await expect(
+      loadIllustration(opaque, { keyedFrom: "green" }),
+    ).rejects.toThrow(/keyedFrom is for a picture that came transparent/);
+    await expect(
+      loadIllustration(opaque, { keyedFrom: "magenta" as "green" }),
+    ).rejects.toThrow('keyedFrom must be green, not "magenta"');
   });
 });
 

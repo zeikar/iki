@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import path from "node:path";
 import sharp from "sharp";
 import { fillHoles } from "../src/illustration";
+import { cutLayersFromIllustration } from "../src/illustration-cut";
 import { browBand } from "../src/illustration-labels";
 import { validateLandmarks } from "../src/illustration-landmarks";
 import {
@@ -30,6 +31,7 @@ import {
   W,
   CUT_HOOK_TIMEOUT,
   tmpDir,
+  outDir,
   off,
   NEAR,
   EDGE,
@@ -649,7 +651,13 @@ describe("a picture keyed from a green screen before the cut", () => {
     })
       .png()
       .toFile(file);
-    const r = await cut(file);
+    const r = await cutLayersFromIllustration({
+      imagePath: file,
+      landmarks: characterLandmarks(),
+      outputDir: outDir(),
+      keyedFrom: "green",
+    });
+    if (!r.ok) throw new Error(r.error);
     expect(check(r, "stack").pass).toBe(true);
     expect(check(r, "stack").value).toBeLessThan(0.001);
     // Opaque px as green as a fifth of the screen, over every layer.

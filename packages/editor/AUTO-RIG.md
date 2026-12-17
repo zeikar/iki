@@ -36,11 +36,10 @@ each constant is what it is.
 - Defaults are our own values, picked by eye and blind A/B on our own
   characters. Never take values, names or fixtures from third-party sample
   models.
-- Per-character judgement (where a part sits, what to cut) belongs to the
-  agent, through the pipeline's inputs (layout, `rigPlan`, `patches`,
-  `customParts`, the cut's landmarks) and measured reports. When an input
-  could carry such a decision, don't hard-code it as a pixel heuristic with
-  constants tuned on a few characters.
+- Per-character judgement (where a part sits, what to cut) is the rigging
+  agent's, by the core rule in [`CLAUDE.md`](../../CLAUDE.md): here that means
+  the pipeline's inputs (layout, `rigPlan`, `patches`, `customParts`, the cut's
+  landmarks) and measured reports, or a script of the agent's own.
 - Before recommending a look change, render the candidates on every `corpus/`
   character on one sheet and judge turns as motion (`render_poses` sweeps),
   not stills. Offer the user a few clearly different variants: a ±30 %

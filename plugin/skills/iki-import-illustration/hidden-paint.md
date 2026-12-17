@@ -187,14 +187,15 @@ here) is followed by replaying that file in the same order: each recorded call
 as it is, its `registration` included, with `layers` and `customParts` taken
 from the new cut (and from `fitTo`, any id the new cut no longer writes
 dropped). A call whose target the new cut no longer writes is dropped from the
-file, and said so in Step 12.
+file, and said so in Step 12. Then run your layer scripts again (`SKILL.md`,
+Step 6).
 
 **Re-rig and re-check.** Before re-rigging, copy `iki-char/renders` to
 `iki-char/renders-before`. Rig again (Step 8, the bake measured again on these
 layers: a merge changes the tails' paint) and render again: Step 9's calls, and
 this step's shoulders call. `rest.png` must not have changed: compare it with
 `renders-before/rest.png` by overlay (Pitfalls). A merge edits only pixels a layer above covers, so a changed
-rest is a palette shift (below) or a layer left out of a replay. Then put the
+rest is a palette shift (below), or a layer or a script left out of a replay. Then put the
 `roll` sheet and the close-ups that showed each defect beside their
 `renders-before` twins, and check each defect is gone and nothing new shows.
 
@@ -217,13 +218,12 @@ rest is a palette shift (below) or a layer left out of a replay. Then put the
 
 **The rule.** Fixes go into the landmarks, the layers and the rig's inputs;
 never edit the written `.iki`. A fix no tool covers (an ear's root showing under
-a side lock as a square patch on a roll) is a small script of your own on the
-layer PNGs: run it after every replay, and report it in Step 12.
+a side lock as a square patch on a roll) is a script of your own (`SKILL.md`,
+Step 6).
 
 ## What to add to the report (Step 12)
 
 - The two drawings and the layers each was merged into
-  (`iki-char/merges.json`), any merge dropped on a re-cut and why, and any
-  script of your own run on the layers.
+  (`iki-char/merges.json`), any merge dropped on a re-cut and why.
 - If the user declined, or the server was older than 0.40.0: what still breaks,
   as a known limit.

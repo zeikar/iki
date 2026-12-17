@@ -36,7 +36,8 @@ export interface Illustration extends CanvasSize {
   rgb: Float32Array;
   /** Coverage, 0..1 per pixel. */
   alpha: Float32Array;
-  /** `transparent`: the file's own alpha. `flat`: an opaque picture whose
+  /** `transparent`: the file's own alpha, less the spill `keyedFrom` takes
+   *  out. `flat`: an opaque picture whose
    *  backdrop colour was keyed out. */
   background: "transparent" | "flat";
   /** The keyed backdrop colour, on a `flat` picture. */
@@ -56,7 +57,19 @@ export interface LoadIllustrationOptions {
    *  body), each keyed like the backdrop around the figure. Used on a picture
    *  with a flat backdrop only. */
   backgroundSeeds?: Point[];
+  /** The screen a transparent picture was keyed off before it came here: its
+   *  spill is then taken out of the figure's edge. The caller's to say, since
+   *  the picture does not show it. Refused on an opaque picture, whose own
+   *  backdrop is read. */
+  keyedFrom?: KeyedFrom;
 }
+
+/** A screen colour whose spill can be taken out. */
+export type KeyedFrom = "green";
+/** Each screen's pure colour, assumed where the picture no longer shows it. */
+const SCREENS: Record<KeyedFrom, readonly [number, number, number]> = {
+  green: [0, 255, 0],
+};
 
 /** Formats a finished picture comes in; anything else sharp could open
  *  (an SVG that might pull in other files, a PDF) is refused. */
@@ -242,11 +255,6 @@ const GREEN_FLAT_SHARE = 0.25;
 /** And when at least this many of the 8 px beside it are not clear: a lone
  *  edge px, or one in a run a px wide, has nothing to differ from. */
 const GREEN_FLAT_BESIDE = 6;
-/** A transparent picture says nothing of the ground it was keyed from. Its
- *  edge is read as a green screen's when at least this share of it is green
- *  away from green paint, and no less of it than is green beside some: on a
- *  green-haired figure a fine lock looks the same as spill. */
-const SPILLED_EDGE_SHARE = 0.03;
 
 /** The pixel indices of the ring RING px in from every edge. */
 function borderRing({ width, height }: CanvasSize): number[] {
@@ -268,7 +276,8 @@ export function median(values: number[]): number {
 
 /**
  * Load a picture onto the canvas with its background matted out. A picture
- * with real transparency keeps its own alpha. An opaque one must stand on one
+ * with real transparency keeps its own alpha, less the spill `keyedFrom` takes
+ * out. An opaque one must stand on one
  * flat colour, measured on the canvas's border ring (a ring that is not is
  * refused, naming what it measured), and is keyed at its own size, before
  * the resize: there an edge is at most a few px of mix between the backdrop
@@ -293,6 +302,12 @@ export async function matteIllustration(
   pic: CanvasPicture,
   options: LoadIllustrationOptions = {},
 ): Promise<Illustration> {
+  const { keyedFrom } = options;
+  if (keyedFrom !== undefined && !Object.hasOwn(SCREENS, keyedFrom)) {
+    throw new AutoRigInputError(
+      `keyedFrom must be green, not ${JSON.stringify(keyedFrom)}`,
+    );
+  }
   const { width, height, rgba, source } = pic;
   const n = width * height;
   const rgb = new Float32Array(n * 3);
@@ -304,8 +319,15 @@ export async function matteIllustration(
     if (srcAlpha[i] < 0.5) clear++;
   }
   if (clear / n >= TRANSPARENT_SHARE) {
-    pullGreenSpill(pic, source, rgb, srcAlpha);
+    if (keyedFrom) {
+      pullGreenSpill(pic, source, rgb, srcAlpha, SCREENS[keyedFrom]);
+    }
     return { width, height, rgb, alpha: srcAlpha, background: "transparent" };
+  }
+  if (keyedFrom !== undefined) {
+    throw new AutoRigInputError(
+      "keyedFrom is for a picture that came transparent, and this one is opaque: its own backdrop is keyed; leave keyedFrom out",
+    );
   }
 
   const ring = borderRing(pic);
@@ -375,9 +397,7 @@ function isGreenScreen(backdrop: readonly number[]): boolean {
  * Within SPILL_REACH of half clear and of no green paint (read off `picture`,
  * the same picture at its own size), a px's share of the screen's greenness is
  * the screen's share of the px, taken out of its alpha and its colour together,
- * so over the screen the px is as it was. `screen` is the backdrop's colour;
- * without one (a transparent picture) pure green is assumed, and only when the
- * edge as a whole shows it (SPILLED_EDGE_SHARE).
+ * so over the screen the px is as it was. `screen` is the backdrop's colour.
  * Green paint under three picture px wide, with grain past GREEN_FLAT_SHARE, or
  * fading over a few px at the edge cannot be told from spill.
  */
@@ -386,13 +406,12 @@ function pullGreenSpill(
   picture: CanvasSize & { rgba: Buffer },
   rgb: Float32Array,
   alpha: Float32Array,
-  screen?: readonly number[],
+  screen: readonly number[],
 ): void {
   const { width, height } = size;
   const n = width * height;
-  const ground = screen ?? [0, 255, 0];
-  if (!isGreenScreen(ground)) return;
-  const full = greenness(ground[0], ground[1], ground[2]);
+  if (!isGreenScreen(screen)) return;
+  const full = greenness(screen[0], screen[1], screen[2]);
   const green = new Float32Array(n);
   const outside = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
@@ -434,24 +453,10 @@ function pullGreenSpill(
   }
   const nearPaint = dilate(size, paint, SPILL_REACH);
 
-  let edge = 0;
-  let greenPaint = 0;
-  const spilled: number[] = [];
   for (let i = 0; i < n; i++) {
-    if (alpha[i] < DECONTAM_MIN_ALPHA || !nearClear[i]) continue;
-    edge++;
+    if (alpha[i] < DECONTAM_MIN_ALPHA || !nearClear[i] || nearPaint[i])
+      continue;
     if (green[i] <= SPILL_TOLERANCE) continue;
-    if (nearPaint[i]) greenPaint++;
-    else spilled.push(i);
-  }
-  if (
-    !screen &&
-    spilled.length < Math.max(edge * SPILLED_EDGE_SHARE, greenPaint)
-  ) {
-    return;
-  }
-
-  for (const i of spilled) {
     const share = Math.min(1, green[i] / full);
     alpha[i] *= 1 - share;
     if (alpha[i] < DECONTAM_MIN_ALPHA) {
@@ -459,7 +464,7 @@ function pullGreenSpill(
       continue;
     }
     for (let c = 0; c < 3; c++) {
-      const own = (rgb[i * 3 + c] - share * ground[c]) / (1 - share);
+      const own = (rgb[i * 3 + c] - share * screen[c]) / (1 - share);
       rgb[i * 3 + c] = Math.max(0, Math.min(255, own));
     }
   }

@@ -49,6 +49,7 @@ import {
   enclosedRegions,
   erode,
   keyReach,
+  type KeyedFrom,
   matteIllustration,
   or,
   pixelIndex,
@@ -142,6 +143,9 @@ export interface CutLayersFromIllustrationInput {
    *  ink as `drawn/mouth_ink.png`, for `auto_rig_from_layers`'
    *  `closedMouth`. */
   keepDrawnLine?: boolean;
+  /** The screen a transparent picture was keyed off elsewhere, whose spill is
+   *  taken out of the figure's edge; refused on an opaque picture. */
+  keyedFrom?: KeyedFrom;
   /** An image model's layer decomposition of this picture (see
    *  `DecompositionInput`), checked by `validateDecomposition`: the large
    *  layers then take the picture's pixels where they are visible, the
@@ -1154,8 +1158,8 @@ function stackCheck(ctx: CutContext, stacked: Buffer[]): CutCheck {
     // `acc` is premultiplied, which over the opaque backdrop is the colour
     // itself.
     // Against the matte on a transparent picture: the source's own alpha and
-    // colour, less a green screen's spill where its edge held one, which has
-    // no backdrop to go back over.
+    // colour, less the spill `keyedFrom` took out, which has no backdrop to go
+    // back over.
     const sa = flat ? source.rgba[i * 4 + 3] / 255 : pic.alpha[i];
     let worst = Math.abs(acc[3] - sa * 255);
     for (let c = 0; c < 3; c++) {
@@ -2129,7 +2133,10 @@ export async function cutLayersFromIllustration(
           );
     const decomposed = checked && (await readDecomposition(checked, source));
     const pass = async (backgroundSeeds: Point[]) => {
-      const pic = await matteIllustration(source, { backgroundSeeds });
+      const pic = await matteIllustration(source, {
+        backgroundSeeds,
+        keyedFrom: input.keyedFrom,
+      });
       const { classifier, reads } = classifierFor(pic, lm);
       const classes = classifyPicture(pic, classifier, PAINT_ALPHA);
       const labels = labelIllustration(pic, lm, classes);
