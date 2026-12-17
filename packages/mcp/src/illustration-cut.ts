@@ -51,6 +51,7 @@ import {
   keyReach,
   type KeyedFrom,
   matteIllustration,
+  median,
   or,
   pixelIndex,
   polygonMask,
@@ -1581,6 +1582,127 @@ function declaredPaint(lm: IllustrationLandmarks): Point[] {
   ];
 }
 
+/** An edge px's inside: this many px on from it, away from the clear side. */
+const RIM_INSIDE = 3;
+/** Levels an edge px differs from its inside by to count as odd there. */
+const RIM_LEVELS = 25;
+/** And the greenness (`g - max(r, b)`) a px must show to count as green. */
+const RIM_GREEN = 15;
+/** Warned over this share of the edge. Six of our characters on transparency
+ *  gave at most 0.12 (pale) and 0.08 (green); the same with the rim of a pale
+ *  or a green ground left in, at 1 and 1.6 times the canvas, 0.19 to 1, but
+ *  for a pale rim on white hair (0.05), which hardly shows. */
+const RIM_SHARE = 0.2;
+/** Side of the cells the thickest place is named by, canvas px. */
+const RIM_CELL = 64;
+
+/**
+ * What a background remover left on a transparent picture's edge: the share of
+ * the silhouette's edge px (alpha 128 or over beside one under it) paler than
+ * the darkest px just inside them (the outline, where there is one), and the
+ * share greener than the least green. Only measured: whether it is a rim or
+ * the drawing, and what to do about it, is the agent's to say. An opaque
+ * picture is keyed here, its edge unmixed, and not measured.
+ */
+function rimChecks(pic: Illustration): CutCheck[] {
+  if (pic.backdrop) return [];
+  const { width, height, rgb, alpha } = pic;
+  const mean = (i: number) =>
+    (rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2]) / 3;
+  const greenness = (i: number) =>
+    rgb[i * 3 + 1] - Math.max(rgb[i * 3], rgb[i * 3 + 2]);
+  const solid = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < width && y < height && alpha[y * width + x] >= 0.5;
+  let edge = 0;
+  const pale: number[] = [];
+  const green: number[] = [];
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      if (!solid(x, y)) continue;
+      const inward = (
+        [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const
+      ).find(([dx, dy]) => !solid(x - dx, y - dy));
+      if (!inward) continue;
+      const inside: number[] = [];
+      for (let k = 1; k <= RIM_INSIDE; k++) {
+        const ix = x + k * inward[0];
+        const iy = y + k * inward[1];
+        // Past a clear px it is another strand.
+        if (!solid(ix, iy)) break;
+        inside.push(iy * width + ix);
+      }
+      if (inside.length === 0) continue;
+      edge++;
+      const i = y * width + x;
+      if (mean(i) > Math.min(...inside.map(mean)) + RIM_LEVELS) pale.push(i);
+      if (
+        greenness(i) > RIM_GREEN &&
+        greenness(i) > Math.min(...inside.map(greenness)) + RIM_LEVELS
+      ) {
+        green.push(i);
+      }
+    }
+  }
+  const measured = (
+    id: string,
+    what: string,
+    odd: number[],
+    fix: string,
+  ): CutCheck => {
+    const share = edge ? odd.length / edge : 0;
+    const base = {
+      id,
+      level: "warn" as const,
+      value: fmt(share, 3),
+      limit: RIM_SHARE,
+    };
+    const said = `${pct(share)} of the silhouette's edge px are ${what} the paint just inside them`;
+    if (share <= RIM_SHARE) return { ...base, pass: true, hint: said };
+    const cells = new Map<number, number[]>();
+    const across = Math.ceil(width / RIM_CELL);
+    for (const i of odd) {
+      const x = i % width;
+      const cell =
+        Math.floor((i - x) / width / RIM_CELL) * across +
+        Math.floor(x / RIM_CELL);
+      const held = cells.get(cell);
+      if (held) held.push(i);
+      else cells.set(cell, [i]);
+    }
+    const most = [...cells.values()].reduce((a, b) =>
+      b.length > a.length ? b : a,
+    );
+    const at = most[most.length >> 1];
+    const colour = [0, 1, 2].map((c) =>
+      Math.round(median(odd.map((i) => rgb[i * 3 + c]))),
+    );
+    return {
+      ...base,
+      pass: false,
+      hint: `${said}, rgb(${colour.join(", ")}) at their median, thickest round [${at % width}, ${Math.floor(at / width)}]: ${fix}`,
+    };
+  };
+  return [
+    measured(
+      "rim.green",
+      "greener than",
+      green,
+      "the rim of a green screen removed before the picture came here, unless the edge is drawn green; cut again with keyedFrom green",
+    ),
+    measured(
+      "rim.pale",
+      "paler than",
+      pale,
+      "the rim of a light ground a background remover left, which shows on a dark page, unless the edge is drawn light (a green rim reads here too: fix that first). One light colour along every edge, whatever the paint beside it, is a rim: take it off a copy of the picture with a script of your own and cut the copy",
+    ),
+  ];
+}
+
 /** The pockets keyed on their own, the pockets named for `backgroundSeeds`,
  *  and the candidates left beside clear backdrop (less those a pocket's seed
  *  floods), each in one list: held (a candidate, or a pocket named for a
@@ -2208,6 +2330,7 @@ export async function cutLayersFromIllustration(
         .filter((side) => lm.sideHair?.[side])
         .map((side) => sideHairCheck(ctx, built, side)),
       pocketsCheck(ctx),
+      ...rimChecks(pic),
       ...(registered && composed
         ? decompositionChecks(
             ctx,

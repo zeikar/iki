@@ -917,6 +917,12 @@ describe("a green screen's spill on the figure's edge", () => {
     const pic = await loadIllustration(file, { keyedFrom: "green" });
     expect(pic.background).toBe("transparent");
     expect(greenPx(pic)).toBe(0);
+    // Nor in a px too faint to see: an atlas's palette spreads its colour.
+    const faint = pic.alpha.filter((v, i) => {
+      const [r, g, b] = [0, 1, 2].map((c) => pic.rgb[i * 3 + c]);
+      return v > 0 && g - Math.max(r, b) > 60;
+    });
+    expect(faint.length).toBe(0);
   });
 
   it("leaves a gap the key did not reach whole, until a seed keys it", async () => {

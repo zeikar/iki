@@ -454,8 +454,8 @@ function pullGreenSpill(
   const nearPaint = dilate(size, paint, SPILL_REACH);
 
   for (let i = 0; i < n; i++) {
-    if (alpha[i] < DECONTAM_MIN_ALPHA || !nearClear[i] || nearPaint[i])
-      continue;
+    // A px too faint to see counts: an atlas's palette spreads its colour.
+    if (alpha[i] === 0 || !nearClear[i] || nearPaint[i]) continue;
     if (green[i] <= SPILL_TOLERANCE) continue;
     const share = Math.min(1, green[i] / full);
     alpha[i] *= 1 - share;

@@ -6,4 +6,6 @@
 
 New option `keyedFrom: "green"` does the same for a transparent picture whose green screen was removed before it came here. Left out, a transparent picture keeps its own pixels; on an opaque picture it is refused.
 
+Two new warn-level checks on a transparent picture, `rim.green` and `rim.pale`: the share of the silhouette's edge pixels greener, or paler, than the paint just inside them, which is what a background remover leaves of the old ground. They only measure: the cut still passes, and a pale rim is for a script of your own.
+
 On either, an edge beside flat green paint stays as drawn, but green paint under about three picture px wide, grainy pale green, or a green rim light that fades over a few px reads as spill and goes softer.

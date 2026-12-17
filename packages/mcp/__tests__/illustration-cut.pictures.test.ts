@@ -660,6 +660,7 @@ describe("a picture keyed from a green screen before the cut", () => {
     if (!r.ok) throw new Error(r.error);
     expect(check(r, "stack").pass).toBe(true);
     expect(check(r, "stack").value).toBeLessThan(0.001);
+    expect(check(r, "rim.green").pass).toBe(true);
     // Opaque px as green as a fifth of the screen, over every layer.
     let green = 0;
     for (const l of await stackOf(r)) {
@@ -670,4 +671,66 @@ describe("a picture keyed from a green screen before the cut", () => {
     }
     expect(green).toBeLessThan(20);
   });
+
+  /** The synthetic character laid over `ground` and cut off it by `clear`, the
+   *  edge px left opaque with the ground mixed in. */
+  async function keyedOff(
+    ground: [number, number, number] | null,
+  ): Promise<string> {
+    const { data, info } = await sharp(
+      await picture(PINK_ON_PEACH, { transparent: true }),
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    if (ground) {
+      const { width: w, height: h } = info;
+      const a = Uint8Array.from({ length: w * h }, (_, i) => data[i * 4 + 3]);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (a[i] < 128) continue;
+          if (![i - 1, i + 1, i - w, i + w].some((j) => a[j] < 128)) continue;
+          for (let c = 0; c < 3; c++) {
+            data[i * 4 + c] = Math.round((data[i * 4 + c] + ground[c]) / 2);
+          }
+          data[i * 4 + 3] = 255;
+        }
+      }
+    }
+    const file = path.join(tmpDir(), "rim.png");
+    await sharp(data, {
+      raw: { width: info.width, height: info.height, channels: 4 },
+    })
+      .png()
+      .toFile(file);
+    return file;
+  }
+
+  it.each([
+    ["nothing", null, true, true],
+    ["a pale ground", [232, 238, 248], true, false],
+    ["a green screen", [0, 255, 0], false, true],
+  ] as const)(
+    "measures the rim %s left on a transparent picture, and only warns",
+    async (_, ground, green, pale) => {
+      const r = await cutLayersFromIllustration({
+        imagePath: await keyedOff(ground && [...ground]),
+        landmarks: characterLandmarks(),
+        outputDir: outDir(),
+      });
+      if (!r.ok) throw new Error(r.error);
+      expect(check(r, "rim.green")).toMatchObject({
+        level: "warn",
+        pass: green,
+      });
+      expect(check(r, "rim.pale")).toMatchObject({ level: "warn", pass: pale });
+      if (!green) expect(check(r, "rim.green").hint).toMatch(/keyedFrom green/);
+      if (!pale) {
+        expect(check(r, "rim.pale").hint).toMatch(
+          /thickest round \[\d+, \d+\].*script of your own/,
+        );
+      }
+    },
+  );
 });

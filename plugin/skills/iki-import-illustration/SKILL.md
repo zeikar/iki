@@ -435,12 +435,39 @@ the message names the field. Fix it and call again. A refusal writes nothing.
   (Wave needed 47 px instead of 44). If the mouth is still too small or the
   set runs off the canvas, keep the drawn mouth by omitting all three options
   and report the limit. Never widen the face or invent corners.
-- For a transparent picture whose edge shows green on a dark page (its
-  background was a green screen someone removed), add `"keyedFrom": "green"`
-  (`@ikijs/mcp` 0.50.0) and look again. If the character has thin green lines,
-  a green rim light or grainy pale green paint, which it softens, or the rim
-  is another colour, clean the picture with a script of your own instead
-  (Step 6), and cut the cleaned copy.
+- **`rim.green` and `rim.pale`** (a transparent picture only, `@ikijs/mcp`
+  0.50.0): what a background remover left of the old ground on the edge, a
+  pixel or two wide. It shows on the user's page and hardly in a render: agents
+  who only looked called a rimmed edge clean. Believe a `WARN` over your eye and
+  act on it before rigging; a pass on white hair proves nothing for a pale rim.
+  If both warn, do `rim.green` first and read `rim.pale` again.
+  - `rim.green`: cut again with `"keyedFrom": "green"`. If the character has
+    thin green lines, a green rim light or grainy pale green paint, which it
+    softens, use a script of your own instead.
+  - `rim.pale`: a script of your own (Step 6) on a copy of the picture, at its
+    own size (the hint's point is in canvas px: times the picture's width over
+    the canvas's), then cut the copy. The pixels within two of a clear one
+    (alpha 0), faint ones included, are the old ground mixed into the paint. For
+    each, take the up to 3 pixels straight in from its clear side, stopping at a
+    clear one, every colour read from the script's input, never from a pixel it
+    has already changed. Where the darkest of them is darker than the pixel by
+    over 10 levels, give the pixel that one's colour and keep its alpha. Not a
+    colour from deeper in and not a blurred average: both pull skin out over the
+    outline, and a blur leaves white, red or black dots on thin strands. A
+    strand with nothing inside stays as it is. Do not delete the outer pixels,
+    which eats thin strands.
+
+    Before cutting the copy, put it beside the picture on a dark ground,
+    enlarged 4 times or more, at thin strands and at an outline over skin, and
+    look for new dots. If the new cut still warns and the copy still shows the
+    rim, run the script again on the same input, recolouring the pixels within
+    three of a clear one instead of two. Leave the rim only where the edge is
+    drawn light, in the paint's own hue.
+
+  The new cut prints both again, and they should be under the limit. Where one
+  is not, because the edge is drawn that way or the rounds are spent, say so.
+  Give both values in Step 12.
+
 - For a missing bundled file, check the loaded skill path and installation.
   Report a broken bundle. Never generate a replacement without permission.
 
@@ -666,14 +693,19 @@ straight from the cut both read 0.000; report any other value. A picture
 whose hair touches its top edge is cut off there in
 every frame: that is the picture, not a defect.
 
-To look at the model on a dark page, where a light rim on a layer's edge
-shows, add `"background": "#101014"`. Render the cut model on a dark page
-like this before calling it done, and look at the silhouette for leftover
-backdrop (a rim or a speck of the picture's ground between strands or along
-the hair): each gap the `pockets` hint lists that shows as leftover backdrop
-goes in `backgroundSeeds`, as Step 5 says. Seeds do nothing on a transparent
-picture: a green rim there is Step 5's `keyedFrom`, a rim of another colour a
-script of your own (Step 6).
+To look at the model on a dark page, add `"background": "#101014"`. Do it on
+every picture before calling it done, in crops of about 200 canvas px (`poses`
+with a `crop`, below) where hair ends against the ground on each side and along
+a shoulder: what is left of the old ground is a pixel or two wide, and the
+560 px shots do not show it. Never report a clean edge from a look alone; say
+what `rim.green` and `rim.pale` gave if the picture is transparent (Step 5).
+Then:
+
+- a gap that shows the old ground, on a picture cut from a flat backdrop: each
+  one the `pockets` hint lists goes in `backgroundSeeds`, as Step 5 says (seeds
+  do nothing on a transparent picture);
+- a rim on a transparent picture: Step 5's `rim.*`;
+- any other rim or speck: a script of your own (Step 6).
 
 560 px is too small to judge a brow, a blink's leftovers or the neck's edge,
 so render close-ups too: `poses` (which replaces the standard set) with a
@@ -818,6 +850,7 @@ and follow it.
 - With `closedMouth`, the cut's `MOUTHLINE` residual. Only with `inkPath`,
   include the rig's `MOUTHINK` cover (`<c> of <w>` ink px).
 - Each script of your own: what it fixed, and that a new cut needs it run again.
+- For a transparent picture, `rim.green` and `rim.pale` from the last cut.
 - What still warns (the `WARN` lines left, any hint you chose not to follow and
   why, a clamped `turn.amount`, a `FOLD` line, the `HAIRSIDE` lines, an
   `EXPOSED` gate line) and what
@@ -1133,6 +1166,7 @@ A limit of `none` means the check only reports.
 - `frontHairWidth` (warn; limit 1): `hair_front`'s whole width (its widest extent on any row) over the face layer's width on the eye row (the irises' mean `cy`); side locks not counted. Fix: move a side edge of `frontHair` in to the next strand's edge; with no value, put `skinSeeds` on the cheeks.
 - `sideHair.L`, `sideHair.R` (warn (one per polygon given); limit 0): the number of problems with the lock. Fix: a polygon holding no hair: move it onto the lock, or add `samples.hair` points on the lock's tones if the preview shows it not as hair; a top row with no front hair right above it (the root shows at rest): move the polygon's top up into `frontHair`, or bring `frontHair` down over it; the lock over its eye's outer corner at rest: move the polygon's inner edge outward and widen `frontHair` over the hair it leaves.
 - `pockets` (warn; limit 0): the pockets it keyed as backdrop by itself, the backdrop-coloured regions the border's flood cannot reach, the likely gaps under 200 px (each at a point for `backgroundSeeds`), the other regions it left beside clear backdrop, the regions held by a declared paint point (no point to seed) and the regions too thin to seed, all counted; pale paint near the backdrop's colour is named, not counted. Fix: a region named for `backgroundSeeds`, a likely gap or a region listed as left, that is backdrop: its point there; a keyed point that is really paint: `paintSeeds`; pale paint: nothing.
+- `rim.green`, `rim.pale` (warn (a transparent picture only); limit 0.2): the share of the silhouette's edge px greener, or paler, than the paint just inside them, with their median colour and the place they are thickest. Fix: Step 5.
 
 **The last line.** `CUT pass` means no fail-level check failed; `CUT FAIL:
 <ids>` lists the ones that did. `CUT pass` with `WARN` lines is normal. On most

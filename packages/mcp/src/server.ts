@@ -1273,7 +1273,7 @@ export function createIkiMcpServer(): McpServer {
           .enum(["green"])
           .optional()
           .describe(
-            "Only for a TRANSPARENT picture whose background was a green screen removed before it came here, and whose edge shows a green rim on a dark page: takes the green out of the edge. The picture cannot say so itself, so look first; left out, a transparent picture is not touched. Green paint is kept where it is flat, but a green line under about 3 picture px wide, grainy pale green, or a green rim light that fades over a few px goes softer: leave the key out for a character with those, or clean its edge with a script of your own. Refused on an opaque picture, whose green screen is keyed and cleaned on its own. Needs @ikijs/mcp 0.50.0: an older server drops the key.",
+            "Only for a TRANSPARENT picture whose background was a green screen removed before it came here, and whose edge kept a green rim: takes the green out of the edge. The `rim.green` check measures it and warns; left out, a transparent picture is not touched. Green paint is kept where it is flat, but a green line under about 3 picture px wide, grainy pale green, or a green rim light that fades over a few px goes softer: leave the key out for a character with those, or clean its edge with a script of your own. Refused on an opaque picture, whose green screen is keyed and cleaned on its own. Needs @ikijs/mcp 0.50.0: an older server drops the key.",
           ),
         keepDrawnLine: z
           .boolean()
