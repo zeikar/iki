@@ -688,8 +688,9 @@ no pass mark; for scale, a cut bust with no custom parts read eyes 0.23, nose
 0.34, plate 0.14. `SWEEP nod` gives, at a turn of -30, 0 and +30, how much
 the gap between the eyes (and the mouth's width) changes over a full nod;
 `SWEEP corner` how far each eye and the nose land at the four turn-and-nod
-corners from where the turn and the nod alone would add up to. On a rig
-straight from the cut both read 0.000; report any other value. A picture
+corners from where the turn and the nod alone would add up to. Report a nonzero gap or width range and check for sideways drift in
+the frames. Eye residuals alone are expected when the eyes tilt vertically
+on a diagonal. A picture
 whose hair touches its top edge is cut off there in
 every frame: that is the picture, not a defect.
 

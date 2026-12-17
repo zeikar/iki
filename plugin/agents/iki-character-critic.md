@@ -734,7 +734,8 @@ sheet as one motion and the kymograph for its speed, then the stills below.
 With `nod`, read each column as the nod at that turn, for the FEATURES — eyes,
 irises, nose, mouth, brows: one that drifts sideways down a column while the
 face holds is sliding on the nod, and the `SWEEP nod` range at that turn and
-the `SWEEP corner` residuals are its evidence. The hair's drift down the outer
+the frames are its evidence. A `SWEEP corner` residual alone can also
+come from the default rig tipping the eyes vertically on a diagonal. The hair's drift down the outer
 columns is the turn's swing settling, judged under `rig`'s physics rules,
 never a nod finding. Looking down (the bottom row; the `stress` still
 without `nod`) the front hair's cap slides below the back hair's rim and

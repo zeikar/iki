@@ -5,8 +5,8 @@
  * it by their depth (the nose most), the chin leads it too, the front hair
  * rides the face, the back hair (the head's shell) follows the head a
  * little, and the torso,
- * which the head hangs from, follows it only a little (`body.ts`). A nod is
- * the same parallax vertically; a roll turns the head about the chin. Every
+ * which the head hangs from, follows it only a little (`body.ts`). A nod
+ * curves the jaw and eyes. A roll turns the head about the chin. Every
  * curve is linear in its parameter, so one keyform per extreme carries it
  * exactly.
  *
@@ -22,10 +22,9 @@
 export interface ProfileValues {
   /** AngleX: the face plate translates this far, hh. */
   slide: number;
-  /** AngleX: a feature on the face — an eye, a brow, the mouth, the chin
-   *  tip — leads the plate by this, hh. */
+  /** AngleX: the chin's lead over the plate, hh. */
   lead: number;
-  /** AngleX: the nose leads the plate this many times `lead`. */
+  /** AngleX: nose lead as a multiple of the change in eye spacing. */
   noseDepth: number;
   /** AngleX: the front hair rides the face at this share of its slide. */
   hairFollow: number;
@@ -38,8 +37,8 @@ export interface ProfileValues {
    *  does). */
   hairCrown: number;
   /** AngleX: the far eye narrows to 1 − fore of its width, the near eye
-   *  widens to 1 + fore / 2; each eye's and brow's lead scales with its eye's
-   *  width. */
+   *  widens to 1 + fore / 4. The far eye and brow give up fore / 2 of
+   *  the chin's lead to keep room at the temple. */
   fore: number;
   /** The back hair, the head's shell, takes this share of the plate's motion,
    *  with it, on the turn and on the nod. */
@@ -54,11 +53,19 @@ export interface ProfileValues {
   earFore: number;
   /** AngleY −30 (looking down): the plate's top drops this far, hh. */
   nodDown: number;
-  /** AngleY +30 (looking up): the plate rises this far, whole, hh. */
+  /** AngleY +30 (looking up): the plate's top rises this far, hh. */
   nodUp: number;
-  /** AngleY: a feature on the face leads the plate's nod at mid-face by this
-   *  either way, hh; the nose `noseDepth` times it. */
+  /** AngleY: feature depth beyond the centre of the face, hh. The nose
+   *  takes `noseDepth` times this. */
   nodLead: number;
+  /** AngleY +30: extra rise shared by the features, hh. */
+  featureRise: number;
+  /** AngleY: how far the sides trail the centre at the same height, hh. */
+  cheekLag: { up: number; down: number };
+  /** AngleY: curvature across the eyes and brows, hh per squared head radius. */
+  eyeCurve: number;
+  /** Extra lag per head radius toward the far eye on a full turn and nod. */
+  eyeTurnLag: number;
   /** AngleY −30: the chin drops this share of the plate's top. */
   chinShare: number;
   /** AngleZ ±30 rolls the head this many degrees about the chin. */
@@ -106,8 +113,8 @@ export interface ProfileValues {
  *  neighbours on a coarse grid in a blind A/B judged by a fresh agent and by
  *  us (2026-10); `AUTO-RIG.md` has the record. The two ear values, `earFar`
  *  and `earFore`, were picked again by eye on the twin-tailed character
- *  (2026-11): the far ear goes half under the face at a full turn. The six
- *  body values,
+ *  (2026-11): the far ear goes half under the face at a full turn. The turn and nod
+ *  were revised on the nine corpus entries (2026-12). The six body values,
  *  `bodySlide` to `bodyFollowZ`, are provisional: our own but not yet picked
  *  by eye, which they will be on Bob's full body (full-body slice 3), never
  *  off a sample. `hairCrown` was picked by the owner by eye on 2026-12-14 from
@@ -131,6 +138,10 @@ export const PROFILE_VALUES: ProfileValues = {
   nodDown: 0.18,
   nodUp: 0.1,
   nodLead: 0.06,
+  featureRise: 0.04,
+  cheekLag: { up: 0.14, down: 0.04 },
+  eyeCurve: 0.03,
+  eyeTurnLag: 0.025,
   chinShare: 0.75,
   rollDeg: 14,
   gaze: 0.2,
@@ -152,7 +163,10 @@ export const PROFILE_VALUES: ProfileValues = {
 /** What the rig reads, derived from `v`. */
 export function deriveProfile(v: ProfileValues) {
   const farLead = v.lead * (1 - v.fore / 2);
-  const nearLead = v.lead * (1 + v.fore / 2);
+  // Bring the near eye round without pushing the far one under the hair.
+  // The mouth follows the midpoint, leaving the nose ahead of both eyes.
+  const convergence = 1.2 * v.lead;
+  const nearLead = farLead + convergence;
   /** AngleX ±30, hh along the turn ("far" = the side the face turns toward). */
   const turn = {
     /** The face plate's translation. */
@@ -167,12 +181,12 @@ export function deriveProfile(v: ProfileValues) {
     eyeNear: v.slide + nearLead,
     /** Each eye's width at full turn, about its own centre. */
     eyeFarScale: 1 - v.fore,
-    eyeNearScale: 1 + v.fore / 2,
+    eyeNearScale: 1 + v.fore / 4,
     browFar: v.slide + farLead,
     browNear: v.slide + nearLead,
-    nose: v.slide + v.noseDepth * v.lead,
-    mouth: v.slide + v.lead,
-    mouthWidth: 1,
+    nose: v.slide + v.noseDepth * convergence,
+    mouth: v.slide + (farLead + nearLead) / 2,
+    mouthWidth: 0.92,
     /** The mouth's far corner rises (its near end drops) by this much: it
      *  stays level. */
     mouthTiltDeg: 0,
@@ -206,17 +220,21 @@ export function deriveProfile(v: ProfileValues) {
   // The plate's nod halfway between its top and the chin, looking down.
   const mid = (v.nodDown * (1 + v.chinShare)) / 2;
   const feature = (depth: number) => ({
-    up: -(v.nodUp + depth * v.nodLead),
+    up: -(v.nodUp + v.featureRise + depth * v.nodLead),
     down: mid + depth * v.nodLead,
   });
   /** AngleY: screen displacement, hh, + = DOWN, at +30 (looking up) and −30
    *  (looking down). */
   const nod = {
     faceTop: { up: -v.nodUp, down: v.nodDown },
-    chin: { up: -v.nodUp, down: v.chinShare * v.nodDown },
+    // Half the mouth's lead keeps the lower face short without baring too much neck.
+    chin: { up: (feature(1).up - v.nodUp) / 2, down: v.chinShare * v.nodDown },
+    cheekLag: v.cheekLag,
+    eyeCurve: v.eyeCurve,
+    eyeTurnLag: v.eyeTurnLag,
     eye: feature(1),
-    /** Eye height at the extreme, about the eye's centre: it holds. */
-    eyeHeight: { up: 1, down: 1 },
+    /** Compress round the eye centre so the iris and lashes stay together. */
+    eyeHeight: { up: 0.94, down: 0.94 },
     brow: feature(1),
     nose: feature(v.noseDepth),
     mouth: feature(1),

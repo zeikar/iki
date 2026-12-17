@@ -128,7 +128,7 @@ export const DEFAULT_TURN_TARGETS: Readonly<
 
 /** How far each feature family stands in front of the plate, as the depth a
  *  rotation would need to give its shift at ±30 (shift / sin 30°), in head
- *  half-widths — the nose leads the mouth and the mouth the eyes. */
+ *  half-widths — the nose leads the eye pair and the mouth. */
 export interface TurnDepths {
   eye: number;
   nose: number;

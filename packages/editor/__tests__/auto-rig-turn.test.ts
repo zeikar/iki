@@ -76,6 +76,10 @@ describe("the head turn", () => {
       // ... down the jaw too (TURN.widthJaw).
       const [jl, jr] = [at(-85, -130), at(85, -130)];
       expect(1 + (jr - jl) / 170).toBeCloseTo(TURN.widthJaw, 2);
+      // At the lip the jaw is already turning, with room left for the tip.
+      const lip = (s * at(0.5, -100)) / HH;
+      expect(lip).toBeGreaterThan(TURN.face);
+      expect(lip).toBeLessThan(TURN.face + TURN.chinLead);
       // The chin tip leads the plate by TURN.chinLead.
       expect((s * at(0.5, -190)) / HH).toBeCloseTo(
         TURN.face + TURN.chinLead,
@@ -168,7 +172,11 @@ describe("the head turn", () => {
       const [bf, bn] = ax < 0 ? ["brow_R", "brow_L"] : ["brow_L", "brow_R"];
       expect(shift(bf, ax)).toBeCloseTo(TURN.browFar, 2);
       expect(shift(bn, ax)).toBeCloseTo(TURN.browNear, 2);
-      expect(shift("mouth", ax)).toBeCloseTo(TURN.mouth, 1);
+      expect(shift(near, ax) - shift(far, ax)).toBeCloseTo(0.12, 2);
+      expect(shift("mouth", ax)).toBeCloseTo(
+        (shift(far, ax) + shift(near, ax)) / 2,
+        2,
+      );
       expect(shift("nose", ax)).toBeGreaterThan(TURN.nose - 0.02);
     }
     expect(report!.depths.eye).toBeLessThan(report!.depths.nose);
@@ -186,7 +194,7 @@ describe("the head turn", () => {
     expect(width("eye_L", 51, 161, 30)).toBeCloseTo(TURN.eyeFarScale, 2);
   });
 
-  it("keeps the mouth's width and holds it level", () => {
+  it("narrows the mouth on a turn and holds it level", () => {
     const at = (x: number, ax: number) => ({
       x: landedXAt(model, "mouth", x, -100.5, X30(ax)),
       y: landedYAt(model, "mouth", x, -100.5, X30(ax)),
@@ -293,6 +301,67 @@ describe("the head turn", () => {
     expect(dy("face", 0.5, -190, down)).toBeCloseTo(-NOD.chin.down, 2);
     expect(dy("face", 0.5, -190, up)).toBeCloseTo(-NOD.chin.up, 2);
     expect(dy("iris_L", 106, EYE_Y, down)).toBeCloseTo(-NOD.eye.down, 2);
+  });
+
+  it("limits the extra space below the mouth to 0.05 hh looking up, even on a turn", () => {
+    const gap = (pose: ParamValues) =>
+      landedYAt(model, "mouth", 0, -100.5, pose) -
+      landedYAt(model, "face", 0.5, -190, pose);
+    for (const ax of [-30, 0, 30]) {
+      const level = { [P.AngleX]: ax };
+      const extra = gap({ ...level, [P.AngleY]: 30 }) - gap(level);
+      expect(extra / HH).toBeCloseTo(0.05, 2);
+    }
+  });
+
+  it("foreshortens each eye vertically about its centre on a nod", () => {
+    for (const ay of [-30, 0, 30]) {
+      for (const [id, x] of [
+        ["eye_R", -105],
+        ["eye_L", 106],
+      ] as const) {
+        const at = (y: number) =>
+          landedYAt(model, id, x, y, { [P.AngleY]: ay });
+        expect((at(EYE_Y + 20) - at(EYE_Y - 20)) / 40).toBeCloseTo(
+          ay === 0 ? 1 : 0.94,
+          2,
+        );
+      }
+    }
+  });
+
+  it("flattens the jaw looking up and tips the outer eye corners with the cheeks", () => {
+    for (const ay of [-30, 30]) {
+      const dy = (id: string, x: number, y: number) =>
+        Math.sign(ay) * (landedYAt(model, id, x, y, { [P.AngleY]: ay }) - y);
+      for (const side of [-1, 1]) {
+        const eye = side > 0 ? "eye_L" : "eye_R";
+        const at = (radius: number) => 0.5 + side * radius;
+        expect(dy("face", at(0), -130)).toBeGreaterThan(
+          dy("face", at(85), -130),
+        );
+        expect(dy(eye, at(65), EYE_Y)).toBeGreaterThan(dy(eye, at(145), EYE_Y));
+      }
+    }
+  });
+
+  it("tips the eyes and brows together on diagonals, in proportion to the solved turn", () => {
+    const still = rig({}, {}, { rigPlan: { turn: { amount: 0 } } }).model;
+    for (const ay of [-30, 30]) {
+      const diff = (m: typeof model, ax: number, part: string, y: number) => {
+        const pose = { [P.AngleX]: ax, [P.AngleY]: ay };
+        return (
+          landedYAt(m, part + "_L", 106, y, pose) -
+          landedYAt(m, part + "_R", -105, y, pose)
+        );
+      };
+      const gap = diff(model, 30, "iris", EYE_Y);
+      expect(gap * Math.sign(ay)).toBeLessThan(0);
+      expect(diff(model, -30, "iris", EYE_Y)).toBeCloseTo(-gap, 0);
+      expect(diff(model, 15, "iris", EYE_Y)).toBeCloseTo(gap / 2, 0);
+      expect(diff(model, 30, "brow", 138)).toBeCloseTo(gap, 0);
+      expect(diff(still, 30, "iris", EYE_Y)).toBeCloseTo(0, 0);
+    }
   });
 
   it("rolls the head by the profile's roll about the chin", () => {

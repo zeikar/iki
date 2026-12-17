@@ -3,9 +3,9 @@
  * profile (`profile.ts`). A turn is parallax: the plate translates,
  * each feature leads it by its own amount (and the eyes foreshorten about
  * their own centres), the front hair rides it, the back hair follows it a
- * little, and the neck under the jaw does not move. A nod is the same,
- * vertically. Every field is linear in each parameter on each side of rest,
- * so the keyforms at 0 and ±30 carry it exactly, and a turn and a nod add.
+ * little, and the neck under the jaw does not move. A nod curves the jaw
+ * and eyes by depth. Each field is linear in each angle either side of rest,
+ * so the 3 × 3 grid carries even the turn × nod term on the eyes and brows.
  */
 
 import type { Family } from "./roles";
@@ -39,7 +39,7 @@ export interface TurnModel {
   nose: number;
   mouth: number;
   mouthWidth: number;
-  /** The mouth's and the nose's tilts, as a share of the profile's. */
+  /** Solved turn as a share of the profile's, for feature tilts. */
   tilt: number;
   hairFront: number;
   /** The front hair over the far eye: at least as far as that eye's outer
@@ -150,7 +150,8 @@ function plateField(m: TurnModel): Field {
   return (x, y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
-    const chin = smoothstep(f.mouthY, f.chinY, y);
+    // Spread the turn over the lower cheek so it does not hinge at the lip.
+    const chin = smoothstep(f.cheekY, f.chinY, y);
     const width =
       m.widthUpper +
       (m.widthJaw - m.widthUpper) * smoothstep(f.cheekY, f.jawY, y);
@@ -160,16 +161,19 @@ function plateField(m: TurnModel): Field {
     const dx =
       s * a * (m.face + m.chinLead * chin) +
       a * (width - 1 + shell) * (x - f.axisX);
-    const t = Math.min(
-      1,
-      Math.max(0, (f.face.y1 - y) / Math.max(1, f.face.y1 - f.chinY)),
-    );
-    const v = {
-      up: NOD.faceTop.up + (NOD.chin.up - NOD.faceTop.up) * t,
-      down: NOD.faceTop.down + (NOD.chin.down - NOD.faceTop.down) * t,
-    };
-    return [dx, nodDy(v, ay, f.hh)];
+    // Ease flat at the temples so the ears stay with their roots without
+    // shearing the rim. Blend the weight with its square on the way up
+    // to keep the lag at the ears and some taper near the chin.
+    const side = smoothstep(0, f.headMax, Math.abs(x - f.axisX));
+    const lag = ay > 0 ? NOD.cheekLag.up * ((1 + side) / 2) : NOD.cheekLag.down;
+    return [dx, centreNod(f, y, ay) - (ay / 30) * f.hh * lag * side];
   };
+}
+
+function centreNod(f: HeadFrame, y: number, ay: number): number {
+  const t = clamp((f.face.y1 - y) / Math.max(1, f.face.y1 - f.chinY), 0, 1);
+  const top = nodDy(NOD.faceTop, ay, f.hh);
+  return top + (nodDy(NOD.chin, ay, f.hh) - top) * t;
 }
 
 /** The head island's cell size, px: its mesh's columns and rows lie about
@@ -423,6 +427,22 @@ function sideOf(m: TurnModel, x: number, s: number): "far" | "near" {
   return s * (x - m.frame.axisX) > 0 ? "far" : "near";
 }
 
+/** The outer corner sits further back than the inner one. On a diagonal
+ *  the far eye falls further behind, the near one less. Measure both the
+ *  eye and its brow from the eye centre so they keep their separation. */
+function eyeLag(m: TurnModel, xe: number, x: number, ax: number, ay: number) {
+  const f = m.frame;
+  const radius = Math.max(1, f.headMax);
+  const u = clamp((x - f.axisX) / radius, -1, 1);
+  const centre = clamp((xe - f.axisX) / radius, -1, 1);
+  const turn = (ax / 30) * Math.min(1, m.tilt);
+  return (
+    (ay / 30) *
+    f.hh *
+    (NOD.eyeCurve * (u * u - centre * centre) + NOD.eyeTurnLag * turn * u)
+  );
+}
+
 function eyeField(m: TurnModel, box: Box): Field {
   const xe = cx(box);
   const ye = cy(box);
@@ -436,16 +456,23 @@ function eyeField(m: TurnModel, box: Box): Field {
     const down = Math.max(0, -ay) / 30;
     const squash =
       up * (NOD.eyeHeight.up - 1) + down * (NOD.eyeHeight.down - 1);
-    return [dx, nodDy(NOD.eye, ay, hh) + squash * (y - ye)];
+    return [
+      dx,
+      nodDy(NOD.eye, ay, hh) - eyeLag(m, xe, x, ax, ay) + squash * (y - ye),
+    ];
   };
 }
 
-function browField(m: TurnModel, box: Box): Field {
+function browField(m: TurnModel, box: Box, eye: Box): Field {
+  const xe = cx(eye);
   const xb = cx(box);
-  return (_x, _y, ax, ay) => {
+  return (x, _y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
-    return [s * a * m.brow[sideOf(m, xb, s)], nodDy(NOD.brow, ay, m.frame.hh)];
+    return [
+      s * a * m.brow[sideOf(m, xb, s)],
+      nodDy(NOD.brow, ay, m.frame.hh) - eyeLag(m, xe, x, ax, ay),
+    ];
   };
 }
 
@@ -740,7 +767,13 @@ export function sideRootBlend(
  */
 function hairSideField(m: TurnModel): Field {
   const front = hairFrontField(m);
-  const face = faceField(m);
+  const plate = faceField(m);
+  // Use the centreline nod across the lock. Following the cheek's lag
+  // compresses the short blend under the bangs until it folds.
+  const face: Field = (x, y, ax, ay) => [
+    plate(x, y, ax, 0)[0],
+    centreNod(m.frame, y, ay),
+  ];
   const locks = (["hair_side_L", "hair_side_R"] as const).flatMap((role) => {
     const box = m.boxes[role];
     return box === undefined
@@ -1525,7 +1558,11 @@ export function familyField(m: TurnModel, family: Family): Field {
       return eyeField(m, m.boxes[family]!);
     case "brow_L":
     case "brow_R":
-      return browField(m, m.boxes[family]!);
+      return browField(
+        m,
+        m.boxes[family]!,
+        m.boxes[family === "brow_L" ? "eye_L" : "eye_R"]!,
+      );
     case "nose":
       return noseField(m);
     case "mouth":

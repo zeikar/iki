@@ -10,7 +10,7 @@ import { cellsFor, clamp, roundTo, type Box } from "./layout";
 
 /** AngleX and AngleY stops: every motion is linear in each on either side of
  *  rest, so the extremes and rest carry it exactly, and the bilinear blend
- *  between them adds a turn and a nod. */
+ *  between them preserves the eyes' turn × nod term. */
 export const X_STOPS = [-30, 0, 30];
 export const Y_STOPS = [-30, 0, 30];
 

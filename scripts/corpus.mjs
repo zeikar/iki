@@ -22,9 +22,9 @@
  * instead is the same picture cut with an image model's layer decomposition:
  * `{ "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } |
  * { "file", "parts" }] } }`. It holds only its layers (each `file` under the
- * entry), its metrics and its gate acceptance; every other input is read from
+ * entry), its rig plan, metrics and gate acceptance. Other inputs come from
  * `corpus/<picture>/`. An entry may hold its own `picture.png` and name itself
- * as the `picture`: its landmarks and rig plan are then its own. An entry's
+ * as the `picture` to supply its own landmarks. An entry's
  * `animations.json` replaces expressions (by id) and motion groups (by name) of
  * the rigged model. A custom-part gate line that fails fails the run unless
  * the character's `accept-gate.json` names it, with the reason. Update mode
@@ -65,6 +65,7 @@ import {
 } from "../packages/mcp/dist/index.mjs";
 import { EYE_SET_EXPRESSIONS } from "../packages/editor/dist/index.mjs";
 import { parseIkiModel } from "../packages/format/dist/index.mjs";
+import { tuneStella } from "../corpus/stella/tune.mjs";
 import { tuneWave } from "../corpus/wave-arms/tune.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -78,6 +79,7 @@ const demoDir = path.join("examples", "playground", "public");
 // A character whose playground model goes by another name: twin-tails is the
 // hero the landing page and the README GIF show.
 const demoFiles = { "twin-tails": "hero.iki" };
+const tunings = { stella: tuneStella, "wave-arms": tuneWave };
 const checkDir = ".corpus-check";
 // Where a picture entry's cut and bare rig go, in both modes: scratch, never
 // committed.
@@ -198,13 +200,13 @@ async function characterNames() {
 async function rig(name, outputPath) {
   const entryDir = path.join(corpusDir, name);
   const decomposition = await readDecomposition(name, entryDir);
-  // A decomposed entry reads the inputs of the picture it names.
+  // A decomposition shares the picture but can have a different fringe.
   const characterDir =
     decomposition === undefined
       ? entryDir
       : path.join(corpusDir, decomposition.picture);
   const rigPlan = JSON.parse(
-    await readFile(path.join(characterDir, "rig-plan.json"), "utf8"),
+    await readFile(path.join(entryDir, "rig-plan.json"), "utf8"),
   );
   const patchesFile = await readIfExists(
     path.join(characterDir, "patches.json"),
@@ -282,15 +284,15 @@ async function rig(name, outputPath) {
   let modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
   let folds = result.folds;
-  if (name === "wave-arms") {
-    tuneWave(model);
+  if (Object.hasOwn(tunings, name)) {
+    tunings[name](model);
     folds = checkModelFolds(parseIkiModel(model));
     modelFile = Buffer.from(JSON.stringify(model));
     await writeFile(result.path, modelFile);
   }
   const metrics = {
     canvas: result.canvas,
-    partCount: result.partCount,
+    partCount: model.parts.length,
     parameterCount: model.parameters.length,
     atlasBytes: result.atlasBytes,
     modelBytes: modelFile.length,

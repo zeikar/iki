@@ -683,11 +683,10 @@ describe("the other drivers", () => {
       parts: m.parts.map(({ warp2d: _w, ...p }) => p),
     });
 
-    // A pin taken from the generator before the bend: the eye's lattices are
-    // byte-equal to it, which keeps smile 0 as it was at every head angle. A
-    // later change that moves the lattices on purpose re-records it.
+    // Re-recorded for the turn and nod. The smile bend and lower lash must
+    // still leave the eye lattices alone at every head angle.
     const LAT =
-      "4a31137247eea4581ca6b415e85a9ab6443df05393a78c73755304f581427410";
+      "9aab348bb6c210df1825a1a19ad21175abd918cd749a23f4aab0681a0bbfb298";
     it.each([
       ["the fixture", hero.model],
       ["with a lower lash", lowerModel],

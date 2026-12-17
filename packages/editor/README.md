@@ -72,15 +72,19 @@ brows, nervous brows or the gaze), plus `squeeze` with a drawn eye set, each wit
 
 The rig turns the head by parallax, not a reshaped face, with values of our
 own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
-translates, the chin leading it; the features lead the plate by their depth
-(the nose most, then the eyes, brows and mouth), the eyes foreshortening mildly
-about their own centres; the front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`), and turns the head's
+translates, with the chin easing ahead from the cheek down. The near eye
+travels farther than the far one, each brow follows its eye and the mouth
+takes the average shift and narrows a little. The nose travels farthest.
+The eyes foreshorten about their centres horizontally on turns and
+vertically on nods. The front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`), and turns the head's
 outline, where it draws it, only as the back hair turns — though on its cap the turn never carries its outer
 edge further outside the back hair painted behind it than the nod alone does —
 and the back hair, the head's shell, follows the head by 0.3 of the face's turn and nod; the neck and the
 ears the face layer paints are cut off into islands of the plate's own mesh,
 drawn behind the head — the neck stays (only the chin's shade slides across
-it), the ears lag the face, the far one held while the head slides partly over it (about half of an ear of the default size). AngleZ rolls the head 14° about the chin.
+it), the ears lag the face, the far one held while the head slides partly over it (about half of an ear of the default size). Looking up lifts the chin halfway between the forehead’s and mouth’s rise, softens the jaw and lowers the ears relative to the eyes.
+On diagonal turns the eyes and brows tilt together. AngleZ rolls the head
+14° about the chin.
 A `body` rides a body warp that breathes, follows the head's turn and tilt a
 little and turns on `ParamBodyAngleX/Y/Z`, its legs planted, and the head
 hangs from it. `arm_L` / `arm_R`, each a whole arm drawn hanging with its
