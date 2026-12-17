@@ -3,7 +3,8 @@ name: Release
 # After CI has passed on a push to main, so a release ships tested code without
 # running the tests again (they take most of CI's time). workflow_run always
 # runs this file as it is on main. No workflow_dispatch: it would publish a
-# commit no CI passed on; re-running a failed Release replays its CI event.
+# commit no CI passed on. Re-run only the newest Release: an older one keeps
+# its main tip and can reset the release PR's branch to it.
 on:
   workflow_run:
     workflows: [CI]
@@ -16,7 +17,8 @@ jobs:
     # Only for main's newest commit: under workflow_run, GITHUB_SHA (which the
     # checkout, changesets/action's version branch and the provenance all
     # take) is main's tip, so a run for a commit main has moved past skips,
-    # and the newer commit's CI starts its own.
+    # and the newer commit's CI starts its own once it passes. After a flaky
+    # CI failure, re-run CI, not Release.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
