@@ -12,8 +12,12 @@ import sharp from "sharp";
 import { ALPHA_BBOX_THRESHOLD } from "@ikijs/editor";
 import {
   FACE_FEATURE_PARTS,
+  applyFaceFeatures,
+  applyLashCorner,
   clearUnderPaintFloor,
   decideFaceFeatures,
+  faceFeatureRoles,
+  shiftWhites,
   faceFeaturesRegistrationCheck,
   readFaceFeatureParts,
   readFaceFeatures,
@@ -28,6 +32,12 @@ import {
   type FaceFeaturesRegistration,
   type PartReading,
 } from "../src/illustration-face-features";
+import { SKIN } from "../src/illustration-colour";
+import {
+  BROW_EDGE,
+  EYE_EDGE,
+  type FeatureCut,
+} from "../src/illustration-features";
 import { SEARCH_SCALES, SEARCH_SHIFT } from "../src/merge-generated";
 import type { LayerPaint } from "../src/illustration-context";
 import type { IllustrationLandmarks } from "../src/illustration-landmarks";
@@ -1314,5 +1324,478 @@ describe("the decision", () => {
     expect(d.used).toBe(true);
     expect(d.notNeeded).toEqual(["whites", "brows"]);
     expect(d.accepted).toEqual([]);
+  });
+});
+
+// ---- building the used set ----
+
+const N3 = CW.width * CW.height;
+const at3 = (x: number, y: number) => y * CW.width + x;
+const maskRect = (...rects: [number, number, number, number][]) => {
+  const m = new Uint8Array(N3);
+  for (const [x0, y0, x1, y1] of rects) {
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) m[at3(x, y)] = 1;
+  }
+  return m;
+};
+/** Laid in the rig's order: lower, then upper, alpha-over. */
+function laid(lower: Buffer, upper: Buffer, i: number): number[] {
+  const al = lower[i * 4 + 3] / 255;
+  const au = upper[i * 4 + 3] / 255;
+  const a = au + al * (1 - au);
+  if (a === 0) return [0, 0, 0, 0];
+  return [
+    ...[0, 1, 2].map(
+      (c) => (upper[i * 4 + c] * au + lower[i * 4 + c] * al * (1 - au)) / a,
+    ),
+    a * 255,
+  ];
+}
+const layerOf = (layers: { part: string }[], part: FaceFeaturePart) =>
+  layers.find((l) => l.part === part) as ReturnType<typeof splitBySide>;
+
+const CORNER = { R: [28, 55, 36, 66], L: [148, 55, 156, 66] } as {
+  R: [number, number, number, number];
+  L: [number, number, number, number];
+};
+
+describe("the lash corner", () => {
+  it("moves the upper paint inside the box under the upper lash, on both sides", () => {
+    const before = read().layers;
+    const r = applyLashCorner(before, CORNER, CW);
+    for (const [side, ox] of [
+      ["R", 0],
+      ["L", 120],
+    ] as const) {
+      const upper = layerOf(r.layers, "lashes_upper");
+      const lower = layerOf(r.layers, "lashes_lower");
+      // The wing, 5 x 10 px, is gone from the upper lash and now in the lower.
+      expect(rgbaAt(upper, 31 + ox, 60)[3]).toBe(0);
+      expect(rgbaAt(lower, 31 + ox, 60)).toEqual([...COLOUR.lashes_upper, 255]);
+      expect(upper.sides[side].mask[at3(31 + ox, 60)]).toBe(0);
+      expect(lower.sides[side].mask[at3(31 + ox, 60)]).toBe(1);
+      // The lash's body stays put.
+      expect(rgbaAt(upper, 40 + ox, 52)[3]).toBe(255);
+      expect(r.corners[side]).toMatchObject({
+        applied: true,
+        moved: 50,
+        left: layerOf(before, "lashes_upper").sides[side].pixels - 50,
+      });
+      expect(upper.sides[side].pixels).toBe(r.corners[side]!.left);
+    }
+    // The layers handed in are not written to.
+    expect(rgbaAt(layerOf(before, "lashes_upper"), 31, 60)[3]).toBe(255);
+  });
+
+  it("keeps a moved pixel's colour and alpha where the lower lash had none", () => {
+    const spec = withPart("lashes_upper", {
+      ...both([st(32, 50, 88, 54), st(30, 55, 34, 64, [10, 20, 30], 200)]),
+    });
+    const r = applyLashCorner(read(spec).layers, CORNER, CW);
+    expect(rgbaAt(layerOf(r.layers, "lashes_lower"), 31, 60)).toEqual([
+      10, 20, 30, 200,
+    ]);
+  });
+
+  it("shows, laid in the rig's order, what the two layers showed before", () => {
+    const spec: Spec = {
+      ...PLACE,
+      lashes_lower: both([
+        st(36, 74, 84, 76),
+        st(30, 58, 31, 58, [200, 60, 60], 128),
+      ]),
+      lashes_upper: both([
+        st(32, 50, 88, 54),
+        st(30, 55, 34, 64, [30, 20, 20], 200),
+      ]),
+    };
+    const before = read(spec).layers;
+    const after = applyLashCorner(before, CORNER, CW).layers;
+    const [lb, ub] = [
+      layerOf(before, "lashes_lower"),
+      layerOf(before, "lashes_upper"),
+    ];
+    const [la, ua] = [
+      layerOf(after, "lashes_lower"),
+      layerOf(after, "lashes_upper"),
+    ];
+    const was = laid(lb.rgba, ub.rgba, at3(30, 58));
+    const now = laid(la.rgba, ua.rgba, at3(30, 58));
+    now.forEach((v, c) => expect(Math.abs(v - was[c])).toBeLessThanOrEqual(1));
+    // No painted pixel of either layer is missing from both afterwards.
+    for (let i = 0; i < N3; i++) {
+      const was = lb.rgba[i * 4 + 3] > 0 || ub.rgba[i * 4 + 3] > 0;
+      const now = la.rgba[i * 4 + 3] > 0 || ua.rgba[i * 4 + 3] > 0;
+      expect(now).toBe(was);
+    }
+  });
+
+  it("leaves a side without a box untouched", () => {
+    const before = read().layers;
+    const r = applyLashCorner(before, { R: CORNER.R }, CW);
+    expect(r.corners.L).toBeUndefined();
+    expect(layerOf(r.layers, "lashes_upper").sides.L).toBe(
+      layerOf(before, "lashes_upper").sides.L,
+    );
+    expect(rgbaAt(layerOf(r.layers, "lashes_upper"), 151, 60)[3]).toBe(255);
+    expect(applyLashCorner(before, undefined, CW).layers).toEqual(before);
+  });
+
+  it("moves nothing for a box holding no upper-lash paint", () => {
+    const before = read().layers;
+    const r = applyLashCorner(before, { R: [100, 100, 110, 110] }, CW);
+    expect(r.corners.R).toMatchObject({ applied: true, moved: 0 });
+    expect(
+      layerOf(r.layers, "lashes_upper").rgba.equals(
+        layerOf(before, "lashes_upper").rgba,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not apply a box that would leave the side's upper lash no paint", () => {
+    const before = read().layers;
+    const r = applyLashCorner(before, { R: [28, 48, 92, 66] }, CW);
+    expect(r.corners.R).toMatchObject({ applied: false, moved: 0 });
+    expect(r.corners.R!.left).toBe(
+      layerOf(before, "lashes_upper").sides.R.pixels,
+    );
+    expect(layerOf(r.layers, "lashes_upper").sides.R.pixels).toBe(
+      r.corners.R!.left,
+    );
+    expect(rgbaAt(layerOf(r.layers, "lashes_upper"), 40, 52)[3]).toBe(255);
+  });
+});
+
+const PIC = (fill: (x: number, y: number) => number) => {
+  const rgb = new Float32Array(N3 * 3);
+  for (let y = 0; y < CW.height; y++) {
+    for (let x = 0; x < CW.width; x++)
+      rgb.fill(fill(x, y), at3(x, y) * 3, at3(x, y) * 3 + 3);
+  }
+  return { rgb };
+};
+const E_MASKS = () => ({
+  R: maskRect([30, 52, 90, 78]),
+  L: maskRect([150, 52, 210, 78]),
+});
+
+describe("the whites' shift", () => {
+  it("brings a lighter white to the picture's mean over the sample", () => {
+    // 200 everywhere but under the iris, the lashes, the crease and a hair
+    // pixel, where the picture is 50: left in, they would drag the mean.
+    const hair = maskRect([40, 60, 40, 60], [160, 60, 160, 60]);
+    const pic = PIC((x, y) => {
+      const under =
+        (y >= 54 &&
+          y <= 76 &&
+          ((x >= 49 && x <= 71) || (x >= 169 && x <= 191))) ||
+        (y >= 50 && y <= 54) ||
+        (y >= 74 &&
+          y <= 76 &&
+          ((x >= 36 && x <= 84) || (x >= 156 && x <= 204))) ||
+        (y >= 44 && y <= 45) ||
+        (y >= 64 &&
+          y <= 66 &&
+          ((x >= 40 && x <= 44) || (x >= 160 && x <= 164))) ||
+        ((x === 40 || x === 160) && y === 60);
+      return under ? 50 : 200;
+    });
+    // A crease drawn over part of the white (picture 50 under it too).
+    const spec = {
+      ...withPart("whites", both([st(34, 53, 86, 77, [212, 212, 212])])),
+      creases: both([st(36, 44, 84, 45), st(40, 64, 44, 66)]),
+    };
+    const r = shiftWhites(read(spec).layers, { pic, eye: E_MASKS(), hair });
+    const white = layerOf(r.layers, "whites");
+    expect(r.shift.R).toEqual([-12, -12, -12]);
+    expect(r.shift.L).toEqual([-12, -12, -12]);
+    for (const [x, y] of [
+      [40, 60],
+      [60, 60],
+      [40, 70],
+      [160, 70],
+    ]) {
+      expect(rgbaAt(white, x, y)).toEqual([200, 200, 200, 255]);
+    }
+  });
+
+  it("leaves a side with no sample pixel unshifted and says so", () => {
+    const pic = PIC(() => 200);
+    const spec = withPart(
+      "whites",
+      both([st(34, 53, 86, 77, [212, 212, 212])]),
+    );
+    const before = read(spec).layers;
+    const r = shiftWhites(before, {
+      pic,
+      eye: { R: null, L: E_MASKS().L },
+      hair: new Uint8Array(N3),
+    });
+    expect(r.shift.R).toBeNull();
+    expect(r.shift.L).toEqual([-12, -12, -12]);
+    expect(rgbaAt(layerOf(r.layers, "whites"), 40, 70)).toEqual([
+      212, 212, 212, 255,
+    ]);
+    expect(rgbaAt(layerOf(r.layers, "whites"), 160, 70)).toEqual([
+      200, 200, 200, 255,
+    ]);
+  });
+
+  it("leaves a partly transparent pixel out of the sample but shifts it", () => {
+    const pic = PIC(() => 200);
+    const spec = withPart("whites", {
+      R: [
+        st(34, 53, 86, 77, [212, 212, 212]),
+        st(34, 70, 34, 70, [100, 100, 100], 100),
+      ],
+      L: [st(154, 53, 206, 77, [212, 212, 212])],
+    });
+    const r = shiftWhites(read(spec).layers, {
+      pic,
+      eye: E_MASKS(),
+      hair: new Uint8Array(N3),
+    });
+    expect(r.shift.R).toEqual([-12, -12, -12]);
+    expect(rgbaAt(layerOf(r.layers, "whites"), 34, 70)).toEqual([
+      88, 88, 88, 100,
+    ]);
+  });
+});
+
+describe("the roles of a used set", () => {
+  it("writes eye, iris, lash, lash_lower and brow per side from the paint", () => {
+    const roles = faceFeatureRoles(read().layers);
+    expect([...roles.keys()].sort()).toEqual(
+      [
+        ...["eye", "iris", "lash", "lash_lower", "brow"].flatMap((r) => [
+          `${r}_L`,
+          `${r}_R`,
+        ]),
+      ].sort(),
+    );
+    const eyeR = roles.get("eye_R")!;
+    expect(eyeR.alpha[at3(40, 70)]).toBe(1);
+    expect([
+      ...eyeR.rgb.subarray(at3(40, 70) * 3, at3(40, 70) * 3 + 3),
+    ]).toEqual(COLOUR.whites);
+    expect(eyeR.alpha[at3(160, 70)]).toBe(0);
+    expect(roles.get("eye_L")!.alpha[at3(160, 70)]).toBe(1);
+    expect(roles.get("brow_R")!.alpha[at3(60, 32)]).toBe(1);
+  });
+
+  it("writes a brow only on a side the landmarks declare", () => {
+    const lm = lm3();
+    const roles = faceFeatureRoles(
+      read(PLACE, { landmarks: { eyes: lm.eyes, brows: { R: lm.brows!.R } } })
+        .layers,
+    );
+    expect(roles.has("brow_R")).toBe(true);
+    expect(roles.has("brow_L")).toBe(false);
+  });
+});
+
+const cutOf = (over: Partial<FeatureCut> = {}): FeatureCut => {
+  const roles = rolesOf();
+  roles.set("nose", {
+    rgb: new Float32Array(N3 * 3),
+    alpha: new Float32Array(N3),
+  });
+  roles.get("eye_R")!.rgb.fill(7);
+  return {
+    roles,
+    holes: new Uint8Array(N3),
+    skin: new Float32Array(N3 * 3).fill(1),
+    skinSources: new Uint8Array(N3).fill(1),
+    mouth: new Uint8Array(N3),
+    creases: { R: new Uint8Array(N3), L: new Uint8Array(N3) },
+    checks: [],
+    ...over,
+  };
+};
+const ctxOf = (
+  face: Uint8Array = new Uint8Array(N3).fill(1),
+  hair = new Uint8Array(N3),
+) => {
+  const rgb = new Float32Array(N3 * 3).fill(200);
+  return {
+    pic: {
+      ...CW,
+      rgb,
+      alpha: new Float32Array(N3).fill(1),
+      background: "transparent" as const,
+    },
+    labels: {
+      face,
+      hair,
+      skin: new Uint8Array(N3).fill(1),
+      solid: new Uint8Array(N3).fill(1),
+      classes: new Uint8Array(N3).fill(SKIN),
+    } as never,
+  };
+};
+const decided = (
+  spec: Spec,
+  lm: Lm = lm3(),
+  accept: FaceFeaturePart[] = [],
+) => {
+  const reading = read(spec, { landmarks: lm });
+  return {
+    reading,
+    decision: decideFaceFeatures(reading.registration, reading.parts, accept),
+  };
+};
+const applyArgs = (over: Record<string, unknown> = {}) => ({
+  ctx: ctxOf(),
+  features: cutOf(),
+  ...decided(PLACE),
+  crop: CROP3,
+  registration: IDENTITY,
+  ...over,
+});
+
+describe("applying a used set to the feature cut", () => {
+  it("replaces the eye and brow roles and removes the ones the set does not write", () => {
+    const lm = lm3();
+    const features = cutOf();
+    const r = applyFaceFeatures(
+      applyArgs({
+        features,
+        ...decided(PLACE, { eyes: lm.eyes, brows: { R: lm.brows!.R } }),
+      }) as never,
+    );
+    expect(r.report.used).toBe(true);
+    const roles = r.features.roles;
+    // The white is shifted to the picture's tone (200), not the cut's 7.
+    expect(roles.get("eye_R")!.rgb[at3(40, 70) * 3]).toBe(200);
+    expect(roles.has("brow_L")).toBe(false);
+    expect(roles.has("brow_R")).toBe(true);
+    expect(roles.get("nose")).toBe(features.roles.get("nose"));
+    expect(r.features.mouth).toBe(features.mouth);
+    expect(r.features.checks).toBe(features.checks);
+  });
+
+  it("adds the paint to the holes, grown by the cutter's edge, and fills the skin again", () => {
+    const features = cutOf();
+    const r = applyFaceFeatures(applyArgs({ features }) as never);
+    const { holes } = r.features;
+    // The white ends on row 77: EYE_EDGE below it is a hole, one more is not.
+    expect(holes[at3(60, 77 + EYE_EDGE)]).toBe(1);
+    expect(holes[at3(60, 77 + EYE_EDGE + 1)]).toBe(0);
+    // The brow's top is row 29, with its own edge.
+    expect(holes[at3(60, 29 - BROW_EDGE)]).toBe(1);
+    expect(holes[at3(60, 29 - BROW_EDGE - 1)]).toBe(0);
+    // The skin is made again off the larger holes.
+    expect(r.features.skinSources).not.toBe(features.skinSources);
+    expect(r.features.skinSources[at3(60, 70)]).toBe(0);
+    expect(r.features.skin).not.toBe(features.skin);
+    // The input is not written to.
+    expect(features.holes[at3(60, 70)]).toBe(0);
+  });
+
+  it("does not take a hair pixel inside a brow's paint into the holes", () => {
+    const face = new Uint8Array(N3).fill(1);
+    face[at3(60, 32)] = 0;
+    const hair = new Uint8Array(N3);
+    hair[at3(60, 32)] = 1;
+    const r = applyFaceFeatures(applyArgs({ ctx: ctxOf(face, hair) }) as never);
+    expect(r.features.holes[at3(60, 32)]).toBe(0);
+    expect(r.features.holes[at3(61, 32)]).toBe(1);
+    expect(r.zone![at3(60, 32)]).toBe(1);
+  });
+
+  it("clears the cutter's detached crease where a generated crease replaces it", () => {
+    const creases = {
+      R: maskRect([36, 41, 84, 41]),
+      L: maskRect([156, 41, 204, 41]),
+    };
+    const r = applyFaceFeatures(
+      applyArgs({ features: cutOf({ creases }) }) as never,
+    );
+    expect(r.features.holes[at3(60, 41)]).toBe(1);
+    expect(r.features.holes[at3(180, 41)]).toBe(1);
+    expect(r.features.holes[at3(60, 41 - EYE_EDGE)]).toBe(1);
+    expect(r.features.holes[at3(60, 41 - EYE_EDGE - 1)]).toBe(0);
+  });
+
+  it("takes the generated crease's paint, grown by the cutter's edge, into the holes", () => {
+    const r = applyFaceFeatures(applyArgs() as never);
+    // The crease is rows 44 and 45; nothing else's paint or edge reaches row 42.
+    expect(r.features.holes[at3(60, 44)]).toBe(1);
+    expect(r.features.holes[at3(60, 44 - EYE_EDGE)]).toBe(1);
+    expect(r.features.holes[at3(60, 44 - EYE_EDGE - 1)]).toBe(0);
+  });
+
+  it("leaves the cutter's crease on the face when no crease was drawn", () => {
+    const creases = {
+      R: maskRect([36, 41, 84, 41]),
+      L: maskRect([156, 41, 204, 41]),
+    };
+    const none = decided(withPart("creases", { R: [], L: [] }));
+    const r = applyFaceFeatures(
+      applyArgs({ features: cutOf({ creases }), ...none }) as never,
+    );
+    // Row 41 is clear of every other part's paint and its edge.
+    expect(none.decision.used).toBe(true);
+    expect(r.features.holes[at3(60, 41)]).toBe(0);
+    expect(r.crease!.alpha.every((a) => a === 0)).toBe(true);
+    expect(r.report.paint.creases).toEqual({ R: 0, L: 0 });
+  });
+
+  it("returns the crease layer, the zone and the report", () => {
+    const features = cutOf();
+    const r = applyFaceFeatures(
+      applyArgs({ features, lashCorner: CORNER }) as never,
+    );
+    expect(r.crease!.alpha[at3(60, 44)]).toBe(1);
+    expect([
+      ...r.crease!.rgb.subarray(at3(60, 44) * 3, at3(60, 44) * 3 + 3),
+    ]).toEqual(COLOUR.creases);
+    expect(r.crease!.alpha[at3(60, 60)]).toBe(0);
+    // The zone is the paint and the pixels added to the holes.
+    expect(r.zone![at3(60, 44)]).toBe(1);
+    expect(r.zone![at3(60, 79)]).toBe(1);
+    expect(r.zone![at3(60, 100)]).toBe(0);
+    let zone = 0;
+    for (const v of r.zone!) zone += v;
+    expect(r.report).toMatchObject({
+      crop: CROP3,
+      registration: IDENTITY,
+      used: true,
+      keptBack: [],
+      accepted: [],
+      notNeeded: [],
+      couldNotOverturn: [],
+      zone,
+      whitesShift: { R: [-40, -40, -40], L: [-40, -40, -40] },
+    });
+    expect(r.report.paint.creases).toEqual({ R: 98, L: 98 });
+    expect(r.report.lashCorner.R).toMatchObject({ applied: true, moved: 50 });
+    expect(r.report.lashCorner.L).toMatchObject({ applied: true, moved: 50 });
+    // The corner's paint is written in lash_lower and not in lash.
+    expect(r.features.roles.get("lash_R")!.alpha[at3(31, 60)]).toBe(0);
+    expect(r.features.roles.get("lash_lower_R")!.alpha[at3(31, 60)]).toBe(1);
+  });
+
+  it("hands back the feature cut as given when the set is not used", () => {
+    const features = cutOf();
+    const bad = decided(
+      withPart("whites", both([st(34, 73, 86, 77), st(40, 100, 42, 102)])),
+    );
+    expect(bad.decision.used).toBe(false);
+    const r = applyFaceFeatures(
+      applyArgs({ features, ...bad, lashCorner: CORNER }) as never,
+    );
+    expect(r.features).toBe(features);
+    expect(r.crease).toBeNull();
+    expect(r.zone).toBeNull();
+    expect(r.report).toMatchObject({
+      used: false,
+      keptBack: expect.arrayContaining(["faceFeatures.whites"]),
+      zone: 0,
+      lashCorner: {},
+      whitesShift: { R: null, L: null },
+    });
+    expect(r.report.paint.whites.R).toBeGreaterThan(0);
   });
 });

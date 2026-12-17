@@ -24,6 +24,7 @@ import {
   readLayerOnCanvas,
   type Box,
   type CanvasSize,
+  type Illustration,
   type Mask,
   type Point,
 } from "./illustration";
@@ -32,8 +33,15 @@ import {
   registrationEdges,
   type PixelBudget,
 } from "./illustration-decomposition";
-import { STACK_LEVELS, type CutCheck } from "./illustration-context";
-import type { FeatureCut } from "./illustration-features";
+import {
+  STACK_LEVELS,
+  fillFrom,
+  skinSources,
+  type CutCheck,
+  type CutContext,
+  type LayerPaint,
+} from "./illustration-context";
+import { BROW_EDGE, EYE_EDGE, type FeatureCut } from "./illustration-features";
 import type { GridCrop } from "./illustration-grid";
 import type {
   IllustrationBrow,
@@ -1130,3 +1138,330 @@ export function decideFaceFeatures(
     couldNotOverturn,
   };
 }
+
+// ---- building the used set ----
+
+/** What the lash corner did on one side. `applied` is false when the box
+ *  would have left the side's upper lash no paint; then nothing moved. */
+export interface LashCornerReport {
+  box: Box;
+  applied: boolean;
+  moved: number;
+  left: number;
+}
+
+/**
+ * Decision 10: on each side with a box, the upper lash's paint inside it is
+ * laid over the lower lash's own (upper over lower, as the rig draws them) and
+ * cleared from the upper lash. A side without a box is untouched, and so is
+ * one whose box would leave the upper lash no paint. No soft edge is added.
+ */
+export function applyLashCorner(
+  layers: SplitLayer[],
+  corner: LashCorner | undefined,
+  canvas: CanvasSize,
+): { layers: SplitLayer[]; corners: Partial<Record<Side, LashCornerReport>> } {
+  const out = [...layers];
+  const corners: Partial<Record<Side, LashCornerReport>> = {};
+  const iu = out.findIndex((l) => l.part === "lashes_upper");
+  const il = out.findIndex((l) => l.part === "lashes_lower");
+  for (const side of SIDES) {
+    const box = corner?.[side];
+    if (!box) continue;
+    const upper = out[iu];
+    const lower = out[il];
+    const [x0, y0, x1, y1] = box;
+    const moved: number[] = [];
+    for (let y = Math.max(0, y0); y <= Math.min(canvas.height - 1, y1); y++) {
+      for (let x = Math.max(0, x0); x <= Math.min(canvas.width - 1, x1); x++) {
+        const i = y * canvas.width + x;
+        if (upper.sides[side].mask[i]) moved.push(i);
+      }
+    }
+    const left = upper.sides[side].pixels - moved.length;
+    if (left <= 0) {
+      corners[side] = {
+        box,
+        applied: false,
+        moved: 0,
+        left: upper.sides[side].pixels,
+      };
+      continue;
+    }
+    const u = Buffer.from(upper.rgba);
+    const l = Buffer.from(lower.rgba);
+    const upperMask = Uint8Array.from(upper.sides[side].mask);
+    const lowerMask = Uint8Array.from(lower.sides[side].mask);
+    let lowerPixels = lower.sides[side].pixels;
+    for (const i of moved) {
+      const au = u[i * 4 + 3] / 255;
+      const al = l[i * 4 + 3] / 255;
+      if (al === 0) {
+        l.set(u.subarray(i * 4, i * 4 + 4), i * 4);
+        lowerPixels++;
+      } else {
+        const a = au + al * (1 - au);
+        for (let c = 0; c < 3; c++) {
+          l[i * 4 + c] = Math.round(
+            (u[i * 4 + c] * au + l[i * 4 + c] * al * (1 - au)) / a,
+          );
+        }
+        l[i * 4 + 3] = Math.round(a * 255);
+      }
+      u.fill(0, i * 4, i * 4 + 4);
+      upperMask[i] = 0;
+      lowerMask[i] = 1;
+    }
+    out[iu] = {
+      ...upper,
+      rgba: u,
+      sides: { ...upper.sides, [side]: { mask: upperMask, pixels: left } },
+    };
+    out[il] = {
+      ...lower,
+      rgba: l,
+      sides: {
+        ...lower.sides,
+        [side]: { mask: lowerMask, pixels: lowerPixels },
+      },
+    };
+    corners[side] = { box, applied: true, moved: moved.length, left };
+  }
+  return { layers: out, corners };
+}
+
+/**
+ * Decision 12: per side, over the pixels where the white is fully painted, no
+ * other face-feature layer has paint, the picture is the landmark cut's eye
+ * and no hair lies over it, the picture's mean colour minus the white's is
+ * added to every pixel of that side's white. With no such pixel the side is
+ * not shifted and its shift is null.
+ */
+export function shiftWhites(
+  layers: SplitLayer[],
+  args: {
+    pic: Pick<Illustration, "rgb">;
+    eye: Record<Side, Mask | null>;
+    hair: Mask;
+  },
+): {
+  layers: SplitLayer[];
+  shift: Record<Side, [number, number, number] | null>;
+} {
+  const out = [...layers];
+  const iw = out.findIndex((l) => l.part === "whites");
+  const shift = { R: null, L: null } as Record<
+    Side,
+    [number, number, number] | null
+  >;
+  for (const side of SIDES) {
+    const white = out[iw];
+    const others = out.filter((l) => l.part !== "whites");
+    const eye = args.eye[side];
+    const sum = [0, 0, 0];
+    let n = 0;
+    const mask = white.sides[side].mask;
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i] || white.rgba[i * 4 + 3] !== 255) continue;
+      if (!eye?.[i] || args.hair[i]) continue;
+      if (others.some((l) => l.rgba[i * 4 + 3] > 0)) continue;
+      for (let c = 0; c < 3; c++) {
+        sum[c] += args.pic.rgb[i * 3 + c] - white.rgba[i * 4 + c];
+      }
+      n++;
+    }
+    if (n === 0) continue;
+    const mean = sum.map((v) => v / n);
+    const rgba = Buffer.from(white.rgba);
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue;
+      for (let c = 0; c < 3; c++) {
+        rgba[i * 4 + c] = Math.max(
+          0,
+          Math.min(255, Math.round(rgba[i * 4 + c] + mean[c])),
+        );
+      }
+    }
+    out[iw] = { ...white, rgba };
+    shift[side] = [fmt(mean[0], 2), fmt(mean[1], 2), fmt(mean[2], 2)];
+  }
+  return { layers: out, shift };
+}
+
+/** The role each part is written as. The creases are painted on the face and
+ *  are no role. */
+const ROLE_OF: Partial<Record<FaceFeaturePart, string>> = {
+  whites: "eye",
+  irises: "iris",
+  lashes_lower: "lash_lower",
+  lashes_upper: "lash",
+  brows: "brow",
+};
+
+const paintOfSide = (layer: SplitLayer, side: Side): LayerPaint => {
+  const n = layer.rgba.length / 4;
+  const rgb = new Float32Array(n * 3);
+  const alpha = new Float32Array(n);
+  const { mask } = layer.sides[side];
+  for (let i = 0; i < n; i++) {
+    if (!mask[i]) continue;
+    for (let c = 0; c < 3; c++) rgb[i * 3 + c] = layer.rgba[i * 4 + c];
+    alpha[i] = layer.rgba[i * 4 + 3] / 255;
+  }
+  return { rgb, alpha };
+};
+
+/** The roles of a used set: `eye_`, `iris_`, `lash_`, `lash_lower_` and
+ *  `brow_` per side, each only where the side has paint. */
+export function faceFeatureRoles(
+  layers: SplitLayer[],
+): Map<string, LayerPaint> {
+  const roles = new Map<string, LayerPaint>();
+  for (const layer of layers) {
+    const role = ROLE_OF[layer.part];
+    if (!role) continue;
+    for (const side of SIDES) {
+      if (layer.sides[side].pixels > 0) {
+        roles.set(`${role}_${side}`, paintOfSide(layer, side));
+      }
+    }
+  }
+  return roles;
+}
+
+/** What the cut tells of the layers: whether they were used and, per part and
+ *  side, the paint as read (before a lash corner moves any). */
+export interface FaceFeaturesReport {
+  crop: GridCrop;
+  registration: FaceFeaturesRegistration | null;
+  used: boolean;
+  keptBack: string[];
+  accepted: { id: string; rule: string }[];
+  notNeeded: FaceFeaturePart[];
+  couldNotOverturn: string[];
+  paint: Record<FaceFeaturePart, Record<Side, number>>;
+  /** Per side the whites' shift, or null: not used, or no sample pixel. */
+  whitesShift: Record<Side, [number, number, number] | null>;
+  lashCorner: Partial<Record<Side, LashCornerReport>>;
+  /** The zone's pixel count: 0 when not used. */
+  zone: number;
+}
+
+/**
+ * Decision 21's last step. For a used set: the lash corner, the whites' tone,
+ * the roles replacing the landmark cut's eye and brow roles, the holes grown
+ * by the cutter's own edge round the paint and held to the face, the skin made
+ * again, the crease to paint on the face and the zone `stack` counts apart.
+ * For a set not used: the `FeatureCut` as given, no crease, no zone.
+ */
+export function applyFaceFeatures(args: {
+  ctx: Pick<CutContext, "pic" | "labels">;
+  features: FeatureCut;
+  reading: FaceFeatureReading;
+  decision: FaceFeaturesDecision;
+  crop: GridCrop;
+  lashCorner?: LashCorner;
+  registration: FaceFeaturesRegistration | null;
+}): {
+  features: FeatureCut;
+  crease: LayerPaint | null;
+  zone: Mask | null;
+  report: FaceFeaturesReport;
+} {
+  const { ctx, features, reading, decision } = args;
+  const { pic, labels } = ctx;
+  const paint = {} as FaceFeaturesReport["paint"];
+  for (const l of reading.layers) {
+    paint[l.part] = { R: l.sides.R.pixels, L: l.sides.L.pixels };
+  }
+  const report: FaceFeaturesReport = {
+    crop: args.crop,
+    registration: args.registration,
+    used: decision.used,
+    keptBack: decision.keptBack,
+    accepted: decision.accepted,
+    notNeeded: decision.notNeeded,
+    couldNotOverturn: decision.couldNotOverturn,
+    paint,
+    whitesShift: { R: null, L: null },
+    lashCorner: {},
+    zone: 0,
+  };
+  if (!decision.used) return { features, crease: null, zone: null, report };
+
+  const n = pic.width * pic.height;
+  const cornered = applyLashCorner(reading.layers, args.lashCorner, pic);
+  const toned = shiftWhites(cornered.layers, {
+    pic,
+    eye: {
+      R: roleMask(features.roles.get("eye_R"), n),
+      L: roleMask(features.roles.get("eye_L"), n),
+    },
+    hair: labels.hair,
+  });
+  const layers = toned.layers;
+  report.whitesShift = toned.shift;
+  report.lashCorner = cornered.corners;
+
+  const roles = new Map(features.roles);
+  for (const role of Object.values(ROLE_OF)) {
+    for (const side of SIDES) roles.delete(`${role}_${side}`);
+  }
+  for (const [name, p] of faceFeatureRoles(layers)) roles.set(name, p);
+
+  const all = (part: FaceFeaturePart, side?: Side): Mask => {
+    const l = layers.find((x) => x.part === part)!;
+    return side ? l.sides[side].mask : or(l.sides.R.mask, l.sides.L.mask);
+  };
+  let painted: Mask = new Uint8Array(n);
+  let grown: Mask = new Uint8Array(n);
+  for (const part of FACE_FEATURE_PARTS) {
+    const m = all(part);
+    painted = or(painted, m);
+    grown = or(grown, dilate(pic, m, part === "brows" ? BROW_EDGE : EYE_EDGE));
+  }
+  // Where a generated crease replaces it, the cutter's own detached crease.
+  for (const side of SIDES) {
+    if (layers.find((l) => l.part === "creases")!.sides[side].pixels > 0) {
+      grown = or(grown, dilate(pic, features.creases[side], EYE_EDGE));
+    }
+  }
+  const added = andNot(and(grown, labels.face), features.holes);
+  const holes = or(features.holes, added);
+  const sources = skinSources(ctx as CutContext, holes);
+  const zone = or(painted, added);
+  report.zone = count(zone);
+
+  const crease: LayerPaint = {
+    rgb: new Float32Array(n * 3),
+    alpha: new Float32Array(n),
+  };
+  const creases = layers.find((l) => l.part === "creases")!;
+  for (const side of SIDES) {
+    const p = paintOfSide(creases, side);
+    for (let i = 0; i < n; i++) {
+      if (p.alpha[i] === 0) continue;
+      crease.alpha[i] = p.alpha[i];
+      crease.rgb.set(p.rgb.subarray(i * 3, i * 3 + 3), i * 3);
+    }
+  }
+  return {
+    features: {
+      ...features,
+      roles,
+      holes,
+      skin: fillFrom(pic, sources),
+      skinSources: sources,
+    },
+    crease,
+    zone,
+    report,
+  };
+}
+
+const roleMask = (paint: LayerPaint | undefined, n: number): Mask | null => {
+  if (!paint) return null;
+  const m: Mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (paint.alpha[i] > 0) m[i] = 1;
+  return m;
+};

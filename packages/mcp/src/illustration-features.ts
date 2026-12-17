@@ -109,7 +109,7 @@ const LID_SIDE = 4;
 const LID_STREAK = 6;
 /** The eye takes this many px of rim past its paint, where it differs from
  *  the skin around: its soft edge. */
-const EYE_EDGE = 2;
+export const EYE_EDGE = 2;
 /** Px the `opening` hint leaves between the eye's paint, rim included,
  *  and the box it suggests: the least of the 2 to 4 px to spare the skill
  *  asks for (the rim adds up to EYE_EDGE more). */
@@ -144,7 +144,7 @@ const HAIR_LINE = 1;
  *  from the paint around: a soft stroke's faint rim and the resize's
  *  overshoot beside it, a light halo left on the face when the brow moves
  *  at 1. */
-const BROW_EDGE = 2;
+export const BROW_EDGE = 2;
 /** Hair within this many px of a band pixel is what a mix there may be
  *  with; farther, the pixel is judged against skin and the paint around
  *  only, so a pale brow on skin is not called hair. */
@@ -370,6 +370,9 @@ interface EyeDrawing {
   long: Mask;
   /** STROKE_PAST_SHARE of the box's smaller side, px. */
   past: number;
+  /** The small pieces detached above the lash, kept out of `eye`: the
+   *  picture's own lid crease, left on the face. */
+  creases: Mask;
 }
 
 /**
@@ -498,7 +501,7 @@ function eyeDrawing(
       }
     }
   }
-  return { eye: and(eye, f.inBox), long, past };
+  return { eye: and(eye, f.inBox), long, past, creases };
 }
 
 /** The pieces of an eye's paint, but the main one, joined across
@@ -1119,6 +1122,9 @@ interface EyeCut {
   iris: LayerPaint | null;
   lash: Mask;
   lower: Mask;
+  /** The detached crease the cutter left on the face (`eyeDrawing`'s); empty
+   *  for an eye with none or drawn closed. */
+  creases: Mask;
   checks: CutCheck[];
 }
 
@@ -1152,6 +1158,7 @@ function cutEye(
       iris: null,
       lash: none,
       lower: none,
+      creases: none,
       checks: [
         {
           id: `opening.${side}`,
@@ -1184,6 +1191,7 @@ function cutEye(
       iris: null,
       lash: eye,
       lower: none,
+      creases: none,
       checks: [
         opening,
         eyeCheck(side, white, false),
@@ -1221,6 +1229,7 @@ function cutEye(
     iris: count(irisMask) > 0 ? iris : null,
     lash,
     lower,
+    creases: drawing.creases,
     checks: [
       opening,
       eyeCheck(side, white, true),
@@ -1961,6 +1970,9 @@ export interface FeatureCut {
   skinSources: Mask;
   /** The drawn mouth's pixels, with a lip set too. */
   mouth: Mask;
+  /** Each eye's detached crease the cutter left on the face, empty where the
+   *  eye has none or was read as closed. */
+  creases: Record<Side, Mask>;
   checks: CutCheck[];
 }
 
@@ -1988,8 +2000,10 @@ export function cutFeatures(ctx: CutContext, lipSet = false): FeatureCut {
   const roles = new Map<string, LayerPaint>();
   const checks: CutCheck[] = [];
   let holes: Mask = new Uint8Array(n);
+  const creases = {} as Record<Side, Mask>;
   for (const side of ["L", "R"] as const) {
     const e = cutEye(ctx, side, first, same);
+    creases[side] = e.creases;
     roles.set(`eye_${side}`, e.sclera);
     if (e.iris) roles.set(`iris_${side}`, e.iris);
     if (count(e.lash) > 0) roles.set(`lash_${side}`, paintOf(pic, e.lash));
@@ -2033,6 +2047,7 @@ export function cutFeatures(ctx: CutContext, lipSet = false): FeatureCut {
     skin: fillFrom(pic, sources),
     skinSources: sources,
     mouth,
+    creases,
     checks,
   };
 }
