@@ -1061,7 +1061,7 @@ export function createIkiMcpServer(): McpServer {
     "view_illustration_grid",
     {
       description:
-        "Writes a PNG of one finished character picture (PNG, JPEG or WebP) for reading coordinates off it: the picture scaled to the 1100 px wide layer canvas (height by its aspect, Lanczos), the same canvas the in-place cut works on, cropped, zoomed by an integer factor nearest-neighbour so the pixels stay readable, with a grid line every `step` canvas px labelled along the top and left edges. FRAME: canvas px, origin top-left, x right, y down; a line labelled v sits on the left (top) edge of canvas pixel v, and a landmark coordinate v names that pixel, drawn through its centre. A picture is turned upright by its EXIF orientation first. The picture is shown as given, its backdrop included; only real transparency shows the view's green. With `landmarks`, each shape in it is drawn over the picture, in its key's colour between a dark and a light stroke so it reads over any paint, and labelled with its key path (`eyes.L.iris`, `skinSeeds[2]`): a 4-number array is a box `[x0, y0, x1, y1]`, `{ cx, cy, rx, ry }` an ellipse, a list of `[x, y]` a polyline (closed under `frontHair`, `skull`, `polygon`, `bodyOnly` and `sideHair`), a lone `[x, y]` or a list under a key ending in `Seeds` or anywhere under `samples` point markers; anything else is walked into or skipped, never refused. Defaults: the whole canvas, zoom 1, step 50. Returns the written path, the crop used (whole pixels, clamped to the canvas), zoom, step and the canvas size. A zoom outside 1..8 or not an integer, a step under 5 or not an integer, a crop with no size or missing the canvas, a view over 16,777,216 px, an output path not ending in `.png` or outside the working directory (its folder must exist), a missing, unsupported or corrupt picture, or one over 16,777,216 px or whose canvas would be over 4096 px tall comes back as `INVALID: …` and nothing is written.",
+        "Writes a PNG of one finished character picture (PNG, JPEG or WebP) for reading coordinates off it: the picture scaled to the 1100 px wide layer canvas (height by its aspect, Lanczos), the same canvas the in-place cut works on, cropped, zoomed by an integer factor nearest-neighbour so the pixels stay readable, with a grid line every `step` canvas px labelled along the top and left edges. FRAME: canvas px, origin top-left, x right, y down; a line labelled v sits on the left (top) edge of canvas pixel v, and a landmark coordinate v names that pixel, drawn through its centre. A picture is turned upright by its EXIF orientation first. The picture is shown as given, its backdrop included; only real transparency shows the view's green. With `landmarks`, each shape in it is drawn over the picture, in its key's colour between a dark and a light stroke so it reads over any paint, and labelled with its key path (`eyes.L.iris`, `skinSeeds[2]`): a 4-number array is a box `[x0, y0, x1, y1]`, `{ cx, cy, rx, ry }` an ellipse, a list of `[x, y]` a polyline (closed under `frontHair`, `skull`, `polygon`, `bodyOnly` and `sideHair`), a lone `[x, y]` or a list under a key ending in `Seeds` or anywhere under `samples` point markers; anything else is walked into or skipped, never refused. Defaults: the whole canvas, zoom 1, step 50. With `grid: false`, `outputWidth` writes the crop resampled (Lanczos3) to that width from the picture's own pixels instead of the canvas's, to hand an image model more pixels than the canvas has. Returns the written path, the crop used (whole pixels, clamped to the canvas), zoom, step, `outputWidth` and `outputHeight` when given and the canvas size. A zoom outside 1..8 or not an integer, a step under 5 or not an integer, an `outputWidth` outside 16..4096, not an integer, without `grid: false` or with a zoom other than 1, or giving an output over 16,777,216 px, a crop with no size or missing the canvas, a view over 16,777,216 px, an output path not ending in `.png` or outside the working directory (its folder must exist), a missing, unsupported or corrupt picture, or one over 16,777,216 px or whose canvas would be over 4096 px tall comes back as `INVALID: …` and nothing is written.",
       inputSchema: {
         imagePath: z
           .string()
@@ -1106,13 +1106,19 @@ export function createIkiMcpServer(): McpServer {
           .describe(
             "False writes the crop alone, as the picture is (a transparent part over the view's backdrop): no grid lines, labels or landmarks. It is the crop to hand an image model for `lift_eye_set`. True when omitted.",
           ),
+        outputWidth: z
+          .number()
+          .optional()
+          .describe(
+            "Only with `grid: false` and zoom 1: write the crop resampled (Lanczos3) to this width, an integer 16..4096, its height by the crop's aspect, from the picture's own pixels rather than the canvas's. `crop` in the result is still canvas px, and is what `cut_layers_from_illustration`'s `faceFeatures.crop` takes.",
+          ),
       },
     },
     async (args) => {
       try {
         const r = await viewIllustrationGrid(args);
         const text = r.ok
-          ? `${r.path}\ncrop ${r.crop.x},${r.crop.y} ${r.crop.w}x${r.crop.h} on the ${r.canvas.width}x${r.canvas.height} canvas, zoom ${r.zoom}, step ${r.step}`
+          ? `${r.path}\ncrop ${r.crop.x},${r.crop.y} ${r.crop.w}x${r.crop.h} on the ${r.canvas.width}x${r.canvas.height} canvas, zoom ${r.zoom}, step ${r.step}${r.outputWidth === undefined ? "" : `, written ${r.outputWidth}x${r.outputHeight}`}`
           : `INVALID: ${r.error}`;
         return { content: [{ type: "text", text }], structuredContent: r };
       } catch (err) {

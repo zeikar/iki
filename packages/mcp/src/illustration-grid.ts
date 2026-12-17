@@ -13,7 +13,9 @@
  *
  * With `grid: false` the view is the crop alone, as `pictureView` composites
  * it: no lines, labels or margins, so an image model is shown the picture and
- * `lift_eye_set` compares its redraw with the same pixels.
+ * `lift_eye_set` compares its redraw with the same pixels. With `outputWidth`
+ * that crop is instead resampled (Lanczos3) from the picture's own pixels, so
+ * an image model is sent more pixels than the canvas has there.
  *
  * Labels are drawn from a small built-in bitmap font rather than SVG text,
  * whose glyphs come from whatever fonts the host has installed: a server in
@@ -51,6 +53,10 @@ export interface ViewIllustrationGridInput {
   /** False writes the crop alone: no grid lines or labels, and no landmarks
    *  (refused); true when omitted. */
   grid?: boolean;
+  /** With `grid: false` at zoom 1: the crop's rectangle of the picture at its
+   *  own size, resampled (Lanczos3) to this width, an integer 16..4096, its
+   *  height by the crop's aspect. `crop` in the result stays canvas px. */
+  outputWidth?: number;
 }
 
 export type ViewIllustrationGridResult =
@@ -60,12 +66,16 @@ export type ViewIllustrationGridResult =
       crop: GridCrop;
       zoom: number;
       step: number;
+      outputWidth?: number;
+      outputHeight?: number;
       canvas: { width: number; height: number };
     }
   | { ok: false; error: string };
 
 const DEFAULT_ZOOM = 1;
 const MAX_ZOOM = 8;
+const MIN_OUTPUT_WIDTH = 16;
+const MAX_OUTPUT_WIDTH = 4096;
 const DEFAULT_STEP = 50;
 /** Under this, labels every step would overrun each other at zoom 1. */
 const MIN_STEP = 5;
@@ -544,6 +554,43 @@ function clampCrop(
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
+/** The crop's rectangle of the picture at its own size (the canvas rectangle
+ *  scaled by the picture's width over the canvas's, rounded, at least 1 px
+ *  each way and inside the picture), resampled to `width` x `height`, a
+ *  transparent part over VIEW_BACKDROP. */
+async function enlargedCrop(
+  pic: CanvasPicture,
+  crop: GridCrop,
+  width: number,
+  height: number,
+): Promise<Buffer> {
+  const { source } = pic;
+  const span = (from: number, size: number, scale: number, limit: number) => {
+    const a = Math.min(limit - 1, Math.round(from * scale));
+    const b = Math.min(
+      limit,
+      Math.max(a + 1, Math.round((from + size) * scale)),
+    );
+    return { start: a, size: b - a };
+  };
+  const cols = span(crop.x, crop.w, source.width / pic.width, source.width);
+  const rows = span(crop.y, crop.h, source.height / pic.height, source.height);
+  const [r, g, b] = VIEW_BACKDROP;
+  return sharp(source.rgba, {
+    raw: { width: source.width, height: source.height, channels: 4 },
+  })
+    .extract({
+      left: cols.start,
+      top: rows.start,
+      width: cols.size,
+      height: rows.size,
+    })
+    .resize(width, height, { fit: "fill", kernel: "lanczos3" })
+    .flatten({ background: { r, g, b } })
+    .png()
+    .toBuffer();
+}
+
 /**
  * Write the gridded view. Only caller-input failures (`AutoRigInputError`)
  * come back as `{ ok: false, error }`; any refusal writes nothing.
@@ -577,8 +624,46 @@ export async function viewIllustrationGrid(
       );
     }
 
+    const outputWidth =
+      input.outputWidth === undefined
+        ? undefined
+        : checkInt(
+            input.outputWidth,
+            "outputWidth",
+            MIN_OUTPUT_WIDTH,
+            MAX_OUTPUT_WIDTH,
+          );
+    if (outputWidth !== undefined && (gridded || zoom !== 1)) {
+      throw new AutoRigInputError(
+        "outputWidth resamples the crop alone: it needs grid: false and zoom 1",
+      );
+    }
+
     const pic = await readPictureOnCanvas(input.imagePath);
     const crop = clampCrop(input.crop, pic.width, pic.height);
+    if (outputWidth !== undefined) {
+      const outputHeight = Math.max(
+        1,
+        Math.round((outputWidth * crop.h) / crop.w),
+      );
+      if (outputWidth * outputHeight > MAX_OUTPUT_PIXELS) {
+        throw new AutoRigInputError(
+          `the view would be ${outputWidth}x${outputHeight} = ${outputWidth * outputHeight} px, over ${MAX_OUTPUT_PIXELS}; take a smaller crop or outputWidth`,
+        );
+      }
+      const png = await enlargedCrop(pic, crop, outputWidth, outputHeight);
+      writeFileAtomic(outFile, png);
+      return {
+        ok: true,
+        path: outFile,
+        crop,
+        zoom,
+        step,
+        outputWidth,
+        outputHeight,
+        canvas: { width: pic.width, height: pic.height },
+      };
+    }
     const ow = crop.w * zoom;
     const oh = crop.h * zoom;
     if (ow * oh > MAX_OUTPUT_PIXELS) {

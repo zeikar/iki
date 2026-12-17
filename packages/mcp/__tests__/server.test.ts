@@ -1326,6 +1326,10 @@ describe("MCP server integration", () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();
     expect(tools.map((t) => t.name)).toContain("view_illustration_grid");
+    const gridTool = tools.find((t) => t.name === "view_illustration_grid")!;
+    expect(Object.keys(gridTool.inputSchema.properties ?? {})).toContain(
+      "outputWidth",
+    );
     const dir = tmpDir();
     const imagePath = path.join(dir, "pic.png");
     await sharp({
@@ -1362,6 +1366,28 @@ describe("MCP server integration", () => {
     ]);
     const meta = await sharp(outputPath).metadata();
     expect([meta.width, meta.height]).toEqual([100, 80]);
+
+    const enlarged = await pair.client.callTool({
+      name: "view_illustration_grid",
+      arguments: {
+        imagePath,
+        outputPath,
+        crop: { x: 100, y: 100, w: 50, h: 40 },
+        grid: false,
+        outputWidth: 200,
+      },
+    });
+    expect(enlarged.structuredContent).toMatchObject({
+      ok: true,
+      crop: { x: 100, y: 100, w: 50, h: 40 },
+      outputWidth: 200,
+    });
+    const [enlargedText] = enlarged.content as { type: string; text: string }[];
+    expect(enlargedText.text.split("\n")[1]).toBe(
+      "crop 100,100 50x40 on the 1100x550 canvas, zoom 1, step 50, written 200x160",
+    );
+    const enlargedMeta = await sharp(outputPath).metadata();
+    expect([enlargedMeta.width, enlargedMeta.height]).toEqual([200, 160]);
 
     const refused = await pair.client.callTool({
       name: "view_illustration_grid",

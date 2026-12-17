@@ -437,4 +437,168 @@ describe("viewIllustrationGrid", () => {
     );
     expect(fs.existsSync(outputPath)).toBe(false);
   });
+
+  describe("outputWidth", () => {
+    const BACKDROP = [64, 160, 96];
+
+    /** 2200x120 on a 1100x60 canvas: the picture's columns alternate black and
+     *  white, which the canvas's 2:1 scaling averages to grey; the left half
+     *  of the transparent one is clear. */
+    async function writeStripes(dir: string, channels: 3 | 4, name: string) {
+      const buf = Buffer.alloc(2200 * 120 * channels);
+      for (let y = 0; y < 120; y++) {
+        for (let x = 0; x < 2200; x++) {
+          const i = (y * 2200 + x) * channels;
+          buf.fill(x % 2 === 0 ? 0 : 255, i, i + 3);
+          if (channels === 4) buf[i + 3] = x < 1100 ? 0 : 255;
+        }
+      }
+      const file = path.join(dir, name);
+      await sharp(buf, { raw: { width: 2200, height: 120, channels } })
+        .png()
+        .toFile(file);
+      return file;
+    }
+
+    it("writes the crop's rectangle of the picture's own pixels at that width, its height by the crop's aspect, and reports the canvas crop", async () => {
+      const dir = tmpDir();
+      const imagePath = await writeStripes(dir, 3, "stripes.png");
+      const outputPath = path.join(dir, "big.png");
+      const crop = { x: 600, y: 10, w: 100, h: 30 };
+      const r = await viewIllustrationGrid({
+        imagePath,
+        outputPath,
+        crop,
+        grid: false,
+        outputWidth: 400,
+      });
+      expect(r).toEqual({
+        ok: true,
+        path: fs.realpathSync(outputPath),
+        crop,
+        zoom: 1,
+        step: 50,
+        outputWidth: 400,
+        outputHeight: 120,
+        canvas: { width: 1100, height: 60 },
+      });
+      const written = await sharp(outputPath)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      expect([written.info.width, written.info.height]).toEqual([400, 120]);
+      // The picture's rectangle: x 1200..1400, y 20..80, as given.
+      const { data } = await sharp(imagePath)
+        .extract({ left: 1200, top: 20, width: 200, height: 60 })
+        .resize(400, 120, { fit: "fill", kernel: "lanczos3" })
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      expect(written.data.equals(data)).toBe(true);
+      // And the stripes are in it, which the canvas's pixels do not have.
+      const values = Array.from(
+        { length: 40 },
+        (_, x) => written.data[(60 * 400 + x + 100) * 3],
+      );
+      expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(200);
+    });
+
+    it("shows a transparent part over the view's backdrop", async () => {
+      const dir = tmpDir();
+      const imagePath = await writeStripes(dir, 4, "clear.png");
+      const outputPath = path.join(dir, "clear-big.png");
+      const r = await viewIllustrationGrid({
+        imagePath,
+        outputPath,
+        crop: { x: 500, y: 0, w: 100, h: 30 },
+        grid: false,
+        outputWidth: 200,
+      });
+      expect(r.ok).toBe(true);
+      const img = await pixels(outputPath);
+      expect(img.at(20, 10)).toEqual(BACKDROP);
+      expect(img.at(180, 10)).not.toEqual(BACKDROP);
+    });
+
+    it("holds the source rectangle and the output height to 1 px", async () => {
+      const dir = tmpDir();
+      // 100x100: a canvas pixel is 0.09 of a picture pixel.
+      const small = path.join(dir, "small.png");
+      const buf = Buffer.alloc(100 * 100 * 3);
+      for (let i = 0; i < buf.length; i += 3) buf.set([10, 20, 30], i);
+      buf.set([200, 100, 50], (99 * 100 + 99) * 3);
+      await sharp(buf, { raw: { width: 100, height: 100, channels: 3 } })
+        .png()
+        .toFile(small);
+      for (const [crop, want] of [
+        [{ x: 0, y: 0, w: 3, h: 3 }, [10, 20, 30]],
+        [{ x: 1097, y: 1097, w: 3, h: 3 }, [200, 100, 50]],
+      ] as const) {
+        const outputPath = path.join(dir, "tiny.png");
+        const r = await viewIllustrationGrid({
+          imagePath: small,
+          outputPath,
+          crop,
+          grid: false,
+          outputWidth: 16,
+        });
+        expect(r).toMatchObject({
+          ok: true,
+          outputWidth: 16,
+          outputHeight: 16,
+        });
+        const img = await pixels(outputPath);
+        expect([img.width, img.height]).toEqual([16, 16]);
+        expect(img.at(8, 8)).toEqual(want);
+      }
+
+      const flat = await writePicture(dir);
+      const outputPath = path.join(dir, "thin.png");
+      const r = await viewIllustrationGrid({
+        imagePath: flat,
+        outputPath,
+        crop: { x: 0, y: 0, w: 1100, h: 1 },
+        grid: false,
+        outputWidth: 16,
+      });
+      expect(r).toMatchObject({ ok: true, outputWidth: 16, outputHeight: 1 });
+      const img = await pixels(outputPath);
+      expect([img.width, img.height]).toEqual([16, 1]);
+    });
+
+    it("refuses outputWidth with a grid, a zoom, a bad width or an output over the limit, writing nothing", async () => {
+      const dir = tmpDir();
+      const imagePath = await writePicture(dir);
+      const outputPath = path.join(dir, "no-big.png");
+      const refuse = async (extra: object, message: RegExp) => {
+        const r = await viewIllustrationGrid({
+          imagePath,
+          outputPath,
+          grid: false,
+          outputWidth: 64,
+          ...extra,
+        });
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.error).toMatch(message);
+      };
+      await refuse({ grid: true }, /outputWidth .* grid: false and zoom 1/);
+      await refuse(
+        { grid: undefined },
+        /outputWidth .* grid: false and zoom 1/,
+      );
+      await refuse({ zoom: 2 }, /outputWidth .* grid: false and zoom 1/);
+      await refuse(
+        { outputWidth: 15 },
+        /outputWidth must be an integer in 16\.\.4096, not 15/,
+      );
+      await refuse(
+        { outputWidth: 4097 },
+        /outputWidth must be an integer in 16\.\.4096/,
+      );
+      await refuse({ outputWidth: 64.5 }, /outputWidth must be an integer/);
+      await refuse(
+        { outputWidth: 4096 },
+        /the view would be 4096x6144 .* over/,
+      );
+      expect(fs.existsSync(outputPath)).toBe(false);
+    });
+  });
 });
