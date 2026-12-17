@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main]
 
+# The tests run split over parallel jobs: on one runner the coverage run and
+# the cut's tests took about 30 minutes, one after the other.
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -31,12 +33,114 @@ jobs:
       - name: Build, typecheck, format
         run: pnpm verify
 
-      - name: Test with coverage
-        run: pnpm test:coverage
+  # `pnpm test:coverage`, a quarter each. Each shard writes a blob report with
+  # its coverage and checks no threshold (a quarter of the tests covers too
+  # little); `coverage` below merges them and checks the thresholds once.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
-      # Apart from the coverage run: block coverage slows the cut's pixel
-      # loops many times over, and one cut then outlasts the test timeout.
-      # Its tests are split across illustration-cut.*.test.ts so vitest runs
-      # them a worker each; in one file they took over ten minutes.
-      - name: Test the illustration cut
-        run: pnpm test:cut
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # render_poses' tests read the page script from packages/mcp/dist.
+      - name: Build
+        run: pnpm build
+
+      - name: Test with coverage, shard ${{ matrix.shard }} of 4
+        run: >-
+          pnpm test:coverage
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+          --shard=${{ matrix.shard }}/4
+          --reporter=default --reporter=blob
+          --outputFile.blob=blob-reports/blob-${{ matrix.shard }}.json
+
+      - name: Upload blob report
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-${{ matrix.shard }}
+          path: blob-reports
+          retention-days: 1
+          # A shard with no blob would leave the merge a part of the tests.
+          if-no-files-found: error
+          overwrite: true
+
+  coverage:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: blob-*
+          path: blob-reports
+          merge-multiple: true
+
+      - name: Merge the reports and check the coverage thresholds
+        run: pnpm exec vitest run --merge-reports=blob-reports --coverage
+
+  # Apart from the coverage run: block coverage slows the cut's pixel loops
+  # many times over, and one cut then outlasts the test timeout. Its tests are
+  # split across illustration-cut.*.test.ts so vitest runs them a worker each,
+  # and over three jobs here.
+  cut:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22.x"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test the illustration cut, shard ${{ matrix.shard }} of 3
+        run: pnpm test:cut --shard=${{ matrix.shard }}/3

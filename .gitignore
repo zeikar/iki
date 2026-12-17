@@ -23,3 +23,6 @@ examples/playground/public/hero-candidate.iki
 
 # corpus:check's scratch rigs (the rig tool only writes under the working directory, so not os.tmpdir())
 .corpus-check/
+
+# CI: vitest blob reports of the test shards
+blob-reports
