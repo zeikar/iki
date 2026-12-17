@@ -76,6 +76,7 @@ const LINES: Record<string, VoiceLine[]> = {
   hero: TWIN,
   "twin-picture": TWIN,
   "twin-decomposed": TWIN,
+  "twin-features": TWIN,
   mint: MINT,
   "mint-locks": MINT,
 };

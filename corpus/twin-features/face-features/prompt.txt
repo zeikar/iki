@@ -1,0 +1,9 @@
+Decompose this close-up of a character's face into exactly 7 full-canvas layers for an animation rig, in this order from bottom to top. Every layer keeps the original position, scale and framing to the pixel: do not re-center, enlarge, shrink, crop, straighten or restyle anything, and keep the original line art and colours exactly where a part is visible. Layers 1 to 6 are on a fully transparent background with clean, smooth edges, and no layer may carry a piece of another one: no skin, no hair and no shadow in any of them. The rig moves the irises inside the eyes and closes the eyelids, so every part must be painted complete underneath the parts above it.
+
+Layer 0 - everything else: the whole picture with the eyebrows, the eyes, the eyelashes, the eyelid creases and the mouth removed, clean smooth skin and hair in their place. Keep the cheek blush and the nose.
+Layer 1 - eyebrows: the two thin brown eyebrows, each ONE complete unbroken stroke from its inner end to its tapered outer end, including the stretches the bangs cover in the picture. Nothing else.
+Layer 2 - eye whites: for each eye the complete white of the eye with its soft grey shading, one solid almond shape with no hole, also where the iris covers it, its edge lying under the lash lines. No iris, no lashes.
+Layer 3 - irises: for each eye the complete amber and brown iris with its pupil and highlights, one whole oval shape, including the top and the bottom that the eyelids hide. No eye white, no lashes.
+Layer 4 - lower lashes: for each eye the thin lower lash line and the small lower lashes. Nothing else.
+Layer 5 - upper lashes: for each eye the dark upper lash line as one complete shape, from its inner end to the pointed reddish-brown wing at the outer corner, with the lashes that flick up from it. Nothing else: no eyelid crease.
+Layer 6 - eyelid creases: for each eye the thin reddish crease line above the upper lashes. Nothing else.

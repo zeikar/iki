@@ -1,0 +1,33 @@
+{
+  "picture": "twin-picture",
+  "decomposition": {
+    "layers": [
+      {
+        "file": "../twin-decomposed/decomposition/hair_back.png",
+        "role": "hair_back"
+      },
+      {
+        "file": "../twin-decomposed/decomposition/tails.png",
+        "parts": ["tail_R", "tail_L"]
+      },
+      { "file": "../twin-decomposed/decomposition/body.png", "role": "body" },
+      { "file": "../twin-decomposed/decomposition/face.png", "role": "face" },
+      {
+        "file": "../twin-decomposed/decomposition/hair_front.png",
+        "role": "hair_front"
+      }
+    ]
+  },
+  "faceFeatures": {
+    "crop": { "x": 325, "y": 235, "w": 450, "h": 450 },
+    "layers": [
+      { "file": "face-features/brows.png", "part": "brows" },
+      { "file": "face-features/whites.png", "part": "whites" },
+      { "file": "face-features/irises.png", "part": "irises" },
+      { "file": "face-features/lashes_lower.png", "part": "lashes_lower" },
+      { "file": "face-features/lashes_upper.png", "part": "lashes_upper" },
+      { "file": "face-features/creases.png", "part": "creases" }
+    ],
+    "lashCorner": { "L": [700, 420, 770, 480], "R": [330, 420, 400, 480] }
+  }
+}

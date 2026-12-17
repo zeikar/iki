@@ -23,8 +23,12 @@
  * `{ "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } |
  * { "file", "parts" }] } }`. It holds only its layers (each `file` under the
  * entry), its rig plan, metrics and gate acceptance. Other inputs come from
- * `corpus/<picture>/`. An entry may hold its own `picture.png` and name itself
- * as the `picture` to supply its own landmarks. An entry's
+ * `corpus/<picture>/`. It may also carry `"faceFeatures": { "crop": { "x",
+ * "y", "w", "h" }, "layers": [{ "file", "part" }], "lashCorner"? }`, the cut's
+ * `faceFeatures` input with each `file` under the entry. A `file` (of either
+ * input) may climb to another entry's layers, as `../twin-decomposed/…`. An
+ * entry may hold its own `picture.png` and name itself as the `picture` to
+ * supply its own landmarks. An entry's
  * `animations.json` replaces expressions (by id) and motion groups (by name) of
  * the rigged model. A custom-part gate line that fails fails the run unless
  * the character's `accept-gate.json` names it, with the reason. Update mode
@@ -436,7 +440,7 @@ async function readDecomposition(name, entryDir) {
   if (file === null) {
     return undefined;
   }
-  const { picture, decomposition } = JSON.parse(file.toString());
+  const { picture, decomposition, faceFeatures } = JSON.parse(file.toString());
   const layers = decomposition?.layers;
   if (
     typeof picture !== "string" ||
@@ -456,6 +460,33 @@ async function readDecomposition(name, entryDir) {
       `corpus/${name}/decomposition.json: expected { "picture": "<entry>", "decomposition": { "layers": [{ "file", "role" } | { "file", "parts" }] } }`,
     );
   }
+  if (
+    faceFeatures !== undefined &&
+    !(
+      faceFeatures !== null &&
+      typeof faceFeatures === "object" &&
+      faceFeatures.crop !== null &&
+      typeof faceFeatures.crop === "object" &&
+      ["x", "y", "w", "h"].every(
+        (key) => typeof faceFeatures.crop[key] === "number",
+      ) &&
+      Array.isArray(faceFeatures.layers) &&
+      faceFeatures.layers.every(
+        (layer) =>
+          layer !== null &&
+          typeof layer === "object" &&
+          typeof layer.file === "string" &&
+          typeof layer.part === "string",
+      ) &&
+      (faceFeatures.lashCorner === undefined ||
+        (faceFeatures.lashCorner !== null &&
+          typeof faceFeatures.lashCorner === "object"))
+    )
+  ) {
+    throw new Error(
+      `corpus/${name}/decomposition.json: faceFeatures expected { "crop": { "x", "y", "w", "h" }, "layers": [{ "file", "part" }], "lashCorner"?: { "L"?, "R"? } }`,
+    );
+  }
   if (!(await isFile(path.join(corpusDir, picture, "picture.png")))) {
     throw new Error(
       `corpus/${name}/decomposition.json: picture ${JSON.stringify(picture)} is no corpus entry with a picture.png`,
@@ -467,6 +498,15 @@ async function readDecomposition(name, entryDir) {
       ...layer,
       path: path.join(entryDir, file),
     })),
+    ...(faceFeatures !== undefined && {
+      faceFeatures: {
+        ...faceFeatures,
+        layers: faceFeatures.layers.map(({ file, part }) => ({
+          path: path.join(entryDir, file),
+          part,
+        })),
+      },
+    }),
   };
 }
 
@@ -617,6 +657,9 @@ async function pictureInputs(
     ...(decomposition === undefined
       ? {}
       : { decomposition: { layers: decomposition.layers } }),
+    ...(decomposition?.faceFeatures !== undefined && {
+      faceFeatures: decomposition.faceFeatures,
+    }),
   });
   if (!cut.ok) {
     console.error(`${name}: ${cut.error}`);
@@ -837,6 +880,10 @@ function cutMetrics(cut) {
     ...(cut.decomposition === undefined
       ? {}
       : { decomposition: round(cut.decomposition) }),
+    // Only a cut made with `faceFeatures` has the key.
+    ...(cut.faceFeatures !== undefined && {
+      faceFeatures: round(cut.faceFeatures),
+    }),
   };
 }
 

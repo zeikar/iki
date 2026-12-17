@@ -301,6 +301,8 @@ idleCheckbox.addEventListener("change", () => {
 // a turn; twin-picture, the same character cut from one finished picture,
 // beside it so the two ways of making a character compare; twin-decomposed,
 // that cut again with an image model's layer decomposition of the picture;
+// twin-features, with the brows and eyes also drawn as layers from a crop of
+// the face;
 // wave-arms, another picture cut with a decomposition whose arms turn on
 // Arm L and Arm R; mint, mint with side locks and silver-hood, full bodies
 // that declare a Wave; bob, a bust on the lip set), the vector sample, and a
@@ -323,6 +325,11 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       value: "twin-decomposed",
       text: "Twin — cut with a layer decomposition",
       file: "twin-decomposed.iki",
+    },
+    {
+      value: "twin-features",
+      text: "Twin — cut with the eyes and brows as layers",
+      file: "twin-features.iki",
     },
     {
       value: "wave-arms",
