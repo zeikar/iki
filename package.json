@@ -53,7 +53,7 @@
     "pack:check": "node ./scripts/check-packages.mjs",
     "changeset": "changeset",
     "version": "changeset version",
-    "release": "pnpm verify && pnpm test && pnpm pack:check && changeset publish",
+    "release": "pnpm build && pnpm pack:check && changeset publish",
     "clean": "pnpm -r exec rm -rf dist",
     "verify": "pnpm build && pnpm typecheck && pnpm format:check"
   },

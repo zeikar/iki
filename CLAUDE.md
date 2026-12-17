@@ -37,7 +37,7 @@ Read [README.md](./README.md) first for what Iki is, the package map, and the ro
 - Run `pnpm verify` (build + typecheck + format:check) for repo-wide validation.
 - Never read the full output of long build commands — check the exit code, or `tail` the summary.
 - Run tests from the root (packages have no `test` script). When adding a slow test, also run `pnpm test:coverage`: CI's coverage run can time it out.
-- A push to `main` runs CI, Pages and Release (which opens the release PR while a changeset is pending, else runs `pnpm release`); watch all three to the end. Pages caching: `CONTRIBUTING.md`.
+- A push to `main` runs CI and Pages, and Release once CI has passed there (it opens the release PR while a changeset is pending, else runs `pnpm release`, which builds and publishes without testing again); watch all three to the end. Pages caching: `CONTRIBUTING.md`.
 - The release PR (`chore: release packages`) needs no wait for its own CI run: merge it once `gh pr diff <n> --name-only` lists only `package.json`, `CHANGELOG.md` and removed `.changeset/*.md` files, and CI passed on the `main` commit it was built from.
 
 ## Versioning (packages)

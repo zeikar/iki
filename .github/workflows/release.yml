@@ -1,7 +1,12 @@
 name: Release
 
+# After CI has passed on a push to main, so a release ships tested code without
+# running the tests again (they take most of CI's time). workflow_run always
+# runs this file as it is on main.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -12,6 +17,10 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
     # The PAT below does the release branch push, the PR, the tags and the
     # GitHub releases; the job's own token only needs to read the checkout and
     # mint the OIDC token for npm trusted publishing.
@@ -23,6 +32,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          # The commit CI passed on, which main may have moved past since.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           # Do not leave clone credentials in .git/config: everything after
           # this step (dependency build scripts, `pnpm release`) would be able
