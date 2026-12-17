@@ -25,6 +25,7 @@ import {
   characterLandmarks,
   CREASE_COLOUR,
   EYE,
+  inLash,
   STRAND,
   WIDE_FRONT_BOX,
   WHITE,
@@ -480,6 +481,50 @@ describe("the other answers that are used", () => {
     }
   });
 
+  it("clears the picture's lash ink from the face where only the layers' lash reaches it", async () => {
+    // The eye boxes drawn 10 px short on the outer side leave the wing's tip
+    // outside the landmark cut's holes (its `opening` check then warns, not
+    // asserted here); the lash layer draws the whole wing.
+    const short = () => {
+      const lm = characterLandmarks();
+      lm.eyes.R.box[0] += 10;
+      lm.eyes.L.box[2] -= 10;
+      return lm;
+    };
+    const ff = await writeFaceFeatures(tmpDir(), colours);
+    const plain = await cut(file, short());
+    const r = await cutLayersFromIllustration({
+      imagePath: file,
+      landmarks: short(),
+      outputDir: outDir(),
+      faceFeatures: ff.input,
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.faceFeatures!.used).toBe(true);
+    const pic = await pixelsOf(file);
+    const scale = W / pic.info.width;
+    const before = await pixelsOf(layer(plain, "face").path);
+    const after = await pixelsOf(layer(r, "face").path);
+    for (const [side, e] of Object.entries(SIDES)) {
+      let cleared = 0;
+      for (let y = 380; y < 440; y++) {
+        for (let x = e.cx - 45; x < e.cx + 45; x++) {
+          const ink = pic.at(Math.floor(x / scale), Math.floor(y / scale));
+          if (!inLash(e.cx, e.outer, x, y) || off(ink, colours.ink) >= NEAR) {
+            continue;
+          }
+          if (off(before.at(x, y), colours.skin) <= 60) continue;
+          cleared++;
+          expect(
+            off(after.at(x, y), colours.skin),
+            `${side} ${x},${y}`,
+          ).toBeLessThan(NEAR);
+        }
+      }
+      expect(cleared, side).toBeGreaterThan(10);
+    }
+  });
+
   it("lays a stack found 4 px off back, and writes the plain run's files", async () => {
     const ff = await writeFaceFeatures(tmpDir(), colours);
     const plain = await cutOk(file, ff.input);
@@ -517,16 +562,21 @@ describe("the other answers that are used", () => {
 });
 
 describe("what the written files are made of", () => {
-  const answers: [string, FaceFeaturesOptions, boolean][] = [
-    ["the plain answer", {}, false],
-    ["the plain answer with the lash corner", {}, true],
-    ["no crease drawn", { noCreases: true }, false],
-    ["the creases 6 px low", { creasesDy: 6 }, false],
-    ["the stack 4 px off", { offset: [4, 0] }, true],
+  const answers: [string, FaceFeaturesOptions, boolean, boolean][] = [
+    ["the plain answer", {}, false, false],
+    ["the plain answer with the lash corner", {}, true, false],
+    ["no crease drawn", { noCreases: true }, false, false],
+    ["the creases 6 px low", { creasesDy: 6 }, false, false],
+    ["whites lighter than the picture's", {}, false, true],
+    ["the stack 4 px off", { offset: [4, 0] }, true, false],
   ];
   let file: string;
+  let grey: string;
   beforeAll(async () => {
     file = await picture(colours);
+    grey = await picture(colours, {
+      eyes: { L: "greyWhite", R: "greyWhite" },
+    });
   });
 
   /** The layer's pixels over the paint floor on the canvas as registered, by
@@ -589,10 +639,10 @@ describe("what the written files are made of", () => {
 
   it.each(answers)(
     "holds, for %s, the layers' paint over the floor and none else",
-    async (_name, options, corner) => {
+    async (_name, options, corner, greyPicture) => {
       const ff = await writeFaceFeatures(tmpDir(), colours, options);
       const r = await cutOk(
-        file,
+        greyPicture ? grey : file,
         corner ? { ...ff.input, lashCorner: ff.lashCorner } : ff.input,
       );
       expect(r.faceFeatures!.used).toBe(true);
@@ -605,12 +655,22 @@ describe("what the written files are made of", () => {
         same(await paintOf(r, `eye_${side}`), whites[side], `eye_${side}`);
         same(await paintOf(r, `iris_${side}`), irises[side], `iris_${side}`);
         same(await paintOf(r, `brow_${side}`), brows[side], `brow_${side}`);
-        const lashes = new Set([...upper[side], ...lower[side]]);
-        const written = new Set([
-          ...(await paintOf(r, `lash_${side}`)),
-          ...(await paintOf(r, `lash_lower_${side}`)),
-        ]);
-        same(written, lashes, `lash_${side} with lash_lower_${side}`);
+        if (corner) {
+          // The box moves paint from the upper file to the lower one.
+          const lashes = new Set([...upper[side], ...lower[side]]);
+          const written = new Set([
+            ...(await paintOf(r, `lash_${side}`)),
+            ...(await paintOf(r, `lash_lower_${side}`)),
+          ]);
+          same(written, lashes, `lash_${side} with lash_lower_${side}`);
+        } else {
+          same(await paintOf(r, `lash_${side}`), upper[side], `lash_${side}`);
+          same(
+            await paintOf(r, `lash_lower_${side}`),
+            lower[side],
+            `lash_lower_${side}`,
+          );
+        }
       }
     },
   );

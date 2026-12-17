@@ -144,8 +144,8 @@ laughing (below), where the wing's tail should neither ride the lid nor hang
 toward the cheek; and a seam at the box's top edge at rest and half shut. On
 twin, six boxes were compared: a top between 416 and 420 looked the same, a top
 10 px lower left a short tail of the wing in the upper lash. The fold report's
-`lash_smile_<side>` line read `collapse` between 0.025 and 0.15 across those
-boxes and 0.08 with none, at the stress pose, in no order by the box's row: it
+`lash_smile_<side>` line read from `collapse` 0.025 to `ok` 0.15 across those
+boxes and `collapse` 0.08 with none, at the stress pose, in no order by the box's row: it
 is a reading to report, not a number to tune the box by. Judge a box by the
 renders. A box that does not plainly help is dropped.
 
@@ -193,16 +193,16 @@ brows stand: <checks>` (with `; accept cannot overturn <checks>` when `accept`
 **The checks**, all warn level (none changes `CUT pass`; together they decide
 whether the layers are used):
 
-| id                          | measures                                                                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `faceFeatures.registration` | the six layers' luma correlation with the picture where they were laid; also not passing when the search ended on its edge    |
-| `faceFeatures.whites`       | the share of the white's paint outside the landmark cut's eye; the iris left drawn in the white                               |
-| `faceFeatures.irises`       | the share outside the eye; the iris's centre off the landmark iris's; paint outside the white                                 |
-| `faceFeatures.lashes_lower` | the share outside the eye or well inside its edge                                                                             |
-| `faceFeatures.lashes_upper` | the share away from the landmark cut's lash; the lash the layer misses; the lid line drawn into it as well as the lower layer |
-| `faceFeatures.creases`      | the share on or under the upper lash's top edge or far from the landmark cut's lash                                           |
-| `faceFeatures.brows`        | the share off the landmark brow line; the landmark cut's brow the layer misses                                                |
-| `faceFeatures.stack`        | the share of the picture that the layers' paint and the skin under it differ from; recorded with no limit, so it never warns  |
+| id                          | measures                                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `faceFeatures.registration` | the six layers' luma correlation with the picture where they were laid; also not passing when the search ended on its edge                                |
+| `faceFeatures.whites`       | the share of the white's paint outside the landmark cut's eye; the iris left drawn in the white                                                           |
+| `faceFeatures.irises`       | the share outside the eye; the iris's centre off the landmark iris's; paint outside the white                                                             |
+| `faceFeatures.lashes_lower` | the share outside the eye or well inside its edge                                                                                                         |
+| `faceFeatures.lashes_upper` | the share away from the landmark cut's lash; the lash the layer misses; the lid line drawn into it as well as the lower layer                             |
+| `faceFeatures.creases`      | the share on or under the upper lash's top edge or far from the landmark cut's lash                                                                       |
+| `faceFeatures.brows`        | the share off the landmark brow line; the landmark cut's brow the layer misses                                                                            |
+| `faceFeatures.stack`        | the share of the pixels under the layers where the layers stacked over the filled skin differ from the picture; recorded with no limit, so it never warns |
 
 A part's check also does not pass for a side with no paint, paint on the
 column between the eyes, or a mark standing clear of its part as a piece of its
