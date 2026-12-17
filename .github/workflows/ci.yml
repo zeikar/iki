@@ -65,8 +65,7 @@ jobs:
 
       - name: Test with coverage, shard ${{ matrix.shard }} of 4
         run: >-
-          pnpm exec vitest run --coverage
-          --exclude 'packages/mcp/__tests__/illustration-cut.*.test.ts'
+          pnpm test:coverage
           --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
           --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
           --shard=${{ matrix.shard }}/4
@@ -79,6 +78,9 @@ jobs:
           name: blob-${{ matrix.shard }}
           path: blob-reports
           retention-days: 1
+          # A shard with no blob would leave the merge a part of the tests.
+          if-no-files-found: error
+          overwrite: true
 
   coverage:
     needs: test
