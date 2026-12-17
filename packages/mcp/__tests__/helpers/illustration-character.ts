@@ -1,6 +1,7 @@
 import path from "node:path";
 import sharp from "sharp";
 import { dilate, type Mask } from "../../src/illustration";
+import { FACE_FEATURE_PARTS } from "../../src/illustration-face-features";
 
 /**
  * A synthetic bust drawn the way a finished character picture is: flat
@@ -1381,5 +1382,222 @@ export async function writeDecomposition(
       { path: named.face, role: "face" },
       { path: named.hair_front, role: "hair_front" },
     ],
+  };
+}
+
+// ---- the character as an image model's face-feature layers ----
+
+/** The crop `writeFaceFeatures` stands for, canvas px: it holds both eye
+ *  boxes and both brows' lines. */
+export const FACE_CROP = { x: 400, y: 340, w: 300, h: 300 };
+/** The layers' size: twice the crop's, as a model returns them. */
+const FACE_LAYER = 2 * FACE_CROP.w;
+/** The crease layer's own colour, far from the ink and the skin. */
+export const CREASE_COLOUR: RGB = [40, 60, 130];
+/** The small translucent patch on the right cheek `patch` adds. */
+export const CHEEK_PATCH = { cx: 445, cy: 520, r: 4, alpha: 100 };
+
+export interface FaceFeaturesOptions {
+  /** The creases layer left clear. */
+  noCreases?: boolean;
+  /** The creases drawn this many canvas px low. */
+  creasesDy?: number;
+  /** The whole stack laid this many canvas px right and down. */
+  offset?: [number, number];
+  /** The lower-lash layer left clear. */
+  noLower?: boolean;
+  /** The lower lid lines drawn this many canvas px low. */
+  lowerDy?: number;
+  /** The lower lid lines drawn into the upper-lash layer as well; "alone"
+   *  with the lower-lash layer left clear, "both" with it kept. */
+  lidInUpper?: "alone" | "both";
+  /** The iris left drawn in the whites. */
+  irisInWhite?: boolean;
+  /** The two lash layers' drawings swapped. */
+  swapLashes?: boolean;
+  /** That side's iris not drawn. */
+  noIris?: "L" | "R";
+  /** A stroke across the middle of the face, in that layer. */
+  stroke?: (typeof FACE_FEATURE_PARTS)[number];
+  /** A small translucent patch on the right cheek, in that layer. */
+  patch?: "whites" | "creases";
+}
+
+type FaceItem = [Inside, RGB, number?];
+
+/** `items` drawn alone, hard-edged, on a clear square of `FACE_LAYER` px
+ *  that stands for the crop, each moved `dx`, `dy` canvas px. */
+function faceLayerPixels(items: FaceItem[], [dx, dy] = [0, 0]): Buffer {
+  const out = Buffer.alloc(FACE_LAYER * FACE_LAYER * 4);
+  const step = FACE_CROP.w / FACE_LAYER;
+  for (let ly = 0; ly < FACE_LAYER; ly++) {
+    for (let lx = 0; lx < FACE_LAYER; lx++) {
+      const x = FACE_CROP.x + (lx + 0.5) * step - dx;
+      const y = FACE_CROP.y + (ly + 0.5) * step - dy;
+      for (const [inside, colour, alpha = 255] of items) {
+        if (inside(x, y))
+          out.set([...colour, alpha], (ly * FACE_LAYER + lx) * 4);
+      }
+    }
+  }
+  return out;
+}
+
+const EYES = [EYE.R, EYE.L] as const;
+
+/**
+ * Write the character's face features as an image model might answer a
+ * second request on a crop of the face: the brows, whites, irises, lower lid
+ * lines, upper lashes and creases, each drawn alone and whole (a brow
+ * unbroken under STRAND, a white whole under its iris, an iris whole under
+ * its lash) on a clear square at twice the crop's size, from the shapes
+ * `writeCharacter` draws, and the request's layer 0, opaque. Returns the
+ * `faceFeatures` input that names the files (without `lashCorner`), a
+ * `lashCorner` box per side round the wing's lower outer corner, and layer 0.
+ */
+export async function writeFaceFeatures(
+  dir: string,
+  colours: CharacterColours,
+  options: FaceFeaturesOptions = {},
+): Promise<{
+  /** The input without `lashCorner` and `accept`. */
+  input: {
+    crop: { x: number; y: number; w: number; h: number };
+    layers: { path: string; part: (typeof FACE_FEATURE_PARTS)[number] }[];
+  };
+  lashCorner: {
+    L: [number, number, number, number];
+    R: [number, number, number, number];
+  };
+  /** The request's opaque layer 0, which is not a part. */
+  layer0: string;
+}> {
+  const c = colours;
+  const w = EYE.white;
+  const ir = EYE.iris;
+  const p = EYE.pupil;
+  const h = EYE.highlight;
+  const lo = EYE.lower;
+  const o = EYE.creaseOuter;
+  const n = EYE.creaseInner;
+  const eyeItems = (make: (e: (typeof EYES)[number]) => FaceItem[]) =>
+    EYES.flatMap(make);
+  const irisOf = (e: (typeof EYES)[number]): FaceItem[] => [
+    [ellipse(e.cx, ir.cy, ir.rx, ir.ry), c.iris],
+    [ellipse(e.cx, p.cy, p.rx, p.ry), c.pupil],
+    [ellipse(e.cx + h.dx, h.cy, h.r, h.r), WHITE],
+  ];
+  const lidOf = (e: (typeof EYES)[number], dy = 0): FaceItem[] => [
+    [rect(e.cx - lo.half, lo.y0 + dy, e.cx + lo.half, lo.y1 + dy), c.ink],
+  ];
+  const lashOf = (e: (typeof EYES)[number]): FaceItem[] => [
+    [(x, y) => inLash(e.cx, e.outer, x, y), c.ink],
+  ];
+  const cheek = (side: "whites" | "creases"): FaceItem[] =>
+    options.patch === side
+      ? [
+          [
+            ellipse(
+              CHEEK_PATCH.cx,
+              CHEEK_PATCH.cy,
+              CHEEK_PATCH.r,
+              CHEEK_PATCH.r,
+            ),
+            side === "whites" ? WHITE : CREASE_COLOUR,
+            CHEEK_PATCH.alpha,
+          ],
+        ]
+      : [];
+
+  const lower = options.noLower
+    ? []
+    : eyeItems((e) => lidOf(e, options.lowerDy));
+  const upper = eyeItems((e) => [
+    ...lashOf(e),
+    ...(options.lidInUpper ? lidOf(e) : []),
+  ]);
+  const drawn: Record<(typeof FACE_FEATURE_PARTS)[number], FaceItem[]> = {
+    creases: options.noCreases
+      ? cheek("creases")
+      : [
+          ...eyeItems((e) => [
+            [
+              (x, y) =>
+                y - (options.creasesDy ?? 0) <= EYE.creaseBottom &&
+                ellipse(
+                  e.cx,
+                  o.cy + (options.creasesDy ?? 0),
+                  o.rx,
+                  o.ry,
+                )(x, y) &&
+                !ellipse(
+                  e.cx,
+                  n.cy + (options.creasesDy ?? 0),
+                  n.rx,
+                  n.ry,
+                )(x, y),
+              CREASE_COLOUR,
+            ] as FaceItem,
+          ]),
+          ...cheek("creases"),
+        ],
+    whites: [
+      ...eyeItems((e) => [
+        [ellipse(e.cx, w.cy, w.rx, w.ry), WHITE] as FaceItem,
+        ...(options.irisInWhite ? irisOf(e) : []),
+      ]),
+      ...cheek("whites"),
+    ],
+    irises: eyeItems((e) =>
+      options.noIris && e === EYE[options.noIris] ? [] : irisOf(e),
+    ),
+    lashes_lower: options.lidInUpper === "alone" ? [] : lower,
+    lashes_upper: upper,
+    brows: [
+      [thickLine(BROWS.R, BROWS.half), c.ink],
+      [thickLine(BROWS.L, BROWS.half), c.ink],
+    ],
+  };
+  if (options.lidInUpper === "alone") drawn.lashes_lower = [];
+  if (options.swapLashes) {
+    [drawn.lashes_lower, drawn.lashes_upper] = [
+      drawn.lashes_upper,
+      drawn.lashes_lower,
+    ];
+  }
+  if (options.stroke) {
+    drawn[options.stroke].push([rect(520, 470, 580, 474), c.ink]);
+  }
+
+  const layers: { path: string; part: (typeof FACE_FEATURE_PARTS)[number] }[] =
+    [];
+  for (const part of FACE_FEATURE_PARTS) {
+    const file = path.join(dir, `${part}.png`);
+    await sharp(faceLayerPixels(drawn[part], options.offset), {
+      raw: { width: FACE_LAYER, height: FACE_LAYER, channels: 4 },
+    })
+      .png()
+      .toFile(file);
+    layers.push({ path: file, part });
+  }
+  const layer0 = path.join(dir, "layer_0.png");
+  await sharp({
+    create: {
+      width: FACE_LAYER,
+      height: FACE_LAYER,
+      channels: 3,
+      background: { r: c.skin[0], g: c.skin[1], b: c.skin[2] },
+    },
+  })
+    .png()
+    .toFile(layer0);
+  const corner = ({ cx, outer }: { cx: number; outer: number }) => {
+    const [a, b] = [cx + outer * 22, cx + outer * 36].sort((u, v) => u - v);
+    return [a, 418, b, 432] as [number, number, number, number];
+  };
+  return {
+    input: { crop: { ...FACE_CROP }, layers },
+    lashCorner: { L: corner(EYE.L), R: corner(EYE.R) },
+    layer0,
   };
 }

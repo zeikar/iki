@@ -95,7 +95,20 @@ import {
   registerDecomposition,
   validateDecomposition,
   type DecompositionReport,
+  type PixelBudget,
 } from "./illustration-decomposition";
+import {
+  applyFaceFeatures,
+  decideFaceFeatures,
+  readFaceFeatureParts,
+  readFaceFeatures,
+  registerFaceFeatures,
+  validateFaceFeatures,
+  type FaceFeatureLayer,
+  type FaceFeaturesInput,
+  type FaceFeaturesRegistration,
+  type FaceFeaturesReport,
+} from "./illustration-face-features";
 import { cutFeatures, type FeatureCut } from "./illustration-features";
 import { drawLandmarks, pictureView } from "./illustration-grid";
 import {
@@ -152,6 +165,12 @@ export interface CutLayersFromIllustrationInput {
    *  layers then take the picture's pixels where they are visible, the
    *  layers' where another layer hides them. */
   decomposition?: unknown;
+  /** The brows, eye whites, irises, lashes and lid creases an image model
+   *  drew as layers from an enlarged crop of the face (see
+   *  `FaceFeaturesInput`), checked by `validateFaceFeatures`: used as the
+   *  eye and brow layers when they lie where the landmark cut has those
+   *  features, else the landmark cut's own. */
+  faceFeatures?: unknown;
 }
 
 export interface CutLayer {
@@ -214,6 +233,9 @@ export type CutLayersFromIllustrationResult =
       drawnArms?: DrawnArms;
       /** With a `decomposition`. */
       decomposition?: DecompositionReport;
+      /** With `faceFeatures`: whether the layers were used, and what the
+       *  cut read of them. */
+      faceFeatures?: FaceFeaturesReport;
       checks: CutCheck[];
       measure: CutMeasure;
       /** No fail-level check failed. */
@@ -370,6 +392,22 @@ export interface BuiltLayers {
   features: FeatureCut;
   /** Where the picture's paint is opaque: what a fill may lie under. */
   opaque: Mask;
+  /** With `faceFeatures`: the checks of the layers read against the landmark
+   *  cut, what the cut tells of them, and the zone `stack` counts apart
+   *  (null when they were not used). */
+  faceFeatures?: {
+    checks: CutCheck[];
+    report: FaceFeaturesReport;
+    zone: Mask | null;
+  };
+}
+
+/** The face-feature layers as the cut hands them to `buildLayers`: read,
+ *  placed and registered. */
+interface FaceFeaturesRun {
+  input: FaceFeaturesInput;
+  layers: FaceFeatureLayer[];
+  registration: FaceFeaturesRegistration | null;
 }
 
 /** The face: its skin as drawn, the features lifted off it; under them,
@@ -715,12 +753,48 @@ function neckSkin(ctx: CutContext): Mask {
 /** The face, the features, the hair (the side locks too), the body and the
  *  custom parts, with their fills. With `lipSet` the drawn mouth leaves the
  *  face as no layer. */
-function buildLayers(ctx: CutContext, lipSet: boolean): BuiltLayers {
+function buildLayers(
+  ctx: CutContext,
+  lipSet: boolean,
+  faceFeatures?: FaceFeaturesRun,
+): BuiltLayers {
   const { pic } = ctx;
   const fills: FillRegion[] = [];
   const opaque = Uint8Array.from(pic.alpha, (a) => (a >= OPAQUE_ALPHA ? 1 : 0));
-  const features = cutFeatures(ctx, lipSet);
+  const landmarkFeatures = cutFeatures(ctx, lipSet);
+  // The layers are read against the landmark cut, and replace its eye and
+  // brow roles only when every check passes (or the caller accepted it).
+  let features = landmarkFeatures;
+  let applied: ReturnType<typeof applyFaceFeatures> | undefined;
+  let reading: ReturnType<typeof readFaceFeatureParts> | undefined;
+  if (faceFeatures) {
+    const { input, layers, registration } = faceFeatures;
+    reading = readFaceFeatureParts({
+      layers,
+      canvas: pic,
+      crop: input.crop,
+      landmarks: ctx.lm,
+      cut: landmarkFeatures,
+      registration,
+    });
+    const decision = decideFaceFeatures(
+      reading.registration,
+      reading.parts,
+      input.accept,
+    );
+    applied = applyFaceFeatures({
+      ctx,
+      features: landmarkFeatures,
+      reading,
+      decision,
+      crop: input.crop,
+      lashCorner: input.lashCorner,
+      registration,
+    });
+    features = applied.features;
+  }
   const face = faceLayer(ctx, opaque, fills, features);
+  if (applied?.crease) paintCrease(pic, face, applied.crease);
   const { hairBack, parts } = hairLayers(ctx, opaque, fills);
   const body = bodyLayer(ctx, opaque, fills);
   return {
@@ -736,7 +810,28 @@ function buildLayers(ctx: CutContext, lipSet: boolean): BuiltLayers {
     fills,
     features,
     opaque,
+    ...(applied &&
+      reading && {
+        faceFeatures: {
+          checks: [reading.registration, ...reading.parts.map((p) => p.check)],
+          report: applied.report,
+          zone: applied.zone,
+        },
+      }),
   };
+}
+
+/** The generated crease laid over the face where the face holds paint. */
+function paintCrease(pic: Illustration, face: LayerPaint, crease: LayerPaint) {
+  if (face.rgb === pic.rgb) face.rgb = new Float32Array(pic.rgb);
+  for (let i = 0; i < face.alpha.length; i++) {
+    const a = crease.alpha[i];
+    if (a === 0 || face.alpha[i] === 0) continue;
+    for (let c = 0; c < 3; c++) {
+      face.rgb[i * 3 + c] =
+        crease.rgb[i * 3 + c] * a + face.rgb[i * 3 + c] * (1 - a);
+    }
+  }
 }
 
 // ---- the lip set ----
@@ -1132,13 +1227,18 @@ function stackOrder(built: BuiltLayers): Buffer[] {
   return out;
 }
 
-function stackCheck(ctx: CutContext, stacked: Buffer[]): CutCheck {
+function stackCheck(
+  ctx: CutContext,
+  stacked: Buffer[],
+  zone?: Mask | null,
+): CutCheck {
   const { pic, source, lm } = ctx;
   const n = pic.width * pic.height;
   const mouth = boxMask(pic, lm.mouth.box);
   const flat = pic.backdrop;
   let off = 0;
   let mouthOff = 0;
+  let zoneOff = 0;
   const mouthPixels = count(mouth);
   const acc = new Float32Array(4);
   for (let i = 0; i < n; i++) {
@@ -1169,6 +1269,7 @@ function stackCheck(ctx: CutContext, stacked: Buffer[]): CutCheck {
     }
     if (worst <= STACK_LEVELS) continue;
     if (mouth[i]) mouthOff++;
+    else if (zone?.[i]) zoneOff++;
     else off++;
   }
   const value = off / n;
@@ -1182,7 +1283,27 @@ function stackCheck(ctx: CutContext, stacked: Buffer[]): CutCheck {
       value <= STACK_LIMIT
         ? "the layers stack back into the picture"
         : `the layers stacked differ from the picture on ${off} px (${pct(value)}) outside the mouth's box: paint no layer took, or a fill drawn over paint; find it on preview-labels.png and move the seed or outline that left it out`,
-    apart: { mouthBox: fmt(mouthPixels ? mouthOff / mouthPixels : 0, 5) },
+    apart: {
+      mouthBox: fmt(mouthPixels ? mouthOff / mouthPixels : 0, 5),
+      ...(zone && { faceFeatures: fmt(zoneOff / count(zone), 5) }),
+    },
+  };
+}
+
+/** The face-feature zone's own share off the picture: recorded, never a
+ *  warning, since any limit would be a number from two requests. Null when the
+ *  layers were not used and there is no zone. */
+function faceFeaturesStackCheck(value: number | null): CutCheck {
+  return {
+    id: "faceFeatures.stack",
+    level: "warn",
+    pass: true,
+    value,
+    limit: null,
+    hint:
+      value === null
+        ? "the layers are not used, so no zone is counted apart"
+        : "the share of the pixels the generated layers took (and the skin filled under them) that is off the picture: generated strokes are not the picture's pixels, so `stack` leaves them out",
   };
 }
 
@@ -2245,6 +2366,10 @@ export async function cutLayersFromIllustration(
       input.decomposition === undefined
         ? undefined
         : validateDecomposition(input.decomposition, lm);
+    const faceChecked =
+      input.faceFeatures === undefined
+        ? undefined
+        : validateFaceFeatures(input.faceFeatures, source, lm);
     // Keyed before the cut, so a key that fails costs no cut.
     const lips =
       input.mouthKeyed === undefined || input.mouthInterior === undefined
@@ -2253,7 +2378,12 @@ export async function cutLayersFromIllustration(
             resolveInputPath(input.mouthKeyed, "mouthKeyed"),
             resolveInputPath(input.mouthInterior, "mouthInterior"),
           );
-    const decomposed = checked && (await readDecomposition(checked, source));
+    // One budget of native pixels for both inputs' layers.
+    const budget: PixelBudget = { total: 0 };
+    const decomposed =
+      checked && (await readDecomposition(checked, source, budget));
+    const faceRead =
+      faceChecked && (await readFaceFeatures(faceChecked, source, budget));
     const pass = async (backgroundSeeds: Point[]) => {
       const pic = await matteIllustration(source, {
         backgroundSeeds,
@@ -2289,7 +2419,21 @@ export async function cutLayersFromIllustration(
       keyed,
     };
 
-    const landmarkCut = buildLayers(ctx, lips !== undefined);
+    const faceRegistered =
+      faceChecked &&
+      faceRead &&
+      registerFaceFeatures(faceRead, source, faceChecked.crop);
+    const landmarkCut = buildLayers(
+      ctx,
+      lips !== undefined,
+      faceChecked && faceRegistered
+        ? {
+            input: faceChecked,
+            layers: faceRegistered.layers,
+            registration: faceRegistered.registration,
+          }
+        : undefined,
+    );
     const markCleared = (decomposed ?? [])
       .filter((l) => l.markCleared)
       .map(({ entry: e }) => ("role" in e ? e.role : e.parts.join("+")));
@@ -2314,8 +2458,13 @@ export async function cutLayersFromIllustration(
       ...drawnLine,
       ink: drawnMouthInk(pic, drawnLine.runs),
     };
+    const stack = stackCheck(
+      ctx,
+      stackOrder(built),
+      landmarkCut.faceFeatures?.zone,
+    );
     const checks: CutCheck[] = [
-      stackCheck(ctx, stackOrder(built)),
+      stack,
       seedsCheck(ctx),
       ...built.features.checks,
       ...(drawn ? [mouthLineCheck(drawn.measured)] : []),
@@ -2338,6 +2487,12 @@ export async function cutLayersFromIllustration(
             registered.layers,
             registered.registration,
           )
+        : []),
+      ...(landmarkCut.faceFeatures
+        ? [
+            ...landmarkCut.faceFeatures.checks,
+            faceFeaturesStackCheck(stack.apart?.faceFeatures ?? null),
+          ]
         : []),
     ];
 
@@ -2499,6 +2654,9 @@ export async function cutLayersFromIllustration(
             ...(markCleared.length > 0 && { markCleared }),
           },
         }),
+      ...(landmarkCut.faceFeatures && {
+        faceFeatures: landmarkCut.faceFeatures.report,
+      }),
       checks,
       measure,
       passed: checks.every((c) => c.pass || c.level === "warn"),

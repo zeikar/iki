@@ -41,8 +41,10 @@ export interface CutCheck {
   /** Which landmark to move, and which way, when the check fails. */
   hint: string;
   /** Measured apart from `value`: on `stack`, the share of the mouth box's
-   *  own pixels off (the mouth is replaced later, so it does not count). */
-  apart?: { mouthBox: number };
+   *  own pixels off (the mouth is replaced later, so it does not count) and,
+   *  with face-feature layers in use, the share of their zone off (generated
+   *  strokes are not the picture's pixels). */
+  apart?: { mouthBox: number; faceFeatures?: number };
   /** On `pockets`: the hair-rung pockets keyed as backdrop on their own, a
    *  point inside each. */
   keyed?: Point[];
