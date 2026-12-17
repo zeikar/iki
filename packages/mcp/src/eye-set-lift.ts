@@ -351,7 +351,7 @@ const inBox = ([x0, y0, x1, y1]: Box, x: number, y: number) =>
 
 /** The crop is the view's rectangle: whole pixels, inside the canvas. A
  *  crop the view clamped has been returned in this form already. */
-function checkCrop(crop: unknown, canvas: CanvasSize): GridCrop {
+export function checkCrop(crop: unknown, canvas: CanvasSize): GridCrop {
   const c = crop as Partial<GridCrop> | null | undefined;
   if (
     typeof c !== "object" ||

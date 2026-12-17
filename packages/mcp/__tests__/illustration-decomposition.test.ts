@@ -594,6 +594,20 @@ describe("readDecomposition", () => {
       `decomposition: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
     );
   }, 60_000);
+
+  it("adds to a total handed in, and refuses at the first layer once it is spent", async () => {
+    const dir = tmpDir();
+    const file = await png(dir, "small.png", 100, 100);
+    const budget = { total: MAX_TOTAL_PIXELS - 5000 };
+    await expect(
+      readDecomposition(entryOf(file), { width: W, height: W }, budget),
+    ).rejects.toThrow(
+      `decomposition: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
+    );
+    const roomy = { total: 1000 };
+    await readDecomposition(entryOf(file), { width: W, height: W }, roomy);
+    expect(roomy.total).toBe(1000 + 100 * 100);
+  });
 });
 
 // ---- the owners and the composition, on strips and small canvases ----

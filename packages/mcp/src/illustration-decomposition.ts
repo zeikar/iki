@@ -321,9 +321,15 @@ function clearMark(rgba: Buffer, { width, height }: CanvasSize): boolean {
   return false;
 }
 
+/** The native pixels read so far across the cut's inputs, so that one
+ *  MAX_TOTAL_PIXELS holds for all of them. */
+export interface PixelBudget {
+  total: number;
+}
+
 /**
  * Read every layer onto `canvas`, one at a time against the running total of
- * native pixels: a layer whose aspect is not the picture's, with no clear
+ * native pixels (`budget`'s, when the caller shares one with another input): a layer whose aspect is not the picture's, with no clear
  * pixel (a background, a flattened export) or no paint is refused, each
  * message starting `decomposition.layers[k].path:`. The web app's mark is
  * cleared first, so a layer holding nothing else counts as empty.
@@ -331,10 +337,10 @@ function clearMark(rgba: Buffer, { width, height }: CanvasSize): boolean {
 export async function readDecomposition(
   input: CheckedDecomposition,
   canvas: CanvasSize,
+  budget: PixelBudget = { total: 0 },
 ): Promise<DecompositionLayer[]> {
   const want = canvas.width / canvas.height;
   const out: DecompositionLayer[] = [];
-  let total = 0;
   for (let k = 0; k < input.layers.length; k++) {
     const entry = input.layers[k];
     const where = `${at}.layers[${k}].path`;
@@ -351,8 +357,8 @@ export async function readDecomposition(
     const { file, width, height } = await named(() =>
       readImageSize(entry.path, "layer"),
     );
-    total += width * height;
-    if (total > MAX_TOTAL_PIXELS) {
+    budget.total += width * height;
+    if (budget.total > MAX_TOTAL_PIXELS) {
       throw new AutoRigInputError(
         `${at}: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
       );
