@@ -323,6 +323,46 @@ describe("the editor's own refusals", () => {
     ).toContain("eyeSets");
   });
 
+  it("refuses a curve on an eye set's parameter", () => {
+    for (const field of ["extraMotions", "extraLoops"]) {
+      expect(
+        refused(
+          {
+            eyeSets: [eyeSet("laugh")],
+            [field]: { Sway: [clip("ParamEyeSetLaugh")] },
+          },
+          `${field}["Sway"][0].curves[0].parameter "ParamEyeSetLaugh"`,
+        ),
+      ).toContain("eyeSets");
+    }
+  });
+
+  it("refuses a hole in a term, clip, curve or key array", () => {
+    refused(
+      {
+        extraExpressions: [
+          { id: "smile", description: "s", parameters: new Array(1) },
+        ],
+      },
+      "extraExpressions[0].parameters[0]",
+    );
+    refused({ extraMotions: { Hi: new Array(1) } }, 'extraMotions["Hi"][0]');
+    refused({ extraLoops: { Hi: new Array(1) } }, 'extraLoops["Hi"][0]');
+    const c = clip("ParamEarPose");
+    refused(
+      { extraMotions: { Hi: [{ ...c, curves: new Array(1) }] } },
+      'extraMotions["Hi"][0].curves[0]',
+    );
+    refused(
+      {
+        extraLoops: {
+          Hi: [{ ...c, curves: [{ ...c.curves[0], keys: new Array(1) }] }],
+        },
+      },
+      'extraLoops["Hi"][0].curves[0].keys[0]',
+    );
+  });
+
   it("refuses a repeated id", () => {
     const smile = {
       id: "smile",
@@ -360,6 +400,28 @@ describe("the editor's own refusals", () => {
         },
       },
       'extraLoops["Purr"][0].curves[0].ease is not one of parameter, keys, interpolation',
+    );
+  });
+
+  it("keeps a group's own name when it contains ' loops['", () => {
+    refused(
+      { extraMotions: { "ear loops[1]": [] } },
+      'extraMotions["ear loops[1]"]',
+    );
+  });
+
+  it("refuses a null description on a default expression", () => {
+    refused(
+      {
+        extraExpressions: [
+          {
+            id: "smile",
+            description: null,
+            parameters: [{ parameter: "ParamMouthForm", value: 1 }],
+          },
+        ],
+      },
+      "extraExpressions[0].description",
     );
   });
 

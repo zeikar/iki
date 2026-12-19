@@ -252,7 +252,10 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    `patches` array of `<workdir>/patches.json`, read at dispatch) with
    `rejected` (`<workdir>/patches-rejected.json`'s), `planRejected`
    (`<workdir>/plan-rejected.json`'s), both critics' findings
-   (none on round 1 but, restarting, the user's carried ones), and on a
+   (none on round 1 but, restarting, the user's carried ones), `animations`
+   (the expressions, motions and loops the user asked for, in their words, a
+   wink or an ear flick; absent when none: nothing else tells the artist, who
+   writes `animations.json`), and on a
    restart's round 1 `restart: true` (Step 0). A full body
    also passes `reference-full` (`<workdir>/reference-full.png`, which its
    `body.png` and `arm.png` jobs attach instead), `reference-wave`
@@ -774,7 +777,10 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    implies — a `retune` naming the layout key, or a `regenerate` of
    the part — marked as the user's. The user's eye overrides a ratio that
    passes and a `ship` or `stop` verdict: the loop runs another round, within
-   Step 2's caps. "fine" adds nothing.
+   Step 2's caps. "fine" adds nothing. A reaction that asks for an
+   expression, a motion or a loop is no art or tuning finding: it goes to the
+   artist as `animations` on the next dispatch, and the loop runs a round for
+   it within the same caps.
 7. Route: `regenerate` and `retune` go back to the artist — a `retune` names a
    `layout.json` key, a `mirror-parts.json` entry or a `rig-plan.json` field, or on
    a full body `canvas.json`'s `canvasHeight`. The appeal critic's `retune`s go

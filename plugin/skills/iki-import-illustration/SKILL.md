@@ -672,8 +672,9 @@ candidate); an `INVALID: extraExpressions…`, `extraMotions…` or
 judgement and the file are the **iki-character** skill's
 `extra-animations.md`, beside that skill's `SKILL.md`. It needs
 `@ikijs/mcp` 0.53.0, checked on the tool's input schema: with an entry in the
-file and no `extraExpressions` field, stop before rigging and tell the user
-the version it needs; write a first entry only when the field is there.
+file or an animation being added (the user's or your own), and no
+`extraExpressions` field, stop before rigging and tell the user the version
+it needs.
 
 When you pass `closedMouth`, check for the rig's `CLOSEDMOUTH:` line.
 If it is absent, the server ignored the curve. Report this in Step 12.

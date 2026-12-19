@@ -135,6 +135,11 @@ You own the character assets. You do not own the packages.
   `<workdir>/figure.json` sits beside it.
 - `findings` — the critics' (and the user's) typed findings (absent on round 1).
 - `round` — which iteration this is.
+- `animations` — the expressions, motions and loops the user asked for, in
+  their words (a wink, an ear flick), absent when none. Each becomes an entry
+  of `<workdir>/animations.json` by `extra-animations.md` before the first rig
+  that carries it; it is not a finding, and a later dispatch passes only the
+  user's new requests.
 - `restart` — `true` on a restart's round 1: `parts/` already holds the
   picked set from an earlier run. You draw nothing a finding does not name,
   and a full body whose `layout.body` is set keeps it and `canvas.json` as
@@ -340,17 +345,20 @@ and how a new character's round-1 compose corrects the provisional
    part tied to a part the channel moves"). Spend no retry on it: return
    `BLOCKED: custom gate` with the `CUSTOM` lines and that note.
 
+   When `animations` asks for an entry, or the file has one, look first at the
+   connected `auto_rig_from_layers` tool's input schema: with no
+   `extraExpressions` field the server is before `@ikijs/mcp` 0.53.0, which
+   would drop the entries and overwrite the model without them, so return
+   `BLOCKED`, naming 0.53.0, nothing rigged, whether the entry is the user's
+   or your own judgement's.
+
    When `<workdir>/animations.json` exists, every rig of the round, a
    candidate pair's and the bare measuring rig too, takes its
    `extraExpressions`, `extraMotions` and `extraLoops` as they are, a key left
    out when the file lacks it. An `INVALID: extraExpressions…`,
    `INVALID: extraMotions…` or `INVALID: extraLoops…` is your own input:
    correct the entry it names by `extra-animations.md` and rig again. The
-   server's case is caught before any rig, as the `extraPhysics` one is: when
-   the file has an entry, look first at the connected `auto_rig_from_layers`
-   tool's input schema; with no `extraExpressions` field the server is before
-   `@ikijs/mcp` 0.53.0, which would drop the entries and overwrite the model
-   without them: `BLOCKED`, naming 0.53.0, nothing rigged.
+   server's case is caught before any rig, as above.
 
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
    as `customParts` on every rig of the round (a candidate pair's too), with

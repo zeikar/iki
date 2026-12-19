@@ -6,7 +6,7 @@
  * runs through `parseIkiModel` on a minimal model (the rig's declared
  * parameters, no parts), and a refusal at that field's path is rethrown at
  * the input's. Only what the format does not say is checked here: a key it
- * would drop without a word, a parameter physics writes, an eye set's term,
+ * would drop without a word, a parameter physics writes, an eye set's term or curve, a hole in an array,
  * and an expression's id against the rig's.
  */
 
@@ -86,9 +86,25 @@ function formatPass(
     let message = to + e.message.slice(from.length);
     // The Idle refusal names where it belongs: the caller's loops.
     if (field === "motions") {
-      message = message.replace(" loops[", " extraLoops[");
+      message = message.replace(
+        /^(extraMotions\["Idle"\] is the loop .*: declare it under) loops\[/,
+        "$1 extraLoops[",
+      );
     }
     throw new ExtraAnimationError(message);
+  }
+}
+
+/** Refuses a hole in `list` (when it is an array): the format's `.map()` skips
+ *  it and serializing turns it into `null`, so the model would not reload. */
+function noHoles(list: unknown, at: string): void {
+  if (!Array.isArray(list)) return;
+  for (let i = 0; i < list.length; i++) {
+    if (!(i in list)) {
+      throw new ExtraAnimationError(
+        `${at}[${i}] is missing (a hole in the array)`,
+      );
+    }
   }
 }
 
@@ -144,13 +160,15 @@ export function checkExtraExpressions(
         `${at}.description is required: "${id}" is not an expression the rig emits for this model, so the entry is a new expression (the rig emits ${emitted.map((e) => e.id).join(", ")})`,
       );
     }
+    noHoles(entry.parameters, `${at}.parameters`);
     const parsed = formatPass(
       rig,
       "expressions",
       [
         {
           id,
-          description: description ?? own?.description,
+          description:
+            description === undefined ? own?.description : description,
           parameters: entry.parameters,
         },
       ],
@@ -187,6 +205,24 @@ export function checkExtraClips(
   rig: AnimationRig,
 ): Record<string, IkiMotionClip[]> {
   const own = field === "extraMotions" ? "motions" : "loops";
+  if (isObject(value)) {
+    for (const group of Object.keys(value)) {
+      const gAt = `${field}[${JSON.stringify(group)}]`;
+      const clips = value[group];
+      noHoles(clips, gAt);
+      if (!Array.isArray(clips)) continue;
+      clips.forEach((clip, k) => {
+        if (!isObject(clip)) return;
+        noHoles(clip.curves, `${gAt}[${k}].curves`);
+        if (!Array.isArray(clip.curves)) return;
+        clip.curves.forEach((curve, c) => {
+          if (isObject(curve)) {
+            noHoles(curve.keys, `${gAt}[${k}].curves[${c}].keys`);
+          }
+        });
+      });
+    }
+  }
   const parsed = formatPass(rig, own, value, own, field)[own]!;
   const groups = value as Record<string, unknown[]>;
   for (const group of Object.keys(groups)) {
@@ -196,7 +232,13 @@ export function checkExtraClips(
       (clip as { curves: unknown[] }).curves.forEach((curve, c) => {
         const where = `${at}.curves[${c}]`;
         checkedKeys(where, curve, CURVE_KEYS, ExtraAnimationError);
-        checkWritten(where, parsed[group][k].curves[c].parameter, rig);
+        const parameter = parsed[group][k].curves[c].parameter;
+        checkWritten(where, parameter, rig);
+        if (rig.eyeSetParameters.has(parameter)) {
+          throw new ExtraAnimationError(
+            `${where}.parameter "${parameter}" is an eye set's parameter: the rig writes it, and a clip that holds it would keep a second pair of eyes drawn, so name the expression in eyeSets`,
+          );
+        }
       });
     });
   }

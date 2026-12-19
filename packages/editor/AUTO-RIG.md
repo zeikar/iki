@@ -1399,8 +1399,10 @@ non-empty, unique expression id and any non-empty group name, and
   `description`, `duration`, `fadeIn`, `fadeOut`, `curves`; a curve:
   `parameter`, `keys`, `interpolation`); a term or a curve on a physics
   output, a rig spring's (named by its id) or `extraPhysics[j]`'s; a term on a
-  parameter one of the model's eye sets declares (the rig writes that term:
-  name the expression in `eyeSets`).
+  parameter one of the model's eye sets declares, or a curve on one (the rig
+  writes that term, and a loop that holds the parameter would keep a second
+  pair of eyes drawn after the fade: name the expression in `eyeSets`); a hole
+  in a term, clip, curve or key array (serializing would turn it into `null`).
 - **Why a physics output is refused** — `IkiMotion.update` flushes the idle,
   the loop, the one-shot and the expression, then physics, which writes every
   output on every update, so a term or a curve on one would never show.
@@ -1688,8 +1690,9 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
   and then every `order` is renumbered once, after the custom parts too,
   whenever either added a part; with neither nothing is renumbered.
 - **The expressions** — each expression a set names gains an overwrite-to-1
-  term on the set's parameter, last (`withEyeSets`), and `squeeze` exists
-  exactly when a set names it (see the table). A rig with at least one set gives every expression
+  term on the set's parameter, last (`withEyeSets`), and the default `squeeze`
+  exists exactly when a set names it (see the table; a described `squeeze` in
+  `extraExpressions` needs no set). A rig with at least one set gives every expression
   `fadeIn` 0.12 s, because the player fades by the incoming expression's
   `fadeIn` and a switch from drawn eyes to a plain expression would otherwise
   hold them for 0.4 s; each expression carrying its set also takes `fadeOut`
@@ -1927,8 +1930,8 @@ old eye is closing as it fades.
 
 ## Expressions and motions
 
-Every rigged model declares six motions, two loops and up to eight expressions
-(nine with a `squeeze` eye set; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
+Every rigged model declares six motions, two loops and, by default, up to eight expressions
+(nine with a `squeeze` eye set; a caller's own add more; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A caller's own merge into them (`Extra
 expressions, motions and loops`). A term adds unless noted. A rig with a
 drawn eye set (`Eye sets`, above) naming `squeeze` adds the `squeeze` row, and

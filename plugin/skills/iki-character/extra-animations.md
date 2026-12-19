@@ -22,11 +22,11 @@ A character takes this path when:
 A character with none of these never reads this file.
 
 Needs `@ikijs/mcp` 0.53.0. An older server drops the three keys without a
-word and would overwrite the model without them, so before any rig of a file
-with an entry, look at the connected `auto_rig_from_layers` tool's input
-schema: with no `extraExpressions` field, stop and report the version it
-needs, rigging nothing. Write a first entry only on a server that has the
-field.
+word and would overwrite the model without them, so before the first rig,
+whenever the file has an entry or the user asked for an animation, look at the
+connected `auto_rig_from_layers` tool's input schema: with no
+`extraExpressions` field, stop and report the version it needs, rigging
+nothing. This holds for an entry of your own judgement as much as a user's.
 
 ## The file
 
