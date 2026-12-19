@@ -693,8 +693,8 @@ hips at the waist, and legs drawn with no gap between them plant the hips
 halfway down the body: moving feet or a kinked waist is that `regenerate`
 first, and an `escalate` only on a body drawn with no arms and a clear leg gap.
 
-The neck is drawn on the torso and follows the head only a little, so its flat
-top must stay hidden behind the face. Look at the combined pose for that top, or
+The neck drawn on the torso bends toward the head above the pivots.
+Its flat top must stay hidden behind the face. Look at the combined pose for that top, or
 its corners, showing beside or under the jaw. That is art or placement, not a rig
 defect, so never escalate it. When the top sits too low behind the face, it is a
 `retune` of `layout.body`: a smaller `cy`, or a larger `h` (a flat torso
@@ -754,15 +754,15 @@ An `x kink` on the eyes far above the nose's, with the amplitude normal, is
 evidence for the `rigPlan.turn.eyeForeshorten` retune below. The nose's
 `width kink` is always n/a, so judge the eyes' `width kink` on its own (the two
 eyes against each other, or against the previous round), never against the
-nose; a non-zero eye width kink is normal for the default rig, since the far
-eye narrows twice as fast as the near one widens. A nose `lead` out
+nose. A small eye width kink is normal. The rig samples a curve every 5°,
+with the far eye at 80% of its width and the near eye at 105% at full turn. A nose `lead` out
 of proportion to the eyes' is evidence for `rigPlan.turn.noseLead`. An
 `amplitude` near 0 is a frozen turn and scores low however smooth. These
 numbers are evidence quoted under MEASUREMENTS, never thresholds: no `SWEEP`
 number by itself makes a finding (`pop` included — a small one is the rig's own
 construction), and a jag or a bend you SEE on the sheet or the kymograph is
 judged by eye under the `rig` and `turn` rules that already exist. With `sweep`
-`unavailable`, judge `turn` on the stills as before. At the between-stop `ParamAngleX` pose (15°)
+`unavailable`, judge `turn` on the stills as before. At the half turn (`ParamAngleX` 15°)
 and at the limit (30°): does the head read as turning in depth — the face
 plate sliding, the features leading it (the nose most), the front hair
 following it from its fringe down, the back hair staying behind it — or as a

@@ -4,8 +4,8 @@
  * each feature leads it by its own amount (and the eyes foreshorten about
  * their own centres), the front hair rides it, the back hair follows it a
  * little, and the neck under the jaw does not move. A nod curves the jaw
- * and eyes by depth. Each field is linear in each angle either side of rest,
- * so the 3 × 3 grid carries even the turn × nod term on the eyes and brows.
+ * and eyes by depth. The change in eye spacing and the narrowing of
+ * the mouth grow with the square of the turn through the front view.
  */
 
 import type { Family } from "./roles";
@@ -406,12 +406,15 @@ export function neckField(m: TurnModel): Field {
   if (nk === undefined) return () => [0, 0];
   const face = faceField(m);
   const full = chinSlide(m);
-  const share = Math.min(1, (NECK_SHADE_MAX * nk.waist) / Math.max(1e-6, full));
   // By row only: from a little under the chin up it slides whole, fading to
   // nothing at the neck's base — the jaw's V and the neck's rows under it
   // make narrow cells, which a weight changing across them would fold.
   const bottom = f.face.y0;
   const tip = f.cutAt(f.axisX);
+  // A cut can run right to the crop's bottom. With only a sliver of
+  // shaded neck left, a full sideways slide folds it over its pinned base.
+  const room = Math.min(NECK_SHADE_MAX * nk.waist, Math.max(0, tip - bottom));
+  const share = Math.min(1, room / Math.max(1e-6, full));
   const top = tip - NECK_SHADE_FULL * (tip - bottom);
   return (x, y, ax) => {
     const wy = Math.min(
@@ -443,15 +446,26 @@ function eyeLag(m: TurnModel, xe: number, x: number, ax: number, ay: number) {
   );
 }
 
+/** Through the two full-turn displacements and zero at rest. Translation
+ *  changes sign with the turn. The change in eye spacing grows with its
+ *  square, so an eye doesn't change speed as it crosses the front view. */
+function turnArc(left: number, right: number, ax: number): number {
+  const t = ax / 30;
+  return (t / 2) * (right - left + t * (right + left));
+}
+
 function eyeField(m: TurnModel, box: Box): Field {
   const xe = cx(box);
   const ye = cy(box);
   const hh = m.frame.hh;
+  const left = sideOf(m, xe, -1);
+  const right = sideOf(m, xe, 1);
   return (x, y, ax, ay) => {
-    const s = Math.sign(ax);
-    const a = Math.abs(ax) / 30;
-    const side = sideOf(m, xe, s);
-    const dx = s * a * m.eye[side] + a * (m.eyeScale[side] - 1) * (x - xe);
+    const dx = turnArc(
+      -m.eye[left] + (m.eyeScale[left] - 1) * (x - xe),
+      m.eye[right] + (m.eyeScale[right] - 1) * (x - xe),
+      ax,
+    );
     const up = Math.max(0, ay) / 30;
     const down = Math.max(0, -ay) / 30;
     const squash =
@@ -466,14 +480,12 @@ function eyeField(m: TurnModel, box: Box): Field {
 function browField(m: TurnModel, box: Box, eye: Box): Field {
   const xe = cx(eye);
   const xb = cx(box);
-  return (x, _y, ax, ay) => {
-    const s = Math.sign(ax);
-    const a = Math.abs(ax) / 30;
-    return [
-      s * a * m.brow[sideOf(m, xb, s)],
-      nodDy(NOD.brow, ay, m.frame.hh) - eyeLag(m, xe, x, ax, ay),
-    ];
-  };
+  const left = -m.brow[sideOf(m, xb, -1)];
+  const right = m.brow[sideOf(m, xb, 1)];
+  return (x, _y, ax, ay) => [
+    turnArc(left, right, ax),
+    nodDy(NOD.brow, ay, m.frame.hh) - eyeLag(m, xe, x, ax, ay),
+  ];
 }
 
 function noseField(m: TurnModel): Field {
@@ -502,7 +514,7 @@ function mouthField(m: TurnModel): Field {
     const a = Math.abs(ax) / 30;
     // Narrower about its centre, then the far corner up: a CCW turn lifts
     // the +x corner, which is the far one turning toward +x.
-    const wx = c.x + (x - c.x) * (1 + a * (m.mouthWidth - 1));
+    const wx = c.x + (x - c.x) * (1 + a * a * (m.mouthWidth - 1));
     const [tx, ty] = spin(
       wx,
       y,

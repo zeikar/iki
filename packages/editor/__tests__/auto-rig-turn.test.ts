@@ -183,6 +183,35 @@ describe("the head turn", () => {
     expect(report!.depths.mouth).toBeLessThan(report!.depths.nose);
   });
 
+  it("brings the eyes together gradually through the front view", () => {
+    const at = (ax: number) => {
+      const x = (id: string, px: number) =>
+        landedXAt(model, id, px, EYE_Y, X30(ax));
+      const left = x("eye_R", -105);
+      return {
+        left,
+        gap: x("eye_L", 106) - left,
+        width: x("eye_R", -50) - x("eye_R", -160),
+      };
+    };
+    const rest = at(0);
+    for (const s of [-1, 1]) {
+      // At half a turn the eyes have given up a quarter of the spacing.
+      expect(
+        (rest.gap - at(15 * s).gap) / (rest.gap - at(30 * s).gap),
+      ).toBeCloseTo(0.25, 2);
+    }
+    // Compare the two 5° steps either side of rest. A piecewise linear
+    // near/far switch changed the speed by a third and the width rate 4×.
+    for (const key of ["left", "width"] as const) {
+      const before = rest[key] - at(-5)[key];
+      const after = at(5)[key] - rest[key];
+      expect(Math.abs(before - after) / Math.max(before, after)).toBeLessThan(
+        key === "left" ? 0.1 : 0.25,
+      );
+    }
+  });
+
   it("foreshortens the eyes mildly, about their own centres", () => {
     const width = (id: string, x0: number, x1: number, ax: number) =>
       (landedXAt(model, id, x1, EYE_Y, X30(ax)) -

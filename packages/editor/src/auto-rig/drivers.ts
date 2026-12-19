@@ -604,30 +604,29 @@ export function hairSway(
 }
 
 /**
- * A side lock's sway on the bangs' spring: at and above where it leaves the
- * bangs (`attach.weight` 0) it takes the bangs' own sway at that row, so the
- * junction holds — its own profile would read none at its top, where the
- * bangs already swing (0.19 × amp on the tests' side-lock fixture); below
- * the root band (weight 1) it is its own root-pinned profile, `amp` at its
- * tip, however long the lock: carrying the bangs' share at the attachment on
- * down it instead would swing a 600 px lock starting at the top of 200 px
- * bangs 4.7 × amp.
+ * Where a lock leaves the bangs it may already be swinging nearly as
+ * far as its tip. Spend only the remaining travel over the free length:
+ * blending into a fresh root-pinned swing kinks the lock below the join.
  */
 export function lockSway(
   param: string,
   mesh: IkiMesh,
   box: Box,
   amp: number,
-  attach: { box: Box; weight: (y: number) => number },
+  attach: { box: Box; rootEnd: number },
 ): IkiWarp {
+  const start = swayAt(attach.box, attach.rootEnd);
+  const free = { ...box, y1: attach.rootEnd };
   return localWarp(
     param,
     mesh,
     box,
     [-SWAY_RANGE, 0, SWAY_RANGE],
     ([, y], v) => {
-      const w = attach.weight(y);
-      const share = (1 - w) * swayAt(attach.box, y) + w * swayAt(box, y);
+      const share =
+        y >= attach.rootEnd
+          ? swayAt(attach.box, y)
+          : start + (1 - start) * swayAt(free, y);
       return [(v / SWAY_RANGE) * amp * share, 0];
     },
   );

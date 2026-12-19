@@ -12,7 +12,7 @@ import {
   type RigPatch,
   type TurnSolveReport,
 } from "@ikijs/editor";
-import { X_STOPS, Y_STOPS } from "../src/auto-rig/grid";
+import { GRID_X, Y_STOPS } from "../src/auto-rig/grid";
 import { boxOfLayer, roundTo, type Box } from "../src/auto-rig/layout";
 import { applyPatches } from "../src/auto-rig/patches";
 import { CANVAS, character } from "./helpers/character";
@@ -157,7 +157,7 @@ describe("rig patches: replay", () => {
     expect(empty.patches).toEqual([]);
   });
 
-  it("moves a grid's points inside the region at that stop only", () => {
+  it("moves only the named grid stop and carries its correction linearly to rest", () => {
     expect(gridInside.length).toBeGreaterThan(0);
     const { model } = rig([gridOp]);
     const before = gridOf(base.model, "eyeWarp_R");
@@ -176,10 +176,22 @@ describe("rig patches: replay", () => {
       }
     });
     expect(stopOf(after.warp2d, 0, 0).offsets.every((o) => o === 0)).toBe(true);
-    // With that keyform put back, it is the unpatched rig: no other stop,
-    // deformer or part moved.
+    // A half turn still takes half the correction. The extra samples of
+    // the underlying curve must not cut a patch short or leak it past rest.
     const restored = structuredClone(model);
-    stopOf(gridOf(restored, "eyeWarp_R").warp2d, -30, 0).offsets = was;
+    const grid = gridOf(restored, "eyeWarp_R").warp2d;
+    for (const ax of grid.valuesX.filter((x) => x < 0)) {
+      const sample = stopOf(grid, ax, 0);
+      const original = stopOf(before.warp2d, ax, 0).offsets;
+      before.points.forEach((_, i) => {
+        const w = gridInside.includes(i) ? -ax / 30 : 0;
+        const dx = sample.offsets[2 * i] - original[2 * i];
+        const dy = sample.offsets[2 * i + 1] - original[2 * i + 1];
+        expect(Math.abs(dx - w * 0.01 * FACE_W)).toBeLessThanOrEqual(GRID_TOL);
+        expect(Math.abs(dy - w * 0.005 * FACE_W)).toBeLessThanOrEqual(GRID_TOL);
+      });
+      sample.offsets = original;
+    }
     expect(restored).toEqual(base.model);
   });
 
@@ -461,7 +473,10 @@ describe("applyPatches", () => {
   /** The x offset `dxs` leave on a one-point grid's (−30, 0) keyform, from
    *  0: under a face 1 px wide, each `dx` is a term of exactly that many px. */
   function applied(dxs: number[]): number {
-    const keyforms = Array.from({ length: 9 }, () => [0, 0]);
+    const keyforms = Array.from(
+      { length: GRID_X.length * Y_STOPS.length },
+      () => [0, 0],
+    );
     applyPatches(
       dxs.map((dx) => ({
         target: "g",
@@ -486,7 +501,7 @@ describe("applyPatches", () => {
       },
     );
     return keyforms[
-      Y_STOPS.indexOf(0) * X_STOPS.length + X_STOPS.indexOf(-30)
+      Y_STOPS.indexOf(0) * GRID_X.length + GRID_X.indexOf(-30)
     ][0];
   }
 

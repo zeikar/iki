@@ -119,7 +119,7 @@ import {
   teethLift,
   type MouthRig,
 } from "./mouth";
-import { bake, lattice, X_STOPS, Y_STOPS, type Lattice } from "./grid";
+import { bake, GRID_X, lattice, X_STOPS, Y_STOPS, type Lattice } from "./grid";
 import {
   chinSlide,
   earField,
@@ -414,6 +414,7 @@ export function generateIkiFromLayerSet(
         body: byRole.get("body")!,
         chin: { x: frame.axisX, y: frame.chinY },
         hh: frame.hh,
+        neckSlide: frame.neck === undefined ? turn.face : undefined,
         pivots: [...arms.values(), ...drawnArms.values()].map(
           (g) => g.shoulder,
         ),
@@ -497,11 +498,6 @@ export function generateIkiFromLayerSet(
       (p) => roleSpec(roleOfPart(p.id)).family === family,
     );
     if (members.length === 0) continue;
-    // `reach` is the 1D warps' and bindings' (`motionReach`): a part's
-    // `warp2d` is not in it. The smile's bend stays inside the eye's own box;
-    // toward smile 0 the smiling lash's lowest rows can pass the lattice's
-    // bottom and are clamped there. That is accepted: at smile 0 its opacity
-    // is 0 (`shutLashFades`), so the clamp is largest where it is invisible.
     const rest = unionBoxes(
       members.map((p) => {
         const r = reach.get(p.id)!;
@@ -797,6 +793,14 @@ function shutLashParts(
   const smile = smileLashFold(eyeOpen, lash.mesh!, b, eye, travel, shape);
   const bend = (mesh: IkiMesh, shutsOn: "closed" | "arch") =>
     smileBend(eyeOpen, eyeSmile, mesh, b, eye, travel, shutsOn);
+  const arch = bend(lash.mesh!, "arch");
+  // At open 0, smile 0 the arch drops to the closed line. Include that
+  // corner in the reach so the eye lattice never clamps a fading lash.
+  const shut = smile.keyforms[0];
+  const lowered = {
+    value: shut.value,
+    offsets: shut.offsets.map((v, i) => v + arch.keyforms2d[0].offsets[i]),
+  };
   return [
     {
       part: {
@@ -817,10 +821,14 @@ function shutLashParts(
         order: order + 1,
         mesh: structuredClone(lash.mesh!),
         warps: [smile],
-        warp2d: bend(lash.mesh!, "arch"),
+        warp2d: arch,
         bindings: shutLashFades(eyeOpen, eyeSmile, true),
       },
-      reach: motionReach([smile], lash.mesh!, b),
+      reach: motionReach(
+        [{ ...smile, keyforms: [...smile.keyforms, lowered] }],
+        lash.mesh!,
+        b,
+      ),
     },
   ];
 }
@@ -1075,7 +1083,7 @@ function buildPart(
       // On the bangs' springs and amplitude, attached where they hide its
       // root (`checkLayers` refuses a lock without them).
       const { rootEnd, weight } = sideRootBlend(frame, spec.role, b);
-      const attach = { box: box("hair_front"), weight };
+      const attach = { box: box("hair_front"), rootEnd };
       warps.push(
         lockSway(P.HairSwayX, mesh!, b, swayAmp, attach),
         lockSway(P.HairSwayZ, mesh!, b, swayAmp, attach),
@@ -1264,7 +1272,7 @@ function deformers(
       warp2d: {
         parameter: P.AngleX,
         parameterY: P.AngleY,
-        valuesX: X_STOPS,
+        valuesX: GRID_X,
         valuesY: Y_STOPS,
         keyforms2d: g.keyforms.map((offsets) => ({ offsets })),
       },

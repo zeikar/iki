@@ -1,6 +1,6 @@
 /**
- * The rig patch layer: each `RigPatch` adds a displacement to one existing
- * keyform stop of a feature grid or of a mesh part's warp, on the rig just
+ * The rig patch layer: each `RigPatch` adds a displacement at one authored
+ * stop of a feature grid or of a mesh part's warp, on the rig just
  * generated, weighted by where the target's points sit at REST against a
  * region of a role's rest box (`types.ts` has the units and axes).
  *
@@ -16,7 +16,7 @@ import {
   type IkiPart,
   type IkiWarp,
 } from "@ikijs/format";
-import { X_STOPS, Y_STOPS, type Lattice } from "./grid";
+import { GRID_X, X_STOPS, Y_STOPS, type Lattice } from "./grid";
 import { bh, bw, meshPoints, roundTo, smoothstep, type Box } from "./layout";
 import { roleOfPart, SHUT_BY } from "./roles";
 import { checkedKeys, checkedNumber } from "./solve";
@@ -50,9 +50,9 @@ const ROLLS = new Set<string>([P.AngleZ, P.BodyAngleZ]);
 const REST_IS_ART =
   "rest is the drawn art, which no patch changes (change it with the layout or by regenerating the layer)";
 
-/** The keyform an op patches, and the target's rest points it weighs. */
+/** The samples an op affects, and the target's rest points it weighs. */
 interface Stop {
-  offsets: number[];
+  samples: { offsets: number[]; weight: number }[];
   points: [number, number][];
   /** Model px per stored unit, x and y: 1 on a grid, the part's w and h. */
   scale: [number, number];
@@ -141,21 +141,23 @@ function replay(
     );
   }
 
-  let sum = sums.get(stop.offsets);
-  if (sum === undefined) {
-    sum = {
-      terms: stop.offsets.map(() => []),
-      scale: stop.scale,
-      step: stop.step,
-    };
-    sums.set(stop.offsets, sum);
-  }
   // Screen axes to model: +dy is down on screen, up in the model.
   const ddx = dx * ctx.faceWidth;
   const ddy = -dy * ctx.faceWidth;
-  for (const k of hit) {
-    sum.terms[2 * k].push(ddx * weights[k]);
-    sum.terms[2 * k + 1].push(ddy * weights[k]);
+  for (const { offsets, weight } of stop.samples) {
+    let sum = sums.get(offsets);
+    if (sum === undefined) {
+      sum = {
+        terms: offsets.map(() => []),
+        scale: stop.scale,
+        step: stop.step,
+      };
+      sums.set(offsets, sum);
+    }
+    for (const k of hit) {
+      sum.terms[2 * k].push(ddx * weights[k] * weight);
+      sum.terms[2 * k + 1].push(ddy * weights[k] * weight);
+    }
   }
 
   const maxW = Math.max(...hit.map((k) => weights[k]));
@@ -191,7 +193,7 @@ function resolveStop(
     const points: [number, number][] = [];
     for (let k = 0; k < l.length; k += 2) points.push([l[k], l[k + 1]]);
     return {
-      offsets: gridStop(name, at, target, grid.keyforms),
+      samples: gridStop(name, at, target, grid.keyforms),
       points,
       scale: [1, 1],
       step: 0.1,
@@ -212,7 +214,9 @@ function resolveStop(
     );
   }
   return {
-    offsets: partStop(name, at, part, part.warps, ctx),
+    samples: [
+      { offsets: partStop(name, at, part, part.warps, ctx), weight: 1 },
+    ],
     points: meshPoints(part.mesh, b),
     scale: [bw(b), bh(b)],
     step: 1e-4,
@@ -226,7 +230,7 @@ function gridStop(
   at: Record<string, number>,
   id: string,
   keyforms: number[][],
-): number[] {
+): Stop["samples"] {
   const i = X_STOPS.indexOf(at[P.AngleX]);
   const j = Y_STOPS.indexOf(at[P.AngleY]);
   if (Object.keys(at).length !== 2 || i < 0 || j < 0) {
@@ -239,7 +243,14 @@ function gridStop(
       `${name}.at ${P.AngleX}=0 ${P.AngleY}=0 is ${id}'s rest stop: ${REST_IS_ART}; patch a stop with ${P.AngleX} or ${P.AngleY} at ±30 instead`,
     );
   }
-  return keyforms[j * X_STOPS.length + i];
+  // The patch still interpolates between the original three stops. Carry
+  // that same linear correction on the feature's extra turn samples.
+  return GRID_X.flatMap((x, k) => {
+    const weight = 1 - Math.abs(x - X_STOPS[i]) / 30;
+    return weight > 0
+      ? [{ offsets: keyforms[j * GRID_X.length + k], weight }]
+      : [];
+  });
 }
 
 /** The part keyform `at` names: one parameter at one of its warp stops, never

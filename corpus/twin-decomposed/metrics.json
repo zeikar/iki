@@ -6,8 +6,8 @@
   "partCount": 30,
   "parameterCount": 24,
   "atlasBytes": 984354,
-  "modelBytes": 2061785,
-  "modelSha256": "3c5c1324ec8177fe078bea020bee073245ab78a56f69ad6f2588a4d04d78e1ad",
+  "modelBytes": 2148284,
+  "modelSha256": "579c9cf530020c80a8b107e2bab35fb192b57ef97ce844b39c95aa4ebc140c25",
   "turn": {
     "achieved": {
       "eyeShift": 0.2066,
@@ -160,17 +160,17 @@
             "param": "ParamAngleY",
             "fromBare": [
               13.866,
-              7.667
+              7.668
             ],
             "travel": 21.533
           },
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              240.2,
-              240.199
+              240.215,
+              240.251
             ],
-            "travel": 314.737
+            "travel": 314.782
           },
           {
             "param": "ParamHairBackSway",
@@ -191,7 +191,7 @@
         },
         "tiePx": 2.522,
         "slide": {
-          "px": 1.724,
+          "px": 1.725,
           "onAnchorPx": 0.978
         },
         "exposed": {
@@ -219,10 +219,10 @@
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              241.219,
-              241.218
+              241.235,
+              241.27
             ],
-            "travel": 315.372
+            "travel": 315.418
           },
           {
             "param": "ParamHairBackSway",

@@ -6,8 +6,8 @@
   "partCount": 29,
   "parameterCount": 25,
   "atlasBytes": 654966,
-  "modelBytes": 1535586,
-  "modelSha256": "9c6f97f546359512eee14e8794daa575548165d59f42b81e0e5a8e6574928a39",
+  "modelBytes": 1590579,
+  "modelSha256": "9f5378293aa07b10cfa8b9a2e27dbee856b72c4f16cd06f2a97daca4286cf08b",
   "turn": {
     "achieved": {
       "eyeShift": 0.1453,
@@ -164,7 +164,7 @@
           "ratio": 0.87,
           "pose": "ParamAngleZ=30 ParamHairBackSway=-20"
         },
-        "tiePx": 0.088,
+        "tiePx": 0.116,
         "slide": {
           "px": 19.649,
           "onAnchorPx": 4.622
@@ -198,16 +198,16 @@
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              102.221,
-              102.026
+              102.225,
+              102
             ],
-            "travel": 136.546
+            "travel": 136.545
           },
           {
             "param": "ParamBodyAngleZ",
             "fromBare": [
-              29.231,
-              29.195
+              29.219,
+              29.184
             ],
             "travel": 80.472
           },
@@ -226,12 +226,12 @@
         "ok": true,
         "folds": {
           "ratio": 0.876,
-          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+          "pose": "ParamAngleZ=30 ParamBodyAngleZ=10"
         },
-        "tiePx": 0.087,
+        "tiePx": 0.114,
         "slide": {
           "px": 18.643,
-          "onAnchorPx": 3.431
+          "onAnchorPx": 3.433
         },
         "exposed": {
           "hiddenPx": 260,
@@ -262,16 +262,16 @@
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              102.007,
-              102.24
+              102.01,
+              102.211
             ],
-            "travel": 136.764
+            "travel": 136.763
           },
           {
             "param": "ParamBodyAngleZ",
             "fromBare": [
-              29.214,
-              29.212
+              29.202,
+              29.2
             ],
             "travel": 80.561
           },
@@ -290,7 +290,7 @@
         "ok": true,
         "folds": {
           "ratio": 1,
-          "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
         },
         "tiePx": 1.1,
         "slide": {

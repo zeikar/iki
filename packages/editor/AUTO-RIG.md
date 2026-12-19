@@ -62,9 +62,9 @@ the head only a little, the head hung from it (see The body). A nod curves the j
 turns the head about the chin. `profile.ts`
 derives how far each region moves at the extremes of each head parameter from
 a short list of our own values, `PROFILE_VALUES`. Lengths are in the head unit
-`hh` = the eye row → the chin tip at rest, and every curve is linear in its
-angle on each side of rest, so the keyforms at 0 and ±30 carry it exactly and
-the eyes and brows can tilt with the product of turn and nod.
+`hh` = the eye row → the chin tip at rest. Meshes carry the turn and nod at
+0 and ±30. Feature grids also sample the turn every 5° so the eyes can
+change spacing and width smoothly across the front view.
 
 **How the values were picked.** By eye, on two of our own characters (Bob, then
 the playground's hero, and a long-haired one), in 2026-10. Each value's candidates
@@ -177,6 +177,15 @@ travels with its eye. The mouth takes the mean of the two shifts. The
 chin's lead eases in from the cheek row (halfway from eyes to chin),
 so the jaw starts turning above the lip even on a short chin.
 
+Between the two full turns, `turnArc` fits a quadratic through the left,
+rest and right displacements of each eye and brow point. With `t = AngleX / 30`
+and signed end displacements `L` and `R`, the displacement is
+`t × (R − L) / 2 + t² × (R + L) / 2`. The pair slides evenly. Its spacing
+changes by a quarter of the full amount at 15°, as does the narrowing of
+the mouth. This keeps the two eyes from exchanging speeds abruptly at rest.
+The renderer interpolates between samples. The small slope changes show
+up as a nonzero `pop` on the 1° sweep.
+
 In December 2026 we compared nine views of each corpus entry and
 turn-nod sweeps of Stella, Twin and Mint against a drawn rotation study
 of Stella. Increasing the plate's slide to 0.18 shifted the whole head and
@@ -279,11 +288,11 @@ The locks sway on the front hair's two springs (`HairSwayX`, `HairSwayZ`) at
 the same amplitude: no parameter, binding, physics rig or deformer of their
 own. At and above `rootEnd` a lock takes the bangs' own sway at that row, so
 the junction holds (the lock's own root-pinned profile would read none at its
-top, where the bangs already swing 0.19 × amp on the side-lock fixture); below
-the band it is its own root-pinned profile, `t^1.4` down its box, `amp` at its
-tip; between, the same weight blends the two. The bangs' share is not carried
-on down the lock: a 600 px lock starting at the top of 200 px bangs would
-swing its tip 4.7 × amp.
+top, where the bangs already swing 0.19 × amp on the side-lock fixture).
+Let `s` be the share of the swing already reached at `rootEnd` and `t` the
+fraction down the free length below it. The share grows from `s` to 1 as
+`s + (1 − s) × t^1.4`. Blending into a second root-pinned profile made a
+long lock bend back just below the join, particularly on Stella.
 
 Under a roll a lock hangs from its own root: it is turned back, about the
 point where it leaves the bangs (its box's centre column on `rootEnd`), by
@@ -371,7 +380,9 @@ first, then ears, then head:
   sideways with the chin: from 0.2 of the neck's height under the chin up
   it moves whole, fading to nothing at its base, and across it moves most at
   the centre, nothing at the neck's outline — at most 0.45 of the neck's
-  half-width, so the drawing between keeps more than half its width. Its rows
+  half-width or the distance from the chin tip to the base, whichever
+  is smaller. That second limit protects a short strip of neck cut off at
+  the bottom of a picture when the head rolls. Its rows
   are level, shared by every column (not slanted with the jaw's V, whose
   narrow cells the fade would fold).
 - **The ear islands** exist where the plate's outline steps out by 3 % of its
@@ -448,14 +459,13 @@ the front hair's `rowRuns`.
 
 The face layer carries a neck when, below its widest row, the plate settles
 onto a narrow plateau that runs on for at least 12 % of its height. A plate without
-one is all head island: a face drawn without a neck, its neck drawn on the torso
-(which turns only with the body's small follow), slides whole over the torso's
-neck, with no jaw cut, chin-shade band or hidden rows.
+one is all head island, with no jaw cut, chin-shade band or hidden rows.
+In that case the top of the torso bends under the jaw as described below.
 
 The plate, the blush, both hair layers and the side locks carry their own
 AngleX and AngleY keyforms (per vertex, under `headDeformer`); each feature
-family rides its own small warp grid, baked from its field at
-`AngleX, AngleY ∈ {−30, 0, 30}`:
+family rides its own small warp grid. The field is sampled every 5°
+from −30 through +30 on AngleX and at −30, 0, +30 on AngleY.
 
 | Family (grid)             | Parts                                                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -537,6 +547,22 @@ holds):
 | `ParamAngleX` (the follow) | −30, 0, 30 | BodyAngleX's field at `bodyFollowX` of it                               |
 | `ParamAngleZ` (the follow) | −30, 0, 30 | a clockwise rotation about H by β = `bodyFollowZ` × `bodyRoll` (1.2°)   |
 | `ParamBreath`              | 0, 1       | y by `breath`·hh (0.03): the shoulders' breath                          |
+
+**When the torso draws the neck.** The top of a straight neck can show
+beside the jaw when the head turns, looks up and rolls to the same side.
+If the face has no neck island and the body's top reaches more than two
+pads above the highest pivot, the warp divides the span from one pad
+above that pivot to the top of the paint into four cells. Neither the
+chin's cell nor a shoulder's participates in the bend.
+
+Let `h` be that span in pixels, `t` the fraction up it clamped to [0, 1]
+and `d = min(h, hh) × t²`. At AngleX +30, each row slides an additional
+`d × face / hh`, using the solved face slide in px. At AngleZ +30 it
+slides an additional `d × sin(ROLL_DEG − β)`, the horizontal reach of the
+head's own roll. Negative angles mirror both. The shift is constant across
+each row, so the neck keeps its width. The quadratic eases into the bend
+above the shoulders. A straight shear all the way to the base left a kink
+in the neck outline on Mint.
 
 **The head on the body.** The warp already moves the chin's cell, so the head
 deformer's own bindings are what the body leaves:
@@ -854,16 +880,16 @@ curvature the plate would need to put the eyes that far in front of its edge.
 
 `options.patches` corrects a generated rig where its shape is wrong at one
 stop (a lock that crosses the cheek at AngleX −30) without hand-editing the
-model. An op is a `displace`: a delta added to ONE existing keyform stop of a
-target, over a region. It is a delta, not a coordinate, so the corrective
-shape stays keyed to the stop and is regenerated underneath: retune the
-layout or `rigPlan`, re-rig, and the patch lands on the new rig.
+model. A `displace` op adds a delta over a region at one authored stop.
+Retune the layout or `rigPlan` and re-rig to apply it to the new shape.
 
 - **Target** — a feature grid (`eyeWarp_L`/`_R`, `browWarp_L`/`_R`,
   `noseWarp`, `mouthWarp`) or a mesh part with warps (`face`, `hair_front`, …).
-  `bodyWarp` and the matrix deformers are refused. `at` names the stop: a grid's,
-  both `ParamAngleX` and `ParamAngleY`, each of its stops, never both 0; a
-  part's, exactly one parameter at one of its warp keyform values, never
+  `bodyWarp` and the matrix deformers are refused. For a grid, `at` names
+  both `ParamAngleX` and `ParamAngleY`, each −30, 0 or 30, never both 0.
+  Between those stops the correction is linear. Each internal 5° sample
+  takes weight `max(0, 1 − |sample − AngleX| / 30)` on that row. For a
+  part, give one parameter at a warp keyform value, never
   `ParamAngleZ` or `ParamBodyAngleZ`: they roll the deformers the part hangs
   under, which would turn the displacement off the screen axes.
 - **Region** — fractions of a role's REST layer box, origin top-left, y down,
@@ -1515,12 +1541,10 @@ old eye is closing as it fades.
   a zero at that corner. A closing eye at smile 1 bends toward the arch as it
   closes, on (1 − o)·arch + o·its rest line, and reaches it shut, rather than
   closing on the closed line under a fading arch. The iris, pupil and highlight get none:
-  they are clipped to the white, which the line closes. The eye's lattice is
-  unchanged (`motionReach` reads the 1D warps only): the bent line stays in
-  the eye's own box, but toward smile 0 the smiling lash's lowest rows can
-  pass the lattice's bottom and are clamped there by the engine; that is
-  accepted, since at smile 0 that lash's opacity is 0, so the clamp is largest
-  where it is invisible. An engine without part `warp2d` draws the previous
+  they are clipped to the white, which the line closes. `motionReach`
+  includes the smiling lash at the shut, unsmiling corner, adding its
+  bend to the shut keyform. This keeps its lowest rows inside the eye
+  lattice even as the arch fades. An engine without part `warp2d` draws the previous
   eye (the closed line under a fading arch).
 - **Gaze** — iris, pupil (and half as far, a highlight) translate 0.2 of the
   iris's width sideways and 0.1 up or down, clipped to the white; they sit
@@ -2006,7 +2030,9 @@ Keys are `[t s, value]`.
   strand at rest. The report reads the iris's painted span, not what a
   strand covers of it, so a render measures a slightly smaller farEyeRatio
   than the report.
-- The nod is linear from 0 to each extreme; so is the turn.
+- Each half of the nod is linear. The eyes, brows, nose and mouth
+  interpolate linearly between the 5° turn samples. The rest of the
+  head uses the three main stops.
 - Nothing bounds the turn by a side lock: the far-cover and tail numbers
   are report-only (`hairSide`), no bound reads them yet. The cap's bound
   and its slide read the back hair's runs only, so a lock painted behind

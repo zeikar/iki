@@ -8,11 +8,11 @@
 import type { Field } from "./fields";
 import { cellsFor, clamp, roundTo, type Box } from "./layout";
 
-/** AngleX and AngleY stops: every motion is linear in each on either side of
- *  rest, so the extremes and rest carry it exactly, and the bilinear blend
- *  between them preserves the eyes' turn × nod term. */
+/** Authored stops for the meshes and patches. The features also sample
+ *  the turn between them to carry the curved foreshortening through rest. */
 export const X_STOPS = [-30, 0, 30];
 export const Y_STOPS = [-30, 0, 30];
+export const GRID_X = Array.from({ length: 13 }, (_, i) => (i - 6) * 5);
 
 export interface Lattice {
   box: Box;
@@ -43,11 +43,11 @@ export function lattice(
   return { box, cols, rows, points };
 }
 
-/** Keyforms for every (X_STOPS[i], Y_STOPS[j]) stop, filed at j·|X| + i. */
+/** Keyforms for every (GRID_X[i], Y_STOPS[j]) stop, filed at j·|X| + i. */
 export function bake(l: Lattice, field: Field): number[][] {
   const out: number[][] = [];
   for (const ay of Y_STOPS) {
-    for (const ax of X_STOPS) {
+    for (const ax of GRID_X) {
       const offsets: number[] = [];
       for (let k = 0; k < l.points.length; k += 2) {
         if (ax === 0 && ay === 0) {
@@ -67,8 +67,8 @@ export function bake(l: Lattice, field: Field): number[][] {
  *  AngleX stops around it. */
 export function keyformAt(keyforms: number[][], ax: number): number[] {
   const j = Y_STOPS.indexOf(0);
-  const row = X_STOPS.map((_, i) => keyforms[j * X_STOPS.length + i]);
-  return blendStops(X_STOPS, row, ax);
+  const row = GRID_X.map((_, i) => keyforms[j * GRID_X.length + i]);
+  return blendStops(GRID_X, row, ax);
 }
 
 /** Linear blend of per-stop offset arrays at `v` (clamped to the stops). */

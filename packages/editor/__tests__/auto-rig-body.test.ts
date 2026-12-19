@@ -874,6 +874,29 @@ describe("the body rig on a bust", () => {
     expect(() => parseIkiModel(model)).not.toThrow();
   });
 
+  it("carries the torso's hidden top under the turning jaw without tilting the chin's cell", () => {
+    const { layers, options } = character();
+    // Put the neck on the torso, with 100 px behind the jaw at rest.
+    const face = layers.find((l) => l.role === "face")!;
+    delete face.rowHalfWidths;
+    const body = bodyOf(layers);
+    body.bbox.y = face.bbox.y + face.bbox.h - 100;
+    body.bbox.h = body.cropH = CANVAS.height - body.bbox.y;
+    const { model: rig } = rigged(layers, options, CANVAS);
+    const { x, y } = headOf(rig).pivot;
+    for (const s of [-1, 1]) {
+      const pose = { [P.AngleX]: 30 * s, [P.AngleY]: 30, [P.AngleZ]: 30 * s };
+      const at = oracle.landerFor(rig, "body", pose);
+      const base = at(x, y).x;
+      const top = s * (at(x, y + 100).x - base);
+      // A straight neck uncovers the far corner when the chin rises.
+      expect(top).toBeGreaterThan(25);
+      expect(s * (at(x, y + 50).x - base)).toBeLessThan(top / 2);
+      expectNear(base, x + headCarry(rig, pose).x, 0.02);
+      expectNear(headRoll(rig, pose), -s * ROLL_DEG, 0.2);
+    }
+  });
+
   it("leaves the head rig as it was but for the head deformer and the neck's roll", () => {
     const noOrder = ({ order: _, ...p }: IkiPart) => p;
     for (const part of headOnly.model.parts) {

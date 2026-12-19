@@ -1851,7 +1851,7 @@ describe("autoRigFromLayers", () => {
     return paths;
   }
 
-  /** One deformer's 2D turn keyform at the −30° stop with AngleY 0, and the
+  /** One deformer's 2D turn keyform with AngleY 0, and the
    *  grid its offsets index. The layout is the format's
    *  (`packages/format/src/types.ts`, IkiWarpGrid and IkiGrid2DWarp):
    *  `(cols + 1) · (rows + 1)` nodes row-major with row 0 the TOP, a keyform
@@ -1860,6 +1860,7 @@ describe("autoRigFromLayers", () => {
   function turnKeyform(
     model: IkiModel,
     deformerId: string,
+    angleX = -30,
   ): { grid: IkiWarpGrid; offsets: number[] } {
     const deformer = model.deformers!.find((d) => d.id === deformerId)!;
     if (deformer.kind !== "warp" || deformer.warp2d === undefined) {
@@ -1869,8 +1870,9 @@ describe("autoRigFromLayers", () => {
     return {
       grid: deformer.grid,
       offsets:
-        keyforms2d[valuesY.indexOf(0) * valuesX.length + valuesX.indexOf(-30)]
-          .offsets,
+        keyforms2d[
+          valuesY.indexOf(0) * valuesX.length + valuesX.indexOf(angleX)
+        ].offsets,
     };
   }
 
@@ -2329,8 +2331,10 @@ describe("autoRigFromLayers", () => {
     // moved and nowhere else.
     const read = (p: string) =>
       parseIkiModel(JSON.parse(fs.readFileSync(p, "utf8")));
-    const before = turnKeyform(read(basePath), "eyeWarp_R").offsets;
-    const after = turnKeyform(read(patchedPath), "eyeWarp_R").offsets;
+    const original = read(basePath);
+    const restored = read(patchedPath);
+    const before = turnKeyform(original, "eyeWarp_R").offsets;
+    const after = turnKeyform(restored, "eyeWarp_R").offsets;
     expect(after).toHaveLength(before.length);
     let moved = 0;
     for (let k = 0; k < before.length; k += 2) {
@@ -2343,11 +2347,20 @@ describe("autoRigFromLayers", () => {
     }
     expect(moved).toBe(report.moved);
 
-    // With that one keyform put back, the patched model is the unpatched one:
-    // every other keyform of eyeWarp_R, every other deformer and every part.
-    const restored = read(patchedPath);
-    turnKeyform(restored, "eyeWarp_R").offsets.splice(0, Infinity, ...before);
-    expect(restored).toEqual(read(basePath));
+    // Only this side of the curve inherits the stop's correction, fading
+    // linearly to zero at rest. All other keyforms and parts stay identical.
+    for (let angle = -25; angle < 0; angle += 5) {
+      const from = turnKeyform(original, "eyeWarp_R", angle).offsets;
+      const to = turnKeyform(restored, "eyeWarp_R", angle).offsets;
+      for (let i = 0; i < from.length; i++) {
+        const delta = (after[i] - before[i]) * (-angle / 30);
+        if (delta === 0) expect(to[i]).toBe(from[i]);
+        else expect(Math.abs(to[i] - from[i] - delta)).toBeLessThan(0.05001);
+      }
+      to.splice(0, Infinity, ...from);
+    }
+    after.splice(0, Infinity, ...before);
+    expect(restored).toEqual(original);
   });
 
   it("refuses a patch op with an unknown key, an unknown target or the rest stop as patches[0]…, writing nothing", async () => {

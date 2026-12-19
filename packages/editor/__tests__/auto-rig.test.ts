@@ -683,14 +683,14 @@ describe("the other drivers", () => {
       parts: m.parts.map(({ warp2d: _w, ...p }) => p),
     });
 
-    // Re-recorded for the turn and nod. The smile bend and lower lash must
-    // still leave the eye lattices alone at every head angle.
+    // Includes the 5° turn samples and the lowered arch at smile 0.
+    // Adding a lower lash must leave both grids identical.
     const LAT =
-      "9aab348bb6c210df1825a1a19ad21175abd918cd749a23f4aab0681a0bbfb298";
+      "0496d5a707d1a1041a7c6860269446bc9c34b56c0e3f6a7cce62c8239d364b05";
     it.each([
       ["the fixture", hero.model],
       ["with a lower lash", lowerModel],
-    ])("leaves the eye lattices as they were, %s", (_name, m) => {
+    ])("preserves the reference eye grids, %s", (_name, m) => {
       expect(lattices(m)).toBe(LAT);
     });
     const heroPlain = plain(hero.model);
@@ -849,7 +849,7 @@ describe("the other drivers", () => {
       }
     });
 
-    it("keeps the bent parts inside the eye's lattice, and at smile 0 the four", () => {
+    it("keeps every bent part inside the eye lattice at both ends of the smile", () => {
       for (const [m, lower] of [
         [hero.model, false],
         [lowerModel, true],
@@ -870,8 +870,6 @@ describe("the other drivers", () => {
         };
         for (const id of [...idsOf("L", lower), "lash_smile_L"]) {
           inside(id, { [P.EyeOpenLeft]: 0, [P.EyeSmileLeft]: 1 });
-        }
-        for (const id of idsOf("L", lower)) {
           inside(id, { [P.EyeOpenLeft]: 0, [P.EyeSmileLeft]: 0 });
         }
       }

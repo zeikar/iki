@@ -6,9 +6,8 @@
  * rides the face, the back hair (the head's shell) follows the head a
  * little, and the torso,
  * which the head hangs from, follows it only a little (`body.ts`). A nod
- * curves the jaw and eyes. A roll turns the head about the chin. Every
- * curve is linear in its parameter, so one keyform per extreme carries it
- * exactly.
+ * curves the jaw and eyes. A roll turns the head about the chin. The
+ * feature grids sample the turn between these extremes (`grid.ts`).
  *
  * The magnitudes are our own values, `PROFILE_VALUES`: the head's picked by
  * eye on our own characters, the body's still provisional

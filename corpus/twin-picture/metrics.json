@@ -6,8 +6,8 @@
   "partCount": 30,
   "parameterCount": 24,
   "atlasBytes": 851434,
-  "modelBytes": 1940528,
-  "modelSha256": "7ac37f7c931ec298e7dc9023776d3f55088196302a1464d0c16beb960e5ce7de",
+  "modelBytes": 2018619,
+  "modelSha256": "007eae1a9d1dd5c0f95418823194ed7ca5bbe27b13dcc0fc47cd59ce8cccc653",
   "turn": {
     "achieved": {
       "eyeShift": 0.2012,
@@ -20,14 +20,7 @@
   "patches": null,
   "folds": {
     "poses": 761,
-    "offenders": [
-      {
-        "id": "face",
-        "kind": "flip",
-        "ratio": -27.90755189609035,
-        "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
-      }
-    ]
+    "offenders": []
   },
   "physics": [
     {

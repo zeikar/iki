@@ -8,6 +8,7 @@ import { CANVAS, character } from "./helpers/character";
 import {
   landVertices,
   landedXAt,
+  signedAreas,
   triangles,
   plateDraws,
   exposedStill,
@@ -212,12 +213,20 @@ describe("the jaw cut", () => {
         expect(draws(x, y), `(${x}, ${y})`).toBe(true);
       }
     }
-    // A jaw stroke measured right at the bottom of a short neck.
-    expect(() =>
-      withJaw((rows) => {
-        for (let i = 0; i < rows.length; i++) if (rows[i] >= 0) rows[i] = 757;
-      }),
-    ).not.toThrow();
+  });
+
+  it("keeps the neck unfolded when only two pixels remain under the jaw", () => {
+    const stub = withJaw((rows) => {
+      for (let i = 0; i < rows.length; i++) if (rows[i] >= 0) rows[i] = 757;
+    });
+    const indices = stub.parts.find((p) => p.id === "face")!.mesh!.indices;
+    const areas = (ax: number) =>
+      signedAreas(landVertices(stub, "face", X30(ax)), indices);
+    const rest = areas(0);
+    for (const ax of [-30, 30]) {
+      const ratios = areas(ax).map((v, i) => v / rest[i]);
+      expect(Math.min(...ratios)).toBeGreaterThan(0.1);
+    }
   });
 });
 

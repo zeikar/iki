@@ -10,7 +10,8 @@
  * top to bottom:
  * - band A, weight 1, from P (`BODY_GRID_PAD`) above the highest of the
  *   body's top and the pivots down to `yFull`: CHEST_DROP under the chin, or
- *   P above the lowest pivot if that is lower;
+ *   P above the lowest pivot if that is lower. A neck painted on the torso
+ *   also bends toward the head above all the pivots;
  * - the ramp, weight smoothstep(a, yFull, y), down to the hips' line a
  *   (`hipLine`), weight 0, so the waist bends smoothly into the legs;
  * - one weight-0 cell from a to P under the lower of a and the body's bottom.
@@ -190,6 +191,8 @@ export interface BodyLattice {
   weights: number[];
   /** Band A's lowest line, model y. */
   yFull: number;
+  /** Only rows above this line can bend with the jaw. */
+  neckBase: number;
 }
 
 /**
@@ -205,6 +208,7 @@ export function bodyLattice(
   hh: number,
   pivots: Point[],
   anchor: number,
+  neckOnBody = false,
 ): BodyLattice {
   const b = boxOfLayer(body);
   // Lines are worked out in whole hundredths, the grid the model is written
@@ -227,7 +231,8 @@ export function bodyLattice(
     // hundredth clear of each.
     full = Math.min(Math.max(Math.round((a + p) / 2), a + 1), p - 1);
   }
-  const top = Math.max(g(b.y1), ...all.map((q) => g(q.y))) + pad;
+  const abovePivots = Math.max(...all.map((q) => g(q.y))) + pad;
+  const top = Math.max(g(b.y1) + pad, abovePivots);
   const bottom = Math.min(a, g(b.y0)) - pad;
 
   // Lines `from` down to `to` in `cells` even rows, snapped to the grid, the
@@ -242,7 +247,11 @@ export function bodyLattice(
     out.push(to);
     return out;
   };
-  const bandA = split(top, full, cellsFor((top - full) / 100, 96, 1, 8));
+  // A shear in a pivot's own cell would rotate the head or an arm. Give
+  // the hidden neck its own rows, keeping the top of the paint on a line.
+  const base = neckOnBody && g(b.y1) > abovePivots + pad ? abovePivots : top;
+  const bandA = split(base, full, cellsFor((base - full) / 100, 96, 1, 8));
+  if (top > base) bandA.unshift(top, ...split(g(b.y1), base, 4).slice(0, -1));
   const ramp = split(full, a, cellsFor((full - a) / 100, 96, 2, 8));
   const rows = [...bandA, ...ramp.slice(1, -1)];
   const ys = [...rows.map((y) => y / 100), anchor, bottom / 100];
@@ -255,7 +264,7 @@ export function bodyLattice(
   for (let c = 0; c <= cols; c++) {
     xs.push(roundTo(x0 + ((x1 - x0) * c) / cols, 0.01));
   }
-  return { xs, ys, weights, yFull: full / 100 };
+  return { xs, ys, weights, yFull: full / 100, neckBase: base / 100 };
 }
 
 /**
@@ -310,6 +319,7 @@ export function bodyMesh(b: Box, rows: number[]): IkiMesh {
  * - BodyAngleZ ±10: the rotation about H = (cx(body), a) by −bodyRoll;
  * - AngleX ±30 (the follow): BodyAngleX's field at bodyFollowX of it;
  * - AngleZ ±30 (the follow): the rotation about H by −β, β = `followRoll`;
+ *   both follows also bend the top of a neck drawn behind the jaw;
  * - Breath 1: y by breath·hh (the shoulders' breath).
  * BodyAngleZ and AngleZ are clockwise-positive (Live2D's) and a rotation is
  * CCW-positive, hence the minus. Rest keyforms are zero, and offsets are
@@ -321,15 +331,33 @@ export function buildBodyWarp({
   chin,
   hh,
   pivots,
+  neckSlide,
 }: {
   body: LayerInput;
   chin: Point;
   hh: number;
   pivots: Point[];
+  /** Solved plate slide in px when the neck is drawn on the torso. */
+  neckSlide?: number;
 }): { deformer: IkiWarpDeformer; mesh: IkiMesh } {
   const b = boxOfLayer(body);
   const anchor = hipLine(body);
-  const { xs, ys, weights } = bodyLattice(body, chin, hh, pivots, anchor);
+  const { xs, ys, weights, neckBase } = bodyLattice(
+    body,
+    chin,
+    hh,
+    pivots,
+    anchor,
+    neckSlide !== undefined,
+  );
+  // The far corner can peek out on a turn with the chin raised. Bend
+  // toward the plate's slide and the head's own roll, easing in from
+  // zero slope at the join. A whole row moves together to keep its width.
+  const height = b.y1 - neckBase;
+  const bend = (y: number) =>
+    y <= neckBase
+      ? 0
+      : Math.min(hh, height) * Math.min(1, (y - neckBase) / height) ** 2;
   const hx = cx(b);
   // The upper body's field at the extreme's share t (−1, 0 or 1).
   const turn = (x: number, t: number) =>
@@ -376,8 +404,14 @@ export function buildBodyWarp({
       warp(P.BodyAngleZ, BODY_STOPS, (x, y, t) =>
         roll(x, y, -t * BODY.rollDeg),
       ),
-      warp(P.AngleX, X_STOPS, (x, _y, t) => [BODY.followX * turn(x, t), 0]),
-      warp(P.AngleZ, Z_STOPS, (x, y, t) => roll(x, y, -t * BODY.followRoll)),
+      warp(P.AngleX, X_STOPS, (x, y, t) => [
+        BODY.followX * turn(x, t) + t * bend(y) * ((neckSlide ?? 0) / hh),
+        0,
+      ]),
+      warp(P.AngleZ, Z_STOPS, (x, y, t) => {
+        const [dx, dy] = roll(x, y, -t * BODY.followRoll);
+        return [dx + bend(y) * Math.sin(t * headOwnRoll(true) * DEG), dy];
+      }),
       warp(P.Breath, [0, 1], (_x, _y, t) => [0, t * AMPLITUDE.breathBody * hh]),
     ],
   };

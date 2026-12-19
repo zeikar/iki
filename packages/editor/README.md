@@ -76,7 +76,8 @@ translates, with the chin easing ahead from the cheek down. The near eye
 travels farther than the far one, each brow follows its eye and the mouth
 takes the average shift and narrows a little. The nose travels farthest.
 The eyes foreshorten about their centres horizontally on turns and
-vertically on nods. The front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`), and turns the head's
+vertically on nods. Their spacing and the mouth's narrowing change with
+the square of the turn, sampled every 5° through the front view. The front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`), and turns the head's
 outline, where it draws it, only as the back hair turns — though on its cap the turn never carries its outer
 edge further outside the back hair painted behind it than the nod alone does —
 and the back hair, the head's shell, follows the head by 0.3 of the face's turn and nod; the neck and the
@@ -87,7 +88,8 @@ On diagonal turns the eyes and brows tilt together. AngleZ rolls the head
 14° about the chin.
 A `body` rides a body warp that breathes, follows the head's turn and tilt a
 little and turns on `ParamBodyAngleX/Y/Z`, its legs planted, and the head
-hangs from it. `arm_L` / `arm_R`, each a whole arm drawn hanging with its
+hangs from it. A neck painted on the torso bends toward the jaw above
+the head and arm pivots. `arm_L` / `arm_R`, each a whole arm drawn hanging with its
 shoulder at the top, hang from it too: each becomes an elbow cap, an upper
 arm and a forearm cut from the one crop, turning about the shoulder and the
 elbow on `ParamArmL/R` and `ParamElbowL/R`. An arm needs a `body`.
@@ -106,7 +108,9 @@ profile in three groups (`turn`, `hair`, `eyes`: the whole turn, the
 features' lead, the far ear's follow, the front hair's follow, its outline's and its top's share, the blink and the
 hair sway), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
 stops (`RigPatch`), replayed on every rig and reported through
-`options.onPatchesApplied`; a refused op throws `PatchError`. `options.customParts` adds parts the
+`options.onPatchesApplied`. A feature-grid patch still takes −30, 0 or 30
+on each axis. Its correction interpolates linearly through the intermediate
+turn samples. A refused op throws `PatchError`. `options.customParts` adds parts the
 auto-rigger has no role for (`CustomPart`: `id`, `layer`, `anchor`, `tie`,
 `after`, and `occlusion`: roles whose parts hide it by an amount keyed on a
 parameter), unrigged on `headDeformer` with a plain mesh and drawn after the

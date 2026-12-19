@@ -247,9 +247,7 @@ describe("the side locks", () => {
     }
   });
 
-  it("each tip sways the bangs' amplitude, however long", () => {
-    // Below the band the lock's own root-pinned profile: its tip travels the
-    // bangs' amplitude, however far below the bangs' share it hangs.
+  it("sway grows from the bangs to the full amplitude at each tip", () => {
     for (const id of LOCKS) {
       const rows = lockRows(id);
       for (const s of [-20, 20]) {
@@ -258,10 +256,13 @@ describe("the side locks", () => {
           Math.max(...row.map(([x, y]) => Math.abs(lock(x, y).x - x)));
         const tip = rows[rows.length - 1];
         expect(Math.abs(travel(tip) - AMP), `${id} tip ${s}`).toBeLessThan(1);
+        let previous = 0;
         for (const row of rows) {
-          expect(travel(row), `${id} y ${row[0][1]} ${s}`).toBeLessThanOrEqual(
-            AMP + 1e-3,
-          );
+          const dx = travel(row);
+          const at = `${id} y ${row[0][1]} ${s}`;
+          expect(dx, at).toBeLessThanOrEqual(AMP + 1e-3);
+          expect(dx, at).toBeGreaterThanOrEqual(previous - 1e-3);
+          previous = dx;
         }
       }
     }

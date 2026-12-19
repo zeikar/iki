@@ -6,8 +6,8 @@
   "partCount": 30,
   "parameterCount": 24,
   "atlasBytes": 987426,
-  "modelBytes": 2060136,
-  "modelSha256": "cc950cad5ac887207d149d10121a4159b66bf056419392e753c8b8b36fb8c195",
+  "modelBytes": 2155537,
+  "modelSha256": "50b7fef25e2d5a85ee54efcf2ae5dd81b56b2a43d2be00de86da7871c001ccf7",
   "turn": {
     "achieved": {
       "eyeShift": 0.2033,
@@ -20,14 +20,7 @@
   "patches": null,
   "folds": {
     "poses": 761,
-    "offenders": [
-      {
-        "id": "lash_smile_R",
-        "kind": "collapse",
-        "ratio": 0.09075187157535912,
-        "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10 ParamEyeLOpen=0 ParamEyeROpen=0 ParamMouthOpenY=0"
-      }
-    ]
+    "offenders": []
   },
   "physics": [
     {
@@ -146,7 +139,7 @@
         },
         "tiePx": 2.574,
         "slide": {
-          "px": 1.724,
+          "px": 1.725,
           "onAnchorPx": 1.007
         },
         "exposed": {
@@ -167,17 +160,17 @@
             "param": "ParamAngleY",
             "fromBare": [
               13.802,
-              7.667
+              7.668
             ],
             "travel": 21.47
           },
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              240.21,
-              240.21
+              240.235,
+              240.269
             ],
-            "travel": 314.743
+            "travel": 314.805
           },
           {
             "param": "ParamHairBackSway",
@@ -226,10 +219,10 @@
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              241.229,
-              241.229
+              241.253,
+              241.289
             ],
-            "travel": 315.38
+            "travel": 315.44
           },
           {
             "param": "ParamHairBackSway",
