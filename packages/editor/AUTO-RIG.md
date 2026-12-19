@@ -1930,7 +1930,7 @@ old eye is closing as it fades.
 
 ## Expressions and motions
 
-Every rigged model declares six motions, two loops and, by default, up to eight expressions
+By default, every rigged model declares six motions, two loops and up to eight expressions
 (nine with a `squeeze` eye set; a caller's own add more; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A caller's own merge into them (`Extra
 expressions, motions and loops`). A term adds unless noted. A rig with a
