@@ -1375,9 +1375,9 @@ non-empty, unique expression id and any non-empty group name, and
   whole in its slot, any other is added after the rig's. A host addresses a
   clip as (group, index), and a loop's clips all animate its first clip's
   parameters, so a clip is never appended to a default group. The record is
-  built with own keys (`Object.fromEntries`), so a `__proto__` group survives
-  as the format keeps it, and it enumerates in JavaScript's own-key order: an
-  integer-like name (`"1"`) comes before `Nod`. `extraLoops.Idle` is the
+  built by object spread, which defines own keys, so a `__proto__` group
+  survives as the format keeps it, and it enumerates in JavaScript's own-key
+  order: an integer-like name (`"1"`) comes before `Nod`. `extraLoops.Idle` is the
   format's: the loop the model starts on, taking from the procedural idle only
   the head and gaze parameters it keys. `extraMotions.Idle` is refused, as the
   format refuses it, the message pointing at `extraLoops["Idle"]`.

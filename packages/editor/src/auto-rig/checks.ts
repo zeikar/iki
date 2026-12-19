@@ -331,13 +331,14 @@ const RESERVED_IDS: ReadonlySet<string> = new Set(
  * parameters the rig has declared so far. An id is a pose's name in the fold
  * report and a key of a `render_poses` pose, so it is a plain identifier (and
  * not `__proto__`, which those tools' record parsing drops); a standard id
- * keeps its meaning for a host, and an id one of this call's eye sets declares
- * (`eyeSetParameters`) would switch on the expression that then writes it.
+ * keeps its meaning for a host. An id one of this call's eye sets declares is
+ * among `declared` (the rig pushes the sets' parameters first), so it is
+ * refused as one the rig declares: it would switch on the expression that
+ * then writes it.
  */
 export function checkExtraParameters(
   list: unknown,
   declared: readonly IkiParameter[],
-  eyeSetParameters: ReadonlySet<string>,
 ): ExtraParameter[] {
   if (!Array.isArray(list)) {
     throw new ExtraParameterError(
@@ -368,9 +369,9 @@ export function checkExtraParameters(
         `${at}.id "__proto__" is refused: a pose record drops that key, so the channel would vanish from render_poses and probe_rig`,
       );
     }
-    if (RESERVED_IDS.has(id) || eyeSetParameters.has(id)) {
+    if (RESERVED_IDS.has(id)) {
       throw new ExtraParameterError(
-        `${at}.id "${id}" is a standard parameter or an eye-set parameter: those keep their meaning for a host, so pick a name of your own`,
+        `${at}.id "${id}" is a standard parameter: those keep their meaning for a host, so pick a name of your own`,
       );
     }
     if (taken.has(id)) {

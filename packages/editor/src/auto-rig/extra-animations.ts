@@ -279,21 +279,14 @@ export function mergeExpressions(
 
 /**
  * The rig's clip groups with the caller's: a group the rig emits is replaced
- * whole in its slot, any other added after. Built with own keys
- * (`Object.fromEntries`), so a `__proto__` group survives as the format keeps
- * it; the record enumerates in JavaScript's own-key order, an integer-like
- * name (`"1"`) first.
+ * whole in its slot, any other added after. Object spread defines own keys,
+ * so a `__proto__` group survives as the format keeps it; the record
+ * enumerates in JavaScript's own-key order, an integer-like name (`"1"`)
+ * first.
  */
 export function mergeClipGroups(
   rig: Record<string, IkiMotionClip[]>,
   extra: Record<string, IkiMotionClip[]>,
 ): Record<string, IkiMotionClip[]> {
-  return Object.fromEntries([
-    ...Object.keys(rig).map(
-      (g) => [g, Object.hasOwn(extra, g) ? extra[g] : rig[g]] as const,
-    ),
-    ...Object.keys(extra)
-      .filter((g) => !Object.hasOwn(rig, g))
-      .map((g) => [g, extra[g]] as const),
-  ]);
+  return { ...rig, ...extra };
 }

@@ -304,11 +304,7 @@ export function generateIkiFromLayerSet(
   const extraParameters =
     options.extraParameters === undefined
       ? []
-      : checkExtraParameters(
-          options.extraParameters,
-          parameters,
-          new Set(eyeSetExpressions.map(eyeSetParameter)),
-        );
+      : checkExtraParameters(options.extraParameters, parameters);
   parameters.push(...extraParameters);
   // After the declared parameters exist and before any rigging, as the bakes.
   const extraPhysics =
