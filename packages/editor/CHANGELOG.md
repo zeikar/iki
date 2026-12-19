@@ -1,5 +1,15 @@
 # @ikijs/editor
 
+## 0.48.0
+
+### Minor Changes
+
+- ba7fdaa: Add the opt-in rig plan field `hair.surface` (0 to 1, default 0): above the eyes the front hair's ride follows the dome its own outline draws, and both hair layers roll about it, carried by the back hair's turn, so the crown turns as one surface. The default rigs the same model as before; a front hair that draws no dome reports the field clamped at 0.
+
+### Patch Changes
+
+- 4078026: Smooth the eyes, brows and mouth through front-facing turns while preserving the original full-turn poses and patch anchors. Let side locks sway continuously from the fringe to their tips. Keep the neck under the jaw during turns and prevent folds in short necks and fading smile lashes.
+
 ## 0.47.1
 
 ### Patch Changes
