@@ -11,7 +11,7 @@ each constant is what it is.
 | `rig-plan.ts`     | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                                                                    |
 | `roles.ts`        | the role table (draw order, family) and `parseLayerRoles`                                                                                                      |
 | `layout.ts`       | boxes, rounding, grid meshes                                                                                                                                   |
-| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut                                                                            |
+| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut; the crown's ellipse                                                       |
 | `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                                                                         |
 | `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                                                              |
 | `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
@@ -334,6 +334,24 @@ landed, signed toward the face (how far inside the head the corner sits). A numb
 that cannot be read is left out: `cover` when no lock row on the plate
 carries a run that covers the head's edge at rest, `tail` when the lock has no run on the eye's centre row; a lock without
 `rowRuns` reports only `unavailable`. Nothing reads these numbers yet.
+
+### The crown surface
+
+`fitCrown` (`head.ts`) fits the crown: an ellipse on the head's axis,
+w² = rx² · (1 − ((y − cy) / ry)²), off the front hair's own outline. On each
+pixel row of `hair_front`'s `rowRuns`, from its top down to its widest row at
+or above the eye row (the first of the widest, should several rows share that
+width), w is half the width between the outline's outer edges either side of
+the axis (a row that does not reach past the axis on both sides is skipped).
+w² is fitted as a quadratic in the row by least squares, so the ellipse's top
+is free: hair cropped at the top of its layer, or drawn flat there, still fits.
+There is no crown without `hair_front` or its `rowRuns`, with fewer than three
+rows in the span, when the quadratic does not open downward (the outline is
+not a dome: bangs that widen in a straight line, or a cone), or when its
+coefficients, rx² or ry are not finite and positive where they must be (a
+singular system included). The back hair is not read: on Stella its outer curls
+keep the joint outline widening all the way to the eye row. Nothing reads it
+yet.
 
 ## The plate, the neck and the ears
 

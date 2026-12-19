@@ -100,6 +100,15 @@ export interface CharacterOptions {
    *  back hair past their edges. On the solid band the back is solid ±298,
    *  36 px past the bangs' edges. */
   narrowCap?: boolean;
+  /** As `wideBack`, but on the crown band the bangs are one ellipse,
+   *  `CROWN_DOME`: half-width 262 on its centre row, the crown band's end
+   *  (canvas y 210, model y 290), and half-height 230, so its top (canvas
+   *  y −20) lies above the bangs' crop and their top row (10) is cut across
+   *  it, ±130. Its widest rows meet the temple's ±262. Over it the back hair
+   *  is a dome `CROWN_DOME.margin` (32) px past the bangs' edge on every row
+   *  of the band, from row 0. Composes with `thinTemple`, whose rows from
+   *  the plate's top (row 200) it leaves to that option. */
+  crownDome?: boolean;
   /** As `wideBack`, but on the solid band the back is solid ±298, 36 px past
    *  the bangs' edges (as `narrowCap`'s): at hairFollow 2 the temple's rows,
    *  looking down, outrun it, while the crown and the cap's top row, backed
@@ -195,6 +204,8 @@ export interface CharacterOptions {
  *   dome ±100 on row 10 widening 0.3 px per row (±160 by row 210), the back
  *   a dome 32 px wider from row 0 to 190, then solid ±320; on `solid` the
  *   back solid ±298;
+ * - under `crownDome`, on `crown` the bangs `CROWN_DOME`'s ellipse and the
+ *   back a dome its margin wider (`thinTemple`'s rows from 200 its own);
  * - under `tuckedTemple`, `temple` as `wideBack`'s but for its last 30 rows,
  *   `fullBack`'s;
  * - `solid`: from the brows down, the eye row (433.5) among them: the back
@@ -219,13 +230,19 @@ const FULL_BACK_ROWS = {
   stroke: [730, 970],
 } as const;
 
+/** The `crownDome` bangs' ellipse, canvas px: its centre row (canvas y), its
+ *  half-width there and half-height, and how far past its edge the back
+ *  hair's dome reaches. */
+export const CROWN_DOME = { row: 210, rx: 262, ry: 230, margin: 32 } as const;
+
 /** The `fullBack` layers' `rowRuns`, one entry per crop row: the bangs'
  *  crop holds canvas rows 10–969, the back's rows 0–999. The back's crown is
  *  as `crown` names: `fullBack`'s, or the `tuft`, `dip` or `shoulderDip`
  *  option's; `wide`, `crownGap`, `faceGap`, `besideFaceGap`, `plateTopGap`,
  *  `plateTopStep`, `narrowCap`, `tightSolid`, `tuckedTemple` and `sideLocks` are the
  *  `wideBack` option's and those built on it;
- *  `tightLock` is `fullBack`'s crown over its own solid band. */
+ *  `tightLock` is `fullBack`'s crown over its own solid band. `ellipse` lays
+ *  `crownDome`'s ellipse over the crown band. */
 function fullBackRuns(
   crown:
     | "full"
@@ -246,6 +263,7 @@ function fullBackRuns(
     | "thinTemple",
   /** `thinTemple`'s cover. */
   cover = 0,
+  ellipse = false,
 ): {
   front: number[][];
   back: number[][];
@@ -324,6 +342,13 @@ function fullBackRuns(
       f = [500 - w, 500 + w];
       if (k < 191) b = [500 - w - 32, 500 + w + 32];
     }
+    if (ellipse && k < temple[0]) {
+      const { row, rx, ry, margin } = CROWN_DOME;
+      const d = (k + 0.5 - row) / ry;
+      const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - d * d)));
+      f = [500 - w, 500 + w];
+      b = [500 - w - margin, 500 + w + margin];
+    }
     if (
       (crown === "narrowCap" || crown === "tightSolid") &&
       k >= solid[0] &&
@@ -374,6 +399,7 @@ export function character(opts: CharacterOptions = {}): {
     plateTopGap = false,
     plateTopStep = false,
     narrowCap = false,
+    crownDome = false,
     tightSolid = false,
     tuckedTemple = false,
     tightLock = false,
@@ -404,7 +430,7 @@ export function character(opts: CharacterOptions = {}): {
   ).find(([, on]) => on)?.[0];
   const shallow = shallowEyes || unevenEyes;
   const shortFringe = shortFringeOnly || shortFringeRuns;
-  const fullBack = opts.fullBack === true || variant !== undefined;
+  const fullBack = opts.fullBack === true || variant !== undefined || crownDome;
   const face = FACE;
   const halfWidths = faceRows(face.h);
   const layers: LayerInput[] = [
@@ -497,7 +523,11 @@ export function character(opts: CharacterOptions = {}): {
   }
   if (hair) {
     const runs = fullBack
-      ? fullBackRuns(variant ?? "full", thinTemple)
+      ? fullBackRuns(
+          variant ?? (crownDome ? "wide" : "full"),
+          thinTemple,
+          crownDome,
+        )
       : undefined;
     layers.push(
       runs

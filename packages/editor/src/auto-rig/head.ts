@@ -586,3 +586,78 @@ export function buildHeadFrame(
     faceRuns,
   };
 }
+
+/** The crown: an ellipse on the head's axis, w² = rx² · (1 − ((y − cy) / ry)²)
+ *  for the half-width w on model row y. */
+export interface Crown {
+  /** Its centre row, model y. */
+  cy: number;
+  /** Its half-width on that row, px. */
+  rx: number;
+  /** Its half-height, px. */
+  ry: number;
+}
+
+/**
+ * The crown fitted to the front hair's outline (`frontBox`, its box): on each
+ * pixel row from its top down to its widest row at or above the eye row, the
+ * half-width between its outer edges either side of the axis; w² is fitted as
+ * a quadratic in the row by least squares. The ellipse's top is left free, so
+ * hair cropped or flat at its top still fits. The back hair is not read: curls
+ * drawn wide behind the bangs keep the joint outline widening to the eye row.
+ * `undefined` without the front hair's runs, with fewer than three rows, or
+ * when the quadratic is not a dome.
+ */
+export function fitCrown(frame: HeadFrame, frontBox: Box): Crown | undefined {
+  const top = frontBox.y1;
+  if (frame.hairRuns("hair_front", top - 0.5) === undefined) return undefined;
+  const rows: { y: number; w: number }[] = [];
+  let widest = 0;
+  let end = 0;
+  for (let y = top - 0.5; y > frontBox.y0 && y >= frame.eyeY; y--) {
+    const runs = frame.hairRuns("hair_front", y)!;
+    const left = outerEdge(runs, frame.axisX, -1);
+    const right = outerEdge(runs, frame.axisX, 1);
+    if (left === undefined || right === undefined) continue;
+    const w = (right - left) / 2;
+    rows.push({ y, w });
+    // The first row of the widest: a band of one width below it adds nothing
+    // a dome draws.
+    if (w > widest) {
+      widest = w;
+      end = rows.length;
+    }
+  }
+  if (end < 3) return undefined;
+  const span = rows.slice(0, end);
+  // w² = a t² + b t + c, t the row about the span's mean (for conditioning).
+  const mean = span.reduce((s, r) => s + r.y, 0) / span.length;
+  const s = [0, 0, 0, 0, 0];
+  const r = [0, 0, 0];
+  for (const { y, w } of span) {
+    const t = y - mean;
+    for (let k = 0; k <= 4; k++) s[k] += t ** k;
+    for (let k = 0; k <= 2; k++) r[k] += t ** k * w * w;
+  }
+  // The normal equations, by Cramer's rule.
+  const det3 = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const m = [
+    [s[4], s[3], s[2]],
+    [s[3], s[2], s[1]],
+    [s[2], s[1], s[0]],
+  ];
+  const rhs = [r[2], r[1], r[0]];
+  const d = det3(m);
+  const [a, b, c] = [0, 1, 2].map(
+    (j) =>
+      det3(m.map((row, i) => row.map((v, k) => (k === j ? rhs[i] : v)))) / d,
+  );
+  if (![a, b, c].every(Number.isFinite) || !(a < 0)) return undefined;
+  const rx2 = c - (b * b) / (4 * a);
+  const ry = Math.sqrt(rx2 / -a);
+  if (!(rx2 > 0) || !Number.isFinite(ry)) return undefined;
+  return { cy: mean - b / (2 * a), rx: Math.sqrt(rx2), ry };
+}
