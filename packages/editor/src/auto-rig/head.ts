@@ -606,7 +606,7 @@ export interface Crown {
  * hair cropped or flat at its top still fits. The back hair is not read: curls
  * drawn wide behind the bangs keep the joint outline widening to the eye row.
  * `undefined` without the front hair's runs, with fewer than three rows, or
- * when the quadratic is not a dome.
+ * when the quadratic is not a dome that pixel rounding could not draw alone.
  */
 export function fitCrown(frame: HeadFrame, frontBox: Box): Crown | undefined {
   const top = frontBox.y1;
@@ -656,6 +656,11 @@ export function fitCrown(frame: HeadFrame, frontBox: Box): Crown | undefined {
       det3(m.map((row, i) => row.map((v, k) => (k === j ? rhs[i] : v)))) / d,
   );
   if (![a, b, c].every(Number.isFinite) || !(a < 0)) return undefined;
+  // Rounding each edge to a pixel moves w by up to a pixel and w² by up to
+  // the widest w's two; a curve whose bend over the span's half does not
+  // exceed that is a straight outline the rounding drew, not a dome.
+  const half = (span[0].y - span[span.length - 1].y) / 2;
+  if (-a * half * half <= 2 * widest) return undefined;
   const rx2 = c - (b * b) / (4 * a);
   const ry = Math.sqrt(rx2 / -a);
   if (!(rx2 > 0) || !Number.isFinite(ry)) return undefined;

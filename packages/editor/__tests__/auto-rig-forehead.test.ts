@@ -131,6 +131,15 @@ describe("the forehead under the bangs on the turn", () => {
     };
     const off = rig(dome).model;
     const on = rig(dome, {}, { rigPlan: { hair: { surface: 1 } } }).model;
+    // The roll lifts the bangs' top row, which the leak below reads.
+    const topX = edgeOf("hair_front", front.bbox.y)[1] - 0.5;
+    for (const ax of [-30, 30]) {
+      const lifted = (m: IkiModel) =>
+        landerFor(m, "hair_front", X30(ax))(topX, rowY(front.bbox.y)).y -
+        rowY(front.bbox.y);
+      expect(lifted(off), `off, AngleX ${ax}`).toBeCloseTo(0, 3);
+      expect(Math.abs(lifted(on)), `on, AngleX ${ax}`).toBeGreaterThan(0.5);
+    }
     for (const side of [-1, 1] as const) {
       for (const ax of [15 * side, 30 * side]) {
         const was = landedLeaks(off, side, ax);

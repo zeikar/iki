@@ -78,7 +78,7 @@ takes the average shift and narrows a little. The nose travels farthest.
 The eyes foreshorten about their centres horizontally on turns and
 vertically on nods. Their spacing and the mouth's narrowing change with
 the square of the turn, sampled every 5° through the front view. The front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`, or turning above the eyes as the dome its outline draws with `hair.surface`), and turns the head's
-outline, where it draws it, only as the back hair turns — though on its cap the turn never carries its outer
+outline, where it draws it, only as the back hair turns — though on its cap, with `hair.surface` at 0, the turn never carries its outer
 edge further outside the back hair painted behind it than the nod alone does —
 and the back hair, the head's shell, follows the head by 0.3 of the face's turn and nod; the neck and the
 ears the face layer paints are cut off into islands of the plate's own mesh,

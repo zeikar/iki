@@ -58,6 +58,26 @@ describe("fitCrown", () => {
     expect(crownOf({ narrowCap: true })).toBeUndefined();
   });
 
+  it("finds none where the outline is straight to the pixel", () => {
+    // A half-width widening 12 px over 350 rows, rounded: its quadratic's
+    // curvature is below what the rounding alone could draw.
+    const rows = 350;
+    expect(
+      crownOf({ wideBack: true }, (l) =>
+        l.role === "hair_front"
+          ? {
+              ...l,
+              rowRuns: l.rowRuns!.map((runs, k) => {
+                if (k >= rows || runs.length === 0) return runs;
+                const w = Math.round(250 + (12 * k) / rows);
+                return [500 - w, 500 + w];
+              }),
+            }
+          : l,
+      ),
+    ).toBeUndefined();
+  });
+
   it("finds none with fewer than three rows", () => {
     // One width on every row: the widest row is the first.
     expect(crownOf({ shortFringeRuns: true })).toBeUndefined();
@@ -197,7 +217,8 @@ describe("hair.surface", () => {
       }
     }
     for (const p of on.model.parts) {
-      const y = (m: IkiModel) => p.warps?.find((w) => w.parameter === P.AngleY);
+      const y = (m: IkiModel) =>
+        part(m, p.id).warps?.find((w) => w.parameter === P.AngleY);
       expect(y(on.model), p.id).toEqual(y(off.model));
     }
   });
@@ -273,6 +294,21 @@ describe("hair.surface", () => {
           }
         }
       }
+    }
+  });
+
+  it("builds a finite model where the hair's two layers turn alike", () => {
+    // A follow of 0.3 puts the front hair's ride at the back hair's own.
+    const opts = { crownDome: true, tuckedTemple: true };
+    for (const follow of [0.3, 0.1]) {
+      const { model } = build(opts, { hair: { surface: 1, follow } });
+      expect(model).toEqual(build(opts, { hair: { follow } }).model);
+      for (const p of model.parts)
+        for (const w of p.warps ?? [])
+          for (const k of w.keyforms)
+            expect(k.offsets.every(Number.isFinite), `${p.id} ${follow}`).toBe(
+              true,
+            );
     }
   });
 

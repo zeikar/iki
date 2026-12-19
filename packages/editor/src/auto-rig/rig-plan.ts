@@ -215,7 +215,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting; the ride above the eyes is as it is with hair.surface at 0`,
+    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting while hair.surface is 0`,
   },
   {
     path: "hair.outlineFollow",
@@ -266,7 +266,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "how much of the hair above the eyes turns as the dome the front hair's outline draws, instead of by hair.crown's grade: its ride over the back hair's turn follows that ellipse, and both hair layers roll about it, carried by the back hair's turn, so the crown turns as one surface (0: off, the rig of before; it needs the front hair's measured rows to draw a dome, and a front hair without one reports it clamped at 0)",
+    what: "how much of the hair above the eyes turns as the dome the front hair's outline draws, instead of by hair.crown's grade: its ride over the back hair's turn follows that ellipse, and both hair layers roll about it, carried by the back hair's turn, so the crown turns as one surface (0: off, the rig of before; it needs the front hair's measured rows to draw a dome, and a front hair without one reports it clamped at 0; it is applied as asked: read the fold report and the turn-and-nod corner poses)",
   },
   {
     path: "hair.sway",

@@ -384,13 +384,15 @@ export function generateIkiFromLayerSet(
     hairFrontGrid: has("hair_front")
       ? hairFrontGrid(box("hair_front"), solveFrame, boxes)
       : undefined,
-    crown: has("hair_front")
-      ? fitCrown(solveFrame, box("hair_front"))
-      : undefined,
+    crown:
+      has("hair_front") && plan.hair.surface > 0
+        ? fitCrown(solveFrame, box("hair_front"))
+        : undefined,
     // The rows the surface's start row is read off, the mesh's own.
-    hairBackRows: has("hair_back")
-      ? backHairRows(box("hair_back"), solveFrame)
-      : undefined,
+    hairBackRows:
+      has("hair_back") && plan.hair.surface > 0
+        ? backHairRows(box("hair_back"), solveFrame)
+        : undefined,
   };
   const build = (q: Parameters<typeof buildTurn>[2]) =>
     buildTurn(solveFrame, landmarks, q, plan.profile.TURN);
