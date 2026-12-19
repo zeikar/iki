@@ -10,7 +10,7 @@
 
 import type { Family } from "./roles";
 import { clamp, cx, cy, DEG, smoothstep, type Box } from "./layout";
-import { outerEdge, runReach, type HeadFrame } from "./head";
+import { outerEdge, runReach, type Crown, type HeadFrame } from "./head";
 import { NOD, TURN } from "./profile";
 
 export type Field = (
@@ -51,6 +51,13 @@ export interface TurnModel {
   /** The front hair's share of its ride over the back hair's turn that its
    *  top row keeps (the plan's `hair.crown`). */
   hairCrown: number;
+  /** The share of the crown surface's turn above the eyes (the plan's
+   *  `hair.surface`); 0 leaves the hair's turn as it is without a surface. */
+  hairSurface: number;
+  /** The ellipse the front hair's outline draws, where it draws one. */
+  crown?: Crown;
+  /** The back hair's mesh vertex rows, model y, top to bottom. */
+  hairBackRows?: number[];
   /** The hair layers' width at full turn, about the axis (the silhouette). */
   shellScale: number;
   /** The far ear's outer edge's share of the plate's slide. */
@@ -241,6 +248,7 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
   }
   const plate = plateField(m);
   const front = hairFrontField(m);
+  const surfaced = hairSurface(m) !== undefined;
   const { inner } = hairFrontBends(f, m.boxes);
   const cell = faceCellPx(f);
   const fade = FOREHEAD_FADE * f.hh;
@@ -248,6 +256,35 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
   // Per side and pixel row under the plate's top: the hold the row asks for
   // (0: none), where it is whole from, as an offset from the axis, and the
   // span it eases over inside that.
+  // With the surface raised the plate does not roll and the bangs' edge does:
+  // the edge lands off its row, so each side's landed edges (x by height, the
+  // rows above the plate's top too) are read where the row's height falls.
+  const landed = sides.map((side) => {
+    if (!surfaced) return [];
+    const rows = Array.from({ length: count }, (_, i) => top - i - 0.5);
+    for (let y = top + 0.5; y < m.hairTop; y += 1) rows.push(y);
+    const out: [number, number][] = [];
+    for (const y of rows) {
+      const runs = f.hairRuns("hair_front", y);
+      const hair = runs && outerEdge(runs, f.axisX, side);
+      if (hair === undefined) continue;
+      const at = hair - side * 0.5;
+      const [dx, dy] = front(at, y, 30 * side, 0);
+      out.push([y + dy, at + dx]);
+    }
+    return out.sort((p, q) => p[0] - q[0]);
+  });
+  const edgeAt = (k: number, y: number) => {
+    const pts = landed[k];
+    if (y <= pts[0][0]) return pts[0][1];
+    for (let j = 1; j < pts.length; j++) {
+      if (y <= pts[j][0]) {
+        const t = (y - pts[j - 1][0]) / (pts[j][0] - pts[j - 1][0]);
+        return pts[j - 1][1] + t * (pts[j][1] - pts[j - 1][1]);
+      }
+    }
+    return pts[pts.length - 1][1];
+  };
   const hold = sides.map(() => new Float64Array(count));
   const whole = sides.map(() => new Float64Array(count));
   const span = sides.map(() => new Float64Array(count));
@@ -265,7 +302,9 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
       const cover = side * (hair - edge);
       const room = Math.max(0, cover);
       const goes = side * plate(edge - side * 0.5, y, 30 * side, 0)[0];
-      const held = side * front(hair - side * 0.5, y, 30 * side, 0)[0];
+      const held = surfaced
+        ? side * (edgeAt(k, y) - (hair - side * 0.5))
+        : side * front(hair - side * 0.5, y, 30 * side, 0)[0];
       const need =
         clamp(1 + cover / fade, 0, 1) *
         Math.max(0, goes - held - room + Math.min(1, room));
@@ -580,6 +619,107 @@ export function hairGradeWeight(top: number, end: number, y: number): number {
   return Math.min(1, Math.max(0, (y - end) / (top - end)));
 }
 
+/** The crown grade's rows, model y: the hair's top, its end row (the lowest
+ *  vertex row at or above the higher eye's top and the irises' top, the hair's
+ *  last row where it ends higher; none above them leaves the turn ungraded),
+ *  and the mesh's rounding of a row. The mesh stores each row's coordinate
+ *  rounded to 1e-5 of its height, so the y a vertex row is called with can
+ *  lie that far off the row it is: a row takes its own weight, not a hair's
+ *  breadth of a neighbour's. */
+function gradeSpan(m: TurnModel): { top: number; end: number; tol: number } {
+  const eyes = [m.boxes.eye_L, m.boxes.eye_R].filter(
+    (e): e is Box => e !== undefined,
+  );
+  // The higher eye's own top (the grade's blend averages the two).
+  const highEyeTop =
+    eyes.length > 0 ? Math.max(...eyes.map((e) => e.y1)) : m.frame.eyeY + 0.5;
+  const irisTop = Math.max(
+    ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
+  );
+  return {
+    top: m.hairTop,
+    end:
+      m.hairFrontGrid?.ys
+        .filter((y) => y >= Math.max(highEyeTop, irisTop))
+        .at(-1) ?? m.hairTop,
+    tol: m.hairFrontGrid
+      ? (m.hairFrontGrid.ys[0] - m.hairFrontGrid.ys.at(-1)!) * 1e-5
+      : 0,
+  };
+}
+
+/** The hair's crown as one surface: the ellipse the front hair's outline
+ *  draws (`Crown`), a weight that grows from the start row up to the hair's
+ *  top, the front hair's depth on it, and the roll that turns both hair
+ *  layers about it. */
+interface Surface {
+  /** The surface's share at rest model y: 0 at and below the start row. */
+  weight: (y: number) => number;
+  /** The front hair's depth at rest (x, y): 1 on the axis at the centre row,
+   *  0 on and outside the ellipse. */
+  depth: (x: number, y: number) => number;
+  /** Where the roll puts a hair point at rest (x, y) that today's turn
+   *  displaces by (dx, dy), as the displacement from (x, y). */
+  roll: (
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    ax: number,
+  ) => [number, number];
+}
+
+/**
+ * The surface, where the plan raises it and it has something to turn: a
+ * crown, and a start row under the front hair's top. The start row is the
+ * lowest back-hair vertex row at or above the grade's end row (that end row
+ * itself with none, or without a back hair), so every vertex at or below it,
+ * of either mesh, keeps its keyform.
+ */
+function hairSurface(m: TurnModel): Surface | undefined {
+  const crown = m.crown;
+  if (m.hairSurface <= 0 || crown === undefined) return undefined;
+  const { top, end, tol } = gradeSpan(m);
+  const below = (m.hairBackRows ?? []).filter((y) => y >= end - tol);
+  const start = below.length > 0 ? Math.min(...below) : end;
+  if (start >= top - tol) return undefined;
+  const { axisX } = m.frame;
+  const { rx, ry } = crown;
+  const weight = (y: number) =>
+    y - start <= tol ? 0 : m.hairSurface * smoothstep(start, top, y);
+  return {
+    weight,
+    depth: (x, y) => {
+      const h = Math.max(0, y - crown.cy);
+      return clamp(1 - ((x - axisX) / rx) ** 2 - (h / ry) ** 2, 0, 1);
+    },
+    roll: (x, y, dx, dy, ax) => {
+      const w = weight(y);
+      if (w === 0 || ax === 0) return [dx, dy];
+      // About the crown's centre, carried by the back hair's turn, by the
+      // rotation that maps the ellipse onto itself: a point at its apex
+      // travels rx × sin(angle) along the turn.
+      const angle = (ax / 30) * w * ((m.hairFront - m.hairBack) / rx);
+      const sin = Math.sin(angle);
+      const cos = Math.cos(angle);
+      const ox = axisX + (ax / 30) * m.hairBack;
+      const px = x + dx - ox;
+      const py = y + dy - crown.cy;
+      // Under the centre row the point turns as one on it.
+      const up = Math.max(0, py);
+      return [
+        ox + px * cos + (rx / ry) * up * sin - x,
+        crown.cy + (-ry / rx) * px * sin + up * cos + (py - up) - y,
+      ];
+    },
+  };
+}
+
+/** Whether the plan's surface does anything on this model. */
+export function hairSurfaced(m: TurnModel): boolean {
+  return hairSurface(m) !== undefined;
+}
+
 /**
  * The front hair: over the face its bangs and the inner parts of its side
  * locks ride the face (and over the far eye, as far as that eye's corner
@@ -627,9 +767,6 @@ function hairFrontField(m: TurnModel): Field {
       ? eyes.reduce((t, e) => t + (e.y1 - e.y0), 0) / eyes.length
       : 1;
   const eyeTop = eyeY + eyeH / 2;
-  // The higher eye's own top (`eyeTop` averages the two).
-  const highEyeTop =
-    eyes.length > 0 ? Math.max(...eyes.map((e) => e.y1)) : eyeTop;
   const irisTop = Math.max(
     ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
   );
@@ -665,21 +802,8 @@ function hairFrontField(m: TurnModel): Field {
     eyeTop,
     irisTop,
   );
-  // The grade's end row: the lowest vertex row at or above the higher eye's
-  // top and the irises' top, the hair's last row where it ends higher. None above
-  // them leaves the turn ungraded.
-  const gradeTop = m.hairTop;
-  const gradeEnd =
-    m.hairFrontGrid?.ys
-      .filter((y) => y >= Math.max(highEyeTop, irisTop))
-      .at(-1) ?? gradeTop;
-  // The mesh stores each row's coordinate rounded to 1e-5 of its height, so
-  // the y a vertex row is called with can lie that far off the row it is: the
-  // end row (and the top row) take their own weight, not a hair's breadth of
-  // a neighbour's.
-  const rowTol = m.hairFrontGrid
-    ? (m.hairFrontGrid.ys[0] - m.hairFrontGrid.ys.at(-1)!) * 1e-5
-    : 0;
+  const { top: gradeTop, end: gradeEnd, tol: rowTol } = gradeSpan(m);
+  const surface = hairSurface(m);
   const gradeAt = (y: number) =>
     hairGradeWeight(
       gradeTop,
@@ -707,12 +831,21 @@ function hairFrontField(m: TurnModel): Field {
     const a = Math.abs(ax) / 30;
     const bound = boundOf(x, Math.min(y, capTop), s);
     const toBack = (1 - m.hairCrown) * gradeAt(y);
-    const rx =
-      s * a * (bound + (m.hairBack - bound) * toBack) +
-      a * (m.shellScale - 1) * (x - f.axisX);
+    // The ride's share over the back hair's turn: the grade's, blended toward
+    // the dome's depth by the surface's weight.
+    const w = surface?.weight(y) ?? 0;
+    const ride =
+      w === 0 ? undefined : (1 - w) * (1 - toBack) + w * surface!.depth(x, y);
+    const dx =
+      ride === undefined
+        ? s * a * (bound + (m.hairBack - bound) * toBack) +
+          a * (m.shellScale - 1) * (x - f.axisX)
+        : s * a * (m.hairBack + (bound - m.hairBack) * ride) +
+          a * (m.shellScale - 1) * (x - f.axisX);
     const ry = nodDy(NOD.hairFront, ay, f.hh);
     const by = nodDy(cap, ay, f.hh);
-    return [rx, by + crownBlend(m, y) * (ry - by)];
+    const dy = by + crownBlend(m, y) * (ry - by);
+    return surface === undefined ? [dx, dy] : surface.roll(x, y, dx, dy, ax);
   };
 }
 
@@ -1583,8 +1716,16 @@ export function familyField(m: TurnModel, family: Family): Field {
       return hairFrontField(m);
     case "hair_side":
       return hairSideField(m);
-    case "hair_back":
-      return hairField(m, m.hairBack, NOD.hairBack);
+    case "hair_back": {
+      const back = hairField(m, m.hairBack, NOD.hairBack);
+      const surface = hairSurface(m);
+      return surface === undefined
+        ? back
+        : (x, y, ax, ay) => {
+            const [dx, dy] = back(x, y, ax, ay);
+            return surface.roll(x, y, dx, dy, ax);
+          };
+    }
     case "body":
     case "arm":
     case "forearm_pose":

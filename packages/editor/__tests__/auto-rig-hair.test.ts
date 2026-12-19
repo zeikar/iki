@@ -8,11 +8,13 @@ import { NOD, TURN } from "../src/auto-rig/profile";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
 import { type ParamValues } from "./helpers/render-oracle";
 import {
+  inTriangle,
   landVertices,
   landedXAt,
   landedYAt,
   landerFor,
   rig as rigGraded,
+  triangles,
   ALL_RUNS,
   EYE_Y,
   HH,
@@ -136,6 +138,37 @@ describe("the head turn", () => {
           rest[0][i] +
           a * (rest[1][i] - rest[0][i]) +
           b * (rest[2][i] - rest[0][i]);
+        return { col: at(0) + 500, row: Math.floor(500 - at(1)) };
+      };
+    };
+    /**
+     * `backRest` for a back hair whose landing is not affine (the surface's
+     * roll turns a point by its height): the landed triangle of `hair_back`
+     * holding the point, and the rest coordinates of its corners interpolated
+     * there. A point no triangle holds is off the back hair, on a row no
+     * crop reaches.
+     */
+    const backRestByTriangle = (m: IkiModel, pose: ParamValues) => {
+      const part = m.parts.find((p) => p.id === "hair_back")!;
+      const v = landVertices(m, "hair_back", pose);
+      const rest = (i: number) => [
+        part.transform.x + part.mesh!.vertices[2 * i] * part.width,
+        part.transform.y + part.mesh!.vertices[2 * i + 1] * part.height,
+      ];
+      const tris = triangles(part.mesh!.indices);
+      return (x: number, y: number) => {
+        const t = tris.find((c) => inTriangle(v, c, x, y));
+        if (t === undefined) return { col: 0, row: -1e6 };
+        // Barycentric weights of (x, y) in the landed triangle.
+        const [a, b, c] = t.map((i) => [v[2 * i], v[2 * i + 1]]);
+        const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+        const wa =
+          ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
+        const wb =
+          ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+        const w = [wa, wb, 1 - wa - wb];
+        const at = (k: 0 | 1) =>
+          t.reduce((sum, i, j) => sum + w[j] * rest(i)[k], 0);
         return { col: at(0) + 500, row: Math.floor(500 - at(1)) };
       };
     };
@@ -353,6 +386,10 @@ describe("the head turn", () => {
       poses: number[][],
       inside: (k: number) => boolean = () => false,
       from?: number,
+      {
+        reader = backRest,
+        slack = ROUNDING,
+      }: { reader?: typeof backRest; slack?: number } = {},
     ) => {
       const front = layerOf(opts, "hair_front");
       const back = layerOf(opts, "hair_back");
@@ -368,11 +405,12 @@ describe("the head turn", () => {
         }
       }
       const nods = new Map<string, number[]>();
+      const steps: (number | undefined)[] = [];
       for (const [ax, ay, az] of poses) {
         const nod = { [P.AngleY]: ay, [P.AngleZ]: az };
         let base = nods.get(`${ay} ${az}`);
         if (base === undefined) {
-          const toBack = backRest(m, nod);
+          const toBack = reader(m, nod);
           const land = landerFor(m, "hair_front", nod);
           base = edges.map(({ k, side, ce }) => {
             const { step } = landedOnBack(back, land, toBack, k, ce, side);
@@ -387,14 +425,15 @@ describe("the head turn", () => {
           nods.set(`${ay} ${az}`, base);
         }
         const pose = { [P.AngleX]: ax, ...nod };
-        const toBack = backRest(m, pose);
+        const toBack = reader(m, pose);
         const land = landerFor(m, "hair_front", pose);
         edges.forEach(({ k, side, ce }, i) => {
           const label = `${name}, row ${k}, side ${side}, AngleX ${ax}, AngleY ${ay}, AngleZ ${az}`;
           const at = landedOnBack(back, land, toBack, k, ce, side);
           expect(at.step ?? Infinity, label).toBeLessThanOrEqual(
-            base[i] + ROUNDING,
+            base[i] + slack,
           );
+          steps.push(at.step);
           if (!inside(k)) return;
           // From the edge's own pixel to where it lands (going out), or
           // across the strip it leaves (coming in), less the rounding.
@@ -409,7 +448,7 @@ describe("the head turn", () => {
           ).toBe(true);
         });
       }
-      return { edges: edges.length, sides };
+      return { edges: edges.length, sides, steps };
     };
 
     it("keeps every cap edge no further outside the back hair than the nod alone puts it", () => {
@@ -470,6 +509,57 @@ describe("the head turn", () => {
         );
         // Every row's edge is backed at rest.
         expect(edges).toBe(sides);
+      }
+    });
+
+    it("reads the cap's bound alike through the back hair's triangles at hair.surface 0, and holds it with the surface raised", () => {
+      // The pose list of the narrowCap case above, on the crown dome: the
+      // triangle reader steps every edge as the affine one does; with the
+      // surface at 1, at the profile's follow and at 2, no edge goes further
+      // past the back hair than at the nod alone, less a pixel for the two
+      // meshes sampling the roll on different cells.
+      const opts = { crownDome: true };
+      const poses: number[][] = [];
+      for (const ax of [-30, -15, 15, 30])
+        for (const ay of [-30, -15, 0, 15, 30])
+          for (const az of [-30, 0, 30]) poses.push([ax, ay, az]);
+      const off = rig(opts).model;
+      const affine = expectCapBound("crownDome", opts, off, poses);
+      const tri = expectCapBound(
+        "crownDome",
+        opts,
+        off,
+        poses,
+        undefined,
+        undefined,
+        {
+          reader: backRestByTriangle,
+        },
+      );
+      expect(affine.edges).toBeGreaterThan(0);
+      expect(tri.steps).toHaveLength(affine.steps.length);
+      affine.steps.forEach((step, i) => {
+        if (step === undefined)
+          expect(tri.steps[i], `step ${i}`).toBeUndefined();
+        else
+          expect(
+            Math.abs(tri.steps[i]! - step),
+            `step ${i}`,
+          ).toBeLessThanOrEqual(ROUNDING);
+      });
+      for (const hair of [{ surface: 1 }, { surface: 1, follow: 2 }]) {
+        const { model, plan } = rig(opts, {}, { rigPlan: { hair } });
+        expect(plan!.effective["hair.surface"]).toBe(1);
+        const { edges } = expectCapBound(
+          `crownDome ${JSON.stringify(hair)}`,
+          opts,
+          model,
+          poses,
+          undefined,
+          undefined,
+          { reader: backRestByTriangle, slack: 1 },
+        );
+        expect(edges).toBeGreaterThan(0);
       }
     });
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { StandardParameter as P, type IkiModel } from "@ikijs/format";
 import { generateIkiFromLayerSet, type TurnSolveReport } from "@ikijs/editor";
 import { AMPLITUDE, ROLL_DEG } from "../src/auto-rig/profile";
-import { CANVAS, character } from "./helpers/character";
+import { CANVAS, character, type CharacterOptions } from "./helpers/character";
+import { buildHeadFrame } from "../src/auto-rig/head";
+import type { GenerateOptions } from "../src/auto-rig/types";
 import { type ParamValues } from "./helpers/render-oracle";
 import {
   landVertices,
@@ -271,25 +273,31 @@ describe("the side locks", () => {
   describe("the far-eye room report", () => {
     const report = sideLocks.report!;
 
-    /** The set with every lock cut to its top `h` rows. */
-    function cut(h: number) {
-      const { layers, options } = character({ sideLocks: true });
+    /** The set (`opts`, by default the fixture's locks) with every lock cut
+     *  to its top `h` rows and moved `up` rows, rigged with `rigPlan`. */
+    function cut(
+      h: number,
+      opts: CharacterOptions = { sideLocks: true },
+      rigPlan?: GenerateOptions["rigPlan"],
+      up = 0,
+    ) {
+      const { layers, options } = character(opts);
       let r: TurnSolveReport | undefined;
-      generateIkiFromLayerSet(
+      const model = generateIkiFromLayerSet(
         layers.map((l) =>
           l.role.startsWith("hair_side_")
             ? {
                 ...l,
-                bbox: { ...l.bbox, h },
+                bbox: { ...l.bbox, y: l.bbox.y - up, h },
                 cropH: h,
                 rowRuns: l.rowRuns!.slice(0, h),
               }
             : l,
         ),
         CANVAS,
-        { ...options, onTurnSolved: (x) => (r = x) },
+        { ...options, rigPlan, onTurnSolved: (x) => (r = x) },
       );
-      return r!;
+      return { model, report: r! };
     }
 
     it("reads the lock covering the plate's edge and the eye's tail under it", () => {
@@ -353,6 +361,55 @@ describe("the side locks", () => {
       }
     });
 
+    it("reads the cover where the lock's edge lands once the surface is raised", () => {
+      // The locks, cut to rows far above the start row (model y 111), where
+      // the roll lifts the lock's edge: the head's edge is read on the row
+      // that edge lands at, not the one it rests on.
+      const opts = { crownDome: true, sideLocks: true };
+      const layers = character(opts).layers;
+      const frame = buildHeadFrame(layers, {});
+      /** The head's edge on `side` at `ax`, model x, on the row model y falls
+       *  on: the plate's outline carries no vertical turn on the turn. */
+      const headEdge = (m: IkiModel, side: -1 | 1, ax: number, y: number) => {
+        const edge = frame.axisX + side * frame.headHalfAt(y);
+        return (
+          landerFor(m, "face", { [P.AngleX]: ax })(edge - side * 0.5, y).x +
+          side * 0.5
+        );
+      };
+      // Cut to its top 50 rows and moved up 100: rows 200–249, model y 300
+      // down to 251.
+      const { model, report: now } = cut(
+        50,
+        opts,
+        { hair: { surface: 1 } },
+        100,
+      );
+      const set = (rigPlan?: GenerateOptions["rigPlan"]) =>
+        cut(50, opts, rigPlan, 100).report;
+      expect(set({ hair: { surface: 0 } })).toEqual(set());
+      for (const [key, side] of [
+        ["left", -1],
+        ["right", 1],
+      ] as const) {
+        const { role, cover } = now.hairSide![key]!;
+        // The lock's outer edge, a hair inside it, at the reported row.
+        const runs = layers.find((l) => l.role === role)!.rowRuns![0];
+        const outer = (side < 0 ? runs[0] : runs[runs.length - 1]) - 500;
+        const at = landerFor(model, role, { [P.AngleX]: cover!.deg })(
+          outer - side * 1e-3,
+          cover!.y,
+        );
+        const landed = side * (at.x - headEdge(model, side, cover!.deg, at.y));
+        const rest =
+          side * (at.x - headEdge(model, side, cover!.deg, cover!.y));
+        // The report's number is the landed reading, to the keyforms'
+        // rounding; the rest row's reading is off it by more.
+        expect(Math.abs(landed - cover!.px), key).toBeLessThan(0.05);
+        expect(Math.abs(rest - cover!.px), key).toBeGreaterThan(0.15);
+      }
+    });
+
     it("reports unavailable for a lock without rowRuns, and nothing else", () => {
       const { report: r } = rig(
         { sideLocks: true },
@@ -413,7 +470,7 @@ describe("the side locks", () => {
 
     it("omits the tail where a lock stops short of the eye's row", () => {
       // Rows 300–400: on the plate, above the eye's centre row (433.5).
-      const r = cut(100);
+      const { report: r } = cut(100);
       for (const side of ["left", "right"] as const) {
         const room = r.hairSide![side]!;
         expect(room.cover, side).toBeDefined();

@@ -311,8 +311,33 @@ describe("rigPlan", () => {
       );
   });
 
+  it("lists hair.surface after hair.crown, off by default", () => {
+    const paths = RIG_PLAN_FIELDS.map((f) => f.path);
+    expect(paths.indexOf("hair.surface")).toBe(paths.indexOf("hair.crown") + 1);
+    const f = RIG_PLAN_FIELDS.find((x) => x.path === "hair.surface")!;
+    expect(f).toMatchObject({
+      group: "hair",
+      key: "surface",
+      kind: "absolute",
+      unit: "share of the crown surface's turn, above the eyes",
+      default: 0,
+      range: [0, 1],
+      recommended: [0, 1],
+      step: 0.25,
+      cue: null,
+      fitBy: null,
+      provisional: false,
+      migratedFrom: null,
+    });
+    expect(f.poses).toEqual([
+      { ParamAngleX: -30 },
+      { ParamAngleX: 30 },
+      { ParamAngleX: 15 },
+    ]);
+  });
+
   it("keeps a consistent catalog", () => {
-    expect(RIG_PLAN_FIELDS).toHaveLength(10);
+    expect(RIG_PLAN_FIELDS).toHaveLength(11);
     expect(
       RIG_PLAN_FIELDS.filter((f) => f.provisional).map((f) => f.path),
     ).toEqual(["turn.eyeForeshorten", "turn.noseLead"]);

@@ -21,6 +21,7 @@ import {
   chinSlide,
   familyField,
   farEarCovered,
+  hairSurfaced,
   type TurnModel,
 } from "./fields";
 import { type Profile } from "./profile";
@@ -314,6 +315,8 @@ export interface TurnParams {
   /** The share of its ride over the back hair's turn the front hair's top
    *  row keeps. */
   crown: number;
+  /** The share of the crown surface's turn above the eyes (0: off). */
+  surface: number;
   /** The eyes' foreshortening per unit of turn (1 = the profile's, at the
    *  profile's turn). */
   fore: number;
@@ -391,6 +394,7 @@ export function fitTurn(
     outline: plan.hair.outlineFollow,
     earFar: plan.turn.farEar,
     crown: plan.hair.crown,
+    surface: plan.hair.surface,
     fore: targets.farEyeRatio === undefined ? plan.turn.eyeForeshorten : 1,
     shell: 1,
     noseLead:
@@ -641,7 +645,7 @@ function featureInPlate(
 export function turnReport(
   ctx: SolveContext,
   fit: TurnFit,
-  rendered: Lander,
+  rendered: Lander & { y?: Lander },
 ): TurnSolveReport {
   const { frame } = ctx;
   const m = fit.model;
@@ -669,7 +673,12 @@ export function turnReport(
   };
   const overlap = strandOverlaps(ctx, rendered, hb);
   if (overlap !== undefined) report.strandOverlap = overlap;
-  const hairSide = hairSideRoom(ctx, rendered, m.boxes);
+  const hairSide = hairSideRoom(
+    ctx,
+    rendered,
+    m.boxes,
+    hairSurfaced(m) ? rendered.y : undefined,
+  );
   if (hairSide !== undefined) report.hairSide = hairSide;
   return report;
 }
@@ -681,7 +690,14 @@ export function buildTurn(
   frame: HeadFrame,
   landmarks: Pick<
     TurnModel,
-    "boxes" | "noseAt" | "noseTopY" | "mouthAt" | "hairTop" | "hairFrontGrid"
+    | "boxes"
+    | "noseAt"
+    | "noseTopY"
+    | "mouthAt"
+    | "hairTop"
+    | "hairFrontGrid"
+    | "crown"
+    | "hairBackRows"
   >,
   q: TurnParams,
   turn: Profile["TURN"],
@@ -732,6 +748,7 @@ export function buildTurn(
     hairBack: shell,
     shellScale: q.shell,
     hairCrown: q.crown,
+    hairSurface: q.surface,
     earFar: q.earFar,
     earFarScale: 1 + A * (turn.earFarScale - 1),
     ...landmarks,

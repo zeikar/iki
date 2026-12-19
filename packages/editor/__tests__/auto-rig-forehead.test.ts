@@ -7,6 +7,7 @@ import { character, type CharacterOptions } from "./helpers/character";
 import {
   landVertices,
   landedXAt,
+  landerFor,
   rig,
   signedAreas,
   ALL_RUNS,
@@ -92,6 +93,55 @@ describe("the forehead under the bangs on the turn", () => {
         // Held no further than that: the outline stays within a pixel and a
         // half of the bangs' edge.
         expect(leak(model, thin, k, side, 30 * side)).toBeGreaterThan(-1.5);
+      }
+    }
+  });
+
+  it("keeps the forehead under the rolled bangs, read at the height where the outline lands", () => {
+    // The surface rolls the bangs' edge off its row and the plate's outline
+    // does not turn: the leak is the outline's landed edge against the bangs'
+    // landed edge at the outline's landed height, both in x and y.
+    const dome: CharacterOptions = { crownDome: true, thinTemple: 4 };
+    const layers = character(dome).layers;
+    const front = layers.find((l) => l.role === "hair_front")!;
+    const edgeOf = (role: string, row: number) => {
+      const l = layers.find((l) => l.role === role)!;
+      const runs = l.rowRuns![row - l.bbox.y];
+      return [runs[0] - 500, runs[runs.length - 1] - 500] as const;
+    };
+    const landedLeaks = (m: IkiModel, side: -1 | 1, ax: number) => {
+      const at = (role: string, row: number) => {
+        const x = edgeOf(role, row)[side < 0 ? 0 : 1];
+        const p = landerFor(m, role, X30(ax))(x - side * 0.5, rowY(row));
+        return { x: p.x + side * 0.5, y: p.y };
+      };
+      const hair = Array.from({ length: front.rowRuns!.length }, (_, i) =>
+        at("hair_front", front.bbox.y + i),
+      ).sort((a, b) => a.y - b.y);
+      return rows(PLATE_TOP + 2, TEMPLE_END).map((k) => {
+        const face = at("face", k);
+        const j = Math.max(
+          1,
+          hair.findIndex((h) => h.y >= face.y),
+        );
+        const [a, b] = [hair[j - 1], hair[j]];
+        const t = (face.y - a.y) / (b.y - a.y);
+        return { k, leak: side * (face.x - (a.x + t * (b.x - a.x))) };
+      });
+    };
+    const off = rig(dome).model;
+    const on = rig(dome, {}, { rigPlan: { hair: { surface: 1 } } }).model;
+    for (const side of [-1, 1] as const) {
+      for (const ax of [15 * side, 30 * side]) {
+        const was = landedLeaks(off, side, ax);
+        const now = landedLeaks(on, side, ax);
+        now.forEach(({ k, leak: l }, i) => {
+          expect(was[i].leak, `off, row ${k}, ${ax}`).toBeCloseTo(
+            leak(off, dome, k, side, ax),
+            3,
+          );
+          expect(l, `row ${k}, AngleX ${ax}`).toBeLessThanOrEqual(1);
+        });
       }
     }
   });

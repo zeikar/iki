@@ -1226,6 +1226,7 @@ describe("MCP server integration", () => {
       "hair.follow",
       "hair.outlineFollow",
       "hair.crown",
+      "hair.surface",
       "hair.sway",
       "eyes.blink",
     ]);

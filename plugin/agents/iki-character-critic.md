@@ -841,7 +841,7 @@ tipping — the features moving further than the plate, the face shortening a
 little looking down — or the whole head slides up and down unchanged. No
 plan field reaches the nod: its keyforms are the profile's own vertical
 displacements, which `rigPlan.turn.amount`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
-`hair.outlineFollow` and `hair.crown` (the turn's) and `eyes.blink` and `hair.sway` (their own
+`hair.outlineFollow`, `hair.crown` and `hair.surface` (the turn's) and `eyes.blink` and `hair.sway` (their own
 parameters) all leave as measured. A nod defect local to one feature (one
 feature sliding against its neighbour, say) is therefore a `patch` at the
 `ParamAngleY` stop past the 15° render, which shows it at half strength —

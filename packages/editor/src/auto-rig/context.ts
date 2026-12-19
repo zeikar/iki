@@ -9,6 +9,7 @@ import type { HeadFrame } from "./head";
 import {
   boxOfLayer,
   boxOfPixels,
+  bh,
   bw,
   cx,
   cy,
@@ -160,22 +161,30 @@ export function renderedLander(
   parts: IkiPart[],
   grids: Map<Family, { lattice: Lattice; keyforms: number[][] }>,
   from: Map<string, number> = new Map(),
-): Lander {
+): Lander & { y: Lander } {
   const analytic = new Map<Family, ReturnType<typeof familyField>>();
-  const landed = new Map<string, number[]>();
+  const landed = new Map<string, { xs: number[]; ys: number[] }>();
   const field = (role: string) => {
     const family = roleSpec(role).family;
     let f = analytic.get(family);
     if (f === undefined) analytic.set(family, (f = familyField(turn, family)));
     return f;
   };
-  return (role, x, y, ax) => {
+  // The landed point's x and y, the y read off the part's own AngleX keyforms
+  // (the grid's, where it has one).
+  const at = (
+    role: string,
+    x: number,
+    y: number,
+    ax: number,
+  ): [number, number] => {
     const family = roleSpec(role).family;
     const part = parts.find((p) => p.id === role);
     const g = grids.get(family);
     const warp = part?.warps?.find((w) => w.parameter === P.AngleX);
     if (part === undefined || part.mesh === undefined || (!g && !warp)) {
-      return x + field(role)(x, y, ax, 0)[0];
+      const [dx, dy] = field(role)(x, y, ax, 0);
+      return [x + dx, y + dy];
     }
     const box: Box = {
       x0: part.transform.x - part.width / 2,
@@ -185,11 +194,12 @@ export function renderedLander(
     };
     const rest = meshPoints(part.mesh, box);
     const key = `${role}@${ax}`;
-    let xs = landed.get(key);
-    if (xs === undefined) {
+    let own = landed.get(key);
+    if (own === undefined) {
       if (g) {
         const offsets = keyformAt(g.keyforms, ax);
-        xs = rest.map(([px, py]) => land(g.lattice, offsets, px, py)[0]);
+        const pts = rest.map(([px, py]) => land(g.lattice, offsets, px, py));
+        own = { xs: pts.map((p) => p[0]), ys: pts.map((p) => p[1]) };
       } else {
         const k = warp!.keyforms;
         const offsets = blendStops(
@@ -197,10 +207,14 @@ export function renderedLander(
           k.map((kf) => kf.offsets),
           ax,
         );
-        xs = rest.map(([px], i) => px + offsets[2 * i] * bw(box));
+        own = {
+          xs: rest.map(([px], i) => px + offsets[2 * i] * bw(box)),
+          ys: rest.map(([, py], i) => py + offsets[2 * i + 1] * bh(box)),
+        };
       }
-      landed.set(key, xs);
+      landed.set(key, own);
     }
+    const { xs, ys } = own;
     const idx = part.mesh.indices;
     for (let t = from.get(role) ?? 0; t < idx.length; t += 3) {
       const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
@@ -213,9 +227,20 @@ export function renderedLander(
       const v = ((cy0 - ay0) * (x - cx0) + (ax0 - cx0) * (y - cy0)) / d;
       const w = 1 - u - v;
       if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
-      return u * xs[a] + v * xs[b] + w * xs[c];
+      return [
+        u * xs[a] + v * xs[b] + w * xs[c],
+        u * ys[a] + v * ys[b] + w * ys[c],
+      ];
     }
     // Off the mesh (between islands, or past a trimmed cell): the field.
-    return x + field(role)(x, y, ax, 0)[0];
+    const [dx, dy] = field(role)(x, y, ax, 0);
+    return [x + dx, y + dy];
   };
+  return Object.assign(
+    (role: string, x: number, y: number, ax: number) => at(role, x, y, ax)[0],
+    {
+      y: (role: string, x: number, y: number, ax: number) =>
+        at(role, x, y, ax)[1],
+    },
+  );
 }

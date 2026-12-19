@@ -7,6 +7,7 @@ import { StandardParameter as P, type IkiModel } from "@ikijs/format";
 import {
   generateIkiFromLayerSet,
   type LayerInput,
+  type RigPlanReport,
   type TurnSolveReport,
   type TurnTargets,
 } from "@ikijs/editor";
@@ -126,9 +127,10 @@ export function rig(
     /** The roles whose `rowRuns` to leave out. */
     drop?: (role: string) => boolean;
   } = {},
-): { model: IkiModel; report?: TurnSolveReport } {
+): { model: IkiModel; report?: TurnSolveReport; plan?: RigPlanReport } {
   const { layers, options } = character(opts);
   let report: TurnSolveReport | undefined;
+  let plan: RigPlanReport | undefined;
   const model = generateIkiFromLayerSet(
     layers.map((l) => (drop(l.role) ? { ...l, rowRuns: undefined } : l)),
     CANVAS,
@@ -136,12 +138,15 @@ export function rig(
       ...options,
       rigPlan,
       turnTargets: { ...targets, ...options.turnTargets },
+      onRigPlanResolved: (r) => {
+        plan = r;
+      },
       onTurnSolved: (r) => {
         report = r;
       },
     },
   );
-  return { model, report };
+  return { model, report, plan };
 }
 
 /** Every role's runs left out: the rig without them, today's hold. */

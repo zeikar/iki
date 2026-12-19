@@ -5,6 +5,7 @@
  * `AUTO-RIG.md`, the MCP tool and the plugin point here.
  */
 
+import { hairSurfaced } from "./fields";
 import { PROFILE_VALUES, deriveProfile, type Profile } from "./profile";
 import {
   FORE_PRODUCT_MAX,
@@ -34,7 +35,7 @@ export interface RigPlan {
   hair?: {
     /** The front hair's share of the face's turn, from just above the eyes
      *  down; above that its ride over the back hair's turn eases to `crown`
-     *  of itself at the hair's top. */
+     *  of itself at the hair's top (with `surface` at 0). */
     follow?: number;
     /** Its outer edge's share, where the front hair draws the head's outline
      *  and no back hair paints behind that edge (never less than the back
@@ -46,12 +47,17 @@ export interface RigPlan {
      *  goes). On the cap (the rows above the eyes) the edge follows less where
      *  the turn would otherwise carry it further outside its back hair than
      *  the nod alone does; above the eyes its ride over the back hair's turn
-     *  also eases to `crown` of itself at the hair's top. */
+     *  also eases to `crown` of itself at the hair's top (with `surface` at
+     *  0). */
     outlineFollow?: number;
     /** The share of its ride over the back hair's turn the front hair keeps
      *  at its top row: 1 slides the front hair with the face as one sheet, 0
-     *  turns its top row as the back hair does. */
+     *  turns its top row as the back hair does (with `surface` at 0). */
     crown?: number;
+    /** How much of the hair above the eyes turns as a dome instead: the
+     *  crown's ride follows the front hair's fitted ellipse, and both hair
+     *  layers roll about it. 0 is off. */
+    surface?: number;
     /** Hair sway amplitude. */
     sway?: number;
   };
@@ -209,7 +215,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting`,
+    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting ; the ride above the eyes is as it is with hair.surface at 0`,
   },
   {
     path: "hair.outlineFollow",
@@ -226,7 +232,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "outlineFollow",
-    what: `the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole from just above the eyes down, and above them ease to hair.crown of that ride over the back hair's turn at the hair's top)`,
+    what: `the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole from just above the eyes down, and above them ease to hair.crown of that ride over the back hair's turn at the hair's top; the ride above the eyes is as it is with hair.surface at 0)`,
   },
   {
     path: "hair.crown",
@@ -243,7 +249,24 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "how much of its ride over the back hair's turn the front hair keeps at its top row, the ride easing evenly to the whole of it from just above the eyes down (1: the front hair slides with the face as one sheet; 0: its top row turns as the back hair does, and the strands bend through their middle)",
+    what: "how much of its ride over the back hair's turn the front hair keeps at its top row, the ride easing evenly to the whole of it from just above the eyes down (1: the front hair slides with the face as one sheet; 0: its top row turns as the back hair does, and the strands bend through their middle; the ride above the eyes is as it is with hair.surface at 0)",
+  },
+  {
+    path: "hair.surface",
+    group: "hair",
+    key: "surface",
+    kind: "absolute",
+    unit: "share of the crown surface's turn, above the eyes",
+    default: 0,
+    range: [0, 1],
+    recommended: [0, 1],
+    step: 0.25,
+    poses: TURN_POSES,
+    cue: null,
+    fitBy: null,
+    provisional: false,
+    migratedFrom: null,
+    what: "how much of the hair above the eyes turns as the dome the front hair's outline draws, instead of by hair.crown's grade: its ride over the back hair's turn follows that ellipse, and both hair layers roll about it, carried by the back hair's turn, so the crown turns as one surface (0: off, the rig of before; it needs the front hair's measured rows to draw a dome, and a front hair without one reports it clamped at 0)",
   },
   {
     path: "hair.sway",
@@ -289,7 +312,13 @@ export interface ResolvedRigPlan {
     noseLead: number;
     farEar: number;
   };
-  hair: { follow: number; outlineFollow: number; crown: number; sway: number };
+  hair: {
+    follow: number;
+    outlineFollow: number;
+    crown: number;
+    surface: number;
+    sway: number;
+  };
   eyes: { blink: number };
   /** The profile, derived once per rig. Its `TURN` reaches `buildTurn` and
    *  its `AMPLITUDE` reaches `buildPart` through here; `fields.ts`,
@@ -410,6 +439,11 @@ export function rigPlanReport(
     }
   }
   const clamped: RigPlanReport["clamped"] = [];
+  // A field with no dome to draw, or no row above the start row, does nothing.
+  if (plan.hair.surface > 0 && !hairSurfaced(fit.model)) {
+    effective["hair.surface"] = 0;
+    clamped.push({ field: "hair.surface", bound: 0 });
+  }
   const overriddenBy: Record<string, string> = {};
   const owned = [
     ["eyeShift", "turn.amount"],

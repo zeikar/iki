@@ -35,11 +35,13 @@ function headEdge(
 const LOCKS = ["hair_side_L", "hair_side_R"] as const;
 
 /** Each lock's room, keyed by the side it lies on (`left` = −x), measured at
- *  that side's far stops with the given lander. `undefined` with no lock. */
+ *  that side's far stops with the given lander (`landY`, where given, reads the
+ *  landed y too). `undefined` with no lock. */
 export function hairSideRoom(
   ctx: SolveContext,
   land: Lander,
   boxes: TurnModel["boxes"],
+  landY?: Lander,
 ): { left?: HairSideRoom; right?: HairSideRoom } | undefined {
   const out: { left?: HairSideRoom; right?: HairSideRoom } = {};
   for (const role of LOCKS) {
@@ -49,7 +51,7 @@ export function hairSideRoom(
     const key = side < 0 ? "left" : "right";
     // Two locks on one side: the first role in the table keeps the side.
     if (out[key] !== undefined) continue;
-    out[key] = lockRoom(ctx, land, boxes, role, box, side);
+    out[key] = lockRoom(ctx, land, boxes, role, box, side, landY);
   }
   return out.left || out.right ? out : undefined;
 }
@@ -61,6 +63,7 @@ function lockRoom(
   role: (typeof LOCKS)[number],
   box: Box,
   side: -1 | 1,
+  landY?: Lander,
 ): HairSideRoom {
   const { frame } = ctx;
   if (frame.hairRuns(role, box.y1 - 0.5) === undefined) {
@@ -83,8 +86,12 @@ function lockRoom(
     const rest = side * (outer - frame.axisX) - frame.headHalfAt(y);
     if (rest < 0) continue;
     for (const ax of stops) {
+      // With the hair's surface raised the lock's edge lands off its rest row
+      // and the plate does not: the head's edge is read where the lock's is.
+      const row = landY === undefined ? y : landY(role, outer, y, ax);
+      if (row < frame.face.y0 || row > frame.face.y1) continue;
       const px =
-        side * (land(role, outer, y, ax) - headEdge(ctx, land, y, side, ax));
+        side * (land(role, outer, y, ax) - headEdge(ctx, land, row, side, ax));
       if (cover === undefined || px < cover.px)
         cover = { deg: ax, px, y, rest };
     }

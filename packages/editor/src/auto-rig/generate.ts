@@ -74,7 +74,7 @@ import {
   checkStrandEdges,
 } from "./checks";
 import { renderedLander, sideIrises, solveContext } from "./context";
-import { buildHeadFrame, type HeadFrame } from "./head";
+import { buildHeadFrame, fitCrown, type HeadFrame } from "./head";
 import { buildFaceMesh, type Region } from "./face-mesh";
 import { applyPatches } from "./patches";
 import { applyBakes, parseBakes } from "./bakes";
@@ -94,6 +94,7 @@ import {
   cy,
   columnMesh,
   gridMesh,
+  meshPoints,
   roundTo,
   unionBoxes,
   type Box,
@@ -127,6 +128,7 @@ import {
   faceCellPx,
   familyField,
   hairFrontBends,
+  hairSurfaced,
   neckField,
   SIDE_ROOT_BLEND,
   sideRootBlend,
@@ -363,7 +365,14 @@ export function generateIkiFromLayerSet(
   );
   const landmarks: Pick<
     TurnModel,
-    "boxes" | "noseAt" | "noseTopY" | "mouthAt" | "hairTop" | "hairFrontGrid"
+    | "boxes"
+    | "noseAt"
+    | "noseTopY"
+    | "mouthAt"
+    | "hairTop"
+    | "hairFrontGrid"
+    | "crown"
+    | "hairBackRows"
   > = {
     boxes,
     noseAt: ctx.noseAt,
@@ -374,6 +383,13 @@ export function generateIkiFromLayerSet(
     // differs only in the jaw's cut, which the grid does not read).
     hairFrontGrid: has("hair_front")
       ? hairFrontGrid(box("hair_front"), solveFrame, boxes)
+      : undefined,
+    crown: has("hair_front")
+      ? fitCrown(solveFrame, box("hair_front"))
+      : undefined,
+    // The rows the surface's start row is read off, the mesh's own.
+    hairBackRows: has("hair_back")
+      ? backHairRows(box("hair_back"), solveFrame)
       : undefined,
   };
   const build = (q: Parameters<typeof buildTurn>[2]) =>
@@ -552,7 +568,16 @@ export function generateIkiFromLayerSet(
     const fieldOf: (i: number) => Field =
       part.id === "face" ? plateFields(turn, regionOf, own) : () => own;
     part.warps = [
-      ...turnWarps(part.mesh, box(part.id), fieldOf),
+      ...turnWarps(
+        part.mesh,
+        box(part.id),
+        fieldOf,
+        // The roll lifts and drops the hair's points too.
+        hairSurfaced(turn) &&
+          (family === "hair_front" ||
+            family === "hair_back" ||
+            family === "hair_side"),
+      ),
       ...(part.warps ?? []),
     ];
   }
@@ -734,11 +759,14 @@ function turnWarps(
   mesh: IkiMesh,
   b: Box,
   fieldOf: (i: number) => Field,
+  lifted = false,
 ): IkiWarp[] {
   return [
-    localWarp(P.AngleX, mesh, b, X_STOPS, ([x, y], v, i) =>
-      v === 0 ? [0, 0] : [fieldOf(i)(x, y, v, 0)[0], 0],
-    ),
+    localWarp(P.AngleX, mesh, b, X_STOPS, ([x, y], v, i) => {
+      if (v === 0) return [0, 0];
+      const [dx, dy] = fieldOf(i)(x, y, v, 0);
+      return [dx, lifted ? dy : 0];
+    }),
     localWarp(P.AngleY, mesh, b, Y_STOPS, ([x, y], v, i) =>
       v === 0 ? [0, 0] : [0, fieldOf(i)(x, y, 0, v)[1]],
     ),
@@ -833,6 +861,29 @@ function shutLashParts(
   ];
 }
 
+/** The back hair mesh's vertex rows, model y, top to bottom. */
+function backHairRows(b: Box, frame: HeadFrame): number[] {
+  const { cols, rows } = gridCells("hair_back", b, frame);
+  return meshPoints(gridMesh(cols, rows), b)
+    .filter((_, i) => i % (cols + 1) === 0)
+    .map(([, y]) => y);
+}
+
+/** The cell counts of a role's even grid mesh over `b`. */
+function gridCells(
+  role: string,
+  b: Box,
+  frame: HeadFrame,
+): { cols: number; rows: number } {
+  const cells = MESH_CELLS[role] ?? FEATURE_MESH_CELLS;
+  // No coarser than a fraction of the head, whatever its size.
+  const px = Math.min(cells.px, meshScale(role, frame));
+  return {
+    cols: cellsFor(bw(b), px, cells.min, cells.max),
+    rows: cellsFor(bh(b), px, cells.min, cells.max),
+  };
+}
+
 function buildPart(
   spec: RoleSpec,
   b: Box,
@@ -876,13 +927,8 @@ function buildPart(
   ) {
     ({ mesh, xs: knotXs } = mouthMesh(b, lips.knots));
   } else if (spec.family !== "body") {
-    const cells = MESH_CELLS[spec.role] ?? FEATURE_MESH_CELLS;
-    // No coarser than a fraction of the head, whatever its size.
-    const px = Math.min(cells.px, meshScale(spec.role, frame));
-    mesh = gridMesh(
-      cellsFor(bw(b), px, cells.min, cells.max),
-      cellsFor(bh(b), px, cells.min, cells.max),
-    );
+    const { cols, rows } = gridCells(spec.role, b, frame);
+    mesh = gridMesh(cols, rows);
   }
   if (mesh !== undefined) part.mesh = mesh;
   const side = spec.role.endsWith("_L") ? "L" : "R";
