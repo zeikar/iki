@@ -126,9 +126,9 @@ line reads; this file does not restate them.
 - **A spring.** Lag for a movement that trails and returns to rest, follow for
   one that holds while the input is held. Pick an input something moves: the
   idle moves the head's angles and `ParamAmbientSway`, the default motions the
-  head's angles and `ParamBodyAngleY`; nothing a model carries moves
-  `ParamBodyAngleX`, so a spring on it stands still until a host turns the
-  body. `ParamAmbientSway` is the follow input for a drift in idle. Pick
+  head's angles and `ParamBodyAngleY`; no default animation moves
+  `ParamBodyAngleX`, so a spring on it stands still until a host, or a motion
+  or a loop of `animations.json` (`extra-animations.md`), turns the body. `ParamAmbientSway` is the follow input for a drift in idle. Pick
   `scale` from the parameter's range and the bake's outermost stop, starting
   near 0.7 of the range; stiffness is how fast it swings and damping how soon
   it settles.
@@ -176,4 +176,6 @@ The idle, the default expressions and a custom part's `occlusion` never read
 the parameter and the idle never writes it. A host sets it (the playground
 shows a slider under the name given), and the player clamps the value to the
 declared range. A spring of the file writes it on every update, over a host's
-earlier write; a host's write after the update shows until the next one.
+earlier write; a host's write after the update shows until the next one. An
+expression, a motion or a loop of `animations.json` (`extra-animations.md`)
+may write a parameter no spring drives.

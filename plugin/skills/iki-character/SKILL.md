@@ -358,6 +358,8 @@ Pass `outputPath` (a name ending in `.probe.json`, such as `iki-char/custom/bare
 
 A character that needs a movement the rig does not make (a leg shift, a chest bounce, a bangs lag) on a parameter a host or a spring of its own drives declares that parameter and bakes the hair or body on it: read `extra-channels.md` beside this file when the user has an `extra-channels.json`, or asks for such a channel; it needs `@ikijs/mcp` 0.48.0, and 0.49.0 for a spring (`extraPhysics`).
 
+A character whose expressions, motions or loops are not only the defaults (ears that droop when sad, a wink, an ear flick) passes its own to the rig as `extraExpressions`, `extraMotions` and `extraLoops`, kept in `animations.json`: read `extra-animations.md` beside this file when the working directory has an `animations.json`, when the character has something the defaults do not use, or when the user asks for one; it needs `@ikijs/mcp` 0.53.0.
+
 ### Step 4 — Render-verify
 
 Load the `.iki` and confirm it renders + animates. On a host without browser automation, the
@@ -414,9 +416,11 @@ before/after.
 | `ParamArmPoseAngleL` / `ParamArmPoseAngleR`                           | Arm Pose Angle L / Arm Pose Angle R (degrees, −15..15, picked by eye on street; + tips the raised hand outward, mirrored per side; only with the pose forearm)                 |
 
 A parameter the character declares itself (`extra-channels.md`) shows under
-the name it was given, and nothing drives it unless the file gives it a spring:
-the idle and the default expressions never write it, so a host's or a slider's
-value holds, and a spring writes it every frame.
+the name it was given, and nothing drives it unless the file gives it a spring
+or `animations.json` an animation on it (`extra-animations.md`): the idle and
+the default expressions never write it, so a host's or a slider's value holds,
+a spring writes it every frame, and an expression, a motion or a loop while
+it plays.
 
 A clean console (no `IkiFormatError`/WebGL error) plus visibly-driving
 parameters = success.

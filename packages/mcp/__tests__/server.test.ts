@@ -764,6 +764,132 @@ describe("MCP server integration", () => {
     expect(lines.length).toBeGreaterThan(1);
   }, 60_000);
 
+  it("lists extraExpressions, extraMotions and extraLoops in both generator tools' schemas, refuses a bad entry as INVALID, hands an unknown clip key to the rig and writes what describe_iki lists", async () => {
+    pair = await createPair();
+    const { tools } = await pair.client.listTools();
+    for (const name of ["auto_rig_from_layers", "render_rig_plan_ladder"]) {
+      const tool = tools.find((t) => t.name === name)!;
+      expect(Object.keys(tool.inputSchema.properties!)).toEqual(
+        expect.arrayContaining([
+          "extraExpressions",
+          "extraMotions",
+          "extraLoops",
+        ]),
+      );
+    }
+    const dir = tmpDir();
+    const layers = (await writeRequiredLayers(dir)).map((p) => ({ path: p }));
+    const call = async (name: string, extra: Record<string, unknown>) => {
+      const out = path.join(dir, name);
+      const r = await pair!.client.callTool({
+        name: "auto_rig_from_layers",
+        arguments: { layers, outputPath: out, ...extra },
+      });
+      expect(r.isError).toBeFalsy();
+      return {
+        out,
+        text: (r.content as { type: string; text: string }[])[0].text,
+      };
+    };
+    const clip = (extra: Record<string, unknown> = {}) => ({
+      description: "Glances aside and back.",
+      duration: 1,
+      curves: [
+        {
+          parameter: "ParamAngleX",
+          keys: [
+            [0, 0],
+            [0.5, 10],
+            [1, 0],
+          ],
+        },
+      ],
+      ...extra,
+    });
+
+    const bad = await call("bad.iki", {
+      extraExpressions: [
+        { id: "smile", parameters: [{ parameter: "ParamNope", value: 1 }] },
+      ],
+    });
+    expect(bad.text).toMatch(
+      /^INVALID: extraExpressions\[0\]\.parameters\[0\]\.parameter/,
+    );
+    expect(fs.existsSync(bad.out)).toBe(false);
+
+    const nested = await call("nested.iki", {
+      extraMotions: { Glance: [clip({ speed: 2 })] },
+    });
+    expect(nested.text).toMatch(/^INVALID: extraMotions\["Glance"\]\[0\]/);
+    expect(nested.text).toContain("speed");
+    expect(fs.existsSync(nested.out)).toBe(false);
+
+    const ok = await call("model.iki", {
+      extraExpressions: [
+        {
+          id: "smile",
+          parameters: [{ parameter: "ParamMouthForm", value: 0.5 }],
+        },
+        {
+          id: "wink",
+          description: "A playful wink: teasing, a shared secret.",
+          parameters: [
+            { parameter: "ParamEyeLOpen", value: 0, blend: "multiply" },
+          ],
+        },
+      ],
+      extraMotions: { Glance: [clip()] },
+      extraLoops: { Sway: [clip()] },
+    });
+    expect(ok.text).not.toMatch(/^INVALID/);
+    const model = JSON.parse(fs.readFileSync(ok.out, "utf8")) as IkiModel;
+    expect(
+      model.expressions!.find((e) => e.id === "smile")!.parameters,
+    ).toContainEqual({ parameter: "ParamMouthForm", value: 0.5 });
+
+    const described = await pair.client.callTool({
+      name: "describe_iki",
+      arguments: { modelPath: ok.out },
+    });
+    const summary = (
+      described.structuredContent as {
+        summary: {
+          expressions: { id: string }[];
+          motions: Record<string, string[]>;
+          loops: Record<string, { parameters: string[] }>;
+        };
+      }
+    ).summary;
+    expect(summary.expressions.map((e) => e.id)).toContain("wink");
+    expect(summary.motions.Glance).toEqual(["Glances aside and back."]);
+    expect(summary.loops.Sway.parameters).toEqual(["ParamAngleX"]);
+  }, 60_000);
+
+  it("auto_rig_from_layers keeps an extraMotions group named __proto__ as an own key of the written model's motions", async () => {
+    pair = await createPair();
+    const dir = tmpDir();
+    const out = path.join(dir, "model.iki");
+    const args = JSON.parse(
+      JSON.stringify({
+        layers: (await writeRequiredLayers(dir)).map((p) => ({ path: p })),
+        outputPath: out,
+      }).replace(
+        /}$/,
+        ',"extraMotions":{"__proto__":[{"description":"Glances aside and back.","duration":1,"curves":[{"parameter":"ParamAngleX","keys":[[0,0],[0.5,10],[1,0]]}]}]}}',
+      ),
+    ) as Record<string, unknown>;
+    expect(Object.hasOwn(args.extraMotions as object, "__proto__")).toBe(true);
+    const r = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: args,
+    });
+    expect((r.content as { type: string; text: string }[])[0].text).not.toMatch(
+      /^INVALID/,
+    );
+    const model = JSON.parse(fs.readFileSync(out, "utf8")) as IkiModel;
+    expect(Object.hasOwn(model.motions!, "__proto__")).toBe(true);
+  }, 60_000);
+
   it("auto_rig_from_layers hands an unknown customParts key to the rig, which refuses it as INVALID: customParts[0]… naming the keys", async () => {
     pair = await createPair();
     const dir = tmpDir();

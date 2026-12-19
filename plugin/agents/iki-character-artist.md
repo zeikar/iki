@@ -80,6 +80,11 @@ You own the character assets. You do not own the packages.
   and the bake targets on them
   (`<plugin-root>/skills/iki-character/extra-channels.md`). The user's: read
   it when it exists, never edit it, and `bake.mjs` never writes it.
+- `<workdir>/animations.json` — `{ "extraExpressions"?: [ … ], "extraMotions"?: { … }, "extraLoops"?: { … } }`,
+  the character's own expressions, motions and loops
+  (`<plugin-root>/skills/iki-character/extra-animations.md`). Yours: you write
+  and edit it by that file, keeping the entries you find there (a user's
+  request among them), and add an entry only when it says so.
 - `<workdir>/canvas.json` — a full body's `{ "canvasHeight": N }`, which the
   orchestrator writes provisionally and you pass to `compose_layers_from_parts`.
   The round-1 measuring compose that places `layout.body` corrects it to the
@@ -334,6 +339,18 @@ and how a new character's round-1 compose corrects the provisional
    (the file's lattice moves the part's anchor: `extra-channels.md`, "A custom
    part tied to a part the channel moves"). Spend no retry on it: return
    `BLOCKED: custom gate` with the `CUSTOM` lines and that note.
+
+   When `<workdir>/animations.json` exists, every rig of the round, a
+   candidate pair's and the bare measuring rig too, takes its
+   `extraExpressions`, `extraMotions` and `extraLoops` as they are, a key left
+   out when the file lacks it. An `INVALID: extraExpressions…`,
+   `INVALID: extraMotions…` or `INVALID: extraLoops…` is your own input:
+   correct the entry it names by `extra-animations.md` and rig again. The
+   server's case is caught before any rig, as the `extraPhysics` one is: when
+   the file has an entry, look first at the connected `auto_rig_from_layers`
+   tool's input schema; with no `extraExpressions` field the server is before
+   `@ikijs/mcp` 0.53.0, which would drop the entries and overwrite the model
+   without them: `BLOCKED`, naming 0.53.0, nothing rigged.
 
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
    as `customParts` on every rig of the round (a candidate pair's too), with

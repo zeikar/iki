@@ -228,7 +228,7 @@ no name for) is opt-in, as a full body is. The user supplies
 seeds a custom part: the seed lines above create neither, so a character
 without custom parts never has them, and on a restart both are kept as they
 are, with `<workdir>/bakes.json` and the `custom/` bake files the artist makes
-(`bare.iki`, `bare.probe.json`, `probe-request.json`, `bake.mjs`, `try.iki`). `<workdir>/extra-channels.json`, when the user supplies one beside `custom-parts.json` (the character's own parameters, the bake targets on them and the springs that drive them), is read by the artist from the working directory and kept on a restart; the loop never writes it and its critic does not judge it. The dispatch passes `custom-parts` (the file's contents) when it exists. When `custom-parts.json` lists a part, setup also makes `renders/measure/debug` (the block above): `render_poses` writes only into a directory that exists, and that one call is both the measuring pair's output directory (Step 1, item 4) and the debug directory the critic passes `measure_turn_reference` (`<turn-pair dir>/debug`).
+(`bare.iki`, `bare.probe.json`, `probe-request.json`, `bake.mjs`, `try.iki`). `<workdir>/extra-channels.json`, when the user supplies one beside `custom-parts.json` (the character's own parameters, the bake targets on them and the springs that drive them), is read by the artist from the working directory and kept on a restart; the loop never writes it and its critic does not judge it. `<workdir>/animations.json`, the character's own expressions, motions and loops, is the artist's (**iki-character**'s `extra-animations.md`) and kept on a restart too; the loop never writes it. The dispatch passes `custom-parts` (the file's contents) when it exists. When `custom-parts.json` lists a part, setup also makes `renders/measure/debug` (the block above): `render_poses` writes only into a directory that exists, and that one call is both the measuring pair's output directory (Step 1, item 4) and the debug directory the critic passes `measure_turn_reference` (`<turn-pair dir>/debug`).
 
 **Restarting on picked parts.** When `parts/` already holds a picked set —
 the plain `<role>.png` files, not only `_a` / `_b` variants — round 1 re-rigs
@@ -872,7 +872,7 @@ no-new-maximum streak.
 Then the fixes noted for a script of your own (Step 1, item 7), if any. Keep the
 accepted `.iki` and a copy of `layers/`. Write the script in the workdir by the
 rules in the **iki-character** skill's Pitfalls, run it on `layers/`, rig again
-with every input of the accepted model (`extra-channels.json`'s included) and
+with every input of the accepted model (`extra-channels.json`'s and `animations.json`'s included) and
 render the same poses into `<workdir>/renders/script/` (`mkdir -p` first). Where
 the script does not plainly help beside the earlier renders, put the copy and
 the earlier model back. A later compose writes the layers anew: run the script

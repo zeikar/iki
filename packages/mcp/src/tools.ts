@@ -10,6 +10,7 @@ import {
   type IkiModel,
   type IkiDeformer,
   type IkiOcclusion,
+  type IkiMotionClip,
   type IkiPhysics,
 } from "@ikijs/format";
 import {
@@ -28,6 +29,7 @@ import {
   CustomPartError,
   DrawnArmError,
   EyeSetError,
+  ExtraAnimationError,
   ExtraParameterError,
   ExtraPhysicsError,
   LayerGeometryError,
@@ -46,6 +48,7 @@ import {
   type DrawnArms,
   type EyeSet,
   type EyeSetReport,
+  type ExtraExpression,
   type ExtraParameter,
   type RigBakes,
   type PatchReport,
@@ -556,6 +559,16 @@ export interface AutoRigInput {
    *  parameter, appended to the model's physics after the rig's own (see
    *  @ikijs/editor's `GenerateOptions.extraPhysics`). */
   extraPhysics?: IkiPhysics[];
+  /** Expressions of the caller's own, each merged into the rig's of its id or
+   *  appended as a new one (see @ikijs/editor's `ExtraExpression`). */
+  extraExpressions?: ExtraExpression[];
+  /** Motion groups of the caller's own: a group the rig emits is replaced
+   *  whole, any other added (see @ikijs/editor's
+   *  `GenerateOptions.extraMotions`). */
+  extraMotions?: Record<string, IkiMotionClip[]>;
+  /** Loop groups of the caller's own, merged as `extraMotions` is (see
+   *  @ikijs/editor's `GenerateOptions.extraLoops`). */
+  extraLoops?: Record<string, IkiMotionClip[]>;
   /** Lattices that move the custom parts, and on a declared `extraParameters`
    *  parameter the hair and the body, when a parameter does (see
    *  @ikijs/editor's `RigBakes`); needs custom parts or declared parameters.
@@ -1158,7 +1171,8 @@ export async function autoRigFromLayers(
     // art geometry the rig cannot build on (a body's hips with no room under
     // its pivots, an arm too short for its pivots, a lip set whose
     // mouth_inner has no opaque pixel) throws LayerGeometryError. The custom
-    // parts, the bakes, `closedMouth.line` and `drawnArms` are caller input too.
+    // parts, the bakes, `closedMouth.line`, `drawnArms` and the extra
+    // expressions, motions and loops are caller input too.
     let turn: TurnSolveReport | undefined;
     let patches: PatchReport[] | undefined;
     let rigPlan: RigPlanReport | undefined;
@@ -1211,6 +1225,15 @@ export async function autoRigFromLayers(
           ...(input.extraPhysics === undefined
             ? {}
             : { extraPhysics: input.extraPhysics }),
+          ...(input.extraExpressions === undefined
+            ? {}
+            : { extraExpressions: input.extraExpressions }),
+          ...(input.extraMotions === undefined
+            ? {}
+            : { extraMotions: input.extraMotions }),
+          ...(input.extraLoops === undefined
+            ? {}
+            : { extraLoops: input.extraLoops }),
           ...(input.bakes === undefined
             ? {}
             : {
@@ -1266,7 +1289,8 @@ export async function autoRigFromLayers(
           e instanceof DrawnArmError ||
           e instanceof EyeSetError ||
           e instanceof ExtraParameterError ||
-          e instanceof ExtraPhysicsError
+          e instanceof ExtraPhysicsError ||
+          e instanceof ExtraAnimationError
         )
       ) {
         throw e;

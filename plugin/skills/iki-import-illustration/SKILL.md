@@ -660,6 +660,21 @@ hair edge); then rig without it and tell the user the model is bigger. **Never
 edit the written `.iki`**: a fix goes into the landmarks, the layers or the
 rig's inputs.
 
+The model's expressions, motions and loops are the rig's defaults plus the
+ones kept in `iki-char/animations.json`. When that file exists (an earlier
+run's), read it first and pass its `extraExpressions`, `extraMotions` and
+`extraLoops` on every rig of this run, a key left out when the file lacks it.
+An expression, a motion or a loop that suits this picture (ears that droop
+when sad, a wink), on your judgement or the user's request, is added to that
+file and passed on this rig and every later one (Step 10's, Step 11's
+candidate); an `INVALID: extraExpressions…`, `extraMotions…` or
+`extraLoops…` is your own input to correct before rigging again. The
+judgement and the file are the **iki-character** skill's
+`extra-animations.md`, beside that skill's `SKILL.md`. It needs
+`@ikijs/mcp` 0.53.0, checked on the tool's input schema: with an entry in the
+file and no `extraExpressions` field, stop before rigging and tell the user
+the version it needs; write a first entry only when the field is there.
+
 When you pass `closedMouth`, check for the rig's `CLOSEDMOUTH:` line.
 If it is absent, the server ignored the curve. Report this in Step 12.
 
