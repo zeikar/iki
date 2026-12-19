@@ -958,7 +958,9 @@ describe("MCP server integration", () => {
     expect(refused.isError).toBeFalsy();
     expect(
       (refused.content as { type: string; text: string }[])[0].text,
-    ).toMatch(/^INVALID: eyeSets\[0\]\.expression must be one of /);
+    ).toMatch(
+      /^INVALID: eyeSets\[0\]\.expression "shy" is not an expression of this model/,
+    );
     expect(fs.existsSync(outPath)).toBe(false);
   });
 
@@ -1765,7 +1767,7 @@ describe("MCP server integration", () => {
       [args, /^INVALID: outputDir already holds eyes_squeeze/],
       [
         { ...args, expression: "../x", outputDir: tmpDir() },
-        /^INVALID: expression must be one of squeeze, laugh, surprised/,
+        /^INVALID: expression must be a plain identifier/,
       ],
     ] as const) {
       const refused = await pair.client.callTool({

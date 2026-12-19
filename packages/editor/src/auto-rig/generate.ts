@@ -36,7 +36,13 @@ import {
   type IkiWarp,
   type IkiWarpDeformer,
 } from "@ikijs/format";
-import { defaultAnimations, eyeSetParameter } from "../animations";
+import {
+  defaultExpressions,
+  defaultLoops,
+  defaultMotions,
+  eyeSetParameter,
+  withEyeSets,
+} from "../animations";
 import {
   ARM_RANGE,
   ELBOW_RANGE,
@@ -180,6 +186,7 @@ import {
   type ResolvedRigPlan,
 } from "./rig-plan";
 import {
+  EyeSetError,
   type BakeReport,
   type EyeSetReport,
   type GenerateOptions,
@@ -284,12 +291,29 @@ export function generateIkiFromLayerSet(
       default: 0,
     });
   }
+  // Before any rigging: a set belongs to an expression of the final model.
+  const eyeSetExpressions = eyeSets.map((set) => set.expression);
+  const expressions = defaultExpressions(
+    new Set(parameters.map((p) => p.id)),
+    eyeSetExpressions,
+  );
+  eyeSets.forEach((set, i) => {
+    if (!expressions.some((e) => e.id === set.expression)) {
+      throw new EyeSetError(
+        `eyeSets[${i}].expression ${JSON.stringify(set.expression)} is not an expression of this model (it has ${expressions.map((e) => e.id).join(", ")})`,
+      );
+    }
+  });
   // After the eye-set parameters, so an id they take is refused; a bake target
   // names one with `param`. An empty list runs nothing.
   const extraParameters =
     options.extraParameters === undefined
       ? []
-      : checkExtraParameters(options.extraParameters, parameters);
+      : checkExtraParameters(
+          options.extraParameters,
+          parameters,
+          new Set(eyeSetExpressions.map(eyeSetParameter)),
+        );
   parameters.push(...extraParameters);
   // After the declared parameters exist and before any rigging, as the bakes.
   const extraPhysics =
@@ -695,6 +719,7 @@ export function generateIkiFromLayerSet(
       faceWidth: byRole.get("face")!.cropW,
     });
   }
+  const declared = new Set(parameters.map((p) => p.id));
   const model: IkiModel = {
     version: IKI_FORMAT_VERSION,
     name: "auto-rigged",
@@ -705,7 +730,9 @@ export function generateIkiFromLayerSet(
     ...(physics !== undefined || extraPhysics.length > 0
       ? { physics: [...(physics ?? []), ...extraPhysics] }
       : {}),
-    ...defaultAnimations(new Set(parameters.map((p) => p.id))),
+    expressions: withEyeSets(expressions, eyeSetExpressions),
+    motions: defaultMotions(declared),
+    loops: defaultLoops(declared),
   };
 
   // Reported only for a model that validates.

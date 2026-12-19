@@ -51,17 +51,19 @@ function cheek(value: number): IkiExpressionParameter {
   return { parameter: P.Cheek, value, blend: "add" };
 }
 
-/** The expressions a drawn eye set can belong to (`options.eyeSets`): every
- *  rig emits `laugh` and `surprised`, and `squeeze` exists exactly when its set
- *  does, so a set is never tied to an expression the model lacks. */
-export const EYE_SET_EXPRESSIONS = ["squeeze", "laugh", "surprised"] as const;
+/** The form an expression's id must have to carry an eye set: a plain
+ *  identifier (the rule `checkExtraParameters` uses for ids), so
+ *  `eyeSetParameter`, the `eyes_<expression>` part ids and a directory named
+ *  after it are always valid. */
+export const isEyeSetExpressionId = (id: unknown): id is string =>
+  typeof id === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(id);
 
 /** The parameter that shows an expression's drawn eye set, 0..1. */
 export const eyeSetParameter = (expression: string): string =>
   `ParamEyeSet${expression.charAt(0).toUpperCase()}${expression.slice(1)}`;
 
-/** The set's overwrite-to-1 term: the same on all three expressions, absent
- *  from a model that does not declare the parameter (`defaultExpressions`). */
+/** The set's overwrite-to-1 term, the same on every expression with a set
+ *  (`withEyeSets`). */
 const eyeSetTerm = (expression: string): IkiExpressionParameter => ({
   parameter: eyeSetParameter(expression),
   value: 1,
@@ -85,7 +87,7 @@ interface DefaultExpression extends IkiExpression {
 // A model declares the brows, the gaze and Cheek only with the layers they
 // move, so `defaultExpressions` filters these terms, and leaves out an entry
 // whose look rests on a missing part: shy on the blush, angry and sad on the
-// brows, squeeze on its drawn eye set. Every entry keeps a term on EyeOpen, MouthOpenY or MouthForm, which
+// brows. Every entry keeps a term on EyeOpen, MouthOpenY or MouthForm, which
 // the rig always declares, so a kept one is never emptied (`parseIkiModel`
 // would reject one that was).
 const EXPRESSIONS: DefaultExpression[] = [
@@ -114,7 +116,6 @@ const EXPRESSIONS: DefaultExpression[] = [
       { parameter: P.MouthOpen, value: 0.8, blend: "overwrite" },
       ...browsY(0.4),
       cheek(0.65),
-      eyeSetTerm("laugh"),
     ],
   },
   {
@@ -146,7 +147,6 @@ const EXPRESSIONS: DefaultExpression[] = [
     parameters: [
       ...browsY(0.8),
       { parameter: P.MouthOpen, value: 0.9, blend: "overwrite" },
-      eyeSetTerm("surprised"),
     ],
   },
   {
@@ -198,38 +198,52 @@ const EXPRESSIONS: DefaultExpression[] = [
     id: "squeeze",
     description:
       "Eyes squeezed tightly shut, the (>_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince.",
-    needs: [eyeSetParameter("squeeze")],
     // The old eye shuts as the drawn one fades in.
     parameters: [
       { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
       { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
-      eyeSetTerm("squeeze"),
     ],
   },
 ];
 
 /** The default expressions a model with the `declared` parameters can show,
- *  each keeping only its terms on them, in table order. */
+ *  each keeping only its terms on them, in table order. `squeeze` is kept
+ *  exactly when `eyeSetExpressions` (the expressions the rig's eye sets name)
+ *  names it: its look is the drawn eyes. */
 export function defaultExpressions(
   declared: ReadonlySet<string>,
+  eyeSetExpressions: readonly string[],
 ): IkiExpression[] {
-  // The player fades by the incoming expression's `fadeIn`, so with a set on
-  // the rig every expression takes the short one: leaving drawn eyes for
-  // another expression would otherwise hold them for the default 0.4 s.
-  const hasSet = EYE_SET_EXPRESSIONS.some((id) =>
-    declared.has(eyeSetParameter(id)),
-  );
-  return EXPRESSIONS.filter(
-    (e) => e.needs === undefined || e.needs.some((id) => declared.has(id)),
+  return EXPRESSIONS.filter((e) =>
+    e.id === "squeeze"
+      ? eyeSetExpressions.includes("squeeze")
+      : e.needs === undefined || e.needs.some((id) => declared.has(id)),
   ).map(({ needs: _needs, ...e }) => ({
     ...e,
-    ...(hasSet ? { fadeIn: EYE_SET_FADE_IN } : {}),
-    ...((EYE_SET_EXPRESSIONS as readonly string[]).includes(e.id) &&
-    declared.has(eyeSetParameter(e.id))
-      ? { fadeOut: EYE_SET_FADE_OUT }
-      : {}),
     parameters: e.parameters.filter((t) => declared.has(t.parameter)),
   }));
+}
+
+/** `expressions` with the drawn eye sets applied: each expression named in
+ *  `eyeSetExpressions` takes the set's term last and leaves quickly. The player
+ *  fades by the incoming expression's `fadeIn`, so with a set on the rig every
+ *  expression takes the short one: leaving drawn eyes for another expression
+ *  would otherwise hold them for the default 0.4 s. */
+export function withEyeSets(
+  expressions: readonly IkiExpression[],
+  eyeSetExpressions: readonly string[],
+): IkiExpression[] {
+  if (eyeSetExpressions.length === 0) return [...expressions];
+  return expressions.map((e) =>
+    eyeSetExpressions.includes(e.id)
+      ? {
+          ...e,
+          fadeIn: EYE_SET_FADE_IN,
+          fadeOut: EYE_SET_FADE_OUT,
+          parameters: [...e.parameters, eyeSetTerm(e.id)],
+        }
+      : { ...e, fadeIn: EYE_SET_FADE_IN },
+  );
 }
 
 /**
@@ -609,18 +623,4 @@ export function defaultMotions(
     declared.has(id),
   );
   return waves ? { ...motions, ...WAVE } : motions;
-}
-
-/** The default expressions, motions and loops for a model that declares the
- *  `declared` parameter ids: what the auto-rig writes into every model. */
-export function defaultAnimations(declared: ReadonlySet<string>): {
-  expressions: IkiExpression[];
-  motions: Record<string, IkiMotionClip[]>;
-  loops: Record<string, IkiMotionClip[]>;
-} {
-  return {
-    expressions: defaultExpressions(declared),
-    motions: defaultMotions(declared),
-    loops: defaultLoops(declared),
-  };
 }

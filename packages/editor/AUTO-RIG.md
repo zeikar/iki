@@ -1121,9 +1121,9 @@ non-empty, unique parameter id with finite numbers.
   the pose schemas' record parsing drops that key, so the channel would
   vanish from both tools without a word); any `StandardParameter` value,
   declared by this rig or not, so a standard id keeps its meaning for a host;
-  any eye-set parameter id, drawn or not, because declaring one switches on
-  its default expression and the short fades, and the expression then writes
-  the parameter; an id the rig already declares, or a repeat; a `name` that
+  an id one of this call's `eyeSets` declares, because declaring one switches
+  on its expression and the short fades, and the expression then writes the
+  parameter (the same id on a call without that set is accepted); an id the rig already declares, or a repeat; a `name` that
   is not a non-empty string; a non-finite `min`, `max` or `default`;
   `min >= max`; a `default` outside the range (the format checks none of the
   last two, so the generator does).
@@ -1565,15 +1565,21 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
 `L` and `R` the roles' sides.
 
 - **Refused** — `EyeSetError`, `eyeSets[i].<field>`, before anything is
-  rigged: an `expression` that is not `squeeze`, `laugh` or `surprised`
-  (`EYE_SET_EXPRESSIONS`; `shy`, `angry`, `sad` and `nervous` are dropped from
-  a rig without the parts they need, so a set tied to one could be shown by
-  nothing), or one given twice; a layer that is malformed or off the canvas;
+  rigged: an `expression` that is not a plain identifier
+  (`isEyeSetExpressionId`: letters, digits, underscore, not starting with a
+  digit, because the id builds the parameter, the part ids and a directory), or
+  one given twice, or deriving a parameter an earlier entry derives (`wink` and
+  `Wink` both give `ParamEyeSetWink`); an `expression` that is not an expression
+  of the model (`squeeze` exists with its set, a default dropped from a rig
+  without the parts it needs, `shy` without a blush, could be shown by nothing,
+  so a set tied to one is refused, the message listing the model's ids); a layer that is malformed or off the canvas;
   `covers` with one side only; an eye layer that does not overlap its side's
   `eye_<side>` box (a swapped pair); a set part id a custom part already
-  takes. `eyeSets` absent or `[]` leaves the model byte-identical.
+  takes, or an earlier entry emits (the covers' ids count only for an entry with
+  `covers`). `eyeSets` absent or `[]` leaves the model byte-identical.
 - **The parameter** — `ParamEyeSet<Expression>` (`eyeSetParameter`), 0..1,
-  default 0, declared after the rig's own. The expression reads it (below), so
+  default 0, declared after the rig's own. An `extraParameters` id this call's
+  sets declare is refused; the same id on a rig without that set is free. The expression reads it (below), so
   a host plays the expression and never writes the parameter.
 - **The eyes** — `eyes_<expression>_L` / `_R`, meshed as an eye-family part is,
   on `eyeWarp_L` / `_R`, drawn after the last eye-family part: under the
@@ -1601,9 +1607,9 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
 - **Draw order** is `part.order`, not the array's. The set parts are inserted
   and then every `order` is renumbered once, after the custom parts too,
   whenever either added a part; with neither nothing is renumbered.
-- **The expressions** — `laugh` and `surprised` gain an overwrite-to-1 term on
-  their set's parameter when it is declared, and `squeeze` exists exactly then
-  (see the table). A rig with at least one set gives every expression
+- **The expressions** — each expression a set names gains an overwrite-to-1
+  term on the set's parameter, last (`withEyeSets`), and `squeeze` exists
+  exactly when a set names it (see the table). A rig with at least one set gives every expression
   `fadeIn` 0.12 s, because the player fades by the incoming expression's
   `fadeIn` and a switch from drawn eyes to a plain expression would otherwise
   hold them for 0.4 s; each expression carrying its set also takes `fadeOut`
@@ -1842,11 +1848,12 @@ old eye is closing as it fades.
 ## Expressions and motions
 
 Every rigged model declares six motions, two loops and up to eight expressions
-(nine with a `squeeze` eye set; `src/animations.ts`), each with a description a host picks it by — an LLM
+(nine with a `squeeze` eye set; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A term adds unless noted. A rig with a
-drawn eye set (`Eye sets`, above) adds the `squeeze` row and the "with its eye
-set" term; with any set every expression takes `fadeIn` 0.12 s, and the
-three that carry a set `fadeOut` 0.2 s.
+drawn eye set (`Eye sets`, above) naming `squeeze` adds the `squeeze` row, and
+a set on any expression the model has adds the "with its eye set" term (the
+table lists the three drawn today); with any set every expression takes
+`fadeIn` 0.12 s, and each one that carries a set `fadeOut` 0.2 s.
 
 | Expression  | Terms                                                                                                                                                                                     | Description                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

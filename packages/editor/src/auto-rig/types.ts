@@ -420,7 +420,7 @@ export class ExtraPhysicsError extends Error {
  * without eyes.
  */
 export interface EyeSet {
-  /** `squeeze`, `laugh` or `surprised`, once each. */
+  /** An expression of the model, with a plain-identifier id, once each. */
   expression: string;
   eyes: { L: CustomPart["layer"]; R: CustomPart["layer"] };
   covers?: { L: CustomPart["layer"]; R: CustomPart["layer"] };

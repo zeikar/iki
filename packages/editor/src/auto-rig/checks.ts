@@ -12,7 +12,6 @@ import {
   type IkiPhysics,
   type IkiPhysicsInput,
 } from "@ikijs/format";
-import { EYE_SET_EXPRESSIONS, eyeSetParameter } from "../animations";
 import { boxOfLayer, cx, type Box } from "./layout";
 import {
   checkArmsHaveBody,
@@ -323,22 +322,22 @@ const EXTRA_PARAMETER_KEYS = ["id", "name", "min", "max", "default"] as const;
  *  slider. */
 const MAX_EXTRA_PARAMETERS = 16;
 
-const RESERVED_IDS: ReadonlySet<string> = new Set([
-  ...Object.values(StandardParameter),
-  ...EYE_SET_EXPRESSIONS.map(eyeSetParameter),
-]);
+const RESERVED_IDS: ReadonlySet<string> = new Set(
+  Object.values(StandardParameter),
+);
 
 /**
  * A caller's `extraParameters`, checked before any rigging against the
  * parameters the rig has declared so far. An id is a pose's name in the fold
  * report and a key of a `render_poses` pose, so it is a plain identifier (and
  * not `__proto__`, which those tools' record parsing drops); a standard id
- * keeps its meaning for a host, an eye-set id would switch on a default
- * expression that then writes it.
+ * keeps its meaning for a host, and an id one of this call's eye sets declares
+ * (`eyeSetParameters`) would switch on the expression that then writes it.
  */
 export function checkExtraParameters(
   list: unknown,
   declared: readonly IkiParameter[],
+  eyeSetParameters: ReadonlySet<string>,
 ): ExtraParameter[] {
   if (!Array.isArray(list)) {
     throw new ExtraParameterError(
@@ -369,7 +368,7 @@ export function checkExtraParameters(
         `${at}.id "__proto__" is refused: a pose record drops that key, so the channel would vanish from render_poses and probe_rig`,
       );
     }
-    if (RESERVED_IDS.has(id)) {
+    if (RESERVED_IDS.has(id) || eyeSetParameters.has(id)) {
       throw new ExtraParameterError(
         `${at}.id "${id}" is a standard parameter or an eye-set parameter: those keep their meaning for a host, so pick a name of your own`,
       );

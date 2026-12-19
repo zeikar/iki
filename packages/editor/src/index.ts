@@ -137,5 +137,5 @@ export {
   type TurnSolveReport,
   type TurnTargets,
 } from "./auto-rig";
-export { EYE_SET_EXPRESSIONS, eyeSetParameter } from "./animations";
+export { eyeSetParameter, isEyeSetExpressionId } from "./animations";
 export { EDITOR_VERSION } from "./version";

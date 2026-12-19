@@ -118,7 +118,7 @@ parameter), unrigged on `headDeformer` with a plain mesh and drawn after the
 the `order` of every part after an inserted one (a set rigged without
 `customParts` is byte-identical), and a malformed entry throws
 `CustomPartError`. `options.eyeSets` (`EyeSet`: an `expression` of
-`squeeze`, `laugh` or `surprised`, drawn `eyes` per side and optional
+the model with a plain-identifier id, drawn `eyes` per side and optional
 `covers`) puts eyes an image model drew beside the normal ones, shown instead
 of them while that expression plays (the parameter and the fade's frames are
 in `AUTO-RIG.md`, "Eye sets"); absent or `[]` is byte-identical, a malformed
@@ -126,7 +126,7 @@ entry throws `EyeSetError`, and `options.onEyeSetsApplied` reports what each
 set added. `options.extraParameters` (`ExtraParameter[]`: `id`, `name`,
 `min`, `max`, `default`, all required, at most 16) declares parameters of the
 caller's own, appended to the model's list after the rig's, for a host or a
-spring of `extraPhysics` to drive; an id a standard parameter, an eye-set parameter or the rig already
+spring of `extraPhysics` to drive; an id a standard parameter, one this call's `eyeSets` declare or the rig already
 declares is refused with `ExtraParameterError`, and absent or `[]` is
 byte-identical. `options.extraPhysics` (the format's `IkiPhysics[]`, at most 16) drives such a parameter by a 1D spring from parameters the model
 declares, appended to `physics` after the rig's own springs; a refused entry

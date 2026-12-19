@@ -149,8 +149,10 @@ shown instead of the normal eyes while that expression plays. Each entry is `{
 "expression", "eyes": { "L", "R" }, "covers": { "L", "R" } }`, every value a
 path to a PNG the size of the layers holding that eye drawn alone on a
 transparent ground, `L` and `R` the roles' sides (`eye_L`, `eye_R`).
-`expression` is `squeeze` (the `> <` face), `laugh` (the `^^` eyes) or
-`surprised` (shocked eyes), each at most once; `covers` is optional, both sides
+`expression` is an expression the model has, each at most once; this step
+draws `squeeze` (the `> <` face), `laugh` (the `^^` eyes) and `surprised`
+(shocked eyes), and another expression needs @ikijs/mcp 0.53.0 (an older server
+answers `INVALID: eyeSets[i].expression must be one of …`); `covers` is optional, both sides
 or neither, the redraw's own skin over what the picture's face keeps around its
 eyes. The rig gains the parameters `ParamEyeSetSqueeze`, `ParamEyeSetLaugh` and
 `ParamEyeSetSurprised` for the sets given, which the expressions read, so a host
@@ -208,4 +210,4 @@ rig's inputs; never edit the written `.iki`.
   expression left out and why.
 - What the user should know of the drawn eyes: they do not blink
   or follow the gaze while shown, and only `squeeze`, `laugh` and `surprised`
-  carry them.
+  carry drawn eyes in this step.

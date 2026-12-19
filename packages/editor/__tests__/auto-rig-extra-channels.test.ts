@@ -110,10 +110,26 @@ describe("extraParameters, refused", () => {
     );
   });
 
-  it("refuses an eye-set parameter id even when the layer set draws no eye set", () => {
-    expect(refused([lift({ id: "ParamEyeSetSqueeze" })])).toMatch(
-      /^extraParameters\[0\]\.id "ParamEyeSetSqueeze"/,
-    );
+  it("accepts an eye-set parameter id on a rig whose eyeSets do not declare it", () => {
+    const m = rig({ extraParameters: [lift({ id: "ParamEyeSetSqueeze" })] });
+    expect(m.parameters.some((p) => p.id === "ParamEyeSetSqueeze")).toBe(true);
+  });
+
+  it("refuses an id an eyeSets entry of the call declares", () => {
+    const box = bust.layers.find((l) => l.role === "eye_L")!.bbox;
+    const boxR = bust.layers.find((l) => l.role === "eye_R")!.bbox;
+    const eyeSets = [
+      {
+        expression: "squeeze",
+        eyes: {
+          L: { fileName: "x.png", bbox: box },
+          R: { fileName: "x.png", bbox: boxR },
+        },
+      },
+    ];
+    expect(() =>
+      rig({ eyeSets, extraParameters: [lift({ id: "ParamEyeSetSqueeze" })] }),
+    ).toThrow(/^extraParameters\[0\]\.id "ParamEyeSetSqueeze"/);
   });
 
   it("refuses a repeated id", () => {

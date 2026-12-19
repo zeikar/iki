@@ -66,14 +66,28 @@ describe("checkEyeSets", () => {
     );
   });
 
-  it("refuses an expression outside the three, shy among them", () => {
-    const message = refused([set("laugh"), set("shy")]);
-    expect(message).toContain("eyeSets[1].expression must be one of");
-    expect(message).toContain("squeeze, laugh, surprised");
-    expect(message).toContain('"shy"');
-    expect(refused([{ ...set("laugh"), expression: 3 }])).toContain(
-      "eyeSets[0].expression",
+  it("refuses an expression that is not a plain identifier", () => {
+    for (const expression of ["half-smile", "../x", "", "1a", 3]) {
+      const message = refused([set("laugh"), { ...set("laugh"), expression }]);
+      expect(message).toContain("eyeSets[1].expression must be a plain");
+      expect(message).toContain(JSON.stringify(expression));
+    }
+  });
+
+  it("refuses a parameter an earlier entry derives", () => {
+    expect(refused([set("wink"), set("Wink")])).toContain(
+      'eyeSets[1].expression "Wink" derives parameter "ParamEyeSetWink"',
     );
+  });
+
+  it("checks the part ids a set will emit, the covers' only with covers", () => {
+    expect(refused([set("x"), set("x_cover")])).toBe(
+      'eyeSets[1].expression "x_cover" yields part "eyes_x_cover_L", which an earlier entry already yields',
+    );
+    expect(check([set("x", false), set("x_cover")])).toHaveLength(2);
+    expect(
+      check([set("squeeze", false)], ["eyes_squeeze_cover_R"]),
+    ).toHaveLength(1);
   });
 
   it("refuses a repeated expression", () => {
@@ -147,7 +161,7 @@ describe("checkEyeSets", () => {
   });
 
   it("is reached through the generator, which refuses a bad input rigging nothing", () => {
-    expect(() => rigged([set("shy")])).toThrow(EyeSetError);
+    expect(() => rigged([set("no_such_expression")])).toThrow(EyeSetError);
     expect(() => rigged({})).toThrow(EyeSetError);
     expect(() =>
       rigged([set("squeeze")], {
@@ -164,6 +178,42 @@ describe("checkEyeSets", () => {
     ).toThrow(
       /eyeSets\[0\]\.expression "squeeze" yields part "eyes_squeeze_L"/,
     );
+  });
+});
+
+describe("an eye set's expression must be the model's", () => {
+  const bare = character();
+  const bareRig = (eyeSets: EyeSet[]) =>
+    generateIkiFromLayerSet(bare.layers, CANVAS, {
+      ...bare.options,
+      eyeSets,
+    });
+
+  it("refuses shy on a rig without a blush, listing the model's expressions", () => {
+    expect(() => bareRig([set("shy")])).toThrow(EyeSetError);
+    expect(() => bareRig([set("shy")])).toThrow(
+      /^eyeSets\[0\]\.expression "shy" is not an expression of this model \(it has smile, laugh, angry, sad, surprised, nervous, relieved\)/,
+    );
+  });
+
+  it("rigs a set on smile: the parameter, the term last, the fades and the hides", () => {
+    const m = bareRig([set("smile")]);
+    expect(m.parameters.some((p) => p.id === "ParamEyeSetSmile")).toBe(true);
+    const smile = m.expressions!.find((e) => e.id === "smile")!;
+    expect(smile.parameters.at(-1)).toEqual({
+      parameter: "ParamEyeSetSmile",
+      value: 1,
+      blend: "overwrite",
+    });
+    expect([smile.fadeIn, smile.fadeOut]).toEqual([0.12, 0.2]);
+    const iris = m.parts.find((p) => p.id === "iris_L")!;
+    const hide = {
+      parameter: "ParamEyeSetSmile",
+      channel: "opacity",
+      from: 1,
+      to: 0,
+    };
+    expect(iris.bindings).toEqual(expect.arrayContaining([hide, hide]));
   });
 });
 

@@ -127,13 +127,14 @@ function paintBox(img: { data: Buffer; width: number; height: number }) {
 }
 
 describe("liftEyeSet refusals that name the input", () => {
-  it("refuses an expression that is not a set's before any path is built", async () => {
+  it("refuses an expression that is not a plain identifier before any path is built", async () => {
     const redraw = await redrawOf(LINE);
-    for (const expression of ["../x", "shy", ""]) {
+    for (const expression of ["../x", "a b", ""]) {
       const i = input(redraw, { expression });
       const r = await liftEyeSet(i);
       expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.error).toMatch(/expression must be one of squeeze/);
+      if (!r.ok)
+        expect(r.error).toMatch(/expression must be a plain identifier/);
       expect(fs.readdirSync(i.outputDir)).toEqual([]);
     }
   });

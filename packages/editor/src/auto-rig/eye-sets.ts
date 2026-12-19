@@ -6,7 +6,7 @@
  */
 
 import type { IkiBinding, IkiPart } from "@ikijs/format";
-import { EYE_SET_EXPRESSIONS, eyeSetParameter } from "../animations";
+import { eyeSetParameter, isEyeSetExpressionId } from "../animations";
 import { checkLayer } from "./custom-parts";
 import {
   bh,
@@ -48,6 +48,8 @@ export function checkEyeSets(
     );
   }
   const seen = new Set<string>();
+  const derived = new Set<string>();
+  const emitted = new Set<string>();
   eyeSets.forEach((entry: unknown, i) => {
     const at = `eyeSets[${i}]`;
     if (!isObject(entry)) {
@@ -56,12 +58,9 @@ export function checkEyeSets(
     checkedKeys(at, entry, KEYS, EyeSetError);
     const { expression, eyes, covers } = entry;
 
-    if (
-      typeof expression !== "string" ||
-      !(EYE_SET_EXPRESSIONS as readonly string[]).includes(expression)
-    ) {
+    if (!isEyeSetExpressionId(expression)) {
       throw new EyeSetError(
-        `${at}.expression must be one of ${EYE_SET_EXPRESSIONS.join(", ")} (the expressions a rig always has or gains with its set), got ${JSON.stringify(expression)}`,
+        `${at}.expression must be a plain identifier (letters, digits, underscore; not starting with a digit) naming an expression of the model, got ${JSON.stringify(expression)}`,
       );
     }
     if (seen.has(expression)) {
@@ -69,17 +68,31 @@ export function checkEyeSets(
         `${at}.expression "${expression}" repeats an earlier entry's`,
       );
     }
+    const parameter = eyeSetParameter(expression);
+    if (derived.has(parameter)) {
+      throw new EyeSetError(
+        `${at}.expression "${expression}" derives parameter "${parameter}", which an earlier entry's expression already derives`,
+      );
+    }
     seen.add(expression);
+    derived.add(parameter);
+    // The ids it will emit: the covers only with `covers`.
     for (const side of SIDES) {
       for (const id of [
         eyePartId(expression, side),
-        coverPartId(expression, side),
+        ...(covers !== undefined ? [coverPartId(expression, side)] : []),
       ]) {
         if (customIds.has(id)) {
           throw new EyeSetError(
             `${at}.expression "${expression}" yields part "${id}", which a custom part already uses`,
           );
         }
+        if (emitted.has(id)) {
+          throw new EyeSetError(
+            `${at}.expression "${expression}" yields part "${id}", which an earlier entry already yields`,
+          );
+        }
+        emitted.add(id);
       }
     }
 

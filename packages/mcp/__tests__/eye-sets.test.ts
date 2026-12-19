@@ -365,10 +365,10 @@ describe("auto_rig_from_layers eyeSets", () => {
       );
     });
 
-    it("an expression that is not one of the three", async () => {
+    it("an expression the model does not have", async () => {
       await refused(
         [{ ...squeeze, expression: "shy" }],
-        /^eyeSets\[0\]\.expression must be one of squeeze, laugh, surprised/,
+        /^eyeSets\[0\]\.expression "shy" is not an expression of this model \(it has /,
       );
     });
 

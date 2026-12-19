@@ -7,9 +7,10 @@ import {
 } from "@ikijs/format";
 import { generateIkiFromLayerSet, type LayerInput } from "@ikijs/editor";
 import {
-  EYE_SET_EXPRESSIONS,
   defaultExpressions,
   eyeSetParameter,
+  isEyeSetExpressionId,
+  withEyeSets,
   defaultLoops,
   defaultMotions,
 } from "../src/animations";
@@ -174,7 +175,7 @@ describe("the auto-rig's default expressions and motions", () => {
     const declared = new Set(hero.parameters.map((p) => p.id));
     declared.delete(P.EyeballX);
     declared.delete(P.EyeballY);
-    const nervous = defaultExpressions(declared).find(
+    const nervous = defaultExpressions(declared, []).find(
       (e) => e.id === "nervous",
     )!;
     expect(nervous.parameters.map((t) => t.parameter)).toEqual([
@@ -200,12 +201,12 @@ describe("the auto-rig's default expressions and motions", () => {
 
   it("drops only the gaze term for a character without an iris", () => {
     const all = new Set(withBlush.parameters.map((p) => p.id));
-    const full = defaultExpressions(all);
+    const full = defaultExpressions(all, []);
     expect(
       full.some((e) => e.parameters.some((t) => t.parameter === P.EyeballY)),
     ).toBe(true);
     all.delete(P.EyeballY);
-    expect(defaultExpressions(all)).toEqual(
+    expect(defaultExpressions(all, [])).toEqual(
       full.map((e) => ({
         ...e,
         parameters: e.parameters.filter((t) => t.parameter !== P.EyeballY),
@@ -215,22 +216,25 @@ describe("the auto-rig's default expressions and motions", () => {
 });
 
 describe("the expressions of a drawn eye set", () => {
-  const declared = (...extra: string[]) =>
-    new Set([
-      ...rig({ extras: true }).parameters.map((p) => p.id),
-      ...extra.map(eyeSetParameter),
-    ]);
-  const byId = (set: Set<string>, id: string) =>
-    defaultExpressions(set).find((e) => e.id === id);
+  const declared = new Set(rig({ extras: true }).parameters.map((p) => p.id));
+  const withSets = (...ids: string[]) =>
+    withEyeSets(defaultExpressions(declared, ids), ids);
+  const byId = (list: IkiExpression[], id: string) =>
+    list.find((e) => e.id === id);
 
-  it("lists the three set-carrying expressions and names their parameters", () => {
-    expect(EYE_SET_EXPRESSIONS).toEqual(["squeeze", "laugh", "surprised"]);
+  it("names the parameters and takes only plain identifiers", () => {
     expect(eyeSetParameter("squeeze")).toBe("ParamEyeSetSqueeze");
     expect(eyeSetParameter("surprised")).toBe("ParamEyeSetSurprised");
+    for (const id of ["smile", "half_smile", "_x", "A1"]) {
+      expect(isEyeSetExpressionId(id)).toBe(true);
+    }
+    for (const id of ["", "1a", "a b", "../x", "half-smile", "윙크", 3, null]) {
+      expect(isEyeSetExpressionId(id)).toBe(false);
+    }
   });
 
-  it("leaves the declared list as it was without any set parameter", () => {
-    const list = defaultExpressions(declared());
+  it("leaves the declared list as it was without any set", () => {
+    const list = withSets();
     expect(list.map((e) => e.id)).toEqual([
       "smile",
       "laugh",
@@ -248,12 +252,12 @@ describe("the expressions of a drawn eye set", () => {
     }
   });
 
-  it("has no squeeze without its parameter", () => {
-    expect(byId(declared("laugh", "surprised"), "squeeze")).toBeUndefined();
+  it("has no squeeze unless the list names it", () => {
+    expect(byId(withSets("laugh", "surprised"), "squeeze")).toBeUndefined();
   });
 
   it("squeezes with its set and the old eyes shut, fading in 0.12 s and out in 0.2 s", () => {
-    const e = byId(declared("squeeze"), "squeeze")!;
+    const e = byId(withSets("squeeze"), "squeeze")!;
     expect(e.parameters).toEqual([
       { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
       { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
@@ -263,11 +267,11 @@ describe("the expressions of a drawn eye set", () => {
     expect(e.description).toContain("(>_<)");
   });
 
-  it("gives laugh and surprised the term and the fades only when theirs is declared", () => {
-    const plain = declared();
-    for (const id of ["laugh", "surprised"]) {
+  it("gives an expression the term last and the fades only when its set is named", () => {
+    const plain = withSets();
+    for (const id of ["laugh", "surprised", "smile"]) {
       const without = byId(plain, id)!;
-      const withSet = byId(declared(id), id)!;
+      const withSet = byId(withSets(id), id)!;
       expect(withSet.parameters).toEqual([
         ...without.parameters,
         { parameter: eyeSetParameter(id), value: 1, blend: "overwrite" },
@@ -275,14 +279,13 @@ describe("the expressions of a drawn eye set", () => {
       expect([withSet.fadeIn, withSet.fadeOut]).toEqual([0.12, 0.2]);
       // Another expression's set gives it the quick fade in, not its terms or
       // a fade out.
-      const other = byId(declared("squeeze"), id)!;
+      const other = byId(withSets("squeeze"), id)!;
       expect(other).toEqual({ ...without, fadeIn: 0.12 });
     }
   });
 
   it("gives every expression the quick fade in, and a fade out only to those carrying a set", () => {
-    const all = defaultExpressions(declared("squeeze", "laugh"));
-    for (const e of all) {
+    for (const e of withSets("squeeze", "laugh")) {
       expect(e.fadeIn).toBe(0.12);
       expect(e.fadeOut).toBe(
         ["squeeze", "laugh"].includes(e.id) ? 0.2 : undefined,

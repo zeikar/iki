@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { ALPHA_OPAQUE, EYE_SET_EXPRESSIONS } from "@ikijs/editor";
+import { ALPHA_OPAQUE, isEyeSetExpressionId } from "@ikijs/editor";
 import {
   dilate,
   erode,
@@ -64,7 +64,8 @@ export interface LiftEyeSetInput {
   /** The rectangle the redraw was made of, in canvas px: whole pixels inside
    *  the canvas, as `view_illustration_grid` returns it. */
   crop: GridCrop;
-  /** One of `EYE_SET_EXPRESSIONS`. */
+  /** A plain identifier (`isEyeSetExpressionId`); the rig decides whether the
+   *  model has the expression. */
   expression: string;
   /** An existing directory under the working directory; the layers go into a
    *  new `eyes_<expression>/` in it. */
@@ -228,8 +229,6 @@ const MAX_EDGE_STEP = 4;
  *  no part of the old eye. The six lifts dropped 0.1 to 2.1 % (a brow, a
  *  strand); this is about five times that. */
 const MAX_DROPPED_SHARE = 0.1;
-/** The three expressions a set can carry, as a refusal lists them. */
-const EXPRESSIONS: readonly string[] = EYE_SET_EXPRESSIONS;
 
 const isInt = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v);
@@ -972,9 +971,9 @@ export async function liftEyeSet(
 ): Promise<LiftEyeSetResult> {
   try {
     // First, so no path is built from an expression that is not one.
-    if (!EXPRESSIONS.includes(input.expression)) {
+    if (!isEyeSetExpressionId(input.expression)) {
       throw new AutoRigInputError(
-        `expression must be one of ${EXPRESSIONS.join(", ")}, not ${JSON.stringify(input.expression)}`,
+        `expression must be a plain identifier (letters, digits, underscore; not starting with a digit), not ${JSON.stringify(input.expression)}`,
       );
     }
     const outDir = resolveOutputDir(input.outputDir);
