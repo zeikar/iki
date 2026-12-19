@@ -54,6 +54,8 @@ what the file already holds, so a restart or a re-rig replays them.
       {
         "description": "Flicks the ears once: a sound caught, sudden attention.",
         "duration": 0.6,
+        "fadeIn": 0.05,
+        "fadeOut": 0.1,
         "curves": [
           {
             "parameter": "ParamEarPose",
@@ -103,6 +105,12 @@ curve may name, a loop's own rules); this file does not restate them.
   takes its pose on a parameter of its own beside the spring's
   (`extra-channels.md`), baked on the same part. A term or a curve on the
   spring's output would never show.
+- **A quick one-shot sets its own fades.** A clip without `fadeIn` fades in
+  over the format's default, capped at half the clip, and a peak inside that
+  time plays scaled down: an ear flick keyed to 1 at 0.12 s of a 0.6 s clip
+  reached about 0.45 on a cat-eared import. Give a clip that peaks early a
+  short `fadeIn` and `fadeOut`, as the default `Shake`, `Flinch` and `Bounce`
+  do.
 - **Rest at the ends.** A one-shot starts and ends on the parameter's rest
   value, so it leaves nothing behind. A loop starts and ends on one value at a
   turning point, where the motion slows, so its seam does not show.
