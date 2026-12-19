@@ -131,7 +131,15 @@ declares is refused with `ExtraParameterError`, and absent or `[]` is
 byte-identical. `options.extraPhysics` (the format's `IkiPhysics[]`, at most 16) drives such a parameter by a 1D spring from parameters the model
 declares, appended to `physics` after the rig's own springs; a refused entry
 throws `ExtraPhysicsError`, and absent or `[]` is byte-identical (the rules
-are in `AUTO-RIG.md`, "Extra physics"). `options.bakes` (`RigBakes`: control lattices per
+are in `AUTO-RIG.md`, "Extra physics"). `options.extraExpressions` (`ExtraExpression[]`:
+`id`, `description`, `parameters` in the format's terms) merges into the rig's
+expression of the same id, a term on a parameter it has replacing that term
+and any other appended, or adds a new expression, which needs a
+`description`. `options.extraMotions` and `options.extraLoops` (the format's
+`Record<string, IkiMotionClip[]>`) replace a group the rig emits whole or add
+a new one. A refused entry of any of the three throws `ExtraAnimationError`,
+and absent, `[]` or `{}` is byte-identical (the rules are in `AUTO-RIG.md`,
+"Extra expressions, motions and loops"). `options.bakes` (`RigBakes`: control lattices per
 parameter stop, `meshes` to re-mesh) writes warps on those parts that
 land them where the lattice asks, solved in closed form through the
 head's frame (on a parameter `extraParameters` declares it moves

@@ -91,6 +91,13 @@ import {
 } from "./custom-parts";
 import { buildEyeSetParts, checkEyeSets, hideBindings } from "./eye-sets";
 import {
+  checkExtraClips,
+  checkExtraExpressions,
+  mergeClipGroups,
+  mergeExpressions,
+  physicsWriters,
+} from "./extra-animations";
+import {
   bh,
   boxOfLayer,
   boxOfPixels,
@@ -291,19 +298,7 @@ export function generateIkiFromLayerSet(
       default: 0,
     });
   }
-  // Before any rigging: a set belongs to an expression of the final model.
   const eyeSetExpressions = eyeSets.map((set) => set.expression);
-  const expressions = defaultExpressions(
-    new Set(parameters.map((p) => p.id)),
-    eyeSetExpressions,
-  );
-  eyeSets.forEach((set, i) => {
-    if (!expressions.some((e) => e.id === set.expression)) {
-      throw new EyeSetError(
-        `eyeSets[${i}].expression ${JSON.stringify(set.expression)} is not an expression of this model (it has ${expressions.map((e) => e.id).join(", ")})`,
-      );
-    }
-  });
   // After the eye-set parameters, so an id they take is refused; a bake target
   // names one with `param`. An empty list runs nothing.
   const extraParameters =
@@ -325,6 +320,49 @@ export function generateIkiFromLayerSet(
           new Set(extraParameters.map((p) => p.id)),
           physics ?? [],
         );
+  // Once every parameter and spring is known and before any rigging: a term or
+  // curve names a declared parameter no spring writes. Absent runs nothing.
+  const animationRig = {
+    canvas,
+    parameters,
+    physicsWriters: physicsWriters(physics ?? [], extraPhysics),
+    eyeSetParameters: new Set(eyeSetExpressions.map(eyeSetParameter)),
+  };
+  const declaredIds = new Set(parameters.map((p) => p.id));
+  const rigExpressions = defaultExpressions(declaredIds, eyeSetExpressions);
+  const expressions =
+    options.extraExpressions === undefined
+      ? rigExpressions
+      : mergeExpressions(
+          rigExpressions,
+          checkExtraExpressions(
+            options.extraExpressions,
+            rigExpressions,
+            animationRig,
+          ),
+        );
+  const motions =
+    options.extraMotions === undefined
+      ? defaultMotions(declaredIds)
+      : mergeClipGroups(
+          defaultMotions(declaredIds),
+          checkExtraClips("extraMotions", options.extraMotions, animationRig),
+        );
+  const loops =
+    options.extraLoops === undefined
+      ? defaultLoops(declaredIds)
+      : mergeClipGroups(
+          defaultLoops(declaredIds),
+          checkExtraClips("extraLoops", options.extraLoops, animationRig),
+        );
+  // Before any rigging: a set belongs to an expression of the final model.
+  eyeSets.forEach((set, i) => {
+    if (!expressions.some((e) => e.id === set.expression)) {
+      throw new EyeSetError(
+        `eyeSets[${i}].expression ${JSON.stringify(set.expression)} is not an expression of this model (it has ${expressions.map((e) => e.id).join(", ")})`,
+      );
+    }
+  });
   // Parsed here so a bad input fails before any rigging, as `customParts` does.
   const bakes =
     options.bakes === undefined
@@ -719,7 +757,6 @@ export function generateIkiFromLayerSet(
       faceWidth: byRole.get("face")!.cropW,
     });
   }
-  const declared = new Set(parameters.map((p) => p.id));
   const model: IkiModel = {
     version: IKI_FORMAT_VERSION,
     name: "auto-rigged",
@@ -731,8 +768,8 @@ export function generateIkiFromLayerSet(
       ? { physics: [...(physics ?? []), ...extraPhysics] }
       : {}),
     expressions: withEyeSets(expressions, eyeSetExpressions),
-    motions: defaultMotions(declared),
-    loops: defaultLoops(declared),
+    motions,
+    loops,
   };
 
   // Reported only for a model that validates.

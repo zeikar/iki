@@ -4,7 +4,12 @@
  * lives in `layer-measure.ts`; everything here is already-decoded geometry.
  */
 
-import type { IkiParameter, IkiPhysics } from "@ikijs/format";
+import type {
+  IkiExpressionParameter,
+  IkiMotionClip,
+  IkiParameter,
+  IkiPhysics,
+} from "@ikijs/format";
 import { TURN } from "./profile";
 import { type RigPlan, type RigPlanReport } from "./rig-plan";
 
@@ -411,6 +416,30 @@ export class ExtraPhysicsError extends Error {
   }
 }
 
+/** An expression of the caller's own (`GenerateOptions.extraExpressions`):
+ *  merged into the rig's expression of the same `id`, or a new one. */
+export interface ExtraExpression {
+  /** Any non-empty string, as the format's. */
+  id: string;
+  /** Required for an id the rig does not emit for this model; on one it does,
+   *  replaces its description. */
+  description?: string;
+  /** The format's terms, on parameters the model declares. */
+  parameters: IkiExpressionParameter[];
+}
+
+/** An `extraExpressions`, `extraMotions` or `extraLoops` entry the format
+ *  refuses, or one that names a parameter it may not. Its message starts
+ *  `extraExpressions[i]…`, `extraMotions["<group>"][k]…` or
+ *  `extraLoops["<group>"][k]…` (the field alone for a value of the wrong
+ *  kind). */
+export class ExtraAnimationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExtraAnimationError";
+  }
+}
+
 /**
  * Eyes an image model drew for one expression, shown INSTEAD of the normal
  * eyes while it plays. `L` and `R` are the roles' sides (`eye_L`, `eye_R`).
@@ -574,6 +603,17 @@ export interface GenerateOptions {
    *  declares that no spring drives; appended to `physics` after the rig's
    *  own springs, at most 16 (`ExtraPhysicsError`, before any rigging). */
   extraPhysics?: IkiPhysics[];
+  /** Expressions of the caller's own: an id the rig emits takes the entry's
+   *  terms (a parameter the default has is replaced in place, any other
+   *  appended) and its description if given; any other id is appended, with
+   *  a description. Before any rigging (`ExtraAnimationError`). */
+  extraExpressions?: ExtraExpression[];
+  /** Motion groups of the caller's own, in the format's clips: a group the
+   *  rig emits is replaced whole, any other added (`ExtraAnimationError`). */
+  extraMotions?: Record<string, IkiMotionClip[]>;
+  /** Loop groups of the caller's own, merged as `extraMotions` is; `Idle` is
+   *  the loop the model starts on (`ExtraAnimationError`). */
+  extraLoops?: Record<string, IkiMotionClip[]>;
   /** Lattices that move custom parts, and the hair and body on a declared
    *  `extraParameters` parameter, when a parameter does (`RigBakes`): written
    *  as warps on the parts, after the patches. A refused input throws

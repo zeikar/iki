@@ -4,32 +4,33 @@
 rigged `.iki`. This note is the model behind it; the code comments say why
 each constant is what it is.
 
-| Module            | Job                                                                                                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `types.ts`        | the public shapes: `LayerInput`, `TurnTargets`, `TurnSolveReport`, …                                                                                           |
-| `profile.ts`      | the defaults (our own: the head's picked by eye, the body's provisional)                                                                                       |
-| `rig-plan.ts`     | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                                                                    |
-| `roles.ts`        | the role table (draw order, family) and `parseLayerRoles`                                                                                                      |
-| `layout.ts`       | boxes, rounding, grid meshes                                                                                                                                   |
-| `head.ts`         | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut; the crown's ellipse                                                       |
-| `face-mesh.ts`    | the face plate's mesh: a head island and, under the jaw, a neck island                                                                                         |
-| `body.ts`         | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                                                              |
-| `arms.ts`         | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
-| `forearm-pose.ts` | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
-| `mouth.ts`        | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
-| `fields.ts`       | one displacement field per family, off the profile                                                                                                             |
-| `grid.ts`         | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                                                                  |
-| `solve.ts`        | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                                                                            |
-| `context.ts`      | what the solve reads off the layers; the lander that reads a rig back as drawn                                                                                 |
-| `checks.ts`       | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`, `extraParameters` `ExtraParameterError`, `extraPhysics` `ExtraPhysicsError` |
-| `patches.ts`      | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                                                                            |
-| `custom-parts.ts` | the `customParts` input: checked before any rigging, built as plain unrigged parts                                                                             |
-| `bakes.ts`        | the `bakes` input: parsed and checked, then written as warps on the custom parts and the hair and body; `rigidResidual`                                        |
-| `eye-sets.ts`     | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                                                              |
-| `chain.ts`        | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                                                                   |
-| `drivers.ts`      | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                                                                  |
-| `animations.ts`   | the default expressions, motions and loops, each described; filtered to the declared parameters                                                                |
-| `generate.ts`     | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                                                                           |
+| Module                | Job                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`            | the public shapes: `LayerInput`, `TurnTargets`, `TurnSolveReport`, …                                                                                           |
+| `profile.ts`          | the defaults (our own: the head's picked by eye, the body's provisional)                                                                                       |
+| `rig-plan.ts`         | the rig plan: its field catalog, `RigPlanError`, the echo (`RigPlanReport`)                                                                                    |
+| `roles.ts`            | the role table (draw order, family) and `parseLayerRoles`                                                                                                      |
+| `layout.ts`           | boxes, rounding, grid meshes                                                                                                                                   |
+| `head.ts`             | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut; the crown's ellipse                                                       |
+| `face-mesh.ts`        | the face plate's mesh: a head island and, under the jaw, a neck island                                                                                         |
+| `body.ts`             | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                                                              |
+| `arms.ts`             | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
+| `forearm-pose.ts`     | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
+| `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
+| `fields.ts`           | one displacement field per family, off the profile                                                                                                             |
+| `grid.ts`             | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                                                                  |
+| `solve.ts`            | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                                                                            |
+| `context.ts`          | what the solve reads off the layers; the lander that reads a rig back as drawn                                                                                 |
+| `checks.ts`           | input checks: a malformed layer throws, a malformed turn option `TurnTargetError`, `extraParameters` `ExtraParameterError`, `extraPhysics` `ExtraPhysicsError` |
+| `patches.ts`          | the rig patch layer: `displace` ops replayed onto the generated rig's keyform stops                                                                            |
+| `custom-parts.ts`     | the `customParts` input: checked before any rigging, built as plain unrigged parts                                                                             |
+| `bakes.ts`            | the `bakes` input: parsed and checked, then written as warps on the custom parts and the hair and body; `rigidResidual`                                        |
+| `eye-sets.ts`         | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                                                              |
+| `extra-animations.ts` | the `extraExpressions`, `extraMotions` and `extraLoops` inputs: run through the format, checked, merged into the default animations, `ExtraAnimationError`     |
+| `chain.ts`            | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                                                                   |
+| `drivers.ts`          | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                                                                  |
+| `animations.ts`       | the default expressions, motions and loops, each described; filtered to the declared parameters                                                                |
+| `generate.ts`         | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                                                                           |
 
 ## Working on the rig
 
@@ -1131,7 +1132,9 @@ non-empty, unique parameter id with finite numbers.
   part's occlusion. A host (the playground's slider, an app) writes the
   value, or a spring of `extraPhysics` does, every update; the motion driver
   writes only the ids it drives, so a host's write holds until a spring
-  overwrites it, and the store clamps it to the declared range.
+  overwrites it, and the store clamps it to the declared range. An extra
+  expression, motion or loop may write one no spring drives (`Extra
+expressions, motions and loops`).
 
 ## Extra physics
 
@@ -1237,9 +1240,10 @@ generically.
   wants both reads the value after `update` and writes the sum. A spring moves
   only when something moves its input: the idle moves the head's angles and
   `ParamAmbientSway` (and the arms a model declares), the default motions and
-  loops the head's angles and `ParamBodyAngleY`. Nothing a model carries
-  moves `ParamBodyAngleX` or `ParamBodyAngleZ`: a spring fed by one stands
-  still until a host turns the body.
+  loops the head's angles and `ParamBodyAngleY`. Nothing the default
+  animations carry moves `ParamBodyAngleX` or `ParamBodyAngleZ` (an extra
+  expression, motion or loop may): a spring fed by one stands still until a
+  host turns the body or such an animation plays.
 - **Bakes and custom parts** — a part's warps add: a part baked on a
   spring-driven declared parameter and on anything else gets one warp each,
   summed in the head's frame. A custom part has no physics of its own
@@ -1319,8 +1323,8 @@ generically.
   - _Mint_ — `ParamLegShift` on `body`, the waistband-peak lattice (30 px at
     the waistband's row falling straight to zero above the shoes, the two rows
     over it at 0.4 and 0.1, the outer columns held), stiffness 34, damping
-    3.6. `ParamBodyAngleX` ranges -10 to 10, and nothing a model carries moves
-    it: its two drivers read what a host's body turn would show and stand
+    3.6. `ParamBodyAngleX` ranges -10 to 10, and nothing the default animations
+    carry moves it: its two drivers read what a host's body turn would show and stand
     still in the playground (idle `peak` 0). `ParamAngleX`, follow, weight 1,
     scale 0.5: `ok`, drives `body`, step peak 0.6775 (0.55 s), `final`
     0.5000, `displacementPx` 20.16, idle peak 0.2355 and 7.00 px.
@@ -1335,6 +1339,80 @@ generically.
     shorts and legs slide sideways as one under the held jacket, the feet
     planted, so the legs lean; it reads as a weight shift, and it is clear
     on the hips-to-feet crop and faint on the whole figure.
+
+## Extra expressions, motions and loops
+
+`options.extraExpressions`, `options.extraMotions` and `options.extraLoops`
+add animations of the caller's own to the rig's (`Expressions and motions`,
+below), so a wink or an ear flick a user wrote survives a re-rig.
+`extraExpressions` is a list of `{ id, description?, parameters }`
+(`ExtraExpression`), the terms the format's `IkiExpressionParameter`;
+`extraMotions` and `extraLoops` are records of the format's clips,
+`Record<string, IkiMotionClip[]>`, as the model's `motions` and `loops` are.
+The `.iki` format and the engine do not change: the format takes any
+non-empty, unique expression id and any non-empty group name, and
+`IkiMotion` plays whatever the model lists.
+
+- **Where they enter** — checked once `extraPhysics` is and before `bakes` is
+  parsed, before any rigging, against every parameter the model declares (the
+  rig's, the eye sets', `extraParameters`') and every physics output (the rig's
+  springs', `extraPhysics`'). Then merged: the rig's expressions for this model
+  (with the sets' expression list), `extraExpressions` merged in, the eye sets'
+  check that each names an expression of the model (`Eye sets`) on the merged
+  list, then `withEyeSets`. Absent, `[]` or `{}` is byte-identical. Nothing is
+  reported: the model lists what was merged.
+- **Expressions merge by id** — an id the rig emits for this model takes the
+  entry: a term on a parameter the default has replaces that term in place,
+  value and blend (an absent blend is left absent, so it adds), any other term
+  is appended, and a given `description` replaces the default's. Any other id
+  is a new expression, appended after the rig's in list order, and needs a
+  `description`; a default the rig left out (`angry` without brows, `squeeze`
+  without its set) is new here. An id is any non-empty string, as the
+  format's (`half-smile`, `윙크`); only an eye set's needs a plain identifier.
+  An entry takes no `fadeIn` or `fadeOut`: the rig's fades apply, the eye
+  sets' 0.12 s included.
+- **Clip groups merge by name, whole** — a group the rig emits is replaced
+  whole in its slot, any other is added after the rig's. A host addresses a
+  clip as (group, index), and a loop's clips all animate its first clip's
+  parameters, so a clip is never appended to a default group. The record is
+  built with own keys (`Object.fromEntries`), so a `__proto__` group survives
+  as the format keeps it, and it enumerates in JavaScript's own-key order: an
+  integer-like name (`"1"`) comes before `Nod`. `extraLoops.Idle` is the
+  format's: the loop the model starts on, taking from the procedural idle only
+  the head and gaze parameters it keys. `extraMotions.Idle` is refused, as the
+  format refuses it, the message pointing at `extraLoops["Idle"]`.
+- **The format's rules** are the format's: each `extraExpressions` entry runs
+  as one expression (its id, its terms, its description or the default's it
+  merges into) and each record as the model's `motions` or `loops`, through
+  `parseIkiModel` on a minimal model (the declared parameters, no parts), and
+  a refusal is rethrown at the input's path (`expressions[0]` becomes
+  `extraExpressions[i]`, `motions` `extraMotions`, `loops` `extraLoops`). That
+  covers the id, a blank description, an empty term or curve list, an
+  undeclared parameter, a non-finite value, the blend, a parameter given
+  twice, the keys, durations and fades, a loop's procedural parameters and its
+  same-set rule, and `Idle` among motions. None is restated in the editor.
+- **The editor's own rules** are what the format does not say:
+  `extraExpressions` not an array; an entry not a plain object; a repeated id;
+  a new id without a description (the message lists the rig's ids); a key the
+  format does not define, which it would drop without a word (an entry: `id`,
+  `description`, `parameters`; a term: `parameter`, `value`, `blend`; a clip:
+  `description`, `duration`, `fadeIn`, `fadeOut`, `curves`; a curve:
+  `parameter`, `keys`, `interpolation`); a term or a curve on a physics
+  output, a rig spring's (named by its id) or `extraPhysics[j]`'s; a term on a
+  parameter one of the model's eye sets declares (the rig writes that term:
+  name the expression in `eyeSets`).
+- **Why a physics output is refused** — `IkiMotion.update` flushes the idle,
+  the loop, the one-shot and the expression, then physics, which writes every
+  output on every update, so a term or a curve on one would never show.
+- **What they may move** — any declared parameter no spring writes: a channel
+  of `extraParameters` (an ear's pose a motion flicks) or a rig parameter the
+  default animations leave still, `ParamBodyAngleX` and `ParamBodyAngleZ`
+  among them, so a spring fed by one of those moves while such an animation
+  plays.
+- **Errors** are `ExtraAnimationError`, never `IkiFormatError`, the message
+  starting at the input's path: `extraExpressions[i]…`,
+  `extraMotions["<group>"][k]…`, `extraLoops["<group>"][k]…` (the field alone
+  for a value of the wrong kind), thrown before any rigging.
 
 ## Bakes
 
@@ -1572,7 +1650,9 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
   `Wink` both give `ParamEyeSetWink`); an `expression` that is not an expression
   of the model (`squeeze` exists with its set, a default dropped from a rig
   without the parts it needs, `shy` without a blush, could be shown by nothing,
-  so a set tied to one is refused, the message listing the model's ids); a layer that is malformed or off the canvas;
+  so a set tied to one is refused, the message listing the model's ids; an
+  `extraExpressions` expression counts, and a set may name one whose id is a
+  plain identifier); a layer that is malformed or off the canvas;
   `covers` with one side only; an eye layer that does not overlap its side's
   `eye_<side>` box (a swapped pair); a set part id a custom part already
   takes, or an earlier entry emits (the covers' ids count only for an entry with
@@ -1849,7 +1929,8 @@ old eye is closing as it fades.
 
 Every rigged model declares six motions, two loops and up to eight expressions
 (nine with a `squeeze` eye set; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
-choosing from the descriptions, say. A term adds unless noted. A rig with a
+choosing from the descriptions, say. A caller's own merge into them (`Extra
+expressions, motions and loops`). A term adds unless noted. A rig with a
 drawn eye set (`Eye sets`, above) naming `squeeze` adds the `squeeze` row, and
 a set on any expression the model has adds the "with its eye set" term (the
 table lists the three drawn today); with any set every expression takes
@@ -2002,8 +2083,9 @@ Keys are `[t s, value]`.
   spring cannot follow the hair sway's output. A dead or pinned spring is a
   report line, not a refusal, and the report has no reading for a spring that
   has not settled (`final` is one sample of a spring that may still be
-  swinging). Nothing a model carries moves `ParamBodyAngleX` or
-  `ParamBodyAngleZ`, so a spring fed by one waits for a host.
+  swinging). Nothing the default animations carry moves `ParamBodyAngleX` or
+  `ParamBodyAngleZ` (an extra expression, motion or loop may), so a spring fed
+  by one waits for a host or such an animation.
 - A drawn arm (`drawnArms`) has no elbow: it turns rigidly about its shoulder
   within `DRAWN_ARM_RANGE`, and a bent arm is one drawing that does not bend.
   Two drawn arms that cross, or one that crosses the body, do not know of each
