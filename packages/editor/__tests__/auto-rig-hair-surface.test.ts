@@ -278,8 +278,11 @@ describe("hair.surface", () => {
 
   it("leaves the turn report's cues and the back hair's eye row as at 0", () => {
     expect(on.turn!.achieved).toEqual(off.turn!.achieved);
+    // The back hair's outer edges on the eye row, off its run there.
+    const run = on.layers.find((l) => l.role === "hair_back")!.rowRuns![433];
+    const edges = [run[0] - 500, run[run.length - 1] - 500];
     for (const ax of [-15, 15, -30, 30]) {
-      for (const x of [-230, 230]) {
+      for (const x of edges) {
         expect(
           landedXAt(on.model, "hair_back", x, 500 - 433.5, X30(ax)),
           `x ${x}, AngleX ${ax}`,

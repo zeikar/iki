@@ -215,7 +215,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting ; the ride above the eyes is as it is with hair.surface at 0`,
+    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting; the ride above the eyes is as it is with hair.surface at 0`,
   },
   {
     path: "hair.outlineFollow",
