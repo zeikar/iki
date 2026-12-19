@@ -1262,6 +1262,34 @@ describe("MCP server integration", () => {
       rigPlan: { effective: Record<string, number> };
     };
     expect(sc.rigPlan.effective["turn.amount"]).toBeGreaterThan(0);
+
+    const { tools } = await pair.client.listTools();
+    const schema = tools.find((t) => t.name === "auto_rig_from_layers")
+      ?.inputSchema as {
+      properties: {
+        rigPlan: {
+          properties: { hair: { properties: Record<string, unknown> } };
+        };
+      };
+    };
+    expect(
+      Object.keys(schema.properties.rigPlan.properties.hair.properties),
+    ).toContain("surface");
+
+    const surfaced = await pair.client.callTool({
+      name: "auto_rig_from_layers",
+      arguments: {
+        layers,
+        outputPath: path.join(dir, "surface.iki"),
+        rigPlan: { hair: { surface: 0.5 } },
+      },
+    });
+    const requested = (
+      surfaced.structuredContent as {
+        rigPlan: { requested: { hair: { surface: number } } };
+      }
+    ).rigPlan.requested;
+    expect(requested.hair.surface).toBe(0.5);
   });
 
   it("probe_rig is registered and answers one batched call", async () => {
