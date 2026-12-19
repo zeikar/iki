@@ -423,6 +423,36 @@ the paint); `hairSide` (a lock's `cover` is then read at the height its edge
 lands at); and custom parts tied to the hair above the eyes (their bakes are
 re-derived, as after any plan change).
 
+Read on 2026-12-19 on five corpus characters' role layers (Stella without her
+tuning step, twin-tails without its tails), each plan as the corpus rigs it,
+through `render_rig_plan_ladder` at 0.5, 0.75 and 1 with the sweep. At every
+value the field was in effect (`clamped` null), `turn.achieved` equalled the
+one at 0 and the fold report had no offender (0 at 0, 0.5, 0.75 and 1 on all
+five). The largest landed move of `hair_front` and `hair_back` against 0, at
+1 (the `MOVED` lines; px at the point, pose):
+
+| character   | `hair_front`                       | `hair_back`                        |
+| ----------- | ---------------------------------- | ---------------------------------- |
+| stella      | 46.8 at (807, 0), `ParamAngleX` 30 | 76.1 at (40, 0), `ParamAngleX` −30 |
+| mint-locks  | 28.9 at (761, 140), 30             | 44.8 at (914, 116), 30             |
+| twin-tails  | 22.7 at (724, 174), 30             | 26.4 at (751, 149), 30             |
+| silver-hood | 27.0 at (309, 128), −30            | 30.2 at (829, 119), 30             |
+| bob         | 25.9 at (339, 159), −30            | 33.4 at (829, 128), 30             |
+
+The moves scale with the field (the readings at 0.5 and 0.75 are half and
+three quarters of these). In the ±30 crops and the sweep sheets the parting and
+the crown's paint travel along the outline at 1, where at 0 the face slides
+under still hair, and nothing new shows: no forehead bared at the far temple,
+no kink at the start row, no shearing between the two hair layers at the top,
+no side lock parting from the bangs at its root. The recommended top stays at
+
+1. Stella's own `hairTurn` (`corpus/stella/tune.mjs`) moves more than the rig
+   does at 1: over the vertices above the eye row her `ParamAngleX` ±30 offsets
+   differ from the rig's at 1 by up to 72 px on `hair_front` (median 20), 98 px on
+   `hair_back` (median 30) and 33–41 px on the side locks (medians 12–25), and
+   no vertex of `hair_front` or `hair_back` is within 2 px at ±30. Her script
+   keeps its own turn.
+
 ## The plate, the neck and the ears
 
 The neck comes one of two ways. Either the torso draws it, rising behind the
