@@ -245,7 +245,7 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 | [`@ikijs/editor`](./packages/editor)             | 自动绑定器，以及一个不带界面的编辑核心（命令、撤销和重做），用于构建工具                      |
 | [`@ikijs/mcp`](./packages/mcp)                   | AI 助手调用的工具服务器（MCP）：合成并检查部件、切分图片、绑定、渲染姿势                      |
 | [`plugin/`](./plugin)                            | Claude Code / Codex 插件：角色技能和工具服务器一次装好                                        |
-| [Playground](https://zeikar.dev/iki/playground/) | 十一个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
+| [Playground](https://zeikar.dev/iki/playground/) | 十二个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
 | [编辑器](https://zeikar.dev/iki/editor/)         | 自动绑定图层，编辑部件、变形器和物理，导出 `.iki`（[源码](./examples/editor)）                |
 
 想在本仓库上开发：准备好 Node 22.13 或更高版本和 pnpm 11，然后运行 `pnpm install`、`pnpm build` 和 `pnpm playground`。另见 [CONTRIBUTING.md](./CONTRIBUTING.md)、[路线图](./ROADMAP.md)和[发布记录](https://github.com/zeikar/iki/releases)。

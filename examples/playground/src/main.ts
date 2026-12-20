@@ -304,9 +304,10 @@ idleCheckbox.addEventListener("change", () => {
 // twin-features, with the brows and eyes also drawn as layers from a crop of
 // the face;
 // wave-arms, another picture cut with a decomposition whose arms turn on
-// Arm L and Arm R; mint, mint with side locks and silver-hood, full bodies
-// that declare a Wave; bob, a bust on the lip set), the vector sample, and a
-// local .iki file.
+// Arm L and Arm R; kuro, a cat girl whose ears move on channels of her own
+// (Ear Pose and two springs), with an ear flick and a sulk; mint, mint with
+// side locks and silver-hood, full bodies that declare a Wave; bob, a bust on
+// the lip set), the vector sample, and a local .iki file.
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
@@ -336,6 +337,7 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       text: "Wave — cut with drawn arms",
       file: "wave-arms.iki",
     },
+    { value: "kuro", text: "Kuro — moving cat ears", file: "kuro.iki" },
     { value: "mint", text: "Mint — full body", file: "mint.iki" },
     { value: "mint-locks", text: "Mint — side locks", file: "mint-locks.iki" },
     {
