@@ -265,13 +265,11 @@ little left to stretch. A column's outline may start lower than the crop.
 Limit the added drop by the slope of the arc's first mesh cell times the
 distance below that painted edge, continuing up through one transparent
 cell so the edge lands on the shell after interpolation. For the bangs
-read the first paint of either layer, for the back hair its own. A bangs
-vertex moves every pixel of the cells beside it: on a continuous outline it
-keeps its own column's edge, a bare vertex takes the nearest painted
-column's in those cells (so the paint's last column stays on the shell), and
-a column dipping below the edges at both ends of its cell (a gap in the
-backing) binds the vertex to it, so the roll of the vertices either side
-does not carry the gap's edge down. Any other point reads its own column.
+read the first paint of either layer, for the back hair its own. A bare
+bangs vertex moves the cells beside it, so it takes the edge of the nearest
+painted column in them: the paint's last column then stays on the shell.
+Any other point reads its own column. A gap in the backing narrower than a
+mesh cell is not read: bangs bared there roll with the vertices either side.
 With no paint found, a point takes no arc. Without measured back hair the
 back takes only the shell and nape motion.
 

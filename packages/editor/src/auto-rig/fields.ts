@@ -651,54 +651,37 @@ function hairNod(m: TurnModel, role: "hair_front" | "hair_back") {
     tops.set(px, edge);
     return edge;
   };
-  // A bangs vertex moves every pixel of the cells beside it. On a continuous
-  // outline it keeps its own column's edge. A bare vertex takes the edge of
-  // the nearest painted column in those cells, so the paint's last column
-  // stays on the shell; and a column dipping below the edges at both ends of
-  // its cell (a gap in the backing) binds the vertex to it, so the gap is not
-  // carried down by the roll of the vertices either side. Anywhere else a
-  // point reads its own column. With no paint the arc is nil.
+  // A bare bangs vertex moves the cells beside it, so it takes the edge of the
+  // nearest painted column in them: the paint's last column then stays on
+  // the shell. Anywhere else a point reads its own column. With no paint the
+  // arc is nil.
   const xs = role === "hair_front" ? m.hairFrontGrid?.xs : undefined;
+  // Mesh vertices are rounded against the crop's width.
+  const tol = xs ? (xs.at(-1)! - xs[0]) * 1e-5 : 0;
   const half = f.canvasW / 2;
   const column = (x: number) => Math.floor(x + half) - half;
   const edges = new Map<number, number | undefined>();
   const cellEdge = (x: number) => {
     if (edges.has(x)) return edges.get(x);
-    const own = columnTop(column(x));
-    // Mesh vertices are rounded: find the grid column within that.
-    const c = xs?.findIndex((v) => Math.abs(v - x) < 0.01) ?? -1;
-    let edge = own;
-    if (c >= 0) {
-      const sides = [c - 1, c + 1].filter((n) => n >= 0 && n < xs!.length);
-      if (own === undefined) {
-        let near = Infinity;
-        for (const n of sides) {
-          const dir = Math.sign(xs![n] - x);
-          for (
-            let px = column(x);
-            Math.abs(px - x) < Math.abs(xs![n] - x);
-            px += dir
-          ) {
-            const e = columnTop(px);
-            if (e === undefined) continue;
-            if (Math.abs(px - x) < near) {
-              near = Math.abs(px - x);
-              edge = e;
-            }
-            break;
-          }
-        }
-      } else {
-        for (const n of sides) {
-          const far = columnTop(column(xs![n]));
-          if (far === undefined) continue;
-          const floor = Math.min(own, far) - 1;
-          const [lo, hi] = [Math.min(x, xs![n]), Math.max(x, xs![n])];
-          for (let px = column(lo) + 1; px < column(hi); px++) {
-            const e = columnTop(px);
-            if (e !== undefined && e < floor) edge = Math.min(edge!, e);
-          }
-        }
+    let edge = columnTop(column(x));
+    const c =
+      edge === undefined
+        ? (xs?.findIndex((v) => Math.abs(v - x) <= tol) ?? -1)
+        : -1;
+    let near = Infinity;
+    for (const n of c < 0 ? [] : [c - 1, c + 1]) {
+      if (n < 0 || n >= xs!.length) continue;
+      const dir = Math.sign(xs![n] - x);
+      for (
+        let px = column(x);
+        Math.abs(px - x) < Math.min(near, Math.abs(xs![n] - x));
+        px += dir
+      ) {
+        const e = columnTop(px);
+        if (e === undefined) continue;
+        near = Math.abs(px - x);
+        edge = e;
+        break;
       }
     }
     edges.set(x, edge);
@@ -723,13 +706,14 @@ function hairNod(m: TurnModel, role: "hair_front" | "hair_back") {
     span,
     fringe,
     arc,
+    lead,
   };
 }
 
 function hairBackField(m: TurnModel): Field {
   const f = m.frame;
   const surface = hairSurface(m);
-  const { inner, bridge, eyeY, eyeH, fringe, arc, lashDrop } = hairNod(
+  const { inner, bridge, eyeY, eyeH, fringe, arc, lead } = hairNod(
     m,
     "hair_back",
   );
@@ -741,10 +725,9 @@ function hairBackField(m: TurnModel): Field {
   // band is tall would pass the row under it and turn the mesh inside out (a
   // short fringe leaves a band of one row or none), so the band is at least
   // twice the arc's drop: the parting keeps its roll, spread over more rows.
-  const lead = lashDrop - NOD.hairBack.down * f.hh;
   const start = Math.max(
     rows?.find((y) => y <= Math.max(fringe, m.hairTop - eyeH)) ?? end,
-    end + 2 * Math.max(0, lead),
+    end + 2 * lead,
   );
   const parting = (x: number, y: number) => {
     const u = Math.abs(x - f.axisX);
