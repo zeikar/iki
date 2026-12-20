@@ -568,15 +568,123 @@ function mouthField(m: TurnModel): Field {
   };
 }
 
-function hairField(m: TurnModel, shift: number, nod: Nod): Field {
+/** Lift over the shell's nod at −30, px. The nape turns up as the face tips
+ *  down. Below the chin the ends hang from it, so a long lock keeps its length. */
+function napeLift(f: HeadFrame, y: number): number {
+  return 2 * NOD.hairBack.down * f.hh * smoothstep(f.cheekY, f.chinY, y);
+}
+
+/** The depth of the bangs on a downward nod. Project the arc from the
+ *  crown to the painted fringe onto the screen. The parting comes round
+ *  with the strands, leaving little change in length near their tips. */
+function hairNod(m: TurnModel, role: "hair_front" | "hair_back") {
   const f = m.frame;
-  return (x, _y, ax, ay) => {
-    const s = Math.sign(ax);
+  const eyes = [m.boxes.eye_L, m.boxes.eye_R].filter(
+    (e): e is Box => e !== undefined,
+  );
+  const { inner, left, right } = hairFrontBends(f, m.boxes);
+  const eyeY =
+    eyes.length > 0
+      ? eyes.reduce((t, e) => t + cy(e), 0) / eyes.length
+      : f.eyeY;
+  const eyeH =
+    eyes.length > 0
+      ? eyes.reduce((t, e) => t + (e.y1 - e.y0), 0) / eyes.length
+      : 1;
+  // The top of the eye drops a little further as the eye foreshortens.
+  const lashDrop = NOD.eye.down * f.hh + ((1 - NOD.eyeHeight.down) * eyeH) / 2;
+  const eyeCentre = Math.min(
+    inner,
+    ...eyes.map((e) => Math.abs(cx(e) - f.axisX)),
+  );
+  // The parting rolls fully between the inner corners of the eyes.
+  const bridge = Math.min(
+    inner,
+    Math.max(1, ...eyes.map((e) => Math.max(f.axisX - e.x1, e.x0 - f.axisX))),
+  );
+  const span = gradeSpan(m);
+  const fringe = fringeRow(m, span.end);
+  // Only start the arc above the bangs when a continuous patch of back
+  // hair covers the parting. Otherwise the bangs draw the outline.
+  const runs = f.hairRuns("hair_back", m.hairTop - 0.5);
+  const backed = runs && runReach(runs, f.axisX, 1);
+  const top =
+    backed && Math.min(backed.inward, backed.outward) >= bridge
+      ? Math.max(m.hairTop, m.hairBackRows?.[0] ?? m.hairTop)
+      : m.hairTop;
+  const rows = role === "hair_back" ? m.hairBackRows : m.hairFrontGrid?.ys;
+  const step = rows ? Math.min(top - fringe, rows[0] - rows[1]) : 0;
+  const lead = lashDrop - NOD.hairBack.down * f.hh;
+  const project = (y: number) => {
+    const h = clamp((y - fringe) / (top - fringe), 0, 1);
+    return lead * Math.sqrt(1 - h * h);
+  };
+  // A column can draw the silhouette well below the top of the crop.
+  // Continue the first cell's slope through its transparent vertices so
+  // interpolation leaves that painted edge on the shell.
+  const slope = step > 0 ? project(top - step) / step : 0;
+  const measured = f.hairRuns(role, top) !== undefined;
+  const tops = new Map<number, number>();
+  const arc = (x: number, y: number) => {
+    if (m.hairTop <= fringe || step <= 0) return 0;
+    if (!measured) return role === "hair_front" ? project(y) : 0;
+    const px = Math.floor(x + f.canvasW / 2) - f.canvasW / 2;
+    let edge = tops.get(px);
+    if (edge === undefined) {
+      edge = top;
+      while (edge > fringe) {
+        const back = f.hairRuns("hair_back", edge - 0.5);
+        if (back && paints(back, px)) break;
+        if (role === "hair_front" && paints(f.hairRuns(role, edge - 0.5)!, px))
+          break;
+        edge--;
+      }
+      tops.set(px, edge);
+    }
+    return Math.min(project(y), slope * Math.max(-step, edge - y));
+  };
+  return {
+    inner,
+    left,
+    right,
+    eyeY,
+    eyeH,
+    eyeCentre,
+    bridge,
+    lashDrop,
+    span,
+    fringe,
+    arc,
+  };
+}
+
+function hairBackField(m: TurnModel): Field {
+  const f = m.frame;
+  const surface = hairSurface(m);
+  const { inner, bridge, eyeY, eyeH, fringe, arc } = hairNod(m, "hair_back");
+  const rows = m.hairBackRows;
+  // Blend between vertex rows so the root takes the arc and the cell
+  // across the eyes keeps the shell's nod.
+  const end = rows?.filter((y) => y >= eyeY).at(-1) ?? eyeY;
+  const start =
+    rows?.find((y) => y <= Math.max(fringe, m.hairTop - eyeH)) ?? end;
+  const parting = (x: number, y: number) => {
+    const u = Math.abs(x - f.axisX);
+    if (u >= inner || y <= end) return 0;
+    return (
+      arc(x, y) *
+      (1 - smoothstep(bridge, inner, u)) *
+      smoothstep(end, Math.max(end, start), y)
+    );
+  };
+  return (x, y, ax, ay) => {
     const a = Math.abs(ax) / 30;
-    return [
-      s * a * shift + a * (m.shellScale - 1) * (x - f.axisX),
-      nodDy(nod, ay, f.hh),
-    ];
+    const dx =
+      Math.sign(ax) * a * m.hairBack + a * (m.shellScale - 1) * (x - f.axisX);
+    const dy =
+      nodDy(NOD.hairBack, ay, f.hh) +
+      (ay < 0 ? (ay / 30) * (parting(x, y) - napeLift(f, y)) : 0);
+    return surface === undefined ? [dx, dy] : surface.roll(x, y, dx, dy, ax);
   };
 }
 
@@ -742,34 +850,25 @@ export function hairSurfaced(m: TurnModel): boolean {
  * down keep the whole of it, and the ride eases evenly between, so the front
  * hair does not slide as one sheet with the face. A blend toward the back
  * hair's motion moves an edge toward a point that lies in every interval, so
- * the cap's bound holds. On the nod the crown eases to its cap top's — one
- * slide for the whole cap (`capSlide`), so the cap moves with the face rather
- * than its bangs stretching from a pinned top; the grade does not touch it.
+ * the cap's bound holds. On a downward nod the parting and fringe follow
+ * the arc of the head. The outer locks keep the forehead's nod.
  */
 function hairFrontField(m: TurnModel): Field {
   const f = m.frame;
-  const cap = { up: NOD.hairFrontTop.up, down: capSlide(m) };
   // The rows the far eye's own lead reaches: its box, easing out over one
   // eye height above and below (the lock bends there, not over its length).
-  const eyes = [m.boxes.eye_L, m.boxes.eye_R].filter(
-    (e): e is Box => e !== undefined,
-  );
-  const { inner, left, right } = hairFrontBends(f, m.boxes);
+  const nod = hairNod(m, "hair_front");
+  const { inner, left, right, eyeY, eyeH, eyeCentre, fringe, arc, span } = nod;
+  const radius = Math.max(inner, (f.face.x1 - f.face.x0) / 2);
+  const arcWeight = (x: number, y: number) => {
+    const u = Math.abs(x - f.axisX);
+    const tip = 1 - smoothstep(eyeCentre, inner, u);
+    const crown = 1 - smoothstep(inner, radius, u);
+    return tip + (crown - tip) * smoothstep(eyeY, fringe + eyeH, y);
+  };
   // The cap's top row: the first vertex row at or below the plate's top,
   // which every crown row turns as.
   const capTop = m.hairFrontGrid?.ys.find((y) => y <= f.face.y1) ?? f.face.y1;
-  const eyeY =
-    eyes.length > 0
-      ? eyes.reduce((t, e) => t + cy(e), 0) / eyes.length
-      : f.eyeY;
-  const eyeH =
-    eyes.length > 0
-      ? eyes.reduce((t, e) => t + (e.y1 - e.y0), 0) / eyes.length
-      : 1;
-  const eyeTop = eyeY + eyeH / 2;
-  const irisTop = Math.max(
-    ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
-  );
   // Turning toward s: from the near side's follow to the far eye's across
   // the face (on the eye's rows) ...
   const coreAt = (x: number, y: number, s: number) => {
@@ -793,16 +892,8 @@ function hairFrontField(m: TurnModel): Field {
   };
   // The cap: the rows above the eyes and off the far eye's band, its blend
   // easing out down to the eyes' top, where the far eye's lead is whole.
-  const ride = outerRide(
-    m,
-    inner,
-    coreAt,
-    followAt,
-    eyeY + 1.5 * eyeH,
-    eyeTop,
-    irisTop,
-  );
-  const { top: gradeTop, end: gradeEnd, tol: rowTol } = gradeSpan(m);
+  const ride = outerRide(m, nod, coreAt, followAt, arcWeight);
+  const { top: gradeTop, end: gradeEnd, tol: rowTol } = span;
   const surface = hairSurface(m);
   const gradeAt = (y: number) =>
     hairGradeWeight(
@@ -830,7 +921,8 @@ function hairFrontField(m: TurnModel): Field {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
     const bound = boundOf(x, Math.min(y, capTop), s);
-    const toBack = (1 - m.hairCrown) * gradeAt(y);
+    const grade = gradeAt(y);
+    const toBack = (1 - m.hairCrown) * grade;
     // The ride's share over the back hair's turn: the grade's, blended toward
     // the dome's depth by the surface's weight.
     const w = surface?.weight(y) ?? 0;
@@ -843,8 +935,15 @@ function hairFrontField(m: TurnModel): Field {
         : s * a * (m.hairBack + (bound - m.hairBack) * ride) +
           a * (m.shellScale - 1) * (x - f.axisX);
     const ry = nodDy(NOD.hairFront, ay, f.hh);
-    const by = nodDy(cap, ay, f.hh);
-    const dy = by + crownBlend(m, y) * (ry - by);
+    const by = nodDy(NOD.hairFrontTop, ay, f.hh);
+    // The sides follow the shell at the crown and the forehead below.
+    const share =
+      ay < 0 ? Math.min(crownBlend(m, y), 1 - grade) : crownBlend(m, y);
+    let dy = by + share * (ry - by);
+    if (ay < 0 && gradeTop > fringe) {
+      const weight = arcWeight(x, y);
+      if (weight > 0) dy += weight * (by + (ay / 30) * arc(x, y) - dy);
+    }
     return surface === undefined ? [dx, dy] : surface.roll(x, y, dx, dy, ax);
   };
 }
@@ -896,9 +995,9 @@ export function sideRootBlend(
 
 /**
  * The front side locks: a shear in y from the bangs' motion at the root to
- * the face's below it. The root, hidden under the bangs, takes the front
- * hair's field exactly, so the junction moves with the cap wherever its nod
- * (`capSlide`) and turn (`spreadBlend`) take it; past `sideRootBlend`'s band
+ * the face's below it. The hidden root takes the bangs' motion. Looking
+ * down, the two meshes sample the crown's arc at different intervals, so
+ * the root reads the triangle it sits under. Past `sideRootBlend`'s band
  * the lock moves as the face it hangs beside does, so its width changes only
  * as the face's does. Holding the outline across x instead — the bangs'
  * follow at the head's outline easing to the face's inside it — squeezed
@@ -929,9 +1028,13 @@ function hairSideField(m: TurnModel): Field {
     const lock = locks.find((l) => x >= l.box.x0 && x <= l.box.x1);
     if (lock === undefined) return face(x, y, ax, ay);
     const t = lock.weight(y);
-    if (t === 0) return front(x, y, ax, ay);
     if (t === 1) return face(x, y, ax, ay);
-    const [fx, fy] = front(x, y, ax, ay);
+    const [fx, dy] = front(x, y, ax, ay);
+    const fy =
+      ay < 0 && m.hairFrontGrid
+        ? onFrontGrid(m.hairFrontGrid, x, y, (u, v) => front(u, v, ax, ay)[1])
+        : dy;
+    if (t === 0) return [fx, fy];
     const [gx, gy] = face(x, y, ax, ay);
     return [fx * (1 - t) + gx * t, fy * (1 - t) + gy * t];
   };
@@ -971,6 +1074,24 @@ function gridCol(xs: number[], x: number): { c: number; t: number } {
   return { c, t: clamp((x - xs[c]) / (xs[c + 1] - xs[c]), 0, 1) };
 }
 
+/** Interpolate a value on the bangs' mesh. `columnMesh` splits each
+ *  cell along its top-left to bottom-right diagonal. */
+function onFrontGrid(
+  { xs, ys }: HairFrontGrid,
+  x: number,
+  y: number,
+  at: (x: number, y: number) => number,
+): number {
+  const { c, t: u } = gridCol(xs, x);
+  const { r, t: v } = gridRow(ys, y);
+  const corner = u > v ? at(xs[c + 1], ys[r]) : at(xs[c], ys[r + 1]);
+  return (
+    (1 - Math.max(u, v)) * at(xs[c], ys[r]) +
+    Math.min(u, v) * at(xs[c + 1], ys[r + 1]) +
+    Math.abs(u - v) * corner
+  );
+}
+
 /** The pixel rows, [first, end), indexed from the hair's top `ys[0]`, that
  *  overlap the cells either side of vertex row r — none at or past `limit`. */
 function rowWindow(ys: number[], r: number, limit: number): [number, number] {
@@ -981,117 +1102,33 @@ function rowWindow(ys: number[], r: number, limit: number): [number, number] {
   ];
 }
 
-/** The crown's blend at each of the front hair's vertex rows `ys` (top to
- *  bottom), and between them as the render interpolates it. */
-function renderedCrownBlend(
-  m: TurnModel,
-  ys: number[],
-): { wr: number[]; blendAt: (y: number) => number } {
-  const wr = ys.map((y) => crownBlend(m, y));
-  return {
-    wr,
-    blendAt: (y) => {
-      const { r, t } = gridRow(ys, y);
-      return wr[r] + (wr[r + 1] - wr[r]) * t;
-    },
-  };
-}
-
-/** The most back-hair cover, hh, a crown column may lose at its top when the
- *  cap's top slides looking down, beyond what it loses at the back hair's
- *  own nod (the slide without runs): a pixel or two, so the slide opens no
- *  notch in the head's top. The rest of the cap's slide is the art's to
- *  earn, with a back hair drawn up past the front hair's top. */
-const CAP_COVER_LOSS = 0.01;
-
-/**
- * How far the front hair's cap top slides looking down, hh at −30: one value
- * for the whole cap, the largest up to `NOD.hairFrontTop.down` at which no
- * crown column loses more than `CAP_COVER_LOSS` of back-hair cover beyond
- * what it loses at the back hair's own nod (`least`). Without both hair
- * layers' runs it is that nod.
- *
- * A column's top, its first opaque row, drops by the crown's blend of the
- * bangs' nod and the slide there, read between the mesh's vertex rows as the
- * render interpolates it (in the crown the drop depends on the row alone, so
- * across vertex columns it adds nothing). The pixel rows whose centres it
- * uncovers show the back hair at its own posed place, its nod lower, or
- * nothing; the cost is how many more show nothing than at `least`. It never
- * falls as the slide grows, so bisection finds the largest.
- */
-function capSlide(m: TurnModel): number {
-  const f = m.frame;
-  const least = NOD.hairBack.down;
+/** The median bottom edge of the fringe between the eye centres. Following
+ *  the crop would put it at the ends of the side strands. Stop at the eye
+ *  row so strands crossing the face cannot take the fringe below it.
+ *  The last mesh row above the edge carries the full nod through the tip.
+ *  Without a painted edge use the turn's end row. */
+function fringeRow(m: TurnModel, end: number): number {
+  const { eye_L: l, eye_R: r } = m.boxes;
   const grid = m.hairFrontGrid;
-  if (
-    grid === undefined ||
-    f.hairRuns("hair_front", grid.ys[0]) === undefined ||
-    f.hairRuns("hair_back", grid.ys[0]) === undefined
-  ) {
-    return least;
-  }
-  const { xs, ys } = grid;
-  const top = ys[0];
-  const n = ys.length;
-  const bangs = NOD.hairFront.down;
-  const { wr, blendAt } = renderedCrownBlend(m, ys);
-  // From the first vertex row whose blend is 1 down, the slide moves nothing.
-  const flat = ys[wr.findIndex((w) => w >= 1)] ?? ys[n - 1];
-  // Each pixel column's top, in pixel rows under the hair's top: the first
-  // row above `flat` that paints it.
-  const x0 = xs[0];
-  const tops = new Float64Array(Math.round(xs[xs.length - 1] - x0)).fill(NaN);
-  for (let i = 0; i < top - flat; i++) {
-    const runs = f.hairRuns("hair_front", top - i - 0.5)!;
-    for (let k = 0; k < runs.length; k += 2) {
-      for (let px = runs[k]; px < runs[k + 1]; px++) {
-        const j = Math.round(px - x0);
-        if (Number.isNaN(tops[j])) tops[j] = i;
-      }
+  if (!l || !r || !grid) return end;
+  const x0 = Math.min(cx(l), cx(r));
+  const width = Math.round(Math.abs(cx(l) - cx(r)));
+  const bottom = new Float64Array(width).fill(NaN);
+  const top = m.hairTop;
+  const rows = Math.floor(top - m.frame.eyeY);
+  for (let k = 0; k < rows; k++) {
+    const runs = m.frame.hairRuns("hair_front", top - k - 0.5);
+    if (!runs) return end;
+    for (let i = 0; i < runs.length; i += 2) {
+      const from = Math.max(0, Math.round(runs[i] - x0));
+      const to = Math.max(0, Math.round(runs[i + 1] - x0));
+      bottom.fill(top - k - 1, from, to);
     }
   }
-  // The pixel rows under a column's top whose centres a drop of s px bares,
-  // up to the most either nod, the bangs' or the cap top's, drops it.
-  const hh = f.hh;
-  const most = Math.ceil(Math.max(bangs, NOD.hairFrontTop.down) * hh);
-  const bared = (s: number) => clamp(Math.ceil(s - 0.5), 0, most);
-  const dropAt = (w: number, slide: number) =>
-    (w * bangs + (1 - w) * slide) * hh;
-  // Per crown column: its blend, how many of the first r rows under its top
-  // the posed back hair leaves empty (`empty[r]`), and that at `least`.
-  const backNod = NOD.hairBack.down * hh;
-  const backRows = new Map<number, number[]>();
-  const columns: { w: number; empty: Int32Array; base: number }[] = [];
-  tops.forEach((i, j) => {
-    if (Number.isNaN(i)) return;
-    const w = blendAt(top - i);
-    const empty = new Int32Array(most + 1);
-    for (let r = 0; r < most; r++) {
-      // The back hair's own pixel row behind that row's centre, its nod up.
-      const at = Math.floor(i + r + 0.5 - backNod);
-      let runs = backRows.get(at);
-      if (runs === undefined) {
-        runs = f.hairRuns("hair_back", top - at - 0.5)!;
-        backRows.set(at, runs);
-      }
-      empty[r + 1] = empty[r] + (paints(runs, x0 + j) ? 0 : 1);
-    }
-    columns.push({ w, empty, base: empty[bared(dropAt(w, least))] });
-  });
-  const budget = CAP_COVER_LOSS * hh;
-  const fits = (slide: number) =>
-    columns.every((c) => c.empty[bared(dropAt(c.w, slide))] - c.base <= budget);
-  let lo: number = least;
-  let hi: number = NOD.hairFrontTop.down;
-  if (fits(hi)) return hi;
-  // `least` always fits (it costs nothing); 30 halvings leave the slide far
-  // finer than a keyform's rounding.
-  for (let k = 0; k < 30; k++) {
-    const mid = (lo + hi) / 2;
-    if (fits(mid)) lo = mid;
-    else hi = mid;
-  }
-  return lo;
+  const tips = bottom.filter(Number.isFinite).sort();
+  if (tips.length === 0) return end;
+  const tip = Math.max(end, tips[Math.floor(tips.length / 2)]);
+  return grid.ys.filter((y) => y >= tip).at(-1) ?? end;
 }
 
 /** Whether `runs` (model x boundaries) paint the pixel column starting at
@@ -1234,17 +1271,22 @@ interface CapEdge {
  */
 function outerRide(
   m: TurnModel,
-  inner: number,
+  nod: ReturnType<typeof hairNod>,
   coreAt: Follow,
   followAt: Follow,
-  capLimit: number,
-  eyeTop: number,
-  irisTop: number,
+  arcWeight: (x: number, y: number) => number,
 ): OuterRide | undefined {
   const f = m.frame;
   const grid = m.hairFrontGrid;
-  if (grid === undefined) return undefined;
+  const back = m.hairBackRows;
+  if (grid === undefined || back === undefined) return undefined;
   const { xs, ys } = grid;
+  const { inner, eyeY, eyeH, lashDrop } = nod;
+  const capLimit = eyeY + 1.5 * eyeH;
+  const eyeTop = eyeY + eyeH / 2;
+  const irisTop = Math.max(
+    ...[m.boxes.iris_L, m.boxes.iris_R].map((b) => b?.y1 ?? -Infinity),
+  );
   const top = ys[0];
   // Both layers must carry runs: `hairRuns` answers undefined on every row
   // of a layer without them, so any row tells.
@@ -1264,15 +1306,16 @@ function outerRide(
   while (last + 1 < n && ys[last + 1] >= capLimit) last++;
   const capRows =
     last === 0 ? 0 : Math.min(count, Math.floor(top - ys[last] - 0.5) + 1);
-  // On the nod a front row passes over the back hair's rows: down by the
-  // bangs' nod less the back hair's looking down, up by theirs looking up
-  // (the crown, easing to the cap's smaller nod, passes over fewer). The
-  // back's pixel rows, indexed as the front's from its top, from `j0`.
+  // The painted fringe reaches the lashes, the outer locks the forehead.
+  // A parting that rolls down with them only reduces their relative travel.
   const below = (NOD.hairFront.down - NOD.hairBack.down) * f.hh;
+  const extra = Math.max(0, lashDrop - NOD.hairFront.down * f.hh);
+  const lifts = back.map((y) => napeLift(f, y));
+  const raised = back.map((y, r) => y + lifts[r]);
   const above = (NOD.hairBack.up - NOD.hairFront.up) * f.hh;
   const j0 = Math.floor(-above);
   const backRows = Array.from(
-    { length: Math.ceil(count + below) - j0 },
+    { length: Math.ceil(count + below + extra + lifts.at(-1)!) - j0 },
     (_, j) => f.hairRuns("hair_back", top - (j + j0) - 0.5)!,
   );
   // Per pixel row of the front hair's crop and side (−x, +x): the edge's
@@ -1292,7 +1335,14 @@ function outerRide(
       // nod: a turn and a nod add.
       let outward = Infinity;
       let inward = Infinity;
-      for (let j = Math.floor(i - above); j < Math.ceil(i + 1 + below); j++) {
+      // The arc's share increases upward in each triangle. Read the top
+      // of the pixel to bound its drop without holding back the cheeks.
+      const weight = onFrontGrid(grid, edge, top - i, arcWeight);
+      const end = i + 1 + below + extra * weight;
+      // Invert the back mesh at the bottom of the front pixel's travel.
+      const { r, t } = gridRow(raised, top - end);
+      const stop = Math.ceil(end + lifts[r] + t * (lifts[r + 1] - lifts[r]));
+      for (let j = Math.floor(i - above); j < stop; j++) {
         const c = runReach(backRows[j - j0], edge, side);
         outward = Math.min(outward, c.outward);
         inward = Math.min(inward, c.inward);
@@ -1716,16 +1766,8 @@ export function familyField(m: TurnModel, family: Family): Field {
       return hairFrontField(m);
     case "hair_side":
       return hairSideField(m);
-    case "hair_back": {
-      const back = hairField(m, m.hairBack, NOD.hairBack);
-      const surface = hairSurface(m);
-      return surface === undefined
-        ? back
-        : (x, y, ax, ay) => {
-            const [dx, dy] = back(x, y, ax, ay);
-            return surface.roll(x, y, dx, dy, ax);
-          };
-    }
+    case "hair_back":
+      return hairBackField(m);
     case "body":
     case "arm":
     case "forearm_pose":

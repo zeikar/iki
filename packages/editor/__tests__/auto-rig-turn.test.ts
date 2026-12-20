@@ -498,8 +498,8 @@ describe("the head turn", () => {
       },
     );
     // The bangs riding the back hair (fullBack) bend their locks further;
-    // their cap's top slides on the nod, the whole way (fullBack) or bound
-    // by the columns beside a tuft (tuft); their crown rides the turn whole
+    // their parting rolls over solid backing (fullBack) or holds over a
+    // tuft (tuft). Their crown rides the turn whole
     // (wideBack) or holds over a gap's rows (crownGap, faceGap,
     // besideFaceGap); their cap follows less over a back hair reaching
     // little past it (narrowCap); their locks beside the eyes barely backed

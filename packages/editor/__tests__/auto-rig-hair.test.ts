@@ -110,13 +110,12 @@ describe("the head turn", () => {
     };
     /**
      * The back hair's rest point under a landed point at `pose`, as a canvas
-     * column and row. Above the chin the back hair lands affinely at every
-     * turn, nod and roll — its turn and shell terms linear in x, its nod
-     * uniform, the roll a rotation about the chin, its hang weight 0, sway at
-     * rest — so three of its rest points on the cap's rows fix the map, and
-     * its inverse reads any landed point back.
+     * column and row. Except when looking down, the cap lands affinely
+     * with the surface off. Three of its points fix the inverse map.
+     * A downward nod rolls the parting inside the outline.
      */
     const backRest = (m: IkiModel, pose: ParamValues) => {
+      if ((pose[P.AngleY] ?? 0) < 0) return backRestByTriangle(m, pose);
       const rest = [
         [-200, rowY(50)],
         [200, rowY(50)],
@@ -236,7 +235,8 @@ describe("the head turn", () => {
 
     it("rides the edge with the face where the back reaches past it and far inside it", () => {
       // Under the eyes, the back solid to ±310 over every row the edge passes
-      // over on the nod (33 px down to 18 px up, one mesh row either side):
+      // over on the nod (one mesh row either side). The nape lifts only
+      // partway here. Its full lift would reach the gap at row 630.
       // 48 px past the edge plus the back hair's 9.3 px turn, and far inside
       // it, both more than the face's 31.2 px follow, so both edges may ride
       // it whole.
@@ -1276,22 +1276,104 @@ describe("the head turn", () => {
     const drop = (m: IkiModel, id: string, x: number, y: number, ay: number) =>
       (y - landedYAt(m, id, x, y, { [P.AngleY]: ay })) / HH;
 
-    it("nods the bangs and the back hair by the profile, whatever the crown", () => {
+    it("turns the parting with its backing and foreshortens the motion toward the fringe", () => {
+      const m = fullBack.model;
+      for (const ay of [-18, -30]) {
+        const at = (y: number) => drop(m, "hair_front", 0, y, ay) * HH;
+        const shell = drop(m, "hair_back", 0, 500, ay) * HH;
+        const root = at(400);
+        const middle = at(285);
+        const tip = at(170);
+        expect(shell).toBeCloseTo((-ay / 30) * NOD.hairBack.down * HH, 1);
+        expect(root - shell).toBeGreaterThan(tip - root);
+        expect(
+          Math.abs(root - drop(m, "hair_back", 0, 400, ay) * HH),
+        ).toBeLessThan(1);
+        expect(middle - root).toBeGreaterThan(tip - middle);
+        expect(tip).toBeGreaterThan(middle);
+      }
+    });
+
+    it("keeps the painted fringe by the upper lashes, even with long strands at the sides", () => {
+      // The last painted row over the eye centres is 329 on fullBack and
+      // 349 on the short fringe. Neither reaches the eyes at row 400.
+      for (const [m, tip] of [
+        [fullBack.model, 170.5],
+        [rig({ shortFringeRuns: true }).model, 150.5],
+      ] as const) {
+        for (const ay of [-18, -30]) {
+          const lash = drop(m, "lash_R", -105, 99.5, ay);
+          const fringe = drop(m, "hair_front", -105, tip, ay);
+          expect(Math.abs(lash - fringe) * HH).toBeLessThan(1);
+        }
+      }
+    });
+
+    it("keeps the outline where the bangs reach above the back hair beside the parting", () => {
+      const { layers, options } = character({ fullBack: true });
+      // Backed in the middle. Beyond ±60 the bangs draw the head's
+      // outline on row 85, with the back hair starting 30 px lower.
+      for (const layer of layers) {
+        if (layer.role === "hair_front")
+          layer.rowRuns!.fill([450, 551], 0, 85 - layer.bbox.y);
+        if (layer.role === "hair_back")
+          layer.rowRuns!.fill([440, 561], 0, 115 - layer.bbox.y);
+      }
+      const m = generateIkiFromLayerSet(layers, CANVAS, options);
+      for (const x of [-115, 115]) {
+        const edge = drop(m, "hair_front", x, 415, -30);
+        expect(Math.abs(edge - NOD.hairBack.down) * HH).toBeLessThan(1);
+        expect(drop(m, "hair_front", x, 300, -30)).toBeGreaterThan(edge);
+      }
+    });
+
+    it("reads the fringe from the paint even when one strand reaches the eyes", () => {
+      const { layers, options } = character({ fullBack: true });
+      const front = layers.find((l) => l.role === "hair_front")!;
+      // Same crop and side strands. End the fringe 50 px higher, leaving
+      // one central strand down to the eye row.
+      for (let k = 280; k < 434; k++) {
+        front.rowRuns![k - front.bbox.y] = [238, 347, 497, 504, 654, 762];
+      }
+      const m = generateIkiFromLayerSet(layers, CANVAS, options);
+      const tip = drop(m, "hair_front", -105, 220.5, -30);
+      const lash = drop(m, "lash_R", -105, 99.5, -30);
+      expect(Math.abs(lash - tip) * HH).toBeLessThan(1);
+      expect(tip).toBeGreaterThan(
+        drop(fullBack.model, "hair_front", -105, 220.5, -30),
+      );
+    });
+
+    it("lifts the nape on the way down without shortening the hanging ends", () => {
+      const m = fullBack.model;
+      expect(drop(m, "hair_back", 220, 400, -30)).toBeCloseTo(
+        NOD.hairBack.down,
+        3,
+      );
+      expect(drop(m, "hair_back", 0, EYE_Y, -30)).toBeCloseTo(
+        NOD.hairBack.down,
+        3,
+      );
+      for (const y of [-300, -490]) {
+        expect(drop(m, "hair_back", 0, y, -30)).toBeCloseTo(
+          -NOD.hairBack.down,
+          3,
+        );
+      }
+    });
+
+    it("keeps the outer strands on the forehead's nod and leaves the upward nod alone", () => {
       for (const [name, m] of [
         ["default", model],
         ["fullBack", fullBack.model],
         ["tuft", tuft.model],
       ] as const) {
-        expect(drop(m, "hair_front", 0, 150, -30), name).toBeCloseTo(
+        expect(drop(m, "hair_front", 220, EYE_Y, -30), name).toBeCloseTo(
           NOD.hairFront.down,
           2,
         );
         expect(drop(m, "hair_front", 0, 150, 30), name).toBeCloseTo(
           NOD.hairFront.up,
-          2,
-        );
-        expect(drop(m, "hair_back", -350, -300, -30), name).toBeCloseTo(
-          NOD.hairBack.down,
           2,
         );
         expect(drop(m, "hair_back", -350, -300, 30), name).toBeCloseTo(
@@ -1301,128 +1383,68 @@ describe("the head turn", () => {
       }
     });
 
-    it("slides the cap's top with the face over a back hair drawn up past it, today's without runs", () => {
-      // Just under the bangs' top (490): looking down, the profile's cap top
-      // over a back hair painted above it in every column, the back hair's
-      // own nod with no runs to tell; looking up, the cap top's either way.
-      for (const [name, m, down] of [
-        ["fullBack", fullBack.model, NOD.hairFrontTop.down],
-        ["default", model, NOD.hairBack.down],
-      ] as const) {
-        expect(drop(m, "hair_front", 0, 489, -30), name).toBeCloseTo(down, 2);
-        expect(drop(m, "hair_front", 0, 489, 30), name).toBeCloseTo(
+    it("keeps an unbacked top on the shell and leaves the upward nod alone", () => {
+      for (const m of [model, tuft.model, rig({ dip: true }).model]) {
+        expect(drop(m, "hair_front", 0, 490, -30)).toBeCloseTo(
+          NOD.hairBack.down,
+          3,
+        );
+      }
+      for (const m of [model, fullBack.model]) {
+        expect(drop(m, "hair_front", 0, 490, 30)).toBeCloseTo(
           NOD.hairFrontTop.up,
-          2,
+          3,
         );
       }
     });
 
-    /**
-     * Per crown column of the `character(opts)` set rigged as `m` — its top
-     * above the plate's (row 200) — how many more of the rows the back hair
-     * leaves empty at its own nod its top bares at AngleY −30, landed through
-     * the mesh, than the same set without runs bares. A row is bared when its
-     * centre lies between the top's rest and landed edges, and the back hair
-     * fills it when its own pixel there, its nod further up, is opaque.
-     */
+    /** Follow both painted edges through their meshes. The parting can move
+     *  inside the silhouette, but the combined outline must cover at least
+     *  as much of the crown as the rig without measured backing. */
     const crownLosses = (opts: CharacterOptions, m: IkiModel) => {
-      const { layers, options } = character(opts);
-      const today = generateIkiFromLayerSet(
-        layers.map((l) => ({ ...l, rowRuns: undefined })),
-        CANVAS,
-        { ...options, rigPlan: { hair: { crown: 1 } } },
-      );
-      const front = layers.find((l) => l.role === "hair_front")!;
-      const back = layers.find((l) => l.role === "hair_back")!;
-      const inRuns = (runs: number[], c: number) => {
-        for (let k = 0; k < runs.length; k += 2)
-          if (runs[k] <= c && c + 1 <= runs[k + 1]) return true;
-        return false;
-      };
+      const { layers } = character(opts);
+      const held = rig(opts, {}, { drop: ALL_RUNS }).model;
       const down = { [P.AngleY]: -30 };
-      const backNod = 400 - landedYAt(m, "hair_back", 0, 400, down);
-      const bared = (
-        rigged: IkiModel,
-        c: number,
-        top: number,
-        slack: number,
-      ) => {
-        const y = 500 - top;
-        const s = y - landedYAt(rigged, "hair_front", c + 0.5 - 500, y, down);
-        let n = 0;
-        for (let i = 0; i + 0.5 < s + slack; i++) {
-          // A row above the back hair's crop paints nothing, as the rig
-          // reads it (`capSlide`).
-          const row = Math.floor(top + i + 0.5 - backNod) - back.bbox.y;
-          if (!inRuns(back.rowRuns![row] ?? [], c)) n++;
-        }
-        return n;
-      };
-      // The keyforms round each offset to 1e-4 of the part's height: read
-      // each drop through that rounding the way that cannot fail the bound
-      // on it alone.
-      const round = 1e-4 * front.bbox.h;
-      const losses = new Map<number, number>();
-      for (let c = front.bbox.x; c < front.bbox.x + front.bbox.w; c++) {
-        const r = front.rowRuns!.findIndex((runs) => inRuns(runs, c));
-        if (r < 0 || front.bbox.y + r >= 200) continue;
-        const top = front.bbox.y + r;
-        losses.set(c, bared(m, c, top, -round) - bared(today, c, top, round));
+      const edges = ["hair_front", "hair_back"].map((id) => {
+        const layer = layers.find((l) => l.role === id)!;
+        const land = landerFor(m, id, down);
+        const hold = landerFor(held, id, down);
+        return (c: number) => {
+          const row = layer.rowRuns!.findIndex((runs) =>
+            runs.some(
+              (start, i) => i % 2 === 0 && start <= c && c < runs[i + 1],
+            ),
+          );
+          const x = c + 0.5 - 500;
+          const y = 500 - layer.bbox.y - row;
+          return { landed: land(x, y).y, held: hold(x, y).y };
+        };
+      });
+      const losses = [];
+      for (let c = 238; c < 762; c++) {
+        const [front, back] = edges.map((edge) => edge(c));
+        losses.push(
+          Math.max(front.held, back.held) - Math.max(front.landed, back.landed),
+        );
       }
       return losses;
     };
 
-    /** Each column loses at most 0.01 hh; and when the bound holds the
-     *  slide (`tight`), the worst loses all the whole rows that leaves: the
-     *  slide is the largest the bound allows. */
-    const expectBound = (losses: Map<number, number>, tight: boolean) => {
-      for (const [c, loss] of losses) {
-        expect(loss, `column ${c}`).toBeLessThanOrEqual(0.01 * HH);
+    it("uncovers no extra crown pixels over a tuft or a dip at the parting or shoulder", () => {
+      for (const opts of [
+        { fullBack: true },
+        { tuft: true },
+        { dip: true },
+        { shoulderDip: true },
+      ]) {
+        const { model: m } = rig(opts);
+        // Every column of the dome, ±262 about the axis. The meshes
+        // round offsets to 1e−4 of the crop height (at most 1000 px).
+        expect(
+          Math.max(...crownLosses(opts, m)),
+          JSON.stringify(opts),
+        ).toBeLessThanOrEqual(0.1);
       }
-      if (tight) {
-        expect(Math.max(...losses.values())).toBe(Math.floor(0.01 * HH));
-      }
-    };
-
-    it("slides the whole cap's top as far as its least-covered crown column allows", () => {
-      const m = tuft.model;
-      // The columns beside the tuft, their back hair's top 40 px under the
-      // bangs', let the top slide about 0.01 hh past today's, the back
-      // hair's own nod (as many whole rows as that leaves), and the tuft
-      // does not lift it: the axis column slides as they do.
-      const d = drop(m, "hair_front", 0, 489, -30);
-      expect(d).toBeCloseTo(NOD.hairBack.down + 0.01, 2);
-      for (const x of [-100, 100]) {
-        expect(drop(m, "hair_front", x, 489, -30), `x ${x}`).toBeCloseTo(d, 4);
-      }
-      const losses = crownLosses({ tuft: true }, m);
-      // Every column of the bangs' dome, ±262 about the axis, tops out above
-      // the plate.
-      expect(losses.size).toBe(2 * 262);
-      expectBound(losses, true);
-    });
-
-    it("holds the whole cap's top near the back hair's nod over a parting dip", () => {
-      // A back hair over the whole crown but for a 4 px dip at the axis: the
-      // dip alone, bared by the back hair's own nod, binds the one slide.
-      const { model: m } = rig({ dip: true });
-      const d = drop(m, "hair_front", 0, 489, -30);
-      expect(d).toBeCloseTo(NOD.hairBack.down + 0.01, 2);
-      expect(drop(m, "hair_front", -200, 489, -30)).toBeCloseTo(d, 4);
-      expectBound(crownLosses({ dip: true }, m), true);
-    });
-
-    it("slides the cap's top the whole way past a dip the bangs' own nod mostly bares", () => {
-      // The same 4 px dip on the dome's shoulder, where each column's top
-      // sits lower, and the crown there takes enough of the bangs' nod to
-      // bare all but two rows of it at the back hair's own slide: within
-      // the 0.01 hh budget, so it holds nothing.
-      const { model: m } = rig({ shoulderDip: true });
-      expect(drop(m, "hair_front", 0, 489, -30)).toBeCloseTo(
-        NOD.hairFrontTop.down,
-        2,
-      );
-      expectBound(crownLosses({ shoulderDip: true }, m), false);
     });
   });
 });

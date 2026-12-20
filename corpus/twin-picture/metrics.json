@@ -5,9 +5,9 @@
   },
   "partCount": 30,
   "parameterCount": 24,
-  "atlasBytes": 851434,
-  "modelBytes": 2018619,
-  "modelSha256": "007eae1a9d1dd5c0f95418823194ed7ca5bbe27b13dcc0fc47cd59ce8cccc653",
+  "atlasBytes": 838986,
+  "modelBytes": 2005899,
+  "modelSha256": "2751f1efb3b277d7565a11f4394afd18f7df1f2093f5610e513ae94c9bdc2650",
   "turn": {
     "achieved": {
       "eyeShift": 0.2012,
@@ -317,7 +317,7 @@
       "fills.hair_back.shell": {
         "level": "warn",
         "pass": true,
-        "value": 0.763
+        "value": 0.752
       },
       "fills.custom.tail_R.root": {
         "level": "warn",

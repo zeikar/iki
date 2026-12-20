@@ -5,9 +5,9 @@
   },
   "partCount": 30,
   "parameterCount": 24,
-  "atlasBytes": 984354,
-  "modelBytes": 2148284,
-  "modelSha256": "579c9cf530020c80a8b107e2bab35fb192b57ef97ce844b39c95aa4ebc140c25",
+  "atlasBytes": 1010678,
+  "modelBytes": 2174933,
+  "modelSha256": "4b0896cc074b819409a98659972e094f3ccfe52aadb21ed64005256bb80e43b4",
   "turn": {
     "achieved": {
       "eyeShift": 0.2066,
@@ -377,12 +377,12 @@
       "decomposition.hair_back.hole": {
         "level": "warn",
         "pass": true,
-        "value": 0.0395
+        "value": 0.0384
       },
       "decomposition.hair_back.below": {
         "level": "warn",
         "pass": false,
-        "value": 0.1203
+        "value": 0.1171
       },
       "decomposition.face.features": {
         "level": "warn",

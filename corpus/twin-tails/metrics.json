@@ -6,8 +6,8 @@
   "partCount": 29,
   "parameterCount": 25,
   "atlasBytes": 654966,
-  "modelBytes": 1590579,
-  "modelSha256": "9f5378293aa07b10cfa8b9a2e27dbee856b72c4f16cd06f2a97daca4286cf08b",
+  "modelBytes": 1590601,
+  "modelSha256": "423c89c11d54413ee807d4ee78ea9cd444038482817606b46a714aa35491250e",
   "turn": {
     "achieved": {
       "eyeShift": 0.1453,
@@ -171,7 +171,7 @@
         },
         "exposed": {
           "hiddenPx": 335,
-          "noTurnPx2": 2,
+          "noTurnPx2": 24,
           "turningPx2": 32
         },
         "hidden": {
@@ -300,7 +300,7 @@
         "exposed": {
           "hiddenPx": 1177,
           "noTurnPx2": 80,
-          "turningPx2": 62
+          "turningPx2": 64
         },
         "rigidPx": 0,
         "tip": [
@@ -315,10 +315,10 @@
           {
             "param": "ParamAngleY",
             "fromBare": [
-              32.76,
+              38.707,
               18.2
             ],
-            "travel": 50.96
+            "travel": 56.907
           },
           {
             "param": "ParamHairSwayX",

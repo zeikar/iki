@@ -1037,15 +1037,19 @@ fails `mouth`; with a lip set, a corner off the line's end skews the mouth.
 
 ### `frontHair`
 
-A polygon (3 or more points) round the bangs and the strands that hang in
-front of the face, from the parting at the top. Every hair pixel inside it is
-`hair_front`; the rest of the head's hair is back hair, except what a
-`sideHair` polygon takes. Run its edges where the hair itself divides: along
-the parting, or along a strand's own edge. Never run an edge straight down
-through continuous hair (at the temple, say) or across a strand: the part
-inside moves with the bangs and the part outside with the back hair, so that
-edge opens as a seam on a turn. Take a strand whole down to its tip or leave
-it out whole. Hair hanging in front of an ear is a side lock (`sideHair`);
+Trace whole bangs from their roots to their tips with a polygon of at least
+three points. Follow the strands up toward the crown. Where they meet at a
+parting, take the top edge above the junction so the roots and their streaks
+move together on a nod. Leave the outer contour to the back hair where the
+drawing allows it. Extending the roots need not widen the cut at the temples.
+
+Every hair pixel inside the polygon goes to `hair_front`. The rest of the
+head's hair goes to the back hair, except what a `sideHair` polygon takes.
+Follow the parting and the strands' own edges. A cut across a continuous
+strand opens as a seam on a turn. Check the root strokes on the turned,
+looking-down poses in the sweep.
+
+Hair hanging in front of an ear is a side lock (`sideHair`);
 hair beside and behind the head is back hair (`customParts` says what that
 means for long hair). A small clip or pin lying on the hair goes with the hair
 round it (paint no flood claims takes its nearest label): keep it inside

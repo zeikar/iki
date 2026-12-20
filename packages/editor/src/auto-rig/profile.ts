@@ -39,8 +39,8 @@ export interface ProfileValues {
    *  widens to 1 + fore / 4. The far eye and brow give up fore / 2 of
    *  the chin's lead to keep room at the temple. */
   fore: number;
-  /** The back hair, the head's shell, takes this share of the plate's motion,
-   *  with it, on the turn and on the nod. */
+  /** The head's outer shell takes this share of the plate's motion on
+   *  turns and nods. The parting rolls inside that outline. */
   backShare: number;
   /** AngleX: the far ear's outer edge moves this share of the plate's slide
    *  (the near ear rides the head). At 0 it holds still and the head slides
@@ -238,10 +238,9 @@ export function deriveProfile(v: ProfileValues) {
     nose: feature(v.noseDepth),
     mouth: feature(1),
     hairFront: { up: -v.hairFollow * v.nodUp, down: v.hairFollow * v.nodDown },
-    /** The front hair's cap top: half the plate's rise looking up; looking
-     *  down the plate's top, which the rig slides only as far as the back
-     *  hair covers the crown behind it. */
-    hairFrontTop: { up: -v.nodUp / 2, down: v.nodDown },
+    /** The rim rises half as far as the plate and drops with the shell.
+     *  The bangs roll from it toward the lashes on a downward nod. */
+    hairFrontTop: { up: -v.nodUp / 2, down: v.backShare * v.nodDown },
     hairBack: { up: -v.backShare * v.nodUp, down: v.backShare * v.nodDown },
   };
   /** Everything else, at each parameter's extreme. */

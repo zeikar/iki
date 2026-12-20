@@ -145,8 +145,7 @@ export interface CharacterOptions {
    *  check reads there (the face's right end is 610–623 on rows 200–225). */
   besideFaceGap?: boolean;
   /** As `wideBack`, plus the same 6 px gap at the axis on rows 197–199, just
-   *  above the plate's top: looking down, the bangs there drop as far as the
-   *  face's top, the gap just above it. */
+   *  above the plate's top. */
   plateTopGap?: boolean;
   /** As `wideBack`, but the bangs step in just under the plate's top: ±262
    *  (columns 238–762) on rows 200–202, then columns 300–700 down to the
@@ -159,15 +158,11 @@ export interface CharacterOptions {
    *  lies 40 px (0.15 hh) under the bangs' top in each column. */
   tuft?: boolean;
   /** As `fullBack`, but the back hair's top dips 4 px under the bangs' top
-   *  (row 10) over a ±15 px band of columns at the axis, as at a parting:
-   *  less than the back hair's own nod (14.0 px), so it binds the cap's
-   *  slide only through the back hair's posed place, its nod lower. */
+   *  (row 10) over a ±15 px band of columns at the axis, as at a parting. */
   dip?: boolean;
   /** As `fullBack`, but over columns 255–285, on the dome's shoulder, the
-   *  back hair's top lies 4 px under the bangs' top in each column — rows
-   *  29–68, where the crown already takes 5–24 % of the bangs' nod, which
-   *  bares all but two rows of it at the back hair's own slide, within the
-   *  0.01 hh budget. */
+   *  back hair's top lies 4 px under the bangs' top in each column on
+   *  rows 29–68, where the crown has begun to turn toward the forehead. */
   shoulderDip?: boolean;
   /** As `wideBack`, but from the temple's end (row 330) down the bangs are a
    *  fringe only, columns 347–653, no side strands; plus the two side locks,

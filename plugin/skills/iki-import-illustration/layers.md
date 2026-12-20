@@ -37,7 +37,7 @@ Output a PNG with a real transparent background.
 | `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. No face, no body, no bangs.                                   |
 | `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it, and the whole neck up to behind the chin, its top edge straight, with no line or notch of the jaw. No head, no hair. |
 | `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                     |
-| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep every strand, and any hairpin on it, exactly as in the picture. No back hair, no face, no body.                                                                        |
+| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body. |
 
 The downloads' names say nothing of the layer: copy each to
 `iki-char/decomp/web/` under its name above after looking at it, and check it as
@@ -118,7 +118,9 @@ Layer <F> - bare face plate: the skin of the head with both ears, complete,
 including the forehead and temples that the bangs hide. Keep the cheek blush.
 No eyes, no eyebrows, no nose, no mouth, no hair, no neck.
 Layer <N-1> - front hair: the bangs and the strands that fall in front of the
-face and in front of the ears, and nothing else.[ No <CUSTOM PARTS>.]
+face and in front of the ears. Include their roots up to and including the
+junction at the parting near the crown. Keep each strand and its highlights
+whole. Leave the outer contour of the head to the back hair.[ No <CUSTOM PARTS>.]
 ```
 
 `<K>` is 2, or 3 with a custom-parts layer; `<F>` is `<K>`+1, or `<K>`+2 with

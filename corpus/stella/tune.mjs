@@ -222,25 +222,23 @@ function tuneHair(part, angles) {
   const locks = [part("hair_side_L"), part("hair_side_R")];
   for (const hair of [front, back, ...locks]) turnHair(hair, angles);
 
-  // Keep the top edge steady while a nod reveals more of the parting.
+  // On the way down the rig rolls the parting on both layers.
   shape(back, Y, (x, y, d, v) => {
     const top = ease(446, 550, y);
     const curls =
       ease(423, 121, y) * ease(-331, 61, y) * ease(150, 270, Math.abs(x));
-    return (
-      d + (v > 0 ? -5 * top : 20 * ease(260, 428, y) - 9 * top) + 8 * curls
-    );
+    return d - (v > 0 ? 5 * top : 0) + 8 * curls;
   });
   shape(front, Y, (x, y, d, v) => {
     const u = Math.abs(x);
-    const up = v > 0;
     const ear = ease(114, 182, u) * ease(312, 184, y) * ease(83, 165, y);
+    if (v < 0) return d - 9 * ear;
     const bangs = ease(188, 70, u) * ease(150, 244, y);
-    const forehead = (up ? 11 : 8) * bangs + 4 * ease(230, 378, y);
+    const forehead = 11 * bangs + 4 * ease(230, 378, y);
     const rim = (x / crown.rx) ** 2 + ((y - crown.y) / crown.ry) ** 2;
     const arch = ease(1.1, 0.42, rim);
-    const lower = d - (up ? 16 : 9) * ear + forehead;
-    return mix(lower, up ? 4 + 26 * arch : 11 + 32 * arch, ease(298, 482, y));
+    const lower = d - 16 * ear + forehead;
+    return mix(lower, 4 + 26 * arch, ease(298, 482, y));
   });
 
   for (const lock of locks) {
