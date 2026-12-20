@@ -1354,12 +1354,46 @@ describe("the head turn", () => {
         NOD.hairBack.down,
         3,
       );
-      for (const y of [-300, -490]) {
+    });
+
+    /** fullBack with one hair layer's crop ended above canvas row `end`. */
+    const cropped = (role: "hair_back" | "hair_front", end: number) => {
+      const { layers, options } = character({ fullBack: true });
+      const layer = layers.find((l) => l.role === role)!;
+      const h = end - layer.bbox.y;
+      layer.bbox = { ...layer.bbox, h };
+      layer.cropH = h;
+      layer.rowRuns = layer.rowRuns!.slice(0, h);
+      return generateIkiFromLayerSet(layers, CANVAS, options);
+    };
+
+    it("lifts the hanging ends together where the back hair ends in view", () => {
+      const m = cropped("hair_back", 960);
+      for (const y of [-300, -450]) {
         expect(drop(m, "hair_back", 0, y, -30)).toBeCloseTo(
           -NOD.hairBack.down,
           3,
         );
       }
+    });
+
+    it("bounds the turn when the bangs end just under the chin over cut-off back hair", () => {
+      // The lift peaks at the chin and falls toward the cut edge, so the back
+      // rows the bound reads must reach past the largest lift, not the last.
+      for (const end of [660, 690]) {
+        expect(() => cropped("hair_front", end)).not.toThrow();
+      }
+    });
+
+    it("keeps hair the canvas's bottom edge cuts off on that edge", () => {
+      // fullBack's back hair paints the canvas's last row: its lift eases down
+      // to the shell's drop and cancels it there, so the cut holds still.
+      const m = fullBack.model;
+      const at = (y: number) => drop(m, "hair_back", 0, y, -30);
+      expect(at(-499.5)).toBeCloseTo(0, 3);
+      expect(at(-300)).toBeLessThan(0);
+      expect(at(-300)).toBeGreaterThan(-NOD.hairBack.down);
+      expect(at(-400)).toBeGreaterThan(at(-300));
     });
 
     it("keeps the outer strands on the forehead's nod and leaves the upward nod alone", () => {

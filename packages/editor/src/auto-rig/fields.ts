@@ -569,9 +569,15 @@ function mouthField(m: TurnModel): Field {
 }
 
 /** Lift over the shell's nod at −30, px. The nape turns up as the face tips
- *  down. Below the chin the ends hang from it, so a long lock keeps its length. */
+ *  down. Below the chin the ends hang from it, so a long lock keeps its length.
+ *  Hair the canvas's bottom edge cuts off has no end in view to keep: there the
+ *  lift eases down to the shell's drop, which it cancels at that edge, so the
+ *  cut holds still on the frame instead of rising off it and baring the ground. */
 function napeLift(f: HeadFrame, y: number): number {
-  return 2 * NOD.hairBack.down * f.hh * smoothstep(f.cheekY, f.chinY, y);
+  const lift = NOD.hairBack.down * f.hh * smoothstep(f.cheekY, f.chinY, y);
+  const bottom = -f.canvasH / 2;
+  const cut = (f.hairRuns("hair_back", bottom + 0.5)?.length ?? 0) > 0;
+  return lift * (1 + (cut ? smoothstep(bottom, f.chinY, y) : 1));
 }
 
 /** The depth of the bangs on a downward nod. Project the arc from the
@@ -1315,7 +1321,7 @@ function outerRide(
   const above = (NOD.hairBack.up - NOD.hairFront.up) * f.hh;
   const j0 = Math.floor(-above);
   const backRows = Array.from(
-    { length: Math.ceil(count + below + extra + lifts.at(-1)!) - j0 },
+    { length: Math.ceil(count + below + extra + Math.max(0, ...lifts)) - j0 },
     (_, j) => f.hairRuns("hair_back", top - (j + j0) - 0.5)!,
   );
   // Per pixel row of the front hair's crop and side (−x, +x): the edge's

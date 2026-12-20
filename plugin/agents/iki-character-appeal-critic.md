@@ -105,8 +105,8 @@ nose most, and the far eye narrows. A custom part that passes behind the head on
 leg — the physics follows the turn, not the nod, and a turn leg ends where a
 nod leg begins, so the hair settles through the first half of each outer
 column and is mid-swing on the corner cells and the (0,+30) cell — the
-features ride down with the face on a nod, and looking down the front hair's
-cap slides below the back hair's rim and uncovers its dome above the crown.
+features ride down with the face on a nod, and looking down the parting rolls
+forward inside the head's outline and the fringe comes down to the lashes.
 Side locks (`hair_side_*`, when drawn) lean with the face and keep their width:
 the far one tucks against the outline, and the near one leans inward,
 uncovering the ear and the back hair behind it. The locks hang from the
