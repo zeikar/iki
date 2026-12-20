@@ -70,13 +70,22 @@ Status: early (0.x) and released often
 One plugin, for [Claude Code](https://github.com/anthropics/claude-code) or
 [Codex](https://github.com/openai/codex), draws a character part by part or
 cuts a picture you already have. Either way you get a rigged `.iki` model.
+The quickest start is one line to Claude Code or Codex:
+
+```text
+Read the README at https://github.com/zeikar/iki, install its plugin, then make me an Iki character: a girl with short silver hair, blue eyes and a black hoodie
+```
+
+The plugin loads in a new session: once it is installed, start one and ask
+for the character there. To install it yourself, in Claude Code:
 
 ```
 /plugin marketplace add zeikar/iki
 /plugin install iki@iki
 ```
 
-In Codex: `codex plugin marketplace add zeikar/iki`, then
+From a shell, the same is `claude plugin marketplace add zeikar/iki` then
+`claude plugin install iki@iki`. In Codex: `codex plugin marketplace add zeikar/iki`, then
 `codex plugin add iki@iki`, and start a new session. The plugin also needs Node 22 or
 later and Chrome, Edge or Chromium
 ([prerequisites](./plugin#prerequisites)).

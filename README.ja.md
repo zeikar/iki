@@ -55,14 +55,20 @@
 
 ## AI でキャラクターを作る
 
-[Claude Code](https://github.com/anthropics/claude-code) と [Codex](https://github.com/openai/codex) で使えるプラグインひとつで、キャラクターをパーツごとに描くことも、手持ちの絵を切り分けることもできます。どちらでも、リギング済みの `.iki` モデルができます。
+[Claude Code](https://github.com/anthropics/claude-code) と [Codex](https://github.com/openai/codex) で使えるプラグインひとつで、キャラクターをパーツごとに描くことも、手持ちの絵を切り分けることもできます。どちらでも、リギング済みの `.iki` モデルができます。いちばん手早いのは、Claude Code か Codex に次の 1 行を渡すことです。
+
+```text
+Read the README at https://github.com/zeikar/iki, install its plugin, then make me an Iki character: a girl with short silver hair, blue eyes and a black hoodie
+```
+
+プラグインは新しいセッションで読み込まれます。インストールが済んだら新しいセッションを始め、そこでもう一度キャラクターを頼んでください。自分でインストールする場合は、Claude Code で次を実行します。
 
 ```
 /plugin marketplace add zeikar/iki
 /plugin install iki@iki
 ```
 
-Codex の場合は、`codex plugin marketplace add zeikar/iki` に続けて `codex plugin add iki@iki` を実行し、新しいセッションを始めます。プラグインにはほかに Node 22 以降と、Chrome・Edge・Chromium のいずれかが必要です（[前提条件](./plugin#prerequisites)）。
+シェルからなら `claude plugin marketplace add zeikar/iki` に続けて `claude plugin install iki@iki` です。Codex の場合は、`codex plugin marketplace add zeikar/iki` に続けて `codex plugin add iki@iki` を実行し、新しいセッションを始めます。プラグインにはほかに Node 22 以降と、Chrome・Edge・Chromium のいずれかが必要です（[前提条件](./plugin#prerequisites)）。
 
 | やること                                                                   | 担当                                                                                                                                       | 必要か                                                                                                                                         |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -55,14 +55,20 @@
 
 ## 用 AI 制作角色
 
-同一个插件，[Claude Code](https://github.com/anthropics/claude-code) 和 [Codex](https://github.com/openai/codex) 都能用：既能逐个部件画出角色，也能切分你已有的图。两种方式都会得到一个绑定好的 `.iki` 模型。
+同一个插件，[Claude Code](https://github.com/anthropics/claude-code) 和 [Codex](https://github.com/openai/codex) 都能用：既能逐个部件画出角色，也能切分你已有的图。两种方式都会得到一个绑定好的 `.iki` 模型。最快的开始方式，是把下面这一行交给 Claude Code 或 Codex：
+
+```text
+Read the README at https://github.com/zeikar/iki, install its plugin, then make me an Iki character: a girl with short silver hair, blue eyes and a black hoodie
+```
+
+插件要在新会话里才会加载：装好后新开一个会话，再在那里提出要做的角色。想自己安装的话，在 Claude Code 里执行：
 
 ```
 /plugin marketplace add zeikar/iki
 /plugin install iki@iki
 ```
 
-在 Codex 里：先执行 `codex plugin marketplace add zeikar/iki`，再执行 `codex plugin add iki@iki`，然后新开一个会话。插件还需要 Node 22 或更高版本，以及 Chrome、Edge 或 Chromium（[前置条件](./plugin#prerequisites)）。
+在 shell 里则是先执行 `claude plugin marketplace add zeikar/iki`，再执行 `claude plugin install iki@iki`。在 Codex 里：先执行 `codex plugin marketplace add zeikar/iki`，再执行 `codex plugin add iki@iki`，然后新开一个会话。插件还需要 Node 22 或更高版本，以及 Chrome、Edge 或 Chromium（[前置条件](./plugin#prerequisites)）。
 
 | 做什么                                           | 由谁完成                                                                                                                       | 是否需要                                                                                       |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
