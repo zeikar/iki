@@ -6,7 +6,7 @@
     <title>Iki — Open-Source Live2D Alternative with AI Rigging</title>
     <meta
       name="description"
-      content="Free, open-source (MIT) Live2D alternative for the web: auto-rig PNG/PSD layers, one picture or AI-drawn parts into a 2D character that blinks and talks."
+      content="Free, open-source (MIT) Live2D alternative for the web: auto-rig one picture, PNG/PSD layers or AI-drawn parts into a 2D character that blinks and talks."
     />
     <link rel="canonical" href="https://zeikar.dev/iki/" />
     <link
@@ -20,7 +20,7 @@
     />
     <meta
       property="og:description"
-      content="Free and MIT-licensed. The auto-rigger makes layers you have, one finished picture, or parts an AI draws blink, talk, turn and nod. The model is open, plain JSON."
+      content="Free and MIT-licensed. The auto-rigger makes one finished picture, layers you have, or parts an AI draws blink, talk, turn and nod. The model is open, plain JSON."
     />
     <meta property="og:image" content="https://zeikar.dev/iki/og.png" />
     <meta property="og:image:width" content="1280" />
@@ -69,7 +69,7 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Iki",
-        "description": "A free, MIT-licensed 2D puppet animation engine for the web and an alternative to Live2D, with AI rigging: its auto-rigger rigs PNG or PSD layers, one finished picture, or parts drawn by an image model into a character that blinks, talks, turns and nods, saved as an open JSON model.",
+        "description": "A free, MIT-licensed 2D puppet animation engine for the web and an alternative to Live2D, with AI rigging: its auto-rigger rigs one finished picture, PNG or PSD layers, or parts drawn by an image model into a character that blinks, talks, turns and nods, saved as an open JSON model.",
         "url": "https://zeikar.dev/iki/",
         "image": "https://zeikar.dev/iki/og.png",
         "applicationCategory": "MultimediaApplication",
@@ -79,9 +79,10 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "screenshot": "https://zeikar.dev/iki/hero.webp",
         "featureList": [
-          "Auto-rig PNG or PSD layers in the browser",
           "Rig one finished, front-facing picture",
+          "Auto-rig PNG or PSD layers in the browser",
           "Rig parts drawn by an image model",
+          "Expressions, motions and idle loops a host plays",
           "WebGL2 runtime for web pages",
           "Open, plain JSON model format"
         ],
@@ -321,7 +322,7 @@
           </h1>
           <p class="deck">
             Iki is a free, open-source (MIT) 2D puppet engine for the web. Its
-            auto-rigger takes layers you already have, one finished picture, or
+            auto-rigger takes one finished picture, layers you already have, or
             parts an image model draws, and makes them blink, talk, turn and
             nod, with no hand rigging. The model is
             <strong>plain JSON</strong> — an open <code>.iki</code> file you
@@ -459,12 +460,26 @@
       <section class="shell band" id="ways">
         <h2>Three ways to an auto-rigged character</h2>
         <p class="lede">
-          AI rigging for 2D characters: start from layers, from one picture, or
+          AI rigging for 2D characters: start from one picture, from layers, or
           from a sentence. The same auto-rigger wires blink, gaze, a mouth that
           opens to talk, head turn, nod, brows, breathing and hair physics, with
           no hand rigging.
         </p>
         <dl class="facts">
+          <div>
+            <dt>From one picture</dt>
+            <dd>
+              Hand the plugin one finished, front-facing picture: your own, a
+              commission, or one an image model drew. It cuts the picture into
+              layers in place and rigs them, keeping your picture's own pixels.
+              Asked first, Gemini draws what each layer hides and the eyes and
+              brows as layers of their own, and an image model draws eyes for
+              laughing, squeezing shut and shock. Tails and ponytails swing as
+              parts of their own. Stella, above, was made this way, and so was
+              Kuro, whose cat ears move: meet both in the
+              <a href="playground/">playground</a>.
+            </dd>
+          </div>
           <div>
             <dt>From layers</dt>
             <dd>
@@ -482,19 +497,12 @@
             </dd>
           </div>
           <div>
-            <dt>From one picture</dt>
-            <dd>
-              Hand the plugin one finished, front-facing illustration. It cuts
-              the picture into layers in place, fills in what each layer hides,
-              and rigs them. The mouth gets a lip set that opens over teeth and
-              a tongue; the rest keeps your picture's own pixels.
-            </dd>
-          </div>
-          <div>
             <dt>From a sentence</dt>
             <dd>
-              Describe a character. An image model draws each part on its own,
-              and the plugin composes, checks and rigs them.
+              Describe a character. An image model draws each part on its own
+              against one reference, and the plugin composes, checks and rigs
+              them: the quickest way to a first draft, plainer than a finished
+              picture cut into layers.
             </dd>
           </div>
         </dl>
@@ -515,7 +523,9 @@
         </p>
         <pre
           class="install"
-        ><code>&gt; Read the README at https://github.com/zeikar/iki, install its plugin, then make me an Iki character: a girl with short silver hair, blue eyes and a black hoodie
+        ><code>&gt; Read the README at https://github.com/zeikar/iki, install its plugin,
+  then make me an Iki character: a girl with short silver hair, blue eyes
+  and a black hoodie
 
 # or install it yourself, in Claude Code
 /plugin marketplace add zeikar/iki
@@ -525,30 +535,31 @@
 codex plugin marketplace add zeikar/iki
 codex plugin add iki@iki
 
-&gt; make me an iki character: pink twin tails with red ribbons, amber eyes, sailor uniform
-&gt; rig this picture so it moves: my-character.png</code></pre>
+&gt; rig this picture so it moves: my-character.png
+&gt; make me an iki character: pink twin tails with red ribbons, amber eyes, sailor uniform</code></pre>
         <dl class="facts">
           <div>
-            <dt>Draw</dt>
+            <dt>Read</dt>
             <dd>
-              An image model draws each part on its own — face, eyes, irises,
-              brows, mouth, nose, front and back hair, torso.
+              The agent reads the eyes, the mouth and the hair off zoomed views
+              of your picture, and checks each landmark drawn over it.
             </dd>
           </div>
           <div>
-            <dt>Compose and check</dt>
+            <dt>Cut</dt>
             <dd>
-              <code>compose_layers_from_parts</code> lays the parts out on one
-              canvas, and <code>measure_layers</code> flags the geometry that
-              would break in motion.
+              The picture is cut into layers in place, and what each layer hides
+              is filled in. The cut's checks name the landmark to move when a
+              part comes out wrong.
             </dd>
           </div>
           <div>
-            <dt>Rig</dt>
+            <dt>Rig and look</dt>
             <dd>
-              <code>auto_rig_from_layers</code> wires eyelid-fold blink, gaze, a
-              mouth that opens to talk, head turn, nod and tilt, brows,
-              breathing and hair physics into a <code>.iki</code> model.
+              The auto-rigger wires eyelid-fold blink, gaze, a mouth that opens
+              to talk, head turn, nod and tilt, brows, breathing and hair
+              physics into a <code>.iki</code> model, and the agent renders its
+              poses to look for what breaks before handing it over.
             </dd>
           </div>
         </dl>
@@ -600,27 +611,31 @@ motion.playExpression("smile");</code></pre>
           <div>
             <dt>AI rigging</dt>
             <dd>
-              Rigs a character from role-named PNG layers — blink, gaze, mouth,
-              head turn, brows and hair physics, wired automatically — and cuts
-              one finished picture into those layers. It runs as an MCP server
-              and a Claude Code / Codex plugin, so an AI agent can go from a
-              prompt or a picture to a rigged model without a human in the loop.
+              Cuts one finished picture into role-named layers, or takes the
+              layers you have, and rigs them: blink, gaze, a mouth that opens to
+              talk, head turn, nod, brows and hair physics, wired automatically.
+              It runs as an MCP server and a Claude Code / Codex plugin, so an
+              AI agent can go from a picture or a prompt to a rigged model
+              without a human in the loop.
             </dd>
           </div>
           <div>
             <dt>Runtime</dt>
             <dd>
-              Renders parameter-driven color quads, atlas-sampled texture parts,
-              warp-mesh and grid deformation, stencil clipping masks, and spring
-              and chain physics. WebGL2, no native toolchain.
+              Plays a model in any WebGL2 browser, with no native toolchain.
+              <code>IkiMotion</code> keeps it blinking and breathing, turns its
+              eyes and head toward a point you give, and plays its expressions
+              (smile, laugh, sad, surprised…), motions (a nod, a shake, a tilt)
+              and loops (listening, thinking). A character can bring channels of
+              its own: Kuro's ears perk, droop and trail her turns.
             </dd>
           </div>
           <div>
             <dt>Editor</dt>
             <dd>
-              Auto-rigs a set of PNG layers or a PSD in the browser, then
-              authors parts, deformers, and physics rigs, with undo and redo on
-              every edit.
+              Auto-rigs a set of PNG layers or a PSD in the browser and exports
+              the <code>.iki</code>; its parts, deformers and physics can then
+              be edited by hand, with undo and redo on every edit.
             </dd>
           </div>
           <div>
@@ -660,8 +675,8 @@ motion.playExpression("smile");</code></pre>
         <p class="lede">
           Published to npm under
           <code style="font-family: var(--mono)">@ikijs</code>, with the Claude
-          Code plugin beside them in the repository. The engine depends only on
-          the format package, and never on a host.
+          Code / Codex plugin beside them in the repository. The engine depends
+          only on the format package, and never on a host.
         </p>
 
         <table class="pkgs">
