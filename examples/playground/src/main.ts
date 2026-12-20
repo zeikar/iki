@@ -295,19 +295,20 @@ idleCheckbox.addEventListener("change", () => {
   else stopIdle();
 });
 
-// Model picker for the regression corpus models in public/ (Stella, made from
-// one finished picture, with drawn expression eyes; the hero, twin-tails, a
-// bust with two baked custom-part tails, the far one going behind the head on
-// a turn; twin-picture, the same character cut from one finished picture,
+// Model picker for the regression corpus models in public/: first the two
+// current ones (Stella, made from one finished picture, with drawn expression
+// eyes; Kuro, a cat girl whose ears move on channels of her own (Ear Pose and
+// two springs), with an ear flick and a sulk), then the older ones, marked
+// Legacy as they fall well short of those two (the hero, twin-tails, a bust
+// with two baked custom-part tails, the far one going behind the head on a
+// turn; twin-picture, the same character cut from one finished picture,
 // beside it so the two ways of making a character compare; twin-decomposed,
 // that cut again with an image model's layer decomposition of the picture;
 // twin-features, with the brows and eyes also drawn as layers from a crop of
-// the face;
-// wave-arms, another picture cut with a decomposition whose arms turn on
-// Arm L and Arm R; kuro, a cat girl whose ears move on channels of her own
-// (Ear Pose and two springs), with an ear flick and a sulk; mint, mint with
-// side locks and silver-hood, full bodies that declare a Wave; bob, a bust on
-// the lip set), the vector sample, and a local .iki file.
+// the face; wave-arms, another picture cut with a decomposition whose arms
+// turn on Arm L and Arm R; mint, mint with side locks and silver-hood, full
+// bodies that declare a Wave; bob, a bust on the lip set), the vector sample,
+// and a local .iki file.
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
@@ -316,36 +317,44 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       text: "Stella — made from one picture",
       file: "stella.iki",
     },
-    { value: "hero", text: "Twin (hero) — generated parts", file: "hero.iki" },
+    { value: "kuro", text: "Kuro — moving cat ears", file: "kuro.iki" },
+    {
+      value: "hero",
+      text: "Legacy: Twin (hero) — generated parts",
+      file: "hero.iki",
+    },
     {
       value: "twin-picture",
-      text: "Twin — cut from one picture",
+      text: "Legacy: Twin — cut from one picture",
       file: "twin-picture.iki",
     },
     {
       value: "twin-decomposed",
-      text: "Twin — cut with a layer decomposition",
+      text: "Legacy: Twin — cut with a layer decomposition",
       file: "twin-decomposed.iki",
     },
     {
       value: "twin-features",
-      text: "Twin — cut with the eyes and brows as layers",
+      text: "Legacy: Twin — cut with the eyes and brows as layers",
       file: "twin-features.iki",
     },
     {
       value: "wave-arms",
-      text: "Wave — cut with drawn arms",
+      text: "Legacy: Wave — cut with drawn arms",
       file: "wave-arms.iki",
     },
-    { value: "kuro", text: "Kuro — moving cat ears", file: "kuro.iki" },
-    { value: "mint", text: "Mint — full body", file: "mint.iki" },
-    { value: "mint-locks", text: "Mint — side locks", file: "mint-locks.iki" },
+    { value: "mint", text: "Legacy: Mint — full body", file: "mint.iki" },
+    {
+      value: "mint-locks",
+      text: "Legacy: Mint — side locks",
+      file: "mint-locks.iki",
+    },
     {
       value: "silver-hood",
-      text: "Silver Hood — full body",
+      text: "Legacy: Silver Hood — full body",
       file: "silver-hood.iki",
     },
-    { value: "bob", text: "Bob — bust", file: "bob.iki" },
+    { value: "bob", text: "Legacy: Bob — bust", file: "bob.iki" },
     { value: "vector", text: "Vector sample" },
     { value: "file", text: "Load a .iki file…" },
   ];
