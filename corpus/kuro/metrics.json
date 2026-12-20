@@ -1,0 +1,952 @@
+{
+  "canvas": {
+    "width": 1100,
+    "height": 1005
+  },
+  "partCount": 39,
+  "parameterCount": 29,
+  "atlasBytes": 1274978,
+  "modelBytes": 2226317,
+  "modelSha256": "92e7113d95fdbca4e45b22bc72c9900c82b17fb33eab7bddea0da1d4f91094c2",
+  "turn": {
+    "achieved": {
+      "eyeShift": 0.1434,
+      "farEyeRatio": 0.7618,
+      "silhouetteRatio": 1
+    },
+    "clamped": [],
+    "strandOverlap": null
+  },
+  "patches": [
+    {
+      "index": 0,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 85,
+      "of": 85,
+      "maxPx": 1.1
+    },
+    {
+      "index": 1,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 20,
+      "of": 85,
+      "maxPx": 1.5
+    },
+    {
+      "index": 2,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 25,
+      "of": 85,
+      "maxPx": 1.5
+    },
+    {
+      "index": 3,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 85,
+      "of": 85,
+      "maxPx": 0.6
+    },
+    {
+      "index": 4,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 20,
+      "of": 85,
+      "maxPx": 0.9
+    },
+    {
+      "index": 5,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 25,
+      "of": 85,
+      "maxPx": 0.9
+    },
+    {
+      "index": 6,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 40,
+      "of": 40,
+      "maxPx": 1.1
+    },
+    {
+      "index": 7,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 4,
+      "of": 40,
+      "maxPx": 0
+    },
+    {
+      "index": 8,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 4,
+      "of": 40,
+      "maxPx": 0.1
+    },
+    {
+      "index": 9,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 40,
+      "of": 40,
+      "maxPx": 0.6
+    },
+    {
+      "index": 10,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 4,
+      "of": 40,
+      "maxPx": 0
+    },
+    {
+      "index": 11,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 4,
+      "of": 40,
+      "maxPx": 0
+    },
+    {
+      "index": 12,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 153,
+      "of": 153,
+      "maxPx": 1.1
+    },
+    {
+      "index": 13,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 36,
+      "of": 153,
+      "maxPx": 1.3
+    },
+    {
+      "index": 14,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 45,
+      "of": 153,
+      "maxPx": 1.3
+    },
+    {
+      "index": 15,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 153,
+      "of": 153,
+      "maxPx": 0.6
+    },
+    {
+      "index": 16,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 36,
+      "of": 153,
+      "maxPx": 0.7
+    },
+    {
+      "index": 17,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 45,
+      "of": 153,
+      "maxPx": 0.7
+    },
+    {
+      "index": 18,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 1.1
+    },
+    {
+      "index": 19,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 12,
+      "of": 72,
+      "maxPx": 0.3
+    },
+    {
+      "index": 20,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 12,
+      "of": 72,
+      "maxPx": 0.3
+    },
+    {
+      "index": 21,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 0.6
+    },
+    {
+      "index": 22,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 12,
+      "of": 72,
+      "maxPx": 0.2
+    },
+    {
+      "index": 23,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 12,
+      "of": 72,
+      "maxPx": 0.2
+    },
+    {
+      "index": 24,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 1.1
+    },
+    {
+      "index": 25,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 8,
+      "of": 52,
+      "maxPx": 0.7
+    },
+    {
+      "index": 26,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthForm": -1
+      },
+      "moved": 12,
+      "of": 52,
+      "maxPx": 0.7
+    },
+    {
+      "index": 27,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 0.6
+    },
+    {
+      "index": 28,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 8,
+      "of": 52,
+      "maxPx": 0.4
+    },
+    {
+      "index": 29,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthForm": 1
+      },
+      "moved": 12,
+      "of": 52,
+      "maxPx": 0.4
+    },
+    {
+      "index": 30,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 3
+    },
+    {
+      "index": 31,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 1
+    },
+    {
+      "index": 32,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 29,
+      "of": 72,
+      "maxPx": 6.4
+    },
+    {
+      "index": 33,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 2.6
+    },
+    {
+      "index": 34,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 1
+    },
+    {
+      "index": 35,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 29,
+      "of": 72,
+      "maxPx": 6.4
+    },
+    {
+      "index": 36,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 1.9
+    },
+    {
+      "index": 37,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 1
+    },
+    {
+      "index": 38,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 29,
+      "of": 72,
+      "maxPx": 6.4
+    },
+    {
+      "index": 39,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 1
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 0.5
+    },
+    {
+      "index": 40,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 1
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 0.4
+    },
+    {
+      "index": 41,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 1
+      },
+      "moved": 29,
+      "of": 72,
+      "maxPx": 2.5
+    }
+  ],
+  "folds": {
+    "poses": 771,
+    "offenders": []
+  },
+  "physics": [
+    {
+      "id": "hairSway",
+      "input": [
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairSwayX",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -13.701,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 35.248
+      },
+      "idle": {
+        "peak": 3.697,
+        "displacementPx": 9.512
+      }
+    },
+    {
+      "id": "hairTilt",
+      "input": [
+        "ParamAngleZ"
+      ],
+      "output": "ParamHairSwayZ",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleZ": 30
+        },
+        "peak": -8.807,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 22.66
+      },
+      "idle": {
+        "peak": 0.015,
+        "displacementPx": 0.039
+      }
+    },
+    {
+      "id": "hairBack",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "ear_R",
+        "ear_L"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -12.002,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 30.88
+      },
+      "idle": {
+        "peak": 4.026,
+        "displacementPx": 10.357
+      }
+    },
+    {
+      "id": "earRPhysics",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamAngleY",
+        "ParamEyeROpen",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamEarR",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "ear_R"
+      ],
+      "step": {
+        "values": {
+          "ParamEyeROpen": 0
+        },
+        "peak": -0.416,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 20.064
+      },
+      "idle": {
+        "peak": 0.475,
+        "displacementPx": 22.918
+      }
+    },
+    {
+      "id": "earLPhysics",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamAngleY",
+        "ParamEyeLOpen",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamEarL",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "ear_L"
+      ],
+      "step": {
+        "values": {
+          "ParamEyeLOpen": 0
+        },
+        "peak": 0.416,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 19.931
+      },
+      "idle": {
+        "peak": 0.453,
+        "displacementPx": 21.728
+      }
+    }
+  ],
+  "motions": [
+    "Nod",
+    "Shake",
+    "Tilt",
+    "Flinch",
+    "Bounce",
+    "Droop",
+    "EarFlick",
+    "EarSulk"
+  ],
+  "loops": [
+    "Listening",
+    "Thinking"
+  ],
+  "expressions": [
+    "smile",
+    "laugh",
+    "angry",
+    "sad",
+    "surprised",
+    "nervous",
+    "relieved",
+    "squeeze"
+  ],
+  "customParts": {
+    "ok": false,
+    "poses": 1000,
+    "parts": [
+      {
+        "id": "ear_R",
+        "ok": false,
+        "folds": {
+          "ratio": 0.356,
+          "pose": "ParamEarPose=-1 ParamEarR=-1"
+        },
+        "tiePx": 33.992,
+        "slide": {
+          "px": 26.217,
+          "onAnchorPx": 2.982
+        },
+        "exposed": {
+          "hiddenPx": 12191,
+          "noTurnPx2": 102,
+          "turningPx2": 104
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              8.476,
+              7.716
+            ],
+            "travel": 23.959
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              11.623,
+              6.403
+            ],
+            "travel": 18.026
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              4.803,
+              4.803
+            ],
+            "travel": 9.606
+          },
+          {
+            "param": "ParamEarPose",
+            "fromBare": [
+              126.38,
+              45.525
+            ],
+            "travel": 170.108
+          },
+          {
+            "param": "ParamEarR",
+            "fromBare": [
+              45.525,
+              45.525
+            ],
+            "travel": 90.71
+          }
+        ]
+      },
+      {
+        "id": "ear_L",
+        "ok": false,
+        "folds": {
+          "ratio": 0.219,
+          "pose": "ParamEarL=1 ParamEarPose=-1"
+        },
+        "tiePx": 31.614,
+        "slide": {
+          "px": 24.524,
+          "onAnchorPx": 3.145
+        },
+        "exposed": {
+          "hiddenPx": 12698,
+          "noTurnPx2": 94,
+          "turningPx2": 94
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              7.82,
+              8.534
+            ],
+            "travel": 24.321
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              11.623,
+              6.403
+            ],
+            "travel": 18.026
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              4.803,
+              4.803
+            ],
+            "travel": 9.606
+          },
+          {
+            "param": "ParamEarPose",
+            "fromBare": [
+              125.497,
+              45.209
+            ],
+            "travel": 168.923
+          },
+          {
+            "param": "ParamEarL",
+            "fromBare": [
+              45.209,
+              45.207
+            ],
+            "travel": 90.079
+          }
+        ]
+      },
+      {
+        "id": "pout",
+        "ok": true,
+        "folds": {
+          "ratio": 0.897,
+          "pose": "ParamAngleX=30 ParamMouthForm=-1"
+        },
+        "tiePx": 2.213,
+        "slide": {
+          "px": 1.592,
+          "onAnchorPx": 2.008
+        },
+        "exposed": {
+          "hiddenPx": 25,
+          "noTurnPx2": 0,
+          "turningPx2": 0
+        },
+        "hidden": {
+          "atRest": 0,
+          "leftOut": 263
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              58.14,
+              57.666
+            ],
+            "travel": 128.676
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              46.7,
+              42.9
+            ],
+            "travel": 89.6
+          },
+          {
+            "param": "ParamMouthForm",
+            "fromBare": [
+              2.808,
+              2.808
+            ],
+            "travel": 5.617
+          },
+          {
+            "param": "ParamMouthOpenY",
+            "fromBare": [
+              0,
+              2.059
+            ],
+            "travel": 2.059
+          }
+        ]
+      }
+    ]
+  },
+  "eyeSets": {
+    "rig": [
+      {
+        "expression": "squeeze",
+        "parameter": "ParamEyeSetSqueeze",
+        "parts": [
+          "eyes_squeeze_L",
+          "eyes_squeeze_R",
+          "eyes_squeeze_cover_L",
+          "eyes_squeeze_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 613,
+            "y": 422,
+            "w": 118,
+            "h": 70
+          },
+          "R": {
+            "x": 378,
+            "y": 422,
+            "w": 118,
+            "h": 70
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 586,
+            "y": 381,
+            "w": 199,
+            "h": 121
+          },
+          "R": {
+            "x": 325,
+            "y": 382,
+            "w": 196,
+            "h": 122
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          },
+          "R": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          }
+        }
+      },
+      {
+        "expression": "laugh",
+        "parameter": "ParamEyeSetLaugh",
+        "parts": [
+          "eyes_laugh_L",
+          "eyes_laugh_R",
+          "eyes_laugh_cover_L",
+          "eyes_laugh_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 598,
+            "y": 427,
+            "w": 134,
+            "h": 49
+          },
+          "R": {
+            "x": 374,
+            "y": 427,
+            "w": 134,
+            "h": 49
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 589,
+            "y": 385,
+            "w": 196,
+            "h": 117
+          },
+          "R": {
+            "x": 325,
+            "y": 393,
+            "w": 211,
+            "h": 111
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 4,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          },
+          "R": {
+            "left": 0,
+            "right": 0,
+            "up": 0,
+            "down": 0
+          }
+        }
+      },
+      {
+        "expression": "surprised",
+        "parameter": "ParamEyeSetSurprised",
+        "parts": [
+          "eyes_surprised_L",
+          "eyes_surprised_R",
+          "eyes_surprised_cover_L",
+          "eyes_surprised_cover_R"
+        ],
+        "eyes": {
+          "L": {
+            "x": 603,
+            "y": 395,
+            "w": 170,
+            "h": 103
+          },
+          "R": {
+            "x": 337,
+            "y": 393,
+            "w": 170,
+            "h": 105
+          }
+        },
+        "covers": {
+          "L": {
+            "x": 591,
+            "y": 367,
+            "w": 194,
+            "h": 140
+          },
+          "R": {
+            "x": 325,
+            "y": 372,
+            "w": 201,
+            "h": 135
+          }
+        },
+        "grown": {
+          "L": {
+            "left": 0,
+            "right": 0,
+            "up": 6,
+            "down": 0
+          },
+          "R": {
+            "left": 0,
+            "right": 0,
+            "up": 11.5,
+            "down": 0
+          }
+        }
+      }
+    ]
+  }
+}

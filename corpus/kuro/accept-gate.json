@@ -1,0 +1,5 @@
+{
+  "acceptGate": {
+    "TIE": "ear_R and ear_L bend on their channels (ParamEarPose, ParamEarR, ParamEarL) about a pivot inside the head ([363, 219] and [738, 218]), not about their tie on the back hair's edge, so the tie moves off hair_back by up to 34 and 32 px at a full fold back with a twitch (ParamEarPose -1). The root stays under the front and back hair; the SLIDE, on-anchor and EXPOSED readings pass at the same poses."
+  }
+}

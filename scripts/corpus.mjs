@@ -10,7 +10,9 @@
  * lifted, one directory per expression) and no `turnTargets`. Its
  * `extra-channels.json`, the plugin's working file of that name, adds the
  * character's own channels: `extraParameters`, `extraPhysics` and `targets`,
- * the last appended to the bakes' own. A directory with a
+ * the last appended to the bakes' own. Its `closed-mouth.json`,
+ * `{ "line": [[x, y], ...] }`, is the rig's `closedMouth` (a picture entry's
+ * comes from its cut). A directory with a
  * `picture.png` instead is one finished picture: it is cut first, with
  * `cutLayersFromIllustration` and its `landmarks.json` (and the lip set's
  * `mouth_keyed.png` and `mouth_interior.png`, from the plugin for Wave),
@@ -29,8 +31,10 @@
  * input) may climb to another entry's layers, as `../twin-decomposed/…`. An
  * entry may hold its own `picture.png` and name itself as the `picture` to
  * supply its own landmarks. An entry's
- * `animations.json` replaces expressions (by id) and motion groups (by name) of
- * the rigged model. A custom-part gate line that fails fails the run unless
+ * `animations.json` passes its `extraExpressions`, `extraMotions` and
+ * `extraLoops` to the rig as those inputs, and its `expressions` and `motions`
+ * replace expressions (by id) and motion groups (by name) of the rigged model.
+ * A custom-part gate line that fails fails the run unless
  * the character's `accept-gate.json` names it, with the reason. Update mode
  * writes the model to
  * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`: it is
@@ -260,9 +264,12 @@ async function rig(name, outputPath) {
     eyeSets,
     lifts,
     drawnArms,
+    closedMouth,
   } = (await isFile(picture))
     ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
     : await layeredInputs(name, characterDir);
+
+  const animations = await readAnimations(name, characterDir);
 
   const result = await autoRigFromLayers({
     layers,
@@ -278,13 +285,17 @@ async function rig(name, outputPath) {
     ...(drawnArms === undefined ? {} : { drawnArms }),
     // Wave keeps the curve but the drawn corner ink doubles the lip tips.
     ...(cut?.closedMouth && { closedMouth: { line: cut.closedMouth.line } }),
+    ...(closedMouth === undefined ? {} : { closedMouth }),
+    ...animations?.extra,
   });
   if (!result.ok) {
     console.error(`${name}: ${result.error}`);
     process.exit(1);
   }
 
-  await replaceAnimations(name, characterDir, result.path);
+  if (animations !== undefined) {
+    await replaceAnimations(name, animations, result.path);
+  }
   let modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
   let folds = result.folds;
@@ -376,21 +387,30 @@ async function rig(name, outputPath) {
 }
 
 /**
- * Writes the entry's `animations.json` over the rigged model's own animations:
- * hand-tuned values no rig input carries. One that names an expression or a
- * motion group the rig no longer makes stops the run, so it cannot go stale
- * unseen.
+ * The entry's `animations.json`, or undefined without one. Its
+ * `extraExpressions`, `extraMotions` and `extraLoops` are the rig's inputs of
+ * those names, passed as they are (the rig checks them); its `expressions` and
+ * `motions` are hand-tuned values no rig input carried when they were tuned,
+ * written over the rigged model's own by `replaceAnimations`.
  */
-async function replaceAnimations(name, characterDir, modelPath) {
+async function readAnimations(name, characterDir) {
   const file = await readIfExists(path.join(characterDir, "animations.json"));
   if (file === null) {
-    return;
+    return undefined;
   }
   const {
     expressions = [],
     motions = {},
+    extraExpressions,
+    extraMotions,
+    extraLoops,
     ...unknown
   } = JSON.parse(file.toString());
+  const extra = Object.fromEntries(
+    Object.entries({ extraExpressions, extraMotions, extraLoops }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
   // A misspelt key would replace nothing and quietly re-baseline on the
   // default animations.
   if (
@@ -399,11 +419,27 @@ async function replaceAnimations(name, characterDir, modelPath) {
     motions === null ||
     typeof motions !== "object" ||
     Array.isArray(motions) ||
-    expressions.length + Object.keys(motions).length === 0
+    expressions.length +
+      Object.keys(motions).length +
+      Object.keys(extra).length ===
+      0
   ) {
     throw new Error(
-      `corpus/${name}/animations.json: expected { "expressions": [...], "motions": { "<group>": [...] } }, at least one replaced`,
+      `corpus/${name}/animations.json: expected { "expressions"?: [...], "motions"?: { "<group>": [...] }, "extraExpressions"?: [...], "extraMotions"?: {...}, "extraLoops"?: {...} }, at least one given`,
     );
+  }
+  return { expressions, motions, extra };
+}
+
+/**
+ * Writes the entry's `animations.json` `expressions` and `motions` over the
+ * rigged model's own animations: hand-tuned values no rig input carries. One
+ * that names an expression or a motion group the rig no longer makes stops the
+ * run, so it cannot go stale unseen.
+ */
+async function replaceAnimations(name, { expressions, motions }, modelPath) {
+  if (expressions.length + Object.keys(motions).length === 0) {
+    return;
   }
   const model = JSON.parse(await readFile(modelPath, "utf8"));
   for (const expression of expressions) {
@@ -511,8 +547,8 @@ async function readDecomposition(name, entryDir) {
 }
 
 /**
- * A layered entry's rig inputs: its committed layers, custom parts, bakes and
- * drawn expression eyes.
+ * A layered entry's rig inputs: its committed layers, custom parts, bakes,
+ * drawn expression eyes and closed mouth.
  */
 async function layeredInputs(name, characterDir) {
   const layersDir = path.join(characterDir, "layers");
@@ -607,6 +643,25 @@ async function layeredInputs(name, characterDir) {
     return { expression, eyes: pair("eyes"), covers: pair("cover") };
   });
 
+  const mouthFile = await readIfExists(
+    path.join(characterDir, "closed-mouth.json"),
+  );
+  const closedMouth =
+    mouthFile === null ? undefined : JSON.parse(mouthFile.toString());
+  // Only the line, as a picture entry passes its cut's; the rig checks the
+  // points.
+  if (
+    mouthFile !== null &&
+    (closedMouth === null ||
+      typeof closedMouth !== "object" ||
+      !Array.isArray(closedMouth.line) ||
+      Object.keys(closedMouth).length !== 1)
+  ) {
+    throw new Error(
+      `corpus/${name}/closed-mouth.json: expected { "line": [[x, y], ...] }`,
+    );
+  }
+
   return {
     layers,
     customParts,
@@ -614,6 +669,7 @@ async function layeredInputs(name, characterDir) {
     extraParameters: channels?.extraParameters,
     extraPhysics: channels?.extraPhysics,
     eyeSets,
+    closedMouth,
   };
 }
 

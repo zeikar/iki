@@ -1,0 +1,43 @@
+{
+  "customParts": [
+    {
+      "id": "ear_R",
+      "file": "ear_R.png",
+      "anchor": "hair_back",
+      "tie": [296, 200],
+      "after": "hair_back"
+    },
+    {
+      "id": "ear_L",
+      "file": "ear_L.png",
+      "anchor": "hair_back",
+      "tie": [800, 200],
+      "after": "hair_back"
+    },
+    {
+      "id": "pout",
+      "file": "pout.png",
+      "anchor": "lip_upper",
+      "tie": [576, 574],
+      "after": "lip_upper",
+      "occlusion": {
+        "by": ["face"],
+        "parameter": "ParamMouthOpenY",
+        "stops": [
+          {
+            "value": 0,
+            "amount": 0
+          },
+          {
+            "value": 0.03,
+            "amount": 0
+          },
+          {
+            "value": 0.12,
+            "amount": 1
+          }
+        ]
+      }
+    }
+  ]
+}

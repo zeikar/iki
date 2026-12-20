@@ -1,0 +1,116 @@
+{
+  "extraExpressions": [
+    {
+      "id": "smile",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": 0.4
+        }
+      ]
+    },
+    {
+      "id": "laugh",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": 0.7
+        }
+      ]
+    },
+    {
+      "id": "angry",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -0.7
+        }
+      ]
+    },
+    {
+      "id": "sad",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -1
+        }
+      ]
+    },
+    {
+      "id": "surprised",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "nervous",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -0.5
+        }
+      ]
+    },
+    {
+      "id": "relieved",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -0.3
+        }
+      ]
+    },
+    {
+      "id": "squeeze",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -0.6
+        }
+      ]
+    }
+  ],
+  "extraMotions": {
+    "EarFlick": [
+      {
+        "description": "Flicks the cat ears up once and back: a sound caught, sudden attention.",
+        "duration": 0.6,
+        "fadeIn": 0.05,
+        "fadeOut": 0.1,
+        "curves": [
+          {
+            "parameter": "ParamEarPose",
+            "keys": [
+              [0, 0],
+              [0.12, 1],
+              [0.3, -0.2],
+              [0.6, 0]
+            ]
+          }
+        ]
+      }
+    ],
+    "EarSulk": [
+      {
+        "description": "Folds the cat ears back and lets them come up slowly: a sulk, being told off, a pout.",
+        "duration": 2.4,
+        "fadeIn": 0.15,
+        "fadeOut": 0.2,
+        "curves": [
+          {
+            "parameter": "ParamEarPose",
+            "keys": [
+              [0, 0],
+              [0.4, -1],
+              [1.7, -0.85],
+              [2.4, 0]
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
