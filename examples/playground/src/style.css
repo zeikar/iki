@@ -260,12 +260,16 @@ h2 {
   width: 20px;
   height: 20px;
   margin: 0;
-  border: 1px solid #4b566f;
+  border: 1px solid #6b7896;
   border-radius: 50%;
 }
 #ground input:checked {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* Focus lands on the checked swatch, whose ring is the accent's already. */
+#ground input:focus-visible {
+  outline-color: white;
 }
 #ground-night {
   background: #101422;
