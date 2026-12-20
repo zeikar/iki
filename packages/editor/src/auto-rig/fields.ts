@@ -632,23 +632,59 @@ function hairNod(m: TurnModel, role: "hair_front" | "hair_back") {
   // interpolation leaves that painted edge on the shell.
   const slope = step > 0 ? project(top - step) / step : 0;
   const measured = f.hairRuns(role, top) !== undefined;
-  const tops = new Map<number, number>();
+  // A pixel column's top edge: the first row down from the top that the back
+  // hair (or the front hair's own paint) covers above the fringe, if any.
+  const tops = new Map<number, number | undefined>();
+  const columnTop = (px: number) => {
+    if (tops.has(px)) return tops.get(px);
+    let edge: number | undefined;
+    for (let e = top; e > fringe; e--) {
+      const back = f.hairRuns("hair_back", e - 0.5);
+      const own = role === "hair_front" ? f.hairRuns(role, e - 0.5)! : [];
+      if ((back && paints(back, px)) || paints(own, px)) {
+        edge = e;
+        break;
+      }
+    }
+    tops.set(px, edge);
+    return edge;
+  };
+  // A bangs vertex moves every pixel of the cells beside it, so it holds the
+  // lowest edge among their painted columns: a gap in the backing between two
+  // vertices, or the paint's last column beside a bare vertex, stays on the
+  // shell instead of taking the roll of the vertex columns alone. Anywhere
+  // else a point reads its own column, or where that is bare the lowest edge
+  // within a row step either side; with no paint there it takes no roll.
+  const xs = role === "hair_front" ? m.hairFrontGrid?.xs : undefined;
+  const half = f.canvasW / 2;
+  const lowest = (lo: number, hi: number) => {
+    let edge: number | undefined;
+    for (let px = Math.floor(lo + half) - half; px < hi; px++) {
+      const e = columnTop(px);
+      if (e !== undefined && (edge === undefined || e < edge)) edge = e;
+    }
+    return edge;
+  };
+  const edges = new Map<number, number | undefined>();
+  const cellEdge = (x: number) => {
+    if (edges.has(x)) return edges.get(x);
+    const c = xs?.indexOf(x) ?? -1;
+    const edge =
+      c >= 0
+        ? lowest(
+            xs![Math.max(0, c - 1)],
+            xs![Math.min(xs!.length - 1, c + 1)] + 1,
+          )
+        : (columnTop(Math.floor(x + half) - half) ??
+          lowest(x - step, x + step));
+    edges.set(x, edge);
+    return edge;
+  };
   const arc = (x: number, y: number) => {
     if (m.hairTop <= fringe || step <= 0) return 0;
     if (!measured) return role === "hair_front" ? project(y) : 0;
-    const px = Math.floor(x + f.canvasW / 2) - f.canvasW / 2;
-    let edge = tops.get(px);
-    if (edge === undefined) {
-      edge = top;
-      while (edge > fringe) {
-        const back = f.hairRuns("hair_back", edge - 0.5);
-        if (back && paints(back, px)) break;
-        if (role === "hair_front" && paints(f.hairRuns(role, edge - 0.5)!, px))
-          break;
-        edge--;
-      }
-      tops.set(px, edge);
-    }
+    const edge = cellEdge(x);
+    if (edge === undefined) return 0;
     return Math.min(project(y), slope * Math.max(-step, edge - y));
   };
   return {
@@ -669,20 +705,30 @@ function hairNod(m: TurnModel, role: "hair_front" | "hair_back") {
 function hairBackField(m: TurnModel): Field {
   const f = m.frame;
   const surface = hairSurface(m);
-  const { inner, bridge, eyeY, eyeH, fringe, arc } = hairNod(m, "hair_back");
+  const { inner, bridge, eyeY, eyeH, fringe, arc, lashDrop } = hairNod(
+    m,
+    "hair_back",
+  );
   const rows = m.hairBackRows;
   // Blend between vertex rows so the root takes the arc and the cell
   // across the eyes keeps the shell's nod.
   const end = rows?.filter((y) => y >= eyeY).at(-1) ?? eyeY;
   const start =
     rows?.find((y) => y <= Math.max(fringe, m.hairTop - eyeH)) ?? end;
+  // The arc comes off between those rows. A row dropping further than the
+  // band is tall would pass the row under it and turn the mesh inside out (a
+  // short fringe leaves a band of one row or none), so the drop is held to
+  // half the band.
+  const lead = lashDrop - NOD.hairBack.down * f.hh;
+  const room = lead > 0 ? Math.min(1, (0.5 * (start - end)) / lead) : 1;
   const parting = (x: number, y: number) => {
     const u = Math.abs(x - f.axisX);
-    if (u >= inner || y <= end) return 0;
+    if (u >= inner || y <= end || room <= 0) return 0;
     return (
+      room *
       arc(x, y) *
       (1 - smoothstep(bridge, inner, u)) *
-      smoothstep(end, Math.max(end, start), y)
+      smoothstep(end, start, y)
     );
   };
   return (x, y, ax, ay) => {
