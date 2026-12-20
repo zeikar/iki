@@ -1,5 +1,5 @@
 /**
- * The landing page's live hero: Twin, one of the playground's models, played
+ * The landing page's live hero: Stella, one of the playground's models, played
  * by the engine over the still render. The eyes go to the mouse and the head follows
  * through the engine's idle (setGazeTarget). The still stays whenever this
  * cannot run — reduced motion, no WebGL2, a failed fetch or texture — so the
@@ -11,7 +11,7 @@ import { parseIkiModel, type IkiParameter } from "@ikijs/format";
 // Where the face sits in the model canvas, as fractions of its size. The
 // pointer is measured from here, so the character looks at the cursor rather
 // than at the canvas centre.
-const FACE = { x: 0.5, y: 0.44 };
+const FACE = { x: 0.5, y: 0.33 };
 
 interface Gaze {
   x: number;
@@ -65,8 +65,8 @@ async function play(
   canvas: HTMLCanvasElement,
 ): Promise<void> {
   // The playground build serves the hero model beside its own page.
-  const res = await fetch("playground/hero.iki");
-  if (!res.ok) throw new Error(`hero.iki: HTTP ${res.status}`);
+  const res = await fetch("playground/stella.iki");
+  if (!res.ok) throw new Error(`stella.iki: HTTP ${res.status}`);
   const model = parseIkiModel(await res.json());
   const player = new IkiPlayer(canvas);
   try {
