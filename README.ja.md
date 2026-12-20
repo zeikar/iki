@@ -21,18 +21,20 @@
 
 <table align="center">
   <tr>
-    <th>文章ひとつから描く</th>
-    <th colspan="3">完成した 1 枚絵から作る</th>
+    <th colspan="3">Stella</th>
+    <th colspan="3">Kuro</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="エンジンで描画された Iki のキャラクター。顔を左右に向け、まばたきし、話しています。" /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、画像生成モデルが描いた目で、ぎゅっと目をつぶり、笑い、驚いています。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="190" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、画像生成モデルが描いた目で、ぎゅっと目をつぶり、笑い、驚いています。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="黒髪で鈴付きの首輪をした猫耳の女の子の、完成した正面向きの絵。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.gif" width="190" alt="同じ絵を Iki でリギングしたもの。顔を左右に向けると猫耳が遅れてついてきて、ぴくっと動き、最後に伏せます。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Twin は文章ひとつから、パーツごとに描きました。Stella は完成した 1 枚絵から作りました。Nano Banana 3 が絵をレイヤーに分けて隠れていた部分を描き足し、開いた口と表情用の目も画像生成モデルが描きました。どちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。</sub></p>
+<p align="center"><sub>どちらも完成した 1 枚絵から作りました。Nano Banana 3 が絵をレイヤーに分けて隠れていた部分を描き足し、Stella の開いた口と表情用の目、付け根まで描いた Kuro の耳も画像生成モデルが描きました。リギングはどちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。Kuro の耳は専用のパラメータで動き、ぴんと立ったり、伏せたり、振り向きに遅れてついてきたりします。</sub></p>
 
 **Iki** は、VTuber のような動く 2D キャラクターを Web ページ上で再生します。キャラクターはまばたきし、視線を動かし、話し、顔を左右に向け、うなずき、髪も揺れます。MIT ライセンスの無料エンジンで、Live2D や [Inochi2D](https://inochi2d.com/) の代わりに使えます。AITuber（AI VTuber）や AI コンパニオン、Web アプリのアバターなど、AI が動かすキャラクターのために作られています。
 
@@ -75,7 +77,7 @@ Codex の場合は、`codex plugin marketplace add zeikar/iki` に続けて `cod
 
 キャラクターを頼みます。たとえば _「iki のキャラクターを作って。赤いリボンのピンクのツインテール、琥珀色の目、セーラー服」_。プラグインは各パーツ（顔、目、瞳、眉、口、鼻、前髪と後ろ髪、胴体）を 1 枚ずつ描き、1 枚のキャンバスに合成してチェックし、リギングします。キャラクター 1 体で 15〜20 枚、1 枚あたり数分かかります。
 
-1 回の実行でできるのはたたき台で、実行したフォルダの `iki-char/iki-character.iki` に書き出されます（[開き方はこちら](#see-your-model-move)）。このページ冒頭の Twin もたたき台から始まり、プラグインの `iki-character-loop` で仕上げたものです。
+1 回の実行でできるのはたたき台で、実行したフォルダの `iki-char/iki-character.iki` に書き出されます（[開き方はこちら](#see-your-model-move)）。プレイグラウンドの Twin もたたき台から始まり、プラグインの `iki-character-loop` で仕上げたものです。
 
 <a id="cut-a-picture-you-already-have"></a>
 
@@ -90,13 +92,7 @@ Codex の場合は、`codex plugin marketplace add zeikar/iki` に続けて `cod
 - **表情用の目**：`squeeze`（`> <`）、`laugh`、`surprised` 用で、その表情の間は絵の目の代わりに表示されます。
 - **目と眉を独立したレイヤーに**：顔のアップに対する Gemini のリクエストをもう 1 回行います（Google に送信され、自分のキーに課金されます）。目を閉じてもまつ毛の細かい跡が肌に残らず、まぶたの線は 1 本のきれいな線になり、眉は前髪の下でも欠けません。返ってきた結果が絵と合わない場合は、プラグインが自分で切り出した目と眉をそのまま使います。
 
-<p align="center">
-  <img src="./.github/assets/import-picture.png" width="260" alt="正面向きのツインテールの女の子の完成イラスト。" />
-  →
-  <img src="./.github/assets/import-rigged.gif" width="260" alt="同じ絵をプラグインでリギングしたもの。顔を左右に向け、まばたきし、話しています。" />
-</p>
-
-<p align="center"><sub>ふたたび Twin です。今度は彼女の 1 枚絵から切り出し、開いた口を描き足しました。</sub></p>
+このページ冒頭の Stella と Kuro は、どちらもこの方法で、レイヤーを Nano Banana 3 に描かせて作りました。
 
 必要なのは、無地の背景に描かれた正面向きのバストアップで、両目が見えていることです。
 
@@ -159,8 +155,8 @@ import { IkiMotion, IkiPlayer } from "@ikijs/engine";
 import { loadIkiModel, StandardParameter } from "@ikijs/format";
 
 const canvas = document.querySelector("canvas")!;
-// 自分のファイル、または手始めにこのファイル（ページ冒頭の Twin）。
-const url = "https://zeikar.dev/iki/playground/hero.iki";
+// 自分のファイル、または手始めにこのファイル（ページ冒頭の Stella）。
+const url = "https://zeikar.dev/iki/playground/stella.iki";
 const model = loadIkiModel(await (await fetch(url)).text());
 
 const player = new IkiPlayer(canvas);

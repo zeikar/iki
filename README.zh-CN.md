@@ -21,18 +21,20 @@
 
 <table align="center">
   <tr>
-    <th>从一句话画出</th>
-    <th colspan="3">由一张画好的图制作</th>
+    <th colspan="3">Stella</th>
+    <th colspan="3">Kuro</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="由 Iki 引擎渲染的角色，正在转头、眨眼和说话。" /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="经 Iki 绑定后的同一张图，会转头、眨眼，并用图像模型画的眼睛做出紧闭双眼、大笑和吃惊的表情。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="190" alt="经 Iki 绑定后的同一张图，会转头、眨眼，并用图像模型画的眼睛做出紧闭双眼、大笑和吃惊的表情。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="一张画好的正面图：戴铃铛项圈的黑发猫耳女孩。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.gif" width="190" alt="经 Iki 绑定后的同一张图：左右转头时猫耳慢一拍跟上、抖一下，最后耷拉下来。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Twin 是根据一句话逐个部件画出来的。Stella 来自一张画好的图：Nano Banana 3 把它拆成图层，并补画了被遮住的部分；她张开的嘴和表情用的眼睛也由图像模型画出。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定。</sub></p>
+<p align="center"><sub>两者都来自一张画好的图：Nano Banana 3 把它们拆成图层，并补画了被遮住的部分；Stella 张开的嘴和表情用的眼睛、Kuro 连同耳根的耳朵也由图像模型画出。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定；Kuro 的耳朵由专属参数驱动，会竖起、耷拉，并在转头时慢一拍跟上。</sub></p>
 
 **Iki** 在网页里播放 VTuber 风格的 2D 动画角色：它们会眨眼、四处张望、说话、转头和点头，头发也会随之摆动。它免费、采用 MIT 许可，可以替代 Live2D 和 [Inochi2D](https://inochi2d.com/)，专为由 AI 驱动的角色而做：AI 虚拟主播（AITuber）、AI 伴侣、你的 Web 应用里的虚拟形象。
 
@@ -75,7 +77,7 @@
 
 描述你想要的角色，比如：_“给我做一个 iki 角色：系红色蝴蝶结的粉色双马尾，琥珀色眼睛，穿水手服”_。插件会逐个单独画出各个部件（脸、眼睛、虹膜、眉毛、嘴、鼻子、前发和后发、躯干），把它们合成到同一张画布上并检查，再完成绑定。一个角色需要十五到二十张图，每张要几分钟。
 
-跑一遍会得到一份初稿，位于你运行插件的文件夹下的 `iki-char/iki-character.iki`（[打开它](#see-your-model-move)）。本页顶部的 Twin 最初就是这样一份初稿，之后用插件的 `iki-character-loop` 打磨而成。
+跑一遍会得到一份初稿，位于你运行插件的文件夹下的 `iki-char/iki-character.iki`（[打开它](#see-your-model-move)）。Playground 里的 Twin 最初就是这样一份初稿，之后用插件的 `iki-character-loop` 打磨而成。
 
 <a id="cut-a-picture-you-already-have"></a>
 
@@ -90,13 +92,7 @@
 - **表情用的眼睛**：用于 `squeeze`（`> <`）、`laugh` 和 `surprised`，播放该表情时会代替原图的眼睛显示。
 - **单独成层的眼睛和眉毛**：再多发一次 Gemini 请求，针对脸部特写（图会发送给 Google，费用记在你的密钥上）。这样闭眼时皮肤上不会留下睫毛的碎点，眼睑的折线是干净的一条，眉毛在刘海下也保持完整。如果返回的结果与原图对不上，插件会沿用它自己切出的眼睛和眉毛。
 
-<p align="center">
-  <img src="./.github/assets/import-picture.png" width="260" alt="一张画好的双马尾女孩正面图。" />
-  →
-  <img src="./.github/assets/import-rigged.gif" width="260" alt="同一张图经插件绑定后，会转头、眨眼、说话。" />
-</p>
-
-<p align="center"><sub>还是 Twin，这次是从她的一张图中切出，张开的嘴是补画的。</sub></p>
+本页顶部的 Stella 和 Kuro 都是这样做出来的，图层由 Nano Banana 3 绘制。
 
 它需要一张纯色背景的正面半身像，双眼都露出来。
 
@@ -159,8 +155,8 @@ import { IkiMotion, IkiPlayer } from "@ikijs/engine";
 import { loadIkiModel, StandardParameter } from "@ikijs/format";
 
 const canvas = document.querySelector("canvas")!;
-// 换成你自己的文件；想先试试，就用这个：本页顶部的 Twin。
-const url = "https://zeikar.dev/iki/playground/hero.iki";
+// 换成你自己的文件；想先试试，就用这个：本页顶部的 Stella。
+const url = "https://zeikar.dev/iki/playground/stella.iki";
 const model = loadIkiModel(await (await fetch(url)).text());
 
 const player = new IkiPlayer(canvas);

@@ -19,18 +19,20 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 
 <table align="center">
   <tr>
-    <th>Drawn from a sentence</th>
-    <th colspan="3">Made from one finished picture</th>
+    <th colspan="3">Stella</th>
+    <th colspan="3">Kuro</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/"><img src="./.github/assets/hero.gif" width="220" alt="An Iki character turning its head, blinking and talking, rendered by the engine." /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="220" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="220" alt="The same picture rigged by Iki, turning its head, blinking, then squeezing its eyes shut, laughing and looking shocked with eyes an image model drew." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="190" alt="The same picture rigged by Iki, turning its head, blinking, then squeezing its eyes shut, laughing and looking shocked with eyes an image model drew." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="A finished front-facing picture of a black-haired cat girl with a bell collar." /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.gif" width="190" alt="The same picture rigged by Iki, turning her head each way while her cat ears trail behind, flick and then droop." /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Twin was drawn part by part from a sentence. Stella came from one finished picture: Nano Banana 3 split it into layers and painted what they had hidden, and an image model drew her open mouth and expression eyes. Both were rigged by Iki's auto-rigger, with no hand rigging.</sub></p>
+<p align="center"><sub>Both came from one finished picture. Nano Banana 3 split each into layers and painted what they had hidden, and an image model drew Stella's open mouth and expression eyes and Kuro's ears down to their roots. Iki's auto-rigger rigged both, with no hand rigging; Kuro's ears move on channels of their own, perking, drooping and trailing her turns.</sub></p>
 
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free
@@ -95,8 +97,8 @@ and checks them on one canvas, and rigs them. A character is fifteen to twenty
 images, a few minutes each.
 
 One pass gives a first draft at `iki-char/iki-character.iki` in the folder you
-ran it from ([open it](#see-your-model-move)). Twin, at the top of this page,
-started as one and was refined with the plugin's `iki-character-loop`.
+ran it from ([open it](#see-your-model-move)). Twin, in the playground, started as
+one and was refined with the plugin's `iki-character-loop`.
 
 ### Cut a picture you already have
 
@@ -120,13 +122,7 @@ before each:
   instead of the picture's eyes while that expression plays.
 - **The eyes and brows as layers of their own**: one more Gemini request, on a close-up of the face (sent to Google, billed to your key). The lashes then leave no flecks on the skin when the eyes shut, the lid crease is one clean line, and the brows stay whole under the bangs. If the answer does not line up with the picture, the plugin keeps the eyes and brows it cut itself.
 
-<p align="center">
-  <img src="./.github/assets/import-picture.png" width="260" alt="A finished front-facing picture of a twin-tailed girl." />
-  →
-  <img src="./.github/assets/import-rigged.gif" width="260" alt="The same picture rigged with the plugin, turning its head, blinking and talking." />
-</p>
-
-<p align="center"><sub>Twin again, this time cut from one picture of her, with a drawn open mouth.</sub></p>
+Stella and Kuro, at the top of this page, were both made this way, with their layers drawn by Nano Banana 3.
 
 It needs a front-facing bust on a plain background, with both eyes showing.
 
@@ -215,8 +211,8 @@ import { IkiMotion, IkiPlayer } from "@ikijs/engine";
 import { loadIkiModel, StandardParameter } from "@ikijs/format";
 
 const canvas = document.querySelector("canvas")!;
-// Your own file, or this one to start with: Twin, at the top of the page.
-const url = "https://zeikar.dev/iki/playground/hero.iki";
+// Your own file, or this one to start with: Stella, at the top of the page.
+const url = "https://zeikar.dev/iki/playground/stella.iki";
 const model = loadIkiModel(await (await fetch(url)).text());
 
 const player = new IkiPlayer(canvas);
