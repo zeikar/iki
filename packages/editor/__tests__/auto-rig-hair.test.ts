@@ -1397,42 +1397,55 @@ describe("the head turn", () => {
       expect(at(-400)).toBeGreaterThan(at(-300));
     });
 
-    /** The fixture with its hair layers redrawn as ellipses in these boxes. */
-    const ellipses = (
-      boxes: Partial<Record<"hair_front" | "hair_back", LayerInput["bbox"]>>,
-    ) => {
-      const { layers, options } = character();
-      for (const [role, b] of Object.entries(boxes)) {
-        const l = layers.find((l) => l.role === role)!;
-        l.bbox = b;
-        l.cropW = b.w;
-        l.cropH = b.h;
-        l.rowRuns = Array.from({ length: b.h }, (_, i) => {
-          const dy = (i + 0.5 - b.h / 2) / (b.h / 2);
-          const half = (b.w / 2) * Math.sqrt(Math.max(0, 1 - dy * dy));
-          const c = b.x + b.w / 2;
-          return half < 0.5 ? [] : [Math.round(c - half), Math.round(c + half)];
-        });
-      }
-      // The fixture's strand and head edges name rows of its own hair.
-      return generateIkiFromLayerSet(layers, CANVAS, {
-        ...options,
-        turnTargets: undefined,
-        strandEdges: undefined,
-        headEdges: undefined,
-      });
-    };
-
     it("keeps the back hair whole when a short fringe leaves the parting little room to come off", () => {
-      const m = ellipses({
-        hair_front: { x: 380, y: 250, w: 240, h: 125 },
-        hair_back: { x: 290, y: 50, w: 420, h: 600 },
-      });
+      const { layers, options } = character({ shortFringeRuns: true });
+      const front = layers.find((l) => l.role === "hair_front")!;
+      const back = layers.find((l) => l.role === "hair_back")!;
+      front.bbox = { ...front.bbox, y: 250, h: 100 };
+      front.cropH = 100;
+      front.rowRuns = front.rowRuns!.slice(0, 100);
+      back.bbox = { ...back.bbox, h: 630 };
+      back.cropH = 630;
+      back.rowRuns = back.rowRuns!.slice(0, 630);
+      const m = generateIkiFromLayerSet(layers, CANVAS, options);
       const { targets } = checkFolds(m, {
         poses: [{ name: "nod", values: { [P.AngleY]: -30 } }],
       });
-      const back = targets.find((t) => t.target.id === "hair_back")!;
-      expect(back.kind).toBe("ok");
+      expect(targets.find((t) => t.target.id === "hair_back")!.kind).toBe("ok");
+      // The parting keeps its roll: the back hair under the bangs' root drops
+      // with it.
+      const root = 500 - 250 - 0.5;
+      expect(
+        Math.abs(
+          drop(m, "hair_back", 0, root, -30) -
+            drop(m, "hair_front", 0, root, -30),
+        ) * HH,
+      ).toBeLessThan(1);
+    });
+
+    it("keeps bangs on the shell where a gap in the backing between two vertices bares their edge", () => {
+      // Clear columns 551 to 575, between the bangs' vertex columns at 47.1
+      // and 78.6, in both hair layers: the bangs there start at row 60 with
+      // no back hair behind them until row 200.
+      const { layers, options } = character({ fullBack: true });
+      const clear = (role: string, below: number) => {
+        const l = layers.find((l) => l.role === role)!;
+        l.rowRuns = l.rowRuns!.map((r, i) => {
+          if (l.bbox.y + i >= below) return r;
+          const out: number[] = [];
+          for (let k = 0; k < r.length; k += 2) {
+            if (r[k] < 551) out.push(r[k], Math.min(r[k + 1], 551));
+            if (r[k + 1] > 575) out.push(Math.max(r[k], 575), r[k + 1]);
+          }
+          return out;
+        });
+      };
+      clear("hair_back", 200);
+      clear("hair_front", 60);
+      const m = generateIkiFromLayerSet(layers, CANVAS, options);
+      // The parting's roll would take that edge down about 39 px, the shell
+      // about 14.
+      expect(drop(m, "hair_front", 63, 500 - 60.5, -30) * HH).toBeLessThan(20);
     });
 
     it("rolls a front hair with no back hair evenly out to its painted edges", () => {

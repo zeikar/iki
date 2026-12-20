@@ -577,9 +577,11 @@ function napeLift(f: HeadFrame, y: number): number {
   const lift = NOD.hairBack.down * f.hh * smoothstep(f.cheekY, f.chinY, y);
   const bottom = -f.canvasH / 2;
   if (!f.backHairCut) return 2 * lift;
-  // A chin on the bottom edge leaves no band to ease over: the edge's own
-  // row takes the shell's drop alone there too.
-  return lift * (1 + (f.chinY > bottom ? smoothstep(bottom, f.chinY, y) : 0));
+  // A chin on the bottom edge leaves no band to ease over: only the edge's
+  // own row takes the shell's drop alone.
+  const ease =
+    f.chinY > bottom ? smoothstep(bottom, f.chinY, y) : y > bottom ? 1 : 0;
+  return lift * (1 + ease);
 }
 
 /** The depth of the bangs on a downward nod. Project the arc from the
@@ -649,34 +651,56 @@ function hairNod(m: TurnModel, role: "hair_front" | "hair_back") {
     tops.set(px, edge);
     return edge;
   };
-  // A bangs vertex moves every pixel of the cells beside it, so it holds the
-  // lowest edge among their painted columns: a gap in the backing between two
-  // vertices, or the paint's last column beside a bare vertex, stays on the
-  // shell instead of taking the roll of the vertex columns alone. Anywhere
-  // else a point reads its own column, or where that is bare the lowest edge
-  // within a row step either side; with no paint there it takes no roll.
+  // A bangs vertex moves every pixel of the cells beside it. On a continuous
+  // outline it keeps its own column's edge. A bare vertex takes the edge of
+  // the nearest painted column in those cells, so the paint's last column
+  // stays on the shell; and a column dipping below the edges at both ends of
+  // its cell (a gap in the backing) binds the vertex to it, so the gap is not
+  // carried down by the roll of the vertices either side. Anywhere else a
+  // point reads its own column. With no paint the arc is nil.
   const xs = role === "hair_front" ? m.hairFrontGrid?.xs : undefined;
   const half = f.canvasW / 2;
-  const lowest = (lo: number, hi: number) => {
-    let edge: number | undefined;
-    for (let px = Math.floor(lo + half) - half; px < hi; px++) {
-      const e = columnTop(px);
-      if (e !== undefined && (edge === undefined || e < edge)) edge = e;
-    }
-    return edge;
-  };
+  const column = (x: number) => Math.floor(x + half) - half;
   const edges = new Map<number, number | undefined>();
   const cellEdge = (x: number) => {
     if (edges.has(x)) return edges.get(x);
-    const c = xs?.indexOf(x) ?? -1;
-    const edge =
-      c >= 0
-        ? lowest(
-            xs![Math.max(0, c - 1)],
-            xs![Math.min(xs!.length - 1, c + 1)] + 1,
-          )
-        : (columnTop(Math.floor(x + half) - half) ??
-          lowest(x - step, x + step));
+    const own = columnTop(column(x));
+    // Mesh vertices are rounded: find the grid column within that.
+    const c = xs?.findIndex((v) => Math.abs(v - x) < 0.01) ?? -1;
+    let edge = own;
+    if (c >= 0) {
+      const sides = [c - 1, c + 1].filter((n) => n >= 0 && n < xs!.length);
+      if (own === undefined) {
+        let near = Infinity;
+        for (const n of sides) {
+          const dir = Math.sign(xs![n] - x);
+          for (
+            let px = column(x);
+            Math.abs(px - x) < Math.abs(xs![n] - x);
+            px += dir
+          ) {
+            const e = columnTop(px);
+            if (e === undefined) continue;
+            if (Math.abs(px - x) < near) {
+              near = Math.abs(px - x);
+              edge = e;
+            }
+            break;
+          }
+        }
+      } else {
+        for (const n of sides) {
+          const far = columnTop(column(xs![n]));
+          if (far === undefined) continue;
+          const floor = Math.min(own, far) - 1;
+          const [lo, hi] = [Math.min(x, xs![n]), Math.max(x, xs![n])];
+          for (let px = column(lo) + 1; px < column(hi); px++) {
+            const e = columnTop(px);
+            if (e !== undefined && e < floor) edge = Math.min(edge!, e);
+          }
+        }
+      }
+    }
     edges.set(x, edge);
     return edge;
   };
@@ -713,22 +737,20 @@ function hairBackField(m: TurnModel): Field {
   // Blend between vertex rows so the root takes the arc and the cell
   // across the eyes keeps the shell's nod.
   const end = rows?.filter((y) => y >= eyeY).at(-1) ?? eyeY;
-  const start =
-    rows?.find((y) => y <= Math.max(fringe, m.hairTop - eyeH)) ?? end;
   // The arc comes off between those rows. A row dropping further than the
   // band is tall would pass the row under it and turn the mesh inside out (a
-  // short fringe leaves a band of one row or none), so the drop is held to
-  // half the band.
+  // short fringe leaves a band of one row or none), so the band is at least
+  // twice the arc's drop: the parting keeps its roll, spread over more rows.
   const lead = lashDrop - NOD.hairBack.down * f.hh;
-  const room = lead > 0 ? Math.min(1, (0.5 * (start - end)) / lead) : 1;
+  const start = Math.max(
+    rows?.find((y) => y <= Math.max(fringe, m.hairTop - eyeH)) ?? end,
+    end + 2 * Math.max(0, lead),
+  );
   const parting = (x: number, y: number) => {
     const u = Math.abs(x - f.axisX);
-    if (u >= inner || y <= end || room <= 0) return 0;
+    if (u >= inner || y <= end) return 0;
     return (
-      room *
-      arc(x, y) *
-      (1 - smoothstep(bridge, inner, u)) *
-      smoothstep(end, start, y)
+      arc(x, y) * (1 - smoothstep(bridge, inner, u)) * smoothstep(end, start, y)
     );
   };
   return (x, y, ax, ay) => {

@@ -37,8 +37,8 @@
  * A custom-part gate line that fails fails the run unless
  * the character's `accept-gate.json` names it, with the reason. Update mode
  * writes the model to
- * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`: it is
- * the site's hero) and its metrics to
+ * `examples/playground/public/<name>.iki` (twin-tails' to `hero.iki`) and its
+ * metrics to
  * `corpus/<name>/metrics.json`; check mode rigs into `.corpus-check/` and
  * compares against those committed files. The rig is deterministic (two
  * processes give the same bytes), so the comparison is exact: the model by
@@ -406,11 +406,7 @@ async function readAnimations(name, characterDir) {
     extraLoops,
     ...unknown
   } = JSON.parse(file.toString());
-  const extra = Object.fromEntries(
-    Object.entries({ extraExpressions, extraMotions, extraLoops }).filter(
-      ([, value]) => value !== undefined,
-    ),
-  );
+  const extra = { extraExpressions, extraMotions, extraLoops };
   // A misspelt key would replace nothing and quietly re-baseline on the
   // default animations.
   if (

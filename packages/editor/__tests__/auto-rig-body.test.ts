@@ -1222,8 +1222,21 @@ describe("the full body", () => {
     const parts = (r: unknown) => (r as IkiModel).parts;
     const warps = (r: unknown) => (r as IkiModel).deformers;
     // The bust's back hair runs off its canvas's bottom edge, which holds it
-    // there on a downward nod; on the full body's canvas it ends in view.
-    const uncut = (r: unknown) => parts(r).filter((p) => p.id !== "hair_back");
+    // there looking down; on the full body's canvas it ends in view. Only
+    // that keyform may differ.
+    const uncut = (r: unknown) =>
+      parts(r).map((p) =>
+        p.id !== "hair_back"
+          ? p
+          : {
+              ...p,
+              warps: p.warps?.map((w) =>
+                w.parameter !== P.AngleY
+                  ? w
+                  : { ...w, keyforms: w.keyforms.filter((k) => k.value >= 0) },
+              ),
+            },
+      );
     expect(uncut(full.rest)).toEqual(uncut(low.rest));
     expect(warps(full.rest)).toEqual(warps(low.rest));
   });

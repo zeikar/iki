@@ -265,13 +265,15 @@ little left to stretch. A column's outline may start lower than the crop.
 Limit the added drop by the slope of the arc's first mesh cell times the
 distance below that painted edge, continuing up through one transparent
 cell so the edge lands on the shell after interpolation. For the bangs
-read the first paint of either layer, for the back hair its own. A vertex
-moves every pixel of the cells beside it, so it takes the lowest painted
-edge among their columns (the bangs' neighbouring vertex columns; for the
-back hair one row step either side): a gap in the backing between two
-vertices, or the paint's last column beside a bare vertex, stays on the
-shell. A vertex with no paint in those cells takes no arc. Without
-measured back hair the back takes only the shell and nape motion.
+read the first paint of either layer, for the back hair its own. A bangs
+vertex moves every pixel of the cells beside it: on a continuous outline it
+keeps its own column's edge, a bare vertex takes the nearest painted
+column's in those cells (so the paint's last column stays on the shell), and
+a column dipping below the edges at both ends of its cell (a gap in the
+backing) binds the vertex to it, so the roll of the vertices either side
+does not carry the gap's edge down. Any other point reads its own column.
+With no paint found, a point takes no arc. Without measured back hair the
+back takes only the shell and nape motion.
 
 Across the crown the arc eases out from the outer eye corners to the
 plate's half-width. Across the fringe it eases out from the eye centres
@@ -279,9 +281,9 @@ to their outer corners. Blend between the two widths from the eye row to
 one eye height above the fringe. The outer strands keep the forehead's
 0.18 hh drop, easing toward the shell above the eyes. On the back hair the
 arc fades across each eye and ends on the last mesh row at or above the
-eye centres. Its drop there is held to half the band it fades over, so no
-row passes the one under it: a short fringe that leaves a band of one row
-or none rolls less, or not at all. From cheek to chin the back hair eases from 0.054 hh down to
+eye centres. The band it fades over is at least twice the arc's drop, so
+no row passes the one under it: a short fringe that leaves a band of one
+row or none spreads the same roll over more rows below its top. From cheek to chin the back hair eases from 0.054 hh down to
 0.054 hh up. The hanging ends below the chin lift together. Hair the
 canvas's bottom edge cuts off (the back hair paints the canvas's last row,
 or without `rowRuns` its crop reaches it) has no end in view to keep: below
