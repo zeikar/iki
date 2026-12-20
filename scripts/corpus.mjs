@@ -84,8 +84,8 @@ process.chdir(rootDir);
 
 const corpusDir = "corpus";
 const demoDir = path.join("examples", "playground", "public");
-// A character whose playground model goes by another name: twin-tails is the
-// hero the landing page and the README GIF show.
+// A character whose playground model goes by another name: twin-tails keeps
+// hero.iki, the name from when it was the landing page's hero.
 const demoFiles = { "twin-tails": "hero.iki" };
 const tunings = { stella: tuneStella, "wave-arms": tuneWave };
 const checkDir = ".corpus-check";
@@ -421,7 +421,9 @@ async function readAnimations(name, characterDir) {
     Array.isArray(motions) ||
     expressions.length +
       Object.keys(motions).length +
-      Object.keys(extra).length ===
+      (extraExpressions?.length ?? 0) +
+      Object.keys(extraMotions ?? {}).length +
+      Object.keys(extraLoops ?? {}).length ===
       0
   ) {
     throw new Error(

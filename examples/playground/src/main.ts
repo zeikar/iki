@@ -295,20 +295,10 @@ idleCheckbox.addEventListener("change", () => {
   else stopIdle();
 });
 
-// Model picker for the regression corpus models in public/: first the two
-// current ones (Stella, made from one finished picture, with drawn expression
-// eyes; Kuro, a cat girl whose ears move on channels of her own (Ear Pose and
-// two springs), with an ear flick and a sulk), then the older ones, marked
-// Legacy as they fall well short of those two (the hero, twin-tails, a bust
-// with two baked custom-part tails, the far one going behind the head on a
-// turn; twin-picture, the same character cut from one finished picture,
-// beside it so the two ways of making a character compare; twin-decomposed,
-// that cut again with an image model's layer decomposition of the picture;
-// twin-features, with the brows and eyes also drawn as layers from a crop of
-// the face; wave-arms, another picture cut with a decomposition whose arms
-// turn on Arm L and Arm R; mint, mint with side locks and silver-hood, full
-// bodies that declare a Wave; bob, a bust on the lip set), the vector sample,
-// and a local .iki file.
+// Model picker for the regression corpus models in public/ (corpus/README.md
+// says what each one guards): the two current ones first, then the older
+// ones, marked Legacy as they fall well short of those two; the vector
+// sample, and a local .iki file.
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
@@ -522,9 +512,15 @@ async function loadModel(rawModel: unknown, which = "local"): Promise<void> {
     // A bust cut from a picture can touch the top edge even at rest. Reserve
     // room for breathing and tilting (a cat ear rises 69 px on a 1100 px
     // canvas). Measure once so the framing stays still as the character moves.
+    // The square stage needs at least the width's height too, or a bust wider
+    // than tall (Kuro's 1100 x 1005) floats above the stage's bottom edge.
     const bounds = player.getContentBounds();
     const top = bounds ? bounds.y + bounds.height / 2 : modelH / 2;
-    const extra = Math.max(0, top + 0.08 * modelH - modelH / 2);
+    const extra = Math.max(
+      0,
+      top + 0.08 * modelH - modelH / 2,
+      modelW - modelH,
+    );
     // Raising the centre by half the extra height keeps the bottom anchored.
     view = { x: 0, y: extra / 2, width: modelW, height: modelH + extra };
     canvas.classList.remove("full-body");
