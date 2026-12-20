@@ -97,6 +97,9 @@ export interface HeadFrame {
   ): number[] | undefined;
   /** The face's runs on model row `y`, as `hairRuns` answers them. */
   faceRuns(y: number): number[] | undefined;
+  /** Whether the back hair is painted on the canvas's last row, which cuts it
+   *  off there: its runs on that row, or without runs, its crop reaching it. */
+  backHairCut: boolean;
 }
 
 /** The outermost edge of `runs` (model x boundaries) on `side` of the axis:
@@ -558,6 +561,13 @@ export function buildHeadFrame(
     y: number,
   ) => runsOf(role, y);
   const faceRuns = (y: number) => runsOf("face", y);
+  const back = byRole.get("hair_back");
+  const lastRow = runsOf("hair_back", -canvasH / 2 + 0.5);
+  const backHairCut =
+    back !== undefined &&
+    (lastRow !== undefined
+      ? lastRow.length > 0
+      : back.bbox.y + back.bbox.h >= canvasH);
 
   return {
     canvasW,
@@ -584,6 +594,7 @@ export function buildHeadFrame(
     holdBase: headHalf ?? plateHalf,
     hairRuns,
     faceRuns,
+    backHairCut,
   };
 }
 

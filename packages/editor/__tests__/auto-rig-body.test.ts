@@ -1221,7 +1221,10 @@ describe("the full body", () => {
     low.grid.forEach((y, i) => expectNear(full.grid[i] - y, 800, 0.01 + 1e-9));
     const parts = (r: unknown) => (r as IkiModel).parts;
     const warps = (r: unknown) => (r as IkiModel).deformers;
-    expect(parts(full.rest)).toEqual(parts(low.rest));
+    // The bust's back hair runs off its canvas's bottom edge, which holds it
+    // there on a downward nod; on the full body's canvas it ends in view.
+    const uncut = (r: unknown) => parts(r).filter((p) => p.id !== "hair_back");
+    expect(uncut(full.rest)).toEqual(uncut(low.rest));
     expect(warps(full.rest)).toEqual(warps(low.rest));
   });
 

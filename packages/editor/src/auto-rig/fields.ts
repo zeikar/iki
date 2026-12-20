@@ -576,8 +576,10 @@ function mouthField(m: TurnModel): Field {
 function napeLift(f: HeadFrame, y: number): number {
   const lift = NOD.hairBack.down * f.hh * smoothstep(f.cheekY, f.chinY, y);
   const bottom = -f.canvasH / 2;
-  const cut = (f.hairRuns("hair_back", bottom + 0.5)?.length ?? 0) > 0;
-  return lift * (1 + (cut ? smoothstep(bottom, f.chinY, y) : 1));
+  if (!f.backHairCut) return 2 * lift;
+  // A chin on the bottom edge leaves no band to ease over: the edge's own
+  // row takes the shell's drop alone there too.
+  return lift * (1 + (f.chinY > bottom ? smoothstep(bottom, f.chinY, y) : 0));
 }
 
 /** The depth of the bangs on a downward nod. Project the arc from the

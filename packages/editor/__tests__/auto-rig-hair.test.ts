@@ -1396,6 +1396,15 @@ describe("the head turn", () => {
       expect(at(-400)).toBeGreaterThan(at(-300));
     });
 
+    it("reads a back hair without runs as cut off where its crop reaches the bottom edge", () => {
+      const m = rig(
+        { fullBack: true },
+        {},
+        { drop: (role) => role === "hair_back" },
+      ).model;
+      expect(drop(m, "hair_back", 0, -499.5, -30)).toBeCloseTo(0, 3);
+    });
+
     it("keeps the outer strands on the forehead's nod and leaves the upward nod alone", () => {
       for (const [name, m] of [
         ["default", model],

@@ -276,10 +276,12 @@ one eye height above the fringe. The outer strands keep the forehead's
 arc fades across each eye and ends on the last mesh row at or above the
 eye centres. From cheek to chin the back hair eases from 0.054 hh down to
 0.054 hh up. The hanging ends below the chin lift together. Hair the
-canvas's bottom edge cuts off (the back hair paints the canvas's last row)
-has no end in view to keep: below the chin the lift eases down to the
-shell's drop, which it cancels at that edge, so the cut holds still on the
-frame instead of rising off it and baring the ground under it.
+canvas's bottom edge cuts off (the back hair paints the canvas's last row,
+or without `rowRuns` its crop reaches it) has no end in view to keep: below
+the chin the lift eases down to the shell's drop, which it cancels at that
+edge, so the cut holds still on the frame instead of rising off it and
+baring the ground under it. A chin on that edge leaves no band to ease
+over, and the lift there is the shell's drop alone.
 
 To bound the turn against that backing, `outerRide` reads the arc's share
 through the front mesh at the top of each edge pixel and interpolates the
