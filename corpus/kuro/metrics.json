@@ -6,8 +6,8 @@
   "partCount": 39,
   "parameterCount": 29,
   "atlasBytes": 1274978,
-  "modelBytes": 2226225,
-  "modelSha256": "b715a724936278f3046409171700de51bed3da7c6c7168ce1af42fc9bd5d71ea",
+  "modelBytes": 2214863,
+  "modelSha256": "06db177fe0aad6656313379738fde633581ef1c8dfcdcc2276830701f6011b21",
   "turn": {
     "achieved": {
       "eyeShift": 0.1434,
@@ -615,18 +615,18 @@
         "id": "ear_R",
         "ok": false,
         "folds": {
-          "ratio": 0.356,
+          "ratio": 0.333,
           "pose": "ParamEarPose=-1 ParamEarR=-1"
         },
-        "tiePx": 33.992,
+        "tiePx": 30.659,
         "slide": {
-          "px": 26.217,
-          "onAnchorPx": 2.982
+          "px": 23.738,
+          "onAnchorPx": 3.389
         },
         "exposed": {
           "hiddenPx": 12191,
-          "noTurnPx2": 102,
-          "turningPx2": 104
+          "noTurnPx2": 105,
+          "turningPx2": 109
         },
         "tip": [
           {
@@ -656,18 +656,18 @@
           {
             "param": "ParamEarPose",
             "fromBare": [
-              126.38,
-              45.525
+              126.609,
+              45.632
             ],
-            "travel": 170.108
+            "travel": 170.43
           },
           {
             "param": "ParamEarR",
             "fromBare": [
-              45.525,
-              45.525
+              45.62,
+              45.632
             ],
-            "travel": 90.71
+            "travel": 90.91
           }
         ]
       },
@@ -675,18 +675,18 @@
         "id": "ear_L",
         "ok": false,
         "folds": {
-          "ratio": 0.219,
+          "ratio": 0.346,
           "pose": "ParamEarL=1 ParamEarPose=-1"
         },
-        "tiePx": 31.614,
+        "tiePx": 27.909,
         "slide": {
-          "px": 24.524,
-          "onAnchorPx": 3.145
+          "px": 21.76,
+          "onAnchorPx": 3.359
         },
         "exposed": {
           "hiddenPx": 12698,
-          "noTurnPx2": 94,
-          "turningPx2": 94
+          "noTurnPx2": 95,
+          "turningPx2": 96
         },
         "tip": [
           {
@@ -716,18 +716,18 @@
           {
             "param": "ParamEarPose",
             "fromBare": [
-              125.497,
-              45.209
+              125.699,
+              45.313
             ],
-            "travel": 168.923
+            "travel": 169.215
           },
           {
             "param": "ParamEarL",
             "fromBare": [
-              45.209,
-              45.207
+              45.313,
+              45.297
             ],
-            "travel": 90.079
+            "travel": 90.27
           }
         ]
       },
