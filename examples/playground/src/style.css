@@ -160,6 +160,24 @@ select {
     radial-gradient(#293046 0.85px, transparent 1px) center/20px 20px,
     #101422;
 }
+/* The stage's ground, picked in the panel: the page's own night, a paper one
+   that dark hair reads against, or one flat key colour to cut the character
+   out of a screen capture, which wants nothing else on it. */
+body:has(#ground-paper:checked) #stage {
+  background:
+    radial-gradient(ellipse at 50% 64%, #fffaf0 0%, transparent 72%),
+    radial-gradient(#e2d6bb 0.85px, transparent 1px) center/20px 20px,
+    #f3e9d2;
+}
+body:has(#ground-paper:checked) #hint {
+  color: #6f6654;
+}
+body:has(#ground-key:checked) #stage {
+  background: #00b140;
+}
+body:has(#ground-key:checked) #hint {
+  display: none;
+}
 #hint {
   position: absolute;
   top: 19px;
@@ -230,6 +248,33 @@ canvas.full-body {
 h2 {
   font-size: 19px;
   letter-spacing: -0.02em;
+}
+#ground {
+  display: flex;
+  gap: 9px;
+  margin: 0 20px 0 auto;
+}
+#ground input {
+  appearance: none;
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid #4b566f;
+  border-radius: 50%;
+}
+#ground input:checked {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#ground-night {
+  background: #101422;
+}
+#ground-paper {
+  background: #f3e9d2;
+}
+#ground-key {
+  background: #00b140;
 }
 .toggle {
   cursor: pointer;
