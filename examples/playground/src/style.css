@@ -145,21 +145,45 @@ select {
 #open:hover {
   background: #ffca79;
 }
+/* The picker gives way in a tight header, not these two. */
+#open,
 #github {
-  display: grid;
-  place-items: center;
+  flex-shrink: 0;
+}
+#github {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
   width: 40px;
   height: 40px;
-  color: var(--muted);
+  border: 1px solid #343d54;
+  border-radius: 8px;
+  color: #e2e7f4;
+  font-weight: 550;
 }
 #github:hover {
+  border-color: #505d79;
   color: var(--accent);
 }
 #github svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: currentColor;
   stroke: none;
+}
+#github span {
+  display: none;
+}
+/* Its name shows where the header has room for it. */
+@media (min-width: 901px) {
+  #github {
+    width: auto;
+    padding: 0 14px;
+  }
+  #github span {
+    display: inline;
+  }
 }
 
 #stage {
