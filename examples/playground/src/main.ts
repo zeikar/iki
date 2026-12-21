@@ -646,8 +646,21 @@ function playButton(
   return button;
 }
 
+// A link can open on a model and a stage background: ?model=kuro&bg=light.
+const query = new URLSearchParams(location.search);
+const grounds: Record<string, string> = {
+  light: "ground-paper",
+  green: "ground-key",
+};
+const ground = grounds[query.get("bg") ?? ""];
+if (ground)
+  (document.getElementById(ground) as HTMLInputElement).checked = true;
 // Share the sequence guard with file opens during the initial fetch.
-await switchModel("stella");
+await switchModel(
+  modelEntries.find(
+    (e) => e.value === query.get("model") && (e.file || e.value === "vector"),
+  )?.value ?? "stella",
+);
 
 // Dev-only injection API for Playwright visual tests (see
 // .claude/skills/iki-visual-test). Stripped from production builds: in a vite
