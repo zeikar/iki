@@ -18,7 +18,7 @@ interface Gaze {
   y: number;
 }
 
-/** One row of the parameter panel under the hero, and the still's value in it. */
+/** One row of the live values further down the page, and the still's value in it. */
 interface ParamRow {
   el: HTMLElement;
   val: Element;
@@ -106,8 +106,8 @@ async function play(
     (id, value) => player.setParameter(id, value),
   );
 
-  // The panel under the hero says its values produced the frame above, so it
-  // reads the live pose while the live hero shows; the still brings back its own.
+  // The page shows a few of the character's values as live, so their rows
+  // read the live pose while the live hero shows; the still brings back its own.
   const rows = paramRows(model.parameters);
 
   let rafId = 0;

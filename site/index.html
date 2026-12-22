@@ -174,25 +174,94 @@
         font-size: 1.0625rem;
       }
 
-      .deck strong {
+      .runs-in {
+        margin: 1.25rem 0 0;
+        max-width: 52ch;
+        color: var(--muted);
+        font-size: 0.9375rem;
+      }
+
+      .runs-in a {
         color: var(--paper);
+      }
+
+      /* ---------- picture, layers, character ---------- */
+
+      /* The ground Stella was painted on, run across the page, so the three
+         stages sit on one sheet of paper with no frames round them. */
+      .made {
+        --sheet: #fdf5e4;
+        background: var(--sheet);
+        color: var(--ink);
+        padding-block: clamp(2.5rem, 5vw, 4rem);
+      }
+
+      .made .lede {
+        margin-bottom: 1.75rem;
+        color: #4f566e;
+      }
+
+      .stages {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(1rem, 3vw, 2.5rem);
+      }
+
+      .stages figure,
+      .can figure {
+        margin: 0;
+      }
+
+      .stages img,
+      .stages video,
+      .can video {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .stages figcaption,
+      .can figcaption {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-top: 0.75rem;
+        font-weight: 700;
+      }
+
+      .clip-toggle {
+        padding: 0.25rem 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 0.875rem;
         font-weight: 500;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+        cursor: pointer;
       }
 
-      .deck code {
-        font-family: var(--mono);
-        font-size: 0.9em;
-        color: var(--paper);
+      .made .clip-toggle:focus-visible {
+        outline-color: var(--ink);
       }
 
-      /* ---------- parameter band ---------- */
+      /* ---------- what it can do ---------- */
 
-      .params {
-        border-top: 1px solid var(--rule);
-        border-bottom: 1px solid var(--rule);
-        background: var(--ink-2);
-        padding-block: clamp(2rem, 4vw, 2.75rem);
+      .can {
+        display: grid;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+        gap: clamp(1.5rem, 4vw, 3.5rem);
+        align-items: start;
+        margin-top: 1.75rem;
       }
+
+      .can .facts > div {
+        grid-template-columns: 9rem 1fr;
+      }
+
+      /* ---------- live values ---------- */
 
       .params .caption {
         margin: 0 0 1.75rem;
@@ -245,32 +314,12 @@
         width: var(--p);
         background: var(--amber);
         border-radius: 2px;
-        transform-origin: left center;
-        /* The one piece of unprompted motion on the page, and it is the subject
-           itself: seventeen values arriving on the rig that produced the frame. */
-        animation: settle 0.85s cubic-bezier(0.22, 0.8, 0.3, 1) both;
-        animation-delay: var(--d);
-      }
-
-      @keyframes settle {
-        from {
-          transform: scaleX(0);
-        }
-        to {
-          transform: scaleX(1);
-        }
       }
 
       .param .val {
         text-align: right;
         color: var(--amber);
         font-variant-numeric: tabular-nums;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .param .track::after {
-          animation: none;
-        }
       }
 
       /* ---------- narrow ---------- */
@@ -283,6 +332,35 @@
 
         .hero figure {
           max-width: 380px;
+        }
+
+        /* The editor's panels need a wide screen, so a phone is sent to the
+           playground instead. */
+        .to-editor {
+          display: none;
+        }
+
+        .to-playground,
+        .to-playground:hover {
+          border-color: transparent;
+          background: var(--amber);
+          color: #24170a;
+        }
+
+        .stages {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .stages .moving {
+          grid-column: 1 / -1;
+        }
+
+        .can {
+          grid-template-columns: 1fr;
+        }
+
+        .can .facts > div {
+          grid-template-columns: 1fr;
         }
 
         .param {
@@ -321,162 +399,101 @@
             <span>that rigs itself.</span>
           </h1>
           <p class="deck">
-            Iki is a free, open-source (MIT) 2D puppet engine for the web. Its
-            auto-rigger takes one finished picture, layers you already have, or
-            parts an image model draws, and makes them blink, talk, turn and
-            nod, with no hand rigging. The model is
-            <strong>plain JSON</strong> — an open <code>.iki</code> file you
-            own, played in WebGL.
+            AI rigging from one finished picture: Iki cuts it into layers and
+            rigs them, and your character blinks, talks, turns and nods. Open
+            source, and it plays in any web page.
           </p>
           <div class="actions">
-            <a class="btn btn-primary" href="#ways">Make a character</a>
-            <a class="btn btn-secondary" href="playground/"
+            <a class="btn btn-primary to-editor" href="editor/?sample"
+              >Rig a sample</a
+            >
+            <a class="btn btn-secondary to-playground" href="playground/"
               >Open the playground</a
             >
+            <a class="btn btn-secondary" href="https://github.com/zeikar/iki"
+              >GitHub</a
+            >
           </div>
-        </div>
-      </div>
-
-      <div class="params">
-        <div class="shell">
-          <p class="caption">
-            <b>These twenty-six values produced the frame above.</b> That is the
-            whole rig — a host drives the same ids from lip-sync, gaze, blink
-            timers, and expressions.
+          <p class="runs-in">
+            Rigging a picture <a href="#make">runs in Claude Code or Codex</a>.
+            Already have layers? The <a href="editor/">editor</a> rigs them in
+            your browser.
           </p>
-
-          <!-- The still's own values: the hero reset, then posed at AngleX −10,
-               AngleY 4, AngleZ −3. hero.ts rewrites them every frame from the
-               live pose once it plays. --p is (value - min) / (max - min). -->
-          <div class="param-grid">
-            <div class="param" style="--p: 33.3%; --d: 0s">
-              <span class="id">ParamAngleX</span><span class="track"></span
-              ><span class="val">−10.00</span>
-            </div>
-            <div class="param" style="--p: 56.7%; --d: 0.03s">
-              <span class="id">ParamAngleY</span><span class="track"></span
-              ><span class="val">4.00</span>
-            </div>
-            <div class="param" style="--p: 45%; --d: 0.06s">
-              <span class="id">ParamAngleZ</span><span class="track"></span
-              ><span class="val">−3.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.09s">
-              <span class="id">ParamBreath</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.12s">
-              <span class="id">ParamMouthOpenY</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.15s">
-              <span class="id">ParamMouthForm</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 100%; --d: 0.18s">
-              <span class="id">ParamEyeLOpen</span><span class="track"></span
-              ><span class="val">1.00</span>
-            </div>
-            <div class="param" style="--p: 100%; --d: 0.21s">
-              <span class="id">ParamEyeROpen</span><span class="track"></span
-              ><span class="val">1.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.24s">
-              <span class="id">ParamEyeLSmile</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.27s">
-              <span class="id">ParamEyeRSmile</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.3s">
-              <span class="id">ParamEyeBallX</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.33s">
-              <span class="id">ParamEyeBallY</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.36s">
-              <span class="id">ParamBrowLY</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.39s">
-              <span class="id">ParamBrowRY</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.42s">
-              <span class="id">ParamBrowLAngle</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.45s">
-              <span class="id">ParamBrowRAngle</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.48s">
-              <span class="id">ParamEyeSetSqueeze</span
-              ><span class="track"></span><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.51s">
-              <span class="id">ParamEyeSetLaugh</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 0%; --d: 0.54s">
-              <span class="id">ParamEyeSetSurprised</span
-              ><span class="track"></span><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.57s">
-              <span class="id">ParamHairSwayX</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.6s">
-              <span class="id">ParamHairSwayZ</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.63s">
-              <span class="id">ParamHairBackSway</span
-              ><span class="track"></span><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.66s">
-              <span class="id">ParamBodyAngleX</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.69s">
-              <span class="id">ParamBodyAngleY</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.72s">
-              <span class="id">ParamBodyAngleZ</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-            <div class="param" style="--p: 50%; --d: 0.75s">
-              <span class="id">ParamAmbientSway</span><span class="track"></span
-              ><span class="val">0.00</span>
-            </div>
-          </div>
         </div>
       </div>
+
+      <section class="made" id="made">
+        <div class="shell">
+          <h2>One picture in, a moving character out</h2>
+          <p class="lede">
+            Stella, at the top of this page, started as the picture on the left.
+            Nano Banana 3 drew most of its layers, and Iki rigged them.
+          </p>
+          <div class="stages">
+            <figure>
+              <img
+                src="showcase/picture.webp"
+                width="720"
+                height="720"
+                loading="lazy"
+                alt="The finished illustration of Stella, facing front."
+              />
+              <figcaption>The picture</figcaption>
+            </figure>
+            <figure>
+              <img
+                src="showcase/layers.webp"
+                width="840"
+                height="840"
+                loading="lazy"
+                alt="The same picture taken apart: front hair, side lock, brows, lashes, irises, mouth, bare face, clothes and back hair."
+              />
+              <figcaption>In 22 layers</figcaption>
+            </figure>
+            <figure class="moving">
+              <video
+                src="showcase/rigged.mp4"
+                poster="showcase/rigged.webp"
+                width="720"
+                height="720"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Stella turning her head each way, blinking and laughing."
+              ></video>
+              <figcaption>
+                <span id="clip-stella">Rigged, with no hand rigging</span>
+                <button
+                  type="button"
+                  class="clip-toggle"
+                  aria-describedby="clip-stella"
+                  hidden
+                >
+                  Pause
+                </button>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
 
       <section class="shell band" id="ways">
-        <h2>Three ways to an auto-rigged character</h2>
+        <h2>Start from a picture, layers or a sentence</h2>
         <p class="lede">
-          AI rigging for 2D characters: start from one picture, from layers, or
-          from a sentence. The same auto-rigger wires blink, gaze, a mouth that
-          opens to talk, head turn, nod, brows, breathing and hair physics, with
-          no hand rigging.
+          Three ways in, one auto-rigger. A finished picture gives the
+          best-looking character; layers are the quickest to rig.
         </p>
         <dl class="facts">
           <div>
             <dt>From one picture</dt>
             <dd>
               Hand the plugin one finished, front-facing picture: your own, a
-              commission, or one an image model drew. It cuts the picture into
-              layers in place and rigs them, keeping your picture's own pixels.
-              Asked first, Gemini draws what each layer hides and the eyes and
-              brows as layers of their own, and an image model draws eyes for
-              laughing, squeezing shut and shock. Tails and ponytails swing as
-              parts of their own. Stella, above, was made this way, and so was
-              Kuro, whose cat ears move: meet both in the
+              commission, or one an image model drew. It cuts and rigs it,
+              keeping your picture's own pixels wherever they show, apart from
+              the mouth. If you say yes, Nano Banana 3 paints what the layers
+              hide and redraws the eyes and brows, and an image model draws
+              extra eyes for expressions. Meet Stella and Kuro in the
               <a href="playground/">playground</a>.
             </dd>
           </div>
@@ -548,18 +565,20 @@ codex plugin add iki@iki
           <div>
             <dt>Cut</dt>
             <dd>
-              The picture is cut into layers in place, and what each layer hides
-              is filled in. The cut's checks name the landmark to move when a
-              part comes out wrong.
+              Google's Nano Banana 3 gives the best layers: it separates your
+              picture and paints what each layer hides. Use your own Gemini API
+              key (about US$0.40 a request; needed for separate eyes and brows),
+              or paste the plugin's prompts into the Gemini web app at no extra
+              charge. Either way the picture goes to Google. Without Nano Banana
+              3, the plugin cuts the picture itself, from its landmarks.
             </dd>
           </div>
           <div>
             <dt>Rig and look</dt>
             <dd>
-              The auto-rigger wires eyelid-fold blink, gaze, a mouth that opens
-              to talk, head turn, nod and tilt, brows, breathing and hair
-              physics into a <code>.iki</code> model, and the agent renders its
-              poses to look for what breaks before handing it over.
+              The auto-rigger turns the layers into a <code>.iki</code> model,
+              and the agent renders its poses to look for what breaks before
+              handing it over.
             </dd>
           </div>
         </dl>
@@ -598,36 +617,117 @@ const tick = (now) =&gt; {
 requestAnimationFrame(tick);
 player.start();
 motion.playExpression("smile");</code></pre>
+        <div class="params">
+          <p class="caption">
+            <b>A pose is a set of numbers.</b> Your app sets them by name. These
+            six are Stella's, at the top of the page.
+          </p>
+
+          <!-- The still's own values: the hero reset, then posed at AngleX −10,
+               AngleY 4, AngleZ −3. hero.ts rewrites them every frame from the
+               live pose once it plays. --p is (value - min) / (max - min). -->
+          <div class="param-grid">
+            <div class="param" style="--p: 33.3%">
+              <span class="id">ParamAngleX</span><span class="track"></span
+              ><span class="val">−10.00</span>
+            </div>
+            <div class="param" style="--p: 56.7%">
+              <span class="id">ParamAngleY</span><span class="track"></span
+              ><span class="val">4.00</span>
+            </div>
+            <div class="param" style="--p: 45%">
+              <span class="id">ParamAngleZ</span><span class="track"></span
+              ><span class="val">−3.00</span>
+            </div>
+            <div class="param" style="--p: 0%">
+              <span class="id">ParamBreath</span><span class="track"></span
+              ><span class="val">0.00</span>
+            </div>
+            <div class="param" style="--p: 100%">
+              <span class="id">ParamEyeLOpen</span><span class="track"></span
+              ><span class="val">1.00</span>
+            </div>
+            <div class="param" style="--p: 50%">
+              <span class="id">ParamHairSwayX</span><span class="track"></span
+              ><span class="val">0.00</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="shell band" id="can" style="padding-top: 0">
+        <h2>What an Iki character can do</h2>
+        <div class="can">
+          <figure>
+            <video
+              src="showcase/kuro.mp4"
+              poster="showcase/kuro.webp"
+              width="720"
+              height="560"
+              muted
+              loop
+              playsinline
+              preload="none"
+              aria-label="Kuro, a cat-eared girl, turning her head while her ears trail, flick and droop."
+            ></video>
+            <figcaption>
+              <span id="clip-kuro">Kuro, also from one picture</span>
+              <button
+                type="button"
+                class="clip-toggle"
+                aria-describedby="clip-kuro"
+                hidden
+              >
+                Pause
+              </button>
+            </figcaption>
+          </figure>
+          <dl class="facts">
+            <div>
+              <dt>Expressions</dt>
+              <dd>Smile, laugh, angry, sad, surprised, nervous and more.</dd>
+            </div>
+            <div>
+              <dt>Motions</dt>
+              <dd>
+                A nod, a shake, a tilt, a flinch, and loops for listening and
+                thinking.
+              </dd>
+            </div>
+            <div>
+              <dt>Its own parts</dt>
+              <dd>
+                Kuro's ears perk, droop and trail her turns. Tails and ponytails
+                swing on their own.
+              </dd>
+            </div>
+            <div>
+              <dt>Gaze and speech</dt>
+              <dd>
+                Eyes and head turn toward a point you give, and the mouth opens
+                as your app drives it.
+              </dd>
+            </div>
+          </dl>
+        </div>
       </section>
 
       <section class="shell band" style="padding-top: 0">
-        <h2>Features: AI auto-rigging, WebGL2 runtime, open format</h2>
-        <p class="lede">
-          Iki is early, but none of this is a mockup — each of these works
-          today.
-        </p>
-
+        <h2>WebGL2 runtime, browser editor, open format</h2>
         <dl class="facts">
           <div>
-            <dt>AI rigging</dt>
+            <dt>For agents</dt>
             <dd>
-              Cuts one finished picture into role-named layers, or takes the
-              layers you have, and rigs them: blink, gaze, a mouth that opens to
-              talk, head turn, nod, brows and hair physics, wired automatically.
-              It runs as an MCP server and a Claude Code / Codex plugin, so an
-              AI agent can go from a picture or a prompt to a rigged model
-              without a human in the loop.
+              The auto-rigger runs as an MCP server and a Claude Code / Codex
+              plugin, so an AI agent can go from a picture or a prompt to a
+              rigged model on its own.
             </dd>
           </div>
           <div>
             <dt>Runtime</dt>
             <dd>
               Plays a model in any WebGL2 browser, with no native toolchain.
-              <code>IkiMotion</code> keeps it blinking and breathing, turns its
-              eyes and head toward a point you give, and plays its expressions
-              (smile, laugh, sad, surprised…), motions (a nod, a shake, a tilt)
-              and loops (listening, thinking). A character can bring channels of
-              its own: Kuro's ears perk, droop and trail her turns.
+              <code>IkiMotion</code> keeps it blinking and breathing.
             </dd>
           </div>
           <div>
@@ -770,6 +870,43 @@ motion.playExpression("smile");</code></pre>
         Made by <a href="https://zeikar.dev/">Singular Gadget Lab</a>
       </p>
     </footer>
+    <!-- The clips play while they are on screen, and stay on their still under
+         reduced motion until asked. -->
+    <script>
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+      for (const video of document.querySelectorAll("video")) {
+        const button = video.parentElement.querySelector(".clip-toggle");
+        let wanted = !reduced.matches;
+        let visible = false;
+        const sync = () => {
+          button.textContent = wanted ? "Pause" : "Play";
+          if (!wanted || !visible) {
+            video.pause();
+            return;
+          }
+          video.play().catch((err) => {
+            // Paused before it could start, by a scroll or the button.
+            if (err.name === "AbortError") return;
+            // Autoplay refused or the file failed: the still and Play remain.
+            console.warn("Iki: a clip did not play", err);
+            wanted = false;
+            button.textContent = "Play";
+          });
+        };
+        const want = (value) => {
+          wanted = value;
+          sync();
+        };
+        button.hidden = false;
+        button.addEventListener("click", () => want(!wanted));
+        reduced.addEventListener("change", () => want(!reduced.matches));
+        // Several crossings can queue up on a busy page; the last one is now.
+        new IntersectionObserver((entries) => {
+          visible = entries.at(-1).isIntersecting;
+          sync();
+        }).observe(video);
+      }
+    </script>
     <script type="module" src="hero.js"></script>
   </body>
 </html>
