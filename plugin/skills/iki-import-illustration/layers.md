@@ -139,8 +139,8 @@ not told invented a wig below the head. The sides are asked for lit because a
 head turned with `rigPlan.turn.angle` shows them beside the bangs (`SKILL.md`,
 Step 8); asked for in the hair's shadow colour, as before, they came back dark. The neck
 is asked for as a column because "the whole neck up to behind the chin" came back
-cut along the jaw's line, or a little above it, on every stored request; this
-wording has not been tried yet, so look at the neck on the body layer.
+cut along the jaw's line, or a little above it, on every stored request; asked for
+as a column it came back whole to the nose (one request).
 
 **Send it.** Each attempt takes a NEW, EMPTY directory made first; the script
 refuses a used one. Run the **iki-create-image** skill's `decompose-layers.mjs`
@@ -484,12 +484,17 @@ landmark off its round can open: check it again (`arms`, above).
   layer has the rest. Then look at the temples on `preview-labels.png`: a face
   plate drawn wider than the bangs takes the side hair's pixels there, so pass a
   copy of it kept about 3 px inside the same outline above the ears.
-- **A neck cut along the jaw's line.** The cut then carries the neck up itself, and
-  the join can show on a turn or a nod up: a step in the neck's side line under the
-  jaw, a gap in it, dots along the old jaw line. No landmark mends it: a script on
-  `body.png` (`SKILL.md`, Step 6) redraws the hidden part, carrying each side line on
-  from where it is clean below the jaw, bending to upright within some 20 px, with
-  the shade under the chin between them, and leaves what shows at rest alone.
+- **The neck's join under the jaw.** A neck can come back cut along the jaw's line.
+  The cut then carries the neck up itself, and the join can show on a turn or a nod
+  up: a step in the neck's side line under the jaw, a gap in it. No landmark mends
+  it: a script on `body.png` (`SKILL.md`, Step 6) redraws the hidden part, carrying
+  each side line on from where it is clean below the jaw, bending to upright within
+  some 20 px, with the shade under the chin between them, and leaves what shows at
+  rest alone. A neck that came whole can still show two joins, for a script too:
+  dots along the old jaw line (its soft edge): paint them over from the neck above
+  and below; and a gap in the side line just under the jaw, where the cut gave that
+  line to `hair_back.png`: put it back on `body.png`, ease the drawn column onto it,
+  and paint the hair's copy over with the hair beside it.
 - **A face layer that kept a feature** (a highlight on the nose, a brow) is not
   used under the features: the cut keeps its own skin there and
   `decomposition.face.features` warns. Report it; look at `face.png`.

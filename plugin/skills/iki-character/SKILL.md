@@ -56,6 +56,12 @@ again for what was answered:
   one more image draws the hair behind the bangs, two at most. It can leave small
   flecks where the bangs cross the skin on a turn.
 
+With a key, recommend the split by API: it alone also draws the eyes and brows as
+layers. **Without one, or to a user who would rather not pay Google, recommend the
+web app.** To one who wants no picture sent to Google, or neither the charge nor
+the handwork, recommend the cut without a split; the image tool makes its one
+drawing.
+
 A further request or image past these is asked for again. Work in `iki-char/`, or
 a folder of your choice under the project, git-ignored.
 
