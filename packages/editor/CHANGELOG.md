@@ -1,5 +1,12 @@
 # @ikijs/editor
 
+## 0.50.0
+
+### Minor Changes
+
+- 171b0f0: Accept the optional layers `crease_L` and `crease_R`, the eyelid's fold line drawn apart from the skin. It turns and nods with the eye instead of staying on the face, comes down and fades as the eye shuts, and hides under a drawn expression's eyes. Under `quantizeColors` they keep to the lossless atlas page, beside the nose and the lip set. A layer set without them rigs the same model as before; a `customParts` entry can no longer take either name as its id.
+- 77e483a: Add the opt-in rig plan field `turn.angle` (degrees, 0 to 45, default 0, about 28 a natural full turn): the head turns as a rotation projected onto the picture, round a head measured off the layers, instead of the profile's parallax. The far side of the face and of the bangs narrows, the near ear and the side of the hair come into view, and the hair's outline holds. The default rigs the same model as before. The plan report's `overriddenBy` can now name a plan field (`rigPlan.turn.angle`) as well as a `turnTargets` cue.
+
 ## 0.49.1
 
 ### Patch Changes
