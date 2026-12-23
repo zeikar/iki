@@ -48,7 +48,8 @@ clothes (Step 10), the expression eyes (Step 11).
 
 ## When NOT to use
 
-- No art at all: "make me a character" → the **iki-character** skill.
+- No art at all: "make me a character" → the **iki-character** skill, which draws
+  the picture and then follows this one.
 - Art already split into layers, or a layered PSD → the editor's "Import layer
   set" / PSD import (`examples/editor`), or `auto_rig_from_layers` directly
   with role-named PNGs.
@@ -105,7 +106,7 @@ hips … would fold …`), and nothing in the landmarks fixes it. Ask for a
   `@ikijs/mcp` 0.38.0 or later and the plugin's bundled server is older, so the
   plugin needs updating (or, in an Iki checkout, build the working tree with
   `pnpm --filter @ikijs/mcp build` and drive `packages/mcp/dist/cli.js` over
-  stdio as the **iki-character** skill's Prerequisites show). Do not try to cut
+  stdio as the **iki-character** skill's `parts.md` Prerequisites show). Do not try to cut
   the picture by other means.
 - **A browser** (Chrome, Edge or Chromium) for `render_poses` (Step 9); set
   `CHROME_PATH` for a non-standard install.
@@ -649,8 +650,11 @@ the original corner ink. For a custom set see `custom-mouth.md`. Without
 Pass exactly the role layers the latest cut listed, the side locks
 (`hair_side_L`, `hair_side_R`) among them: a feature that was not found writes
 no layer, and passing a stale file is refused or wrong. Leave
-`rigPlan`, `turnTargets` and `patches` out (`rigPlan.turn.angle` goes with
-`hidden-paint.md`'s SIDES drawing). `customParts` with their `bakes`
+`turnTargets` and `patches` out, and `rigPlan` too unless `hair_back.png` is lit
+hair right in to the middle, from Step 1b's layers or `hidden-paint.md`'s SIDES
+drawing: then pass `"rigPlan": { "turn": { "angle": 28 } }` (`@ikijs/mcp`
+0.54.0), which turns the head as a rotation. Look at the layer first: a dark
+inside shows beside the bangs. `customParts` with their `bakes`
 (`custom-parts.md`), `drawnArms` (`layers.md`) and `eyeSets`
 (`expression-eyes.md`) are left out too unless that file says to pass them.
 **Without custom parts there is no bake**: one rig call is this step.

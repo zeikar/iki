@@ -55,7 +55,7 @@ You own the character assets. You do not own the packages.
   step are in `plan-catalog`. Change it only on a critic `retune` that names a
   path.
 - `<workdir>/patches.json` — the ACCEPTED patch ops, `{ "patches": [ … ] }`
-  (each op as the **iki-character** skill's Step 3 `patches`), which you edit
+  (each op as `parts.md` Step 3's `patches`), which you edit
   for one reason only: dropping the ops anchored to a part you regenerate this
   round (mandatory; see Applying findings). Every other change is a proposal,
   written to `<workdir>/patches-candidate.json` (same shape) and never to
@@ -66,14 +66,14 @@ You own the character assets. You do not own the packages.
   `by` pointing the same way (the signs of `dx` and `dy`). Any other entry
   (`batch:`, `stale:`, `refused:`) rules out only that exact op.
 - `<workdir>/custom-parts.json` — `{ "customParts": [ … ] }`, the parts the role
-  list has no name for (each entry as the **iki-character** skill's Step 3
+  list has no name for (each entry as `parts.md` Step 3's
   `customParts`). The user supplies it; you may edit an entry's `anchor`, `tie`,
   `after` and `occlusion`. `<workdir>/custom/` holds the custom layers as
   supplied: you do not draw or redraw them, and art that is wrong goes back to
   the user under `BLOCKED`. A custom PNG never goes in `layers/` or the parts
   dir. The bake files below live in `<workdir>/custom/` too, and are yours.
 - `<workdir>/bakes.json` — `{ "bakes": { … } }`, what moves the custom parts
-  when a parameter does (the **iki-character** skill's Step 3 `bakes`). You
+  when a parameter does (`parts.md` Step 3's `bakes`). You
   derive it with the procedure under Rig, and edit it by that procedure only.
 - `<workdir>/extra-channels.json` — `{ "extraParameters": [ … ], "extraPhysics": [ … ], "targets": [ … ] }`,
   the parameters the character declares itself, the springs that drive them
@@ -151,7 +151,7 @@ You own the character assets. You do not own the packages.
 `${CLAUDE_PLUGIN_ROOT}`; in Codex the orchestrator passes it with the inputs.
 Resolve the paths below before running commands.
 
-Read `<plugin-root>/skills/iki-character/SKILL.md` first — it carries
+Read `<plugin-root>/skills/iki-character/parts.md` first — it carries
 the role table,
 the prompt patterns and the hard-won pitfalls. For a full body, also read
 `<plugin-root>/skills/iki-character/full-body.md`: its `body.png`,

@@ -33,7 +33,7 @@
 # image_generation prompt. Whether that carries pixel-level style through to the
 # generated part is UNVERIFIED (codex quota ran out before it could be tested).
 # If parts come back ignoring the reference, fall back to the text style-bible
-# in ../iki-character/SKILL.md and treat `-i` as a bonus rather than the
+# in ../iki-character/parts.md and treat `-i` as a bonus rather than the
 # mechanism.
 
 set -u -o pipefail

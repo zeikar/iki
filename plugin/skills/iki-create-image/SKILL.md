@@ -72,22 +72,40 @@ Models are account-gated: a slug the plan does not carry fails the job with a
 
 ## The front reference
 
-Every part is drawn against one reference, so the set reads as one character:
-parts drawn from a style string alone drift (a photoreal iris on a flat
-cel-shaded face). Draw it **without** `--ref`, into the workdir. The skeleton
-below is the framing the part prompts and the rig assume, as bob and
-the long-haired character were drawn:
+The character's first image. **iki-character** splits it into the model's layers,
+so its pixels are the model; on that skill's `parts.md` route every part is drawn
+against it instead, so the set reads as one character (parts drawn from a style
+string alone drift: a photoreal iris on a flat cel-shaded face). Draw it
+**without** `--ref`, into the workdir:
 
 > Front-facing bust portrait of an ORIGINAL anime `<character>` (not any
-> existing character), `<STYLE>`, soft muted grey-blue plain background, square
-> image. Head perfectly front-facing and level, looking straight at the viewer,
-> shoulders squared. Hair: `<hairstyle and colour>`, bangs ending ABOVE the
-> eyebrows so both eyes and brows are fully clear. `<eye colour>` eyes, gentle
+> existing character), `<STYLE>`. The WHOLE head is inside the image: clear
+> empty background above the crown, about a tenth of the image height, and the
+> hair's full width inside the image with background on both sides; the face is
+> large, about a third of the image's width; the image's bottom edge cuts the
+> chest below the shoulders. Background: ONE flat solid soft grey-blue
+> everywhere, no gradient, no texture, no shadow. Square image. Head perfectly
+> front-facing and level, looking straight at the viewer, shoulders squared, all
+> long hair behind the shoulders, none over the clothes. Hair:
+> `<HAIRSTYLE AND COLOUR>`, bangs ending ABOVE the eyebrows so both eyes and
+> brows are fully clear. `<EYE COLOUR>` eyes with a drawn lower lash line, gentle
 > closed-mouth smile, small delicate anime nose. Visible neck. Simple outfit:
-> `<outfit>`. Single character, upper chest up, no text, no watermark.
+> `<OUTFIT>`. Single character, no text, no watermark.
+
+Name a background colour the character does not wear. A hairstyle that must lie
+in front of the shoulders, or is tied (tails, a ponytail), is drawn as the user
+wants it: change that sentence.
 
 Draw it again if the head came out turned or tilted, the bangs cover an eye or
-a brow, or the neck is hidden: every part inherits it. A reference the user
+a brow, a lower lid has no line, or the neck is hidden: everything after inherits
+it. A good picture whose crown or side the frame cuts off is repaired, not
+replaced: a script pastes it at about 0.86 of its size at the bottom of a square
+of its background colour, and one `--ref` job on that image completes it ("the
+character is cut off along a straight line near the top; keep everything EXACTLY
+as drawn, same position and size, and only paint the rounded top of the hair and
+the strands the inner frame cut, on one flat background with no inner frame").
+Asked in words alone to step back, the model shrank the face to a quarter of the
+width. A reference the user
 supplies replaces the draw. Never use a licensed model's art as one (the
 **iki-character** pitfalls).
 
@@ -153,6 +171,17 @@ variable when it is missing.
 with the user before the first request. Run it as a background Bash job with a
 timeout of 600 s or more (the script waits up to 600 s).
 
+A key the user keeps in an env file they name goes in like this (a key already in
+the environment wins over the file's, so it is unset for the call):
+
+```bash
+env -u GEMINI_API_KEY node --env-file=<file> <skill-dir>/decompose-layers.mjs <picture> <out_dir> <prompt_file>
+```
+
+`refused (status 429)` with `limit: 0 … on Free Tier` says the key's project has
+no billing: nothing was drawn, and only the user can change that or name another
+key.
+
 Each attempt takes a NEW, EMPTY directory you make beforehand (`mkdir` it; the
 script refuses one that does not exist, or that holds an earlier attempt's
 record or layers). The record `decomposition.json` is written before the request
@@ -217,6 +246,11 @@ rather use another tool, write `<workdir>/prompts.md` and stop:
   same drawing style — in ChatGPT, the same conversation; ask for a transparent
   background (a part on plain white still composes, since the composer keys
   near-white to alpha, but a white highlight can be keyed out with it);
+- for a character drawn as one picture (**iki-character**'s default), only that
+  picture: the front reference's prompt with no reference attached, its flat
+  background as written, saved at `<workdir>/picture.png`; and where the import
+  skill needs a drawing of hidden hair, that drawing's prompt with `picture.png`
+  attached, at the path that skill names. The rest of this list is for parts;
 - one entry per image: the exact path to save it at (the composer reads parts
   by filename), which reference to attach — none for the front reference,
   `reference.png` for the turned and full-body references and the face and hair

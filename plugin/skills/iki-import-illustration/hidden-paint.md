@@ -115,11 +115,13 @@ everywhere else, no shadow, no gradient.
   `"key": "green"` or `"key": "magenta"`.
 
 **A third drawing, SIDES, for a fuller head turn.** `rigPlan: { "turn": {
-"angle": 28 } }` (the **iki-character** skill's field table; `@ikijs/mcp` 0.54.0)
+"angle": 28 } }` (the **iki-character** skill's `parts.md`, its field table; `@ikijs/mcp` 0.54.0)
 turns the head as a rotation: the far cheek narrows and the hair of the near side
 comes into view. Offer it when the user wants the head to turn further than the
-default rig does. A picture never shows that hair, so the cut fills it dark and it
-smears beside the temple: use the field only with this drawing merged. It is one
+default rig does; a character the **iki-character** skill drew has it asked for
+already. A picture never shows that hair, so the cut fills it dark and it
+smears beside the temple: use the field only with this drawing merged, or with
+`layers.md`'s back hair lit in to the middle, which needs no SIDES. It is one
 more image, so name it in the question above:
 
 ```text
@@ -207,6 +209,12 @@ of that paint or it is flat; 0.40.0 matches outlines only and prints neither.
 registration: …` line means the drawing is framed differently from the picture:
 redraw it (ask first) rather than merge it. A refusal (`INVALID: <field> …`)
 writes nothing; fix that field.
+
+A HAIR merge into `hair_back` found necessary after SIDES is already in would
+paint its darker inside over the lit sides: put it before the SIDES entry in
+`iki-char/merges.json`, cut again and replay. Where the lit hair came with
+`layers.md`'s back hair instead, give the HAIR merge a `region` from the jaw's row
+down, or rig without `rigPlan.turn.angle`.
 
 **Record and replay.** After each call, append its arguments to
 `iki-char/merges.json` (a JSON array, in call order), with `registration` set to

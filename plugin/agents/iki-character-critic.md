@@ -292,7 +292,7 @@ Call `measure_layers`:
 ```
 
 If the plugin's MCP server is disabled, drive the same call over the stdio bin
-the way the **iki-character** SKILL's prerequisites describe.
+the way the **iki-character** skill's `parts.md` Prerequisites describe.
 
 This encodes failure modes that each cost a real regeneration round to find by
 eye. Its warnings are FACTS — fold every one into your findings with the numbers
@@ -937,7 +937,7 @@ Every finding carries a `type`, and the type decides who acts:
   `eye_R`, −dx for `eye_L`), by the crossing plus a render px or two of
   clearance. A region reaching past [0, 1] on both axes moves the whole
   feature with the grid points around it; one covering only its outer end
-  pulls the tail alone. The op itself is the **iki-character** skill's Step 3
+  pulls the tail alone. The op itself is the **iki-character** skill's `parts.md` Step 3
   `patches`. **Free** — it re-rigs and spends no generation, but the
   orchestrator keeps it only when a blind judge prefers it and nothing new
   folds. What a patch cannot fix stays `escalate`: a seam from draw order,

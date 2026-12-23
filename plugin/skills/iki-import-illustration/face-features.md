@@ -261,6 +261,11 @@ passed as that part's `path`. The request's files stay as returned, the copy kee
 the pixel size and real transparency. The cut's checks then read the copy, so
 it needs no second run after a re-cut.
 
+The upper lash can come back in another colour than the picture's (near black for
+a brown lash, once): on such a copy, give each lash pixel the picture's own colour
+at that place (the crop, scaled to the layer's size and moved by the
+registration's shift), and the nearest such colour where the picture shows none.
+
 ## The renders (Step 9) and the rig
 
 The layers are rigged as any cut's: pass `eye_<side>`, `iris_<side>`, `lash_<side>`,

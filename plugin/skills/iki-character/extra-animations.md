@@ -5,8 +5,9 @@ the default animations do not have (ears that droop when sad, a wink, an ear
 flick, a tail's slow sway), and that must survive a re-rig. The rig writes its
 default expressions, motions and loops; the character's own go into the rig as
 `extraExpressions`, `extraMotions` and `extraLoops`, which merge into them, and
-the written `.iki` carries the result. Every step of `SKILL.md` and the
-artist's pipeline still runs; this file says what the animations add.
+the written `.iki` carries the result. Every step of the route
+taken (**iki-import-illustration**, or `parts.md` and the artist's pipeline)
+still runs; this file says what the animations add.
 
 ## When
 

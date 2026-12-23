@@ -2,9 +2,9 @@
   "mcpServers": {
     "iki": {
       "command": "npx",
-      "args": ["-y", "@ikijs/mcp@^0.53.0"],
+      "args": ["-y", "@ikijs/mcp@^0.54.0"],
       "env": {
-        "IKI_PLUGIN": "iki@0.59.64"
+        "IKI_PLUGIN": "iki@0.60.0"
       }
     }
   }

@@ -1,11 +1,12 @@
 ---
 name: iki-character-loop
-description: Drive a generator/critic loop that refines a rigged Iki character (`.iki`) until it matches a reference illustration. Draws a reference with the iki-create-image skill, then alternates the iki-character-artist agent (draws, composes, tunes, rigs) with the iki-character-critic agent (scores a rubric, emits typed findings) until the critic says ship and the user has nothing to add, or a cap is hit. The iki-character-appeal-critic judges the renders for appeal without the reference each round. Use when a generated character is renderable but not good-looking enough, or when the user asks to iterate a character toward a target look.
+description: Drive a generator/critic loop that refines a rigged Iki character (`.iki`) until it matches a reference illustration. Draws a reference with the iki-create-image skill, then alternates the iki-character-artist agent (draws, composes, tunes, rigs) with the iki-character-critic agent (scores a rubric, emits typed findings) until the critic says ship and the user has nothing to add, or a cap is hit. The iki-character-appeal-critic judges the renders for appeal without the reference each round. Use when a character made of parts drawn one by one (iki-character's `parts.md` route, a full body among them) is renderable but not good-looking enough, or when the user asks to iterate such a character toward a target look; a character split from one picture is changed by drawing that picture again.
 ---
 
 # Iki Character Loop (generator ↔ critic)
 
-`iki-character` produces a _renderable_ character in one pass. This skill makes
+`iki-character`'s parts route (`parts.md`: every part an image of its own)
+produces a _renderable_ character in one pass. This skill makes
 one that is _good_, by giving the process the two things a single pass lacks: a
 fixed target to aim at, and someone to say how far off it is.
 
@@ -145,10 +146,10 @@ restarting the loop keeps the tuning you already paid for — the workdir is
 gitignored, so an overwrite here has no repository copy to recover it from.
 `rig-plan.json` is the per-character rig tuning surface: the `rigPlan` of
 `auto_rig_from_layers` (its paths, and the recommended spans a retune stays
-inside, are in `plan-catalog`, below), where `{}` is the profile every
-character starts from. Only the artist edits it, and only on a critic
+inside, are in `plan-catalog`, below), where `{}` is the profile a
+character starts from, unless a `parts.md` single pass left its own plan there. Only the artist edits it, and only on a critic
 `retune`. A `style.json` left by an earlier plugin is not read: move its knobs
-into `rig-plan.json` by the field map in the **iki-character** skill (Step 3)
+into `rig-plan.json` by the field map in the **iki-character** skill's `parts.md` (Step 3)
 and delete it. Step 0 also calls `describe_rig_plan` once and keeps its text as
 `plan-catalog` for every dispatch; a server without the tool predates 0.30.0
 (the plugin's own `.mcp.json` pin, until the adopt commit moves it):
@@ -223,7 +224,7 @@ corrects it (`full-body.md` Step 2); after that the artist edits its
 no name for) is opt-in, as a full body is. The user supplies
 `<workdir>/custom/` (the canvas-sized PNGs) and `<workdir>/custom-parts.json`
 (the `{ "customParts": [ … ] }` list the artist passes to the rig, as the
-**iki-character** skill's Step 3 says) before the run, or they come from the
+**iki-character** skill's `parts.md` Step 3 says) before the run, or they come from the
 **iki-character** run that made the character. The loop never draws, places or
 seeds a custom part: the seed lines above create neither, so a character
 without custom parts never has them, and on a restart both are kept as they
@@ -877,7 +878,7 @@ no-new-maximum streak.
 
 Then the fixes noted for a script of your own (Step 1, item 7), if any. Keep the
 accepted `.iki` and a copy of `layers/`. Write the script in the workdir by the
-rules in the **iki-character** skill's Pitfalls, run it on `layers/`, rig again
+rules in the **iki-character** skill's `parts.md` Pitfalls, run it on `layers/`, rig again
 with every input of the accepted model (`extra-channels.json`'s and `animations.json`'s included) and
 render the same poses into `<workdir>/renders/script/` (`mkdir -p` first). Where
 the script does not plainly help beside the earlier renders, put the copy and

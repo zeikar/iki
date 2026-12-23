@@ -13,7 +13,7 @@ where the `iki-char/` paths below resolve, with the user's picture
 as `--ref`, two variants of each file, into `iki-char/parts/`
 (`mkdir -p iki-char/parts` first). The prompts are the two quoted bullets
 `mouth_keyed.png` and `mouth_interior.png` in the **iki-character** skill's
-Step 1: open that file, copy both verbatim, and set `<STYLE>` to the picture's
+`parts.md` Step 1: open that file, copy both verbatim, and set `<STYLE>` to the picture's
 own drawing style, hair and skin colours. Pick the keyed mouth whose green is
 flat and even, whose outline closes all round and whose upper line is of
 medium weight and ends at the corners; pick the interior with the least lip:

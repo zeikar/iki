@@ -69,7 +69,7 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Iki",
-        "description": "A free, MIT-licensed 2D puppet animation engine for the web and an alternative to Live2D, with AI rigging: its auto-rigger rigs one finished picture, PNG or PSD layers, or parts drawn by an image model into a character that blinks, talks, turns and nods, saved as an open JSON model.",
+        "description": "A free, MIT-licensed 2D puppet animation engine for the web and an alternative to Live2D, with AI rigging: its auto-rigger rigs one finished picture, PNG or PSD layers, or a character drawn by an image model so that it blinks, talks, turns and nods, saved as an open JSON model.",
         "url": "https://zeikar.dev/iki/",
         "image": "https://zeikar.dev/iki/og.png",
         "applicationCategory": "MultimediaApplication",
@@ -81,7 +81,7 @@
         "featureList": [
           "Rig one finished, front-facing picture",
           "Auto-rig PNG or PSD layers in the browser",
-          "Rig parts drawn by an image model",
+          "Draw a character from a description and rig it",
           "Expressions, motions and idle loops a host plays",
           "WebGL2 runtime for web pages",
           "Open, plain JSON model format"
@@ -516,10 +516,9 @@
           <div>
             <dt>From a sentence</dt>
             <dd>
-              Describe a character. An image model draws each part on its own
-              against one reference, and the plugin composes, checks and rigs
-              them: the quickest way to a first draft, plainer than a finished
-              picture cut into layers.
+              Describe a character. An image model draws it as one picture, and
+              once you like it the plugin cuts that picture into layers and rigs
+              them, the same way as a picture of your own.
             </dd>
           </div>
         </dl>
@@ -553,7 +552,7 @@ codex plugin marketplace add zeikar/iki
 codex plugin add iki@iki
 
 &gt; rig this picture so it moves: my-character.png
-&gt; make me an iki character: pink twin tails with red ribbons, amber eyes, sailor uniform</code></pre>
+&gt; make me an iki character: long wavy honey-blonde hair, amber eyes, a green knit vest</code></pre>
         <dl class="facts">
           <div>
             <dt>Read</dt>

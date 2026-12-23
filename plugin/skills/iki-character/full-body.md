@@ -2,7 +2,7 @@
 
 The full-body path of the **iki-character** skill: a body drawn from the neck
 to the shoes, one arm drawn for both sides, and a canvas grown downward to hold
-them. Every step of `SKILL.md` still runs; this file says what a full body adds
+them. Every step of `parts.md` still runs; this file says what a full body adds
 to Steps 0–3.
 
 ## When
@@ -14,11 +14,11 @@ user says no wave. A bust never reads this file, and its flow is unchanged.
 
 The head keeps the bust's size and place. The canvas grows downward from its
 top-left corner, so the face and hair parts, their prompts and their layout
-are the bust's, drawn against `reference.png` as `SKILL.md` says.
+are the bust's, drawn against `reference.png` as `parts.md` says.
 
 ## Step 0 — The full-body reference and the canvas height
 
-Draw `iki-char/reference.png` as `SKILL.md` Step 0 says: it stays the master.
+Draw `iki-char/reference.png` as `parts.md` Step 0 says: it stays the master.
 Once it is final, write `iki-char/outfit.txt`: one sentence for what the bust
 cannot show (the bottoms, socks, shoes), from the user's concept and the bust.
 Street's: "Denim shorts, white socks and high-top sneakers." A restart or a
@@ -94,7 +94,7 @@ and the measuring compose of Step 2 has to be able to run.
 
 Each `gen-images.sh` run attaches one `--ref`, so draw the parts in three runs:
 
-- the face and hair parts — every part `SKILL.md` Step 1 lists but `body.png`
+- the face and hair parts — every part `parts.md` Step 1 lists but `body.png`
   — with `--ref iki-char/reference.png`, as for a bust;
 - `body.png` and `arm.png`, with `--ref iki-char/reference-full.png`;
 - `forearm_pose.png`, with `--ref iki-char/reference-wave.png`
@@ -205,7 +205,7 @@ fix below: it composes with them as they are.
   figure that wanted 4100.
 - Set `cy` so the body's top sits ~200 px above the composed chin:
   `cy = composedChin - 200 + height / 2`. That is bob's neck (209 px above his chin),
-  and the bust's `body.png` note in `SKILL.md` says why. Compose again; with
+  and the bust's `body.png` note in `parts.md` says why. Compose again; with
   `w` unchanged the height stays the same.
 
 **The shoulders.** On `preview.png`, read the body's span at the shoulder

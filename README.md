@@ -43,14 +43,14 @@ VTubers (AITubers), AI companions, an avatar in your web app.
 Its auto-rigger takes a character split into parts (face, eyes, mouth, hair…)
 and wires them to move. It is plain geometry measured from the layers, so it
 runs in your browser with nothing to download. AI is optional: it draws the
-parts, or cuts them out of a picture you already have.
+character, and helps cut a picture into its parts.
 
 Start from whichever you have:
 
-| A sentence                                                                                         | One finished picture                                                                                                  | Layers you already have                                                                                                                           |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ask for a character and an image model [draws every part](#draw-every-part); the plugin rigs them. | The plugin [cuts a front-facing bust into parts](#cut-a-picture-you-already-have) and paints in what each part hides. | One PNG per part, or a simple PSD of the same layers, is [rigged in the editor](#auto-rig-layers-you-already-have): no AI, no install, no upload. |
-| _Needs:_ Claude Code or Codex (AI coding assistants) with the [plugin](#make-a-character-with-ai)  | _Needs:_ Claude Code or Codex with the plugin                                                                         | _Needs:_ only a browser                                                                                                                           |
+| A sentence                                                                                                                              | One finished picture                                                                                                  | Layers you already have                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ask for a character and an image model [draws it as one picture](#describe-a-character); the plugin cuts that into parts and rigs them. | The plugin [cuts a front-facing bust into parts](#cut-a-picture-you-already-have) and paints in what each part hides. | One PNG per part, or a simple PSD of the same layers, is [rigged in the editor](#auto-rig-layers-you-already-have): no AI, no install, no upload. |
+| _Needs:_ Claude Code or Codex (AI coding assistants) with the [plugin](#make-a-character-with-ai)                                       | _Needs:_ Claude Code or Codex with the plugin                                                                         | _Needs:_ only a browser                                                                                                                           |
 
 Whichever way, you get one `.iki` file: plain JSON you own, textures included
 ([the format](./packages/format#the-model)). The WebGL runtime
@@ -68,8 +68,9 @@ Status: early (0.x) and released often
 ## Make a character with AI
 
 One plugin, for [Claude Code](https://github.com/anthropics/claude-code) or
-[Codex](https://github.com/openai/codex), draws a character part by part or
-cuts a picture you already have. Either way you get a rigged `.iki` model.
+[Codex](https://github.com/openai/codex), draws the character you
+describe or takes a picture you already have, cuts the picture into layers and
+rigs them into a `.iki` model.
 The quickest start is one line to Claude Code or Codex:
 
 ```text
@@ -93,21 +94,24 @@ later and Chrome, Edge or Chromium
 | What                                                                   | Done by                                                                                                                                               | Needed?                                                                                                                                              |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Runs the steps, reads the checks and the renders                       | Claude Code or Codex                                                                                                                                  | Yes                                                                                                                                                  |
-| Draws parts, an open mouth, expression eyes, hidden hair               | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                                                        | To draw. Without it, the plugin hands you the prompts                                                                                                |
+| Draws the character, an open mouth, expression eyes, hidden hair       | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                                                        | To draw. Without it, the plugin hands you the prompts                                                                                                |
 | Separates a finished picture into layers                               | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY`, and one more for the eyes and brows | Optional. Without a key, paste the plugin's prompts into the Gemini web app yourself, at no extra charge, or have the picture cut from its landmarks |
 | Rigs the parts: blink, gaze, a mouth that opens to talk, turn, physics | No AI: geometry measured from the layers                                                                                                              | —                                                                                                                                                    |
 
-### Draw every part
+### Describe a character
 
-Ask for a character — _"make me an iki character: pink twin tails with red
-ribbons, amber eyes, sailor uniform"_. The plugin draws each part on its own
-(face, eyes, irises, brows, mouth, nose, front and back hair, torso), composes
-and checks them on one canvas, and rigs them. A character is fifteen to twenty
-images, a few minutes each.
+Ask for a character — _"make me an iki character: long wavy honey-blonde hair,
+amber eyes, a green knit vest"_. The plugin has it drawn as one picture, shows it
+to you, and once you like it cuts it into layers and rigs them the same way as
+[a picture of your own](#cut-a-picture-you-already-have). That takes two to
+five images, a few minutes each, and with a Gemini key two requests. The model
+is `iki-char/character.iki` in the folder you ran it from
+([open it](#see-your-model-move)).
 
-One pass gives a first draft at `iki-char/iki-character.iki` in the folder you
-ran it from ([open it](#see-your-model-move)). Twin, in the playground, started as
-one and was refined with the plugin's `iki-character-loop`.
+A full body from head to toe, or an arm that bends at the elbow, is drawn part by
+part instead: fifteen to twenty images, for a first draft to refine with the
+plugin's `iki-character-loop`. Twin, in the playground, is a bust
+that was drawn part by part too.
 
 ### Cut a picture you already have
 

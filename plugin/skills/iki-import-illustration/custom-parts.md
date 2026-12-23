@@ -177,7 +177,7 @@ shows at the most extreme poses (a full roll with a full swing), where the
 drawing had nothing to show. That is acceptable: report it to the user and do
 not chase it. A gate that throws (`CUSTOM GATE FAIL: gate error: …`) or an
 `INVALID: BAKE ERROR …` is a package bug: report it verbatim. The
-**iki-character** skill's Step 3 and the **iki-character-artist** agent's
+**iki-character** skill's `parts.md` Step 3 and the **iki-character-artist** agent's
 "Baking the custom parts" go deeper (a far tail going behind the head, rigid
 parts).
 

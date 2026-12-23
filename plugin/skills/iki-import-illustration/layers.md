@@ -32,12 +32,12 @@ Keep the exact canvas size, position and scale of the original picture. Do not r
 Output a PNG with a real transparent background.
 ```
 
-| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. No face, no body, no bangs.                                   |
-| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it, and the whole neck up to behind the chin, its top edge straight, with no line or notch of the jaw. No head, no hair. |
-| `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                     |
-| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body. |
+| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. Paint it as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. No face, no body, no bangs.          |
+| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it, and the neck as a tall column that does not stop at the jaw's line but goes on straight up to the height of the nose, both side outlines carried on, its top edge flat, with no line or notch of the jaw. No head, no hair. |
+| `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                            |
+| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                        |
 
 The downloads' names say nothing of the layer: copy each to
 `iki-char/decomp/web/` under its name above after looking at it, and check it as
@@ -91,11 +91,16 @@ layers above it.
 Layer 0 - background: the flat backdrop only, with the character removed.
 Layer 1 - back hair of the head: the hair on the back of the head[, WITHOUT
 <THE CUSTOM PARTS> and without their <RIBBONS>]. This layer must be ONE SOLID
-SHAPE WITH NO HOLE: the area where the face, the ears, the bangs and the neck
-are in the picture is filled with hair too (the inside of the hair behind the
-head, in the hair's shadow colour), from the top of the head down to <WHERE THE
-HEAD'S HAIR ENDS>. Do not cut the face's or the neck's silhouette out of it. Do
-not invent longer hair: nothing of this layer hangs below <WHERE THE HEAD'S
+SHAPE WITH NO HOLE: the area where the face, the ears, the bangs, the neck and
+the shoulders are in the picture is filled with hair too, as if the bangs had
+been combed away: from the crown the strands sweep down over BOTH SIDES of the
+skull, covering the temples and the ears, as fully painted, evenly lit hair with
+the same highlights as the picture, painted continuously from the outer outline
+INWARD until close to the vertical middle of the head; only a narrow soft strip
+in the middle is a slightly deeper tone. NO dark hollow, NO helmet edge. It goes
+from the top of the head down to <WHERE THE HEAD'S HAIR ENDS>. Do not cut the
+face's, the neck's or the shoulders' silhouette out of it. Do not invent longer
+or wider hair: nothing of this layer hangs below <WHERE THE HEAD'S
 HAIR ENDS>, and its outer outline is the head's hair outline of the picture.
 [Layer 2 - <CUSTOM PARTS>: <EACH PART>, each complete from its tie at the top
 to its tips, with its <RIBBON>, and nothing else. Draw each complete,
@@ -103,9 +108,12 @@ including what the head's hair, the body and the shoulders hide.]
 Layer <K> - body: the neck, shoulders and clothes, everything from the neck
 down[, WITHOUT the two arms]. Draw it complete: also paint what the hair[ and
 the <CUSTOM PARTS>] hide[, the clothes where an arm or a hand covers them in the
-picture (the side of the body behind each arm, the chest under a hand)], and the
-whole neck up to behind the chin (the neck's top edge is a straight or rounded
-edge hidden behind the jaw, not a V-shaped notch).[ End each shoulder in a
+picture (the side of the body behind each arm, the chest under a hand)]. The head is not
+in this layer, so the neck does NOT stop at the jaw's line: draw it as a TALL
+COLUMN that goes on straight up, through where the face is in the picture, to the
+height of the nose, its two side outlines carried on up without a break, its skin
+in the shade under the chin all the way, and its top edge flat. NO V-shaped
+notch, NO curve of the jaw cut out of the neck.[ End each shoulder in a
 smooth rounded edge where the sleeve was attached. No arms, no sleeves, no
 hands.] No head, no hair.
 [Layer <K+1> - arms: the two arms, each whole with its sleeve and its hand, as
@@ -127,7 +135,12 @@ whole. Leave the outer contour of the head to the back hair.[ No <CUSTOM PARTS>.
 the arms layer (a request holds no custom-parts layer then). `<WHERE THE HEAD'S
 HAIR ENDS>` is where the picture's own hair on the head ends ("the nape at about
 chin level"; for hair that hangs behind the neck, say so): a request that was
-not told invented a wig below the head.
+not told invented a wig below the head. The sides are asked for lit because a
+head turned with `rigPlan.turn.angle` shows them beside the bangs (`SKILL.md`,
+Step 8); asked for in the hair's shadow colour, as before, they came back dark. The neck
+is asked for as a column because "the whole neck up to behind the chin" came back
+cut along the jaw's line, or a little above it, on every stored request; this
+wording has not been tried yet, so look at the neck on the body layer.
 
 **Send it.** Each attempt takes a NEW, EMPTY directory made first; the script
 refuses a used one. Run the **iki-create-image** skill's `decompose-layers.mjs`
@@ -462,6 +475,21 @@ landmark off its round can open: check it again (`arms`, above).
   nothing the cut uses its own fill, and the hair it left out below
   `shellLower` is clipped. Look at `hair_back.png` before spending a further
   request on it.
+- **A front hair layer that holds more than the bangs.** Hair that falls beside
+  the face can come back in the front hair's layer with the crown (seen on one
+  picture: the crown, both sides and their long strands), and all of it would
+  slide with the bangs. Trace `frontHair` along the parting's arcs and the outer
+  edge of the strands that ride the face, and pass a copy of the layer that keeps
+  only what lies inside it, its edge softened by a pixel or two: the back hair's
+  layer has the rest. Then look at the temples on `preview-labels.png`: a face
+  plate drawn wider than the bangs takes the side hair's pixels there, so pass a
+  copy of it kept about 3 px inside the same outline above the ears.
+- **A neck cut along the jaw's line.** The cut then carries the neck up itself, and
+  the join can show on a turn or a nod up: a step in the neck's side line under the
+  jaw, a gap in it, dots along the old jaw line. No landmark mends it: a script on
+  `body.png` (`SKILL.md`, Step 6) redraws the hidden part, carrying each side line on
+  from where it is clean below the jaw, bending to upright within some 20 px, with
+  the shade under the chin between them, and leaves what shows at rest alone.
 - **A face layer that kept a feature** (a highlight on the nose, a brow) is not
   used under the features: the cut keeps its own skin there and
   `decomposition.face.features` warns. Report it; look at `face.png`.
