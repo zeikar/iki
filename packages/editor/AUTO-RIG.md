@@ -504,8 +504,10 @@ lands at); and custom parts tied to the hair above the eyes (their bakes are
 re-derived, as after any plan change).
 
 Read on 2026-12-19 on five corpus characters' role layers (Stella without her
-tuning step, twin-tails without its tails), each plan as the corpus rigs it,
-through `render_rig_plan_ladder` at 0.5, 0.75 and 1 with the sweep. At every
+tuning step, twin-tails without its tails), each plan as the corpus rigged it
+then (bob and silver-hood have since moved to `turn.angle`, under which the field
+has no effect), through `render_rig_plan_ladder` at 0.5, 0.75 and 1 with the
+sweep. At every
 value the field was in effect (`clamped` null), `turn.achieved` equalled the
 one at 0 and the fold report had no offender (0 at 0, 0.5, 0.75 and 1 on all
 five). The largest landed move of `hair_front` and `hair_back` against 0, at
