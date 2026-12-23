@@ -663,6 +663,64 @@ describe("the other drivers", () => {
     });
   });
 
+  describe("the lid crease", () => {
+    const { layers, options } = character();
+    const crease = (side: "L" | "R"): LayerInput => {
+      const eye = layers.find((l) => l.role === `eye_${side}`)!;
+      return {
+        ...eye,
+        role: `crease_${side}`,
+        fileName: `crease_${side}.png`,
+        bbox: { ...eye.bbox, y: eye.bbox.y - 24, h: 12 },
+        cropH: 12,
+      };
+    };
+    const without = generateIkiFromLayerSet(layers, CANVAS, options);
+    const model = generateIkiFromLayerSet(
+      [...layers, crease("L"), crease("R")],
+      CANVAS,
+      options,
+    );
+    const part = (m: IkiModel, id: string) => m.parts.find((p) => p.id === id)!;
+
+    it("lies under the eye, on the eye's grid", () => {
+      const ids = model.parts.map((p) => p.id);
+      expect(ids.slice(ids.indexOf("eye_L") - 2, ids.indexOf("eye_L"))).toEqual(
+        ["crease_L", "crease_R"],
+      );
+      for (const side of ["L", "R"]) {
+        expect(part(model, `crease_${side}`).deformer).toBe(`eyeWarp_${side}`);
+      }
+    });
+
+    it("comes down and fades with its own lid, and is as drawn on an open eye", () => {
+      const eyeH = layers.find((l) => l.role === "eye_L")!.bbox.h;
+      const { bindings } = part(model, "crease_L");
+      expect(bindings).toHaveLength(2);
+      expect(bindings).toContainEqual({
+        parameter: P.EyeOpenLeft,
+        channel: "opacity",
+        from: 0,
+        to: 1,
+      });
+      const drop = bindings!.find((b) => b.channel === "translateY")!;
+      expect(drop).toMatchObject({ parameter: P.EyeOpenLeft, to: 0 });
+      expect(drop.from).toBeCloseTo((-2 / 3) * eyeH, 0);
+      expect(part(model, "crease_R").bindings!.map((b) => b.parameter)).toEqual(
+        [P.EyeOpenRight, P.EyeOpenRight],
+      );
+    });
+
+    it("leaves every other part and the parameters as they were", () => {
+      const others = (m: IkiModel) =>
+        m.parts
+          .filter((p) => !p.id.startsWith("crease_"))
+          .map(({ order: _order, ...p }) => p);
+      expect(others(model)).toEqual(others(without));
+      expect(model.parameters).toEqual(without.parameters);
+    });
+  });
+
   describe("the shut line bends with EyeSmile", () => {
     const { layers: baseLayers, options: baseOptions } = character();
     const lowerModel = generateIkiFromLayerSet(

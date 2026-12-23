@@ -87,6 +87,11 @@ export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "mouth_teeth", family: "mouth" },
   { role: "lip_lower", family: "mouth" },
   { role: "lip_upper", family: "mouth" },
+  // The eyelid's crease, drawn apart from the skin: it goes with the eye and
+  // fades as the lid comes down (`creaseBindings`). Under the eye, whose lash
+  // passes over it.
+  { role: "crease_L", family: "eye_L" },
+  { role: "crease_R", family: "eye_R" },
   { role: "eye_L", family: "eye_L", required: true },
   { role: "eye_R", family: "eye_R", required: true },
   { role: "iris_L", family: "eye_L" },

@@ -754,17 +754,17 @@ AngleX and AngleY keyforms (per vertex, under `headDeformer`); each feature
 family rides its own small warp grid. The field is sampled every 5°
 from −30 through +30 on AngleX and at −30, 0, +30 on AngleY.
 
-| Family (grid)             | Parts                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `eyeWarp_L/R`             | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_lower_*`, `lash_*`, `lash_closed_*`, `lash_smile_*` |
-| `browWarp_L/R`            | `brow_*`                                                                                               |
-| `noseWarp`                | `nose`                                                                                                 |
-| `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`                           |
-| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                            |
-| — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                                             |
-| — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                                             |
-| — (`forearmDeformer_L/R`) | `forearm_*` and `elbow_*`: the forearm and its cap, about the elbow (`ParamElbowL/R`)                  |
-| — (`armPoseDeformer_L/R`) | `forearm_pose_*`: the raised forearm, about A's elbow (`ParamArmPoseAngleL/R`)                         |
+| Family (grid)             | Parts                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `eyeWarp_L/R`             | `crease_*`, `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_lower_*`, `lash_*`, `lash_closed_*`, `lash_smile_*` |
+| `browWarp_L/R`            | `brow_*`                                                                                                           |
+| `noseWarp`                | `nose`                                                                                                             |
+| `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`                                       |
+| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                                        |
+| — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                                                         |
+| — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                                                         |
+| — (`forearmDeformer_L/R`) | `forearm_*` and `elbow_*`: the forearm and its cap, about the elbow (`ParamElbowL/R`)                              |
+| — (`armPoseDeformer_L/R`) | `forearm_pose_*`: the raised forearm, about A's elbow (`ParamArmPoseAngleL/R`)                                     |
 
 ## The body
 
@@ -1833,7 +1833,7 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
   rides the plate and not the eye lattice, which leads the plate on a turn
   (59.5 against 37.2 px at turn +30 at `eye_L`'s centre) and would slide the
   cover off the crease.
-- **The old eyes** — every eye-family part (`eye`, `iris`, `pupil`,
+- **The old eyes** — every eye-family part (`crease`, `eye`, `iris`, `pupil`,
   `highlight`, `lash` with its closed and smiling parts, `lash_lower`) gains
   1 to 0 opacity bindings per set parameter: one on the white (`eye_L`,
   `eye_R`, the clip mask of the iris, pupil and highlight), two on every other
@@ -1887,7 +1887,11 @@ old eye is closing as it fades.
   so the iris is cut away, never squashed). A lower lash — the lower lid's
   line and lashes, drawn over the iris — folds onto the same line with the
   white, so it never parts from the white's lower edge and closes into the
-  seam. The upper lash's layer is three parts. The drawn lash (`lash_*`) is
+  seam. A lid crease on a layer of its own (`crease_*`) lies under the eye,
+  rides its lattice, and comes down 2/3 of the eye's height as it fades
+  (`creaseBindings`), the fold opening out as the lid shuts; painted on the
+  face it stays with the plate, which the eye leads on a turn. The upper
+  lash's layer is three parts. The drawn lash (`lash_*`) is
   straightened along its own middle (its body's, read off `rowRuns`:
   `lashShape`) as it comes down onto the line, holds 0.85 of its thickness
   until the eye is a quarter open and 0.6 until a tenth, and thins to nothing

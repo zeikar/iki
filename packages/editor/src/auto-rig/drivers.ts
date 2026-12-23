@@ -378,6 +378,22 @@ export function smileBend(
   };
 }
 
+/** How far a lid crease comes down with the shutting lid, over the eye's
+ *  height. */
+const CREASE_DROP = 2 / 3;
+
+/** A lid crease as the eye shuts: the fold opens out, so it comes down with
+ *  the lid and fades. */
+export const creaseBindings = (eyeOpen: string, eye: Box): IkiBinding[] => [
+  { parameter: eyeOpen, channel: "opacity", from: 0, to: 1 },
+  {
+    parameter: eyeOpen,
+    channel: "translateY",
+    from: -round1(CREASE_DROP * bh(eye)),
+    to: 0,
+  },
+];
+
 /**
  * A shut lash's opacity bindings: SHUT_LASH_FADE on the eye-open parameter,
  * so it shows at (1 - open)^n, and one on the smile parameter that says

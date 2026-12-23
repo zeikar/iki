@@ -27,6 +27,25 @@ describe("playground's starting model", () => {
     expect(() => parseIkiModel(raw)).not.toThrow();
   });
 
+  it("moves the lid creases with the eyes and hides them on a drawn expression", () => {
+    const model = parseIkiModel(raw);
+    for (const side of ["L", "R"]) {
+      const crease = model.parts.find((part) => part.id === `crease_${side}`)!;
+      expect(crease.deformer).toBe(`eyeWarp_${side}`);
+      const fades = crease
+        .bindings!.filter((b) => b.channel === "opacity")
+        .map((b) => b.parameter);
+      expect(new Set(fades)).toEqual(
+        new Set([
+          `ParamEye${side}Open`,
+          "ParamEyeSetSqueeze",
+          "ParamEyeSetLaugh",
+          "ParamEyeSetSurprised",
+        ]),
+      );
+    }
+  });
+
   it("shows the full chin stroke and spreads its rounded tip", () => {
     const model = parseIkiModel(raw);
     const face = model.parts.find((part) => part.id === "face")!;

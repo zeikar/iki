@@ -532,9 +532,10 @@ export interface AutoRigInput {
   outputPath?: string;
   /** Palette-quantize the atlas PNG to this many colours (integer, 2..256).
    *  Omitted = lossless. See renderAtlasToDataUri for the size/quality trade.
-   *  A `nose` layer and the lip set are left out of the quantized page, on a
-   *  second, lossless page of their own, because the palette rims a
-   *  soft-shaded nose's feather and a lip's soft shade. */
+   *  A `nose` layer, the lip set and the lid creases are left out of the
+   *  quantized page, on a second, lossless page of their own, because the
+   *  palette rims a soft-shaded nose's feather and a lip's soft shade and
+   *  greys a crease's soft line. */
   quantizeColors?: number;
   /** Head-turn cues to fit the rig to, as `measure_turn_reference` reports
    *  them. */
@@ -767,13 +768,17 @@ function expectInput<T>(label: string, fn: () => T): T {
  * lossless page for the nose alone did, and the hero's model came to about
  * 1.28 MB, against 3.18 MB with the whole atlas lossless. The lip set's soft
  * lower-lip shade took the same lavender on a picture with lavender hair (a
- * line of it under the mouth at every opening), so its parts share that page:
- * they are small crops, so the page stays small.
+ * line of it under the mouth at every opening), and a lid crease, a thin line
+ * soft along its whole length, was left two or three colours and went from red
+ * to grey (Stella's). They share that page: they are small crops, so the page
+ * stays small.
  */
 const LOSSLESS_PAGE_ROLES: ReadonlySet<string> = new Set([
   "nose",
   ...LIP_ROLES,
   ...LIP_INSIDE_ROLES,
+  "crease_L",
+  "crease_R",
 ]);
 
 /** The parts a crop is sampled by: every part of a role the model holds (a
@@ -854,8 +859,9 @@ async function renderAtlasPage(
  * half-width, `headEdges`, `strandEdges`, the face's `rowHalfWidths`, the
  * face's and hair layers' opaque runs and the nose's dense core, returned as
  * `noseCore`); what the solve settled on comes back in `turn`. Under
- * `quantizeColors` the nose, the lip set and the eye sets are atlased on a second, lossless
- * page, which the palette would otherwise rim; `atlasBytes` sums every page,
+ * `quantizeColors` the nose, the lip set, the lid creases and the eye sets are
+ * atlased on a second, lossless page, which the palette would otherwise rim or
+ * discolour; `atlasBytes` sums every page,
  * the custom page included. The generator replays `input.patches` on the fresh
  * rig before it validates and reports the turn, and what each op moved comes
  * back in `patches`; a refused op writes nothing.
@@ -1335,9 +1341,8 @@ export async function autoRigFromLayers(
       });
     });
 
-    // Under quantizeColors the nose, the lip set and the eye sets are page 1,
-    // lossless (see LOSSLESS_PAGE_ROLES), and page 0 every other crop; otherwise
-    // one page.
+    // Under quantizeColors LOSSLESS_PAGE_ROLES and the eye sets are page 1,
+    // lossless, and page 0 every other crop; otherwise one page.
     const losslessCrops =
       quantizeColors === undefined
         ? []

@@ -163,6 +163,7 @@ import {
 import {
   blinkFold,
   closedLash,
+  creaseBindings,
   browBindings,
   browReach,
   gazeBindings,
@@ -1083,6 +1084,10 @@ function buildPart(
     case "eye_R":
       warps.push(blinkFold(eyeOpen, mesh!, b, plan.eyes.blink));
       bendWithSmile();
+      break;
+    case "crease_L":
+    case "crease_R":
+      bindings.push(...creaseBindings(eyeOpen, box(`eye_${side}`)));
       break;
     case "lash_lower_L":
     case "lash_lower_R":

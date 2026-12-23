@@ -2705,6 +2705,35 @@ describe("autoRigFromLayers", () => {
     }
   });
 
+  it("puts a quantized rig's lid creases on the lossless page too", async () => {
+    const dir = tmpDir();
+    const outPath = path.join(dir, "model.iki");
+    const crease = (name: string, x: number) =>
+      writeLayerPng(dir, name, { x, y: 30, w: 12, h: 2, alpha: 0.5 });
+
+    const result = await autoRigFromLayers({
+      layers: [
+        ...(await writeRequiredLayers(dir)),
+        await crease("crease_R.png", 28),
+        await crease("crease_L.png", 60),
+      ].map((p) => ({ path: p })),
+      outputPath: outPath,
+      quantizeColors: 16,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const model = parseIkiModel(JSON.parse(fs.readFileSync(outPath, "utf8")));
+    expect(
+      (await sharp(pngOf(model.textures![1])).metadata()).paletteBitDepth,
+    ).toBeUndefined();
+    for (const part of model.parts) {
+      expect(part.texture?.index, part.id).toBe(
+        part.id.startsWith("crease_") ? 1 : 0,
+      );
+    }
+  });
+
   it("keeps an unquantized rig's nose on the one shared page", async () => {
     const dir = tmpDir();
     const paths = await writeSoftNoseLayers(dir);
