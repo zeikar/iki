@@ -114,6 +114,33 @@ everywhere else, no shadow, no gradient.
   HAIR) or the outfit (for BODY) is green. That drawing's merges then take
   `"key": "green"` or `"key": "magenta"`.
 
+**A third drawing, SIDES, for a fuller head turn.** `rigPlan: { "turn": {
+"angle": 28 } }` (the **iki-character** skill's field table; `@ikijs/mcp` 0.54.0)
+turns the head as a rotation: the far cheek narrows and the hair of the near side
+comes into view. Offer it when the user wants the head to turn further than the
+default rig does. A picture never shows that hair, so the cut fills it dark and it
+smears beside the temple: use the field only with this drawing merged. It is one
+more image, so name it in the question above:
+
+```text
+Redraw ONLY the character's hair from the reference, at EXACTLY the same
+framing, position and size, in the same <STYLE> and <HAIR COLOURS>, with these
+removed: the bangs<HAIR TO DROP>, face, ears, neck, <CLOTHES AND ACCESSORIES>.
+What stays is the hair of the head itself, as if the bangs had been combed
+away: from the crown the strands sweep down over BOTH SIDES of the skull,
+covering the temples, as fully painted, lit hair, painted continuously from the
+silhouette INWARD until close to the vertical middle of the head; only a narrow
+gap in the middle shows the darker inside. NO bangs, NO face, NO skin, NO
+hollow helmet edge, NO accessory. Background: one flat solid <KEY> everywhere
+else, no shadow, no gradient.
+```
+
+Its `<HAIR TO DROP>` names the side locks and every tail cut as a custom part
+(", the two thin side locks beside the ears, the two long twin tails"): a tail
+left in is painted a second time into the back hair under the part. After its
+merge, render the ±30 turn beside the one before: lit strands where the smear
+was, and no step where the drawing meets the picture's own paint.
+
 Then run the **iki-create-image** skill's `gen-images.sh` from the project root,
 with the picture as `--ref`, one image of each, into `iki-char/gen/` (`mkdir -p
 iki-char/gen` first). The outputs are named relative to that work dir
@@ -124,9 +151,10 @@ gen-images.sh --ref iki-char/picture.png iki-char/gen \
   "<HAIR prompt>::hair.png" "<BODY prompt>::body.png"
 ```
 
-Look at both before merging: the picture's framing (overlay each on the
+(SIDES as `"<SIDES prompt>::sides.png"`; leave out a drawing you do not need.)
+Look at each before merging: the picture's framing (overlay each on the
 picture), the backdrop one flat colour round the top and the sides, no face,
-bangs or clothes in the hair drawing and no hair in the body drawing. A redraw
+bangs or clothes in a hair drawing and no hair in the body drawing. A redraw
 is billed again: ask before it.
 
 **Merge.** One `merge_generated_layer` call per target, each writing over the
@@ -161,6 +189,7 @@ out with none):
 | ------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a tail cut as a custom part under the body (`iki-char/layers/custom/<id>.png`) | HAIR    | `replace`                                                                                                                                                                                       | `local`  | `hair_back`, `hair_front` and every custom part the drawing shows | that tail's side of the canvas from about the chin's row down: it keeps the other tail out, and keeps off the knot and the ribbon the drawing drops                                |
 | `hair_back`                                                                    | HAIR    | `over`; `fill` when the drawing also shows tails cut as custom parts under the body (`over` would paint a second copy of each tail into the back hair under the part, left behind as it swings) | `local`  | as above                                                          | none                                                                                                                                                                               |
+| `hair_back` for a projected turn, after HAIR's merge if there is one           | SIDES   | `over`                                                                                                                                                                                          | `local`  | `hair_back`, `hair_front` and the side locks                      | none                                                                                                                                                                               |
 | `body` under side locks, the face or hair drawn after it (no hole)             | BODY    | `fill`                                                                                                                                                                                          | `local`  | leave out (`[target]`)                                            | the shoulders and below: from under the chin down, the neck's column left out down to the collar (the cut carries the neck up behind the chin; the drawing's neck ends flat there) |
 | `body` with holes under hair cut with `over: "body"`                           | BODY    | `over` (`fill` only repaints paint the body has: it cannot fill a hole)                                                                                                                         | `global` | leave out                                                         | as above; the parts cut with `over` must be in `customParts`, with `"after": "body"`, or they cover nothing                                                                        |
 
@@ -223,7 +252,7 @@ Step 6).
 
 ## What to add to the report (Step 12)
 
-- The two drawings and the layers each was merged into
+- The drawings made and the layers each was merged into
   (`iki-char/merges.json`), any merge dropped on a re-cut and why.
 - If the user declined, or the server was older than 0.40.0: what still breaks,
   as a known limit.

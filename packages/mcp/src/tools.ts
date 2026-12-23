@@ -492,7 +492,8 @@ export function describeRigPlan(): { fields: RigPlanField[] } {
 }
 
 /** The `RIGPLAN:` line: every field's effective value, with the requested one
- *  and the bound when the art's room cut it, or the cue that fitted it. */
+ *  and the bound when the art's room cut it, the cue that fitted it, or the
+ *  plan field that leaves it without effect. */
 export function formatRigPlanReport(r: RigPlanReport): string {
   const fields = RIG_PLAN_FIELDS.map((f) => {
     const value = `${f.path}=${r.effective[f.path]}`;
@@ -505,7 +506,10 @@ export function formatRigPlanReport(r: RigPlanReport): string {
       return `${value} (requested ${asked}, clamped at ${clamp.bound})`;
     }
     const cue = r.overriddenBy[f.path];
-    return cue === undefined ? value : `${value} (fitted by ${cue})`;
+    if (cue === undefined) return value;
+    return cue.startsWith("rigPlan.")
+      ? `${value} (no effect under ${cue})`
+      : `${value} (fitted by ${cue})`;
   });
   return `RIGPLAN: ${fields.join(" ")}`;
 }

@@ -25,6 +25,12 @@ import {
   type TurnModel,
 } from "./fields";
 import { type Profile } from "./profile";
+import {
+  ANGLE_MAX,
+  projectHead,
+  projectedTurn,
+  type HeadShape,
+} from "./projection";
 import { type ResolvedRigPlan } from "./rig-plan";
 import {
   TurnTargetError,
@@ -304,6 +310,9 @@ const STRAND_SLACK = 0.5;
 export interface TurnParams {
   /** The whole turn's amount (1 = the profile). */
   turn: number;
+  /** Degrees the head turns to at an amount of 1 (0: the profile's
+   *  parallax instead of a rotation). */
+  angle: number;
   /** The features' lead over the plate (1 = the profile). */
   lead: number;
   /** The front hair's share of the plate's turn. */
@@ -389,6 +398,7 @@ export function fitTurn(
   const startTurn = targets.eyeShift === undefined ? plan.turn.amount : 1;
   const p: TurnParams = {
     turn: startTurn,
+    angle: plan.turn.angle,
     lead: plan.turn.featureLead,
     follow: plan.hair.follow,
     outline: plan.hair.outlineFollow,
@@ -408,16 +418,25 @@ export function fitTurn(
   // (farEyeRatio): each cue leans a little on the other knob, so a few
   // rounds. The foreshortening is fitted as its product with the turn — the
   // eyes' own width change — so a small turn can still ask for it.
-  let short = false;
+  // A projected turn's narrowing follows from its angle, so there the knob
+  // stays as it is.
+  const projected = plan.turn.angle > 0;
+  const foreFor = ({ fore, turn }: TurnParams) => {
+    const g = fore * turn;
+    return (t: number) => (projected ? fore : g / Math.max(t, 1e-9));
+  };
+  const turnMax = projected ? ANGLE_MAX / plan.turn.angle : TURN_MAX;
+  let short = p.turn > turnMax;
+  p.turn = Math.min(p.turn, turnMax);
   const fitTurnAmount = () => {
     if (targets.eyeShift === undefined) return;
     const e = targets.eyeShift;
-    const g = p.fore * p.turn;
+    const fore = foreFor(p);
     const at = (turn: number) =>
-      cues({ ...p, turn, fore: g / Math.max(turn, 1e-9) }).eyeShift;
-    short = at(TURN_MAX) < e;
-    const turn = short ? TURN_MAX : bisect((t) => at(t) - e, 1e-6, TURN_MAX);
-    p.fore = g / turn;
+      cues({ ...p, turn, fore: fore(turn) }).eyeShift;
+    short = at(turnMax) < e;
+    const turn = short ? turnMax : bisect((t) => at(t) - e, 1e-6, turnMax);
+    p.fore = fore(turn);
     p.turn = turn;
   };
   const fitFore = () => {
@@ -444,9 +463,8 @@ export function fitTurn(
   // slides across, and — best effort — the far iris clear of its strand. A
   // strand that leaves less than half the profile's own turn is left to
   // overlap (reported), not obeyed.
-  const g = p.fore * p.turn;
-  const withTurn = (turn: number) =>
-    build({ ...p, turn, fore: g / Math.max(turn, 1e-9) });
+  const fore = foreFor(p);
+  const withTurn = (turn: number) => build({ ...p, turn, fore: fore(turn) });
   const plateTurn = largestOk(
     (turn) =>
       eyesInPlate(ctx, withTurn(turn)) && chinOverNeck(ctx, withTurn(turn)),
@@ -460,7 +478,7 @@ export function fitTurn(
   if (strandTurn >= 0.5 * Math.min(p.turn, startTurn))
     turn = Math.min(turn, strandTurn);
   if (turn < p.turn - 1e-6 || short) {
-    p.fore = g / Math.max(turn, 1e-9);
+    p.fore = fore(turn);
     p.turn = turn;
     clamped.push("eyeShift");
   }
@@ -657,7 +675,9 @@ export function turnReport(
   const plate = depth(m.face);
   const w = frame.paintedHalfAt(frame.eyeY);
   const report: TurnSolveReport = {
-    radius: round3((w * w) / (2 * Math.max(1e-3, eye - plate))),
+    radius: round3(
+      m.projection?.shape.radius ?? (w * w) / (2 * Math.max(1e-3, eye - plate)),
+    ),
     holdBase: hb,
     depths: {
       eye: round4(eye / hb),
@@ -698,7 +718,7 @@ export function buildTurn(
     | "hairFrontGrid"
     | "crown"
     | "hairBackRows"
-  >,
+  > & { shape?: HeadShape },
   q: TurnParams,
   turn: Profile["TURN"],
 ): TurnModel {
@@ -718,7 +738,8 @@ export function buildTurn(
   const farCorner = lead(turn.eyeFar) - (1 - farScale) * eyeHalf;
   // The back hair, the head's shell: its own turn.
   const shell = A * hh * turn.hairBack;
-  return {
+  const { shape, ...marks } = landmarks;
+  const model: TurnModel = {
     frame,
     face,
     chinLead: A * q.lead * hh * turn.chinLead,
@@ -731,6 +752,7 @@ export function buildTurn(
       near: 1 + q.fore * A * (turn.eyeNearScale - 1),
     },
     brow: { far: lead(turn.browFar), near: lead(turn.browNear) },
+    browScale: { far: 1, near: 1 },
     nose:
       q.nose ??
       (q.noseLead === undefined
@@ -751,6 +773,9 @@ export function buildTurn(
     hairSurface: q.surface,
     earFar: q.earFar,
     earFarScale: 1 + A * (turn.earFarScale - 1),
-    ...landmarks,
+    ...marks,
   };
+  return shape === undefined
+    ? model
+    : projectedTurn(model, projectHead(shape, q.angle * A, q.follow), q);
 }

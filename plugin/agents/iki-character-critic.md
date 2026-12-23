@@ -802,7 +802,13 @@ recommended span). The far ear going almost wholly under the cheek at ±30, or
 staying whole where the head should slide over it, is a `retune` of
 `rigPlan.turn.farEar` (0: the ear holds and the head slides over it; each
 step up keeps more of it showing; hair over the ear's outer half makes what
-is left go under sooner), a value as above. Name at most ONE plan field of any kind per round (a gated
+is left go under sooner), a value as above. A turn that reads as features sliding
+over a face still seen from the front (at ±30 the far half of the face as wide as
+the near one, both ears showing) is a `retune` of `rigPlan.turn.angle`, only when
+`plan-catalog` lists it, its effective value is 0 and `hair_back` is lit hair from
+its outline in past the temples: its first value is 28, not a step from 0. Once
+it is raised a turn too weak or too strong is a step of it, not of `turn.amount`,
+and `hair.outlineFollow`, `hair.crown` and `hair.surface` do nothing. Name at most ONE plan field of any kind per round (a gated
 one is judged alone, never on top of another plan change), never a field the
 `rig-plan-report` lists as `overriddenBy`, never an increase of one it lists as
 `clamped` past its clamp (a reduction inside the recommended span is allowed),
@@ -818,7 +824,8 @@ maps to `rigPlan.eyes.blink` the same way, and the hair's sway
 amplitude, where a render shows it, to `rigPlan.hair.sway`.
 
 A turn `clamped` names (`eyeShift`) ran out of the art's room, not the knob's:
-raising `rigPlan.turn.amount` gains nothing at the face plate's edge or the neck, and at
+raising `rigPlan.turn.amount` (or `rigPlan.turn.angle`, whose product with it
+is the turn) gains nothing at the face plate's edge or the neck, and at
 the bangs' side strand only slides the far iris under it. A turn that still
 reads too weak there is a `retune` of the placement that gave out (the eye in
 `layout.json`) or a `regenerate` of `hair_front` with the side strand clear of
@@ -840,7 +847,7 @@ At the `ParamAngleY` midpoint (15°) the question is whether the face reads as
 tipping — the features moving further than the plate, the face shortening a
 little looking down — or the whole head slides up and down unchanged. No
 plan field reaches the nod: its keyforms are the profile's own vertical
-displacements, which `rigPlan.turn.amount`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
+displacements, which `rigPlan.turn.amount`, `turn.angle`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
 `hair.outlineFollow`, `hair.crown` and `hair.surface` (the turn's) and `eyes.blink` and `hair.sway` (their own
 parameters) all leave as measured. A nod defect local to one feature (one
 feature sliding against its neighbour, say) is therefore a `patch` at the

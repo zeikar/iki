@@ -2238,7 +2238,7 @@ describe("autoRigFromLayers", () => {
 
   it("lists the rig plan's fields", () => {
     expect(describeRigPlan().fields).toEqual(RIG_PLAN_FIELDS);
-    expect(RIG_PLAN_FIELDS).toHaveLength(11);
+    expect(RIG_PLAN_FIELDS).toHaveLength(12);
     expect(RIG_PLAN_FIELDS.filter((f) => f.provisional)).toHaveLength(2);
   });
 
@@ -2255,6 +2255,24 @@ describe("autoRigFromLayers", () => {
     });
     expect(line).toContain(`(requested ${f.default}, clamped at 0.5)`);
     expect(line).not.toContain("undefined");
+  });
+
+  it("tells a field a cue fitted from one another field leaves nothing to do", () => {
+    const line = formatRigPlanReport({
+      requested: {},
+      effective: Object.fromEntries(
+        RIG_PLAN_FIELDS.map((x) => [x.path, x.default]),
+      ),
+      clamped: [],
+      overriddenBy: {
+        "turn.amount": "turnTargets.eyeShift",
+        "hair.crown": "rigPlan.turn.angle",
+      },
+    });
+    expect(line).toMatch(/turn\.amount=1 \(fitted by turnTargets\.eyeShift\)/);
+    expect(line).toMatch(
+      /hair\.crown=[\d.]+ \(no effect under rigPlan\.turn\.angle\)/,
+    );
   });
 
   it("reports turn.noseLead and leaves the eye shift where the default rig has it", async () => {

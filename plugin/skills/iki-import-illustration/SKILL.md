@@ -34,7 +34,7 @@ one when its row comes true, and not before:**
 | `layers.md`          | the picture's layers drawn by an image model, and its arms as parts that move                                 | the user said yes to Step 1b                                        |
 | `face-features.md`   | the eyes and brows as layers drawn from a crop of the face by one more request, and what they change          | the user said yes to Step 1c                                        |
 | `custom-mouth.md`    | a new lip set drawn to match this picture                                                                     | the user requests a custom mouth                                    |
-| `hidden-paint.md`    | the fixes for what a tilt or a swing uncovers, an image model's drawing of hidden hair and clothes among them | Step 10 finds something                                             |
+| `hidden-paint.md`    | the fixes for what a tilt or a swing uncovers, an image model's drawing of hidden hair and clothes among them | Step 10 finds something, or the user wants the head to turn further |
 | `expression-eyes.md` | eyes drawn for `squeeze`, `laugh` and `surprised`                                                             | the user said yes to Step 11                                        |
 
 What an image model draws is always asked for first: the layers (Step 1b), the
@@ -649,7 +649,8 @@ the original corner ink. For a custom set see `custom-mouth.md`. Without
 Pass exactly the role layers the latest cut listed, the side locks
 (`hair_side_L`, `hair_side_R`) among them: a feature that was not found writes
 no layer, and passing a stale file is refused or wrong. Leave
-`rigPlan`, `turnTargets` and `patches` out. `customParts` with their `bakes`
+`rigPlan`, `turnTargets` and `patches` out (`rigPlan.turn.angle` goes with
+`hidden-paint.md`'s SIDES drawing). `customParts` with their `bakes`
 (`custom-parts.md`), `drawnArms` (`layers.md`) and `eyeSets`
 (`expression-eyes.md`) are left out too unless that file says to pass them.
 **Without custom parts there is no bake**: one rig call is this step.

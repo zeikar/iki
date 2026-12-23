@@ -51,6 +51,11 @@ export function buildFaceMesh(
   b: Box,
   head: Cells,
   neckCells: Cells,
+  /** Level rows shared by the head's columns, a column's own below its cut
+   *  collapsed onto it: for a turn that moves neighbouring rows apart
+   *  (`projection.ts`), which folds the slanting cells rows spread over each
+   *  column's own height leave beside the cheek. */
+  level = false,
 ): FaceMesh {
   const vertices: number[] = [];
   const uvs: number[] = [];
@@ -149,6 +154,14 @@ export function buildFaceMesh(
       frame.axisX - frame.headMax + 0.5,
       frame.axisX + frame.headMax - 0.5,
     ];
+    // A level row ends short of a column whose cut lies far higher, so between
+    // that column and the next the head island chords inside the cheek's line
+    // beside an ear, and the turn breaks the line there: a column between them
+    // keeps it on the island.
+    if (level) {
+      const inner = frame.headMax - 0.5 - step / 2;
+      at.push(frame.axisX - inner, frame.axisX + inner);
+    }
     // Without a neck, where the head's edge under an ear ends: it is
     // straight from the head's widest reach (the column above) down to
     // there, so with a column at its end it follows the cheek's line rather
@@ -333,13 +346,21 @@ export function buildFaceMesh(
   const cols = cellsFor(bw(b), head.px, head.min, head.max);
   const rows = cellsFor(bh(b), head.px, head.min, head.max);
   const xs = columns(b.x0, b.x1, cols);
+  const bottomOf = (x: number) => Math.max(b.y0, frame.cutAt(x));
+  const lowest = Math.min(...xs.map(bottomOf));
   indices.push(
     ...island(
       xs,
       (x) => {
-        const bottom = Math.max(b.y0, frame.cutAt(x));
+        const bottom = bottomOf(x);
+        const last = level ? lowest : bottom;
+        const step = (b.y1 - last) / rows;
         return Array.from({ length: rows + 1 }, (_, r) => {
-          const y = b.y1 - ((b.y1 - bottom) * r) / rows;
+          const even = Math.max(bottom, b.y1 - ((b.y1 - last) * r) / rows);
+          // A level row that ends just over the cut goes down to it: what is
+          // left below is a sliver, and one fanned out to a column cut far
+          // higher (under an ear) folds on the least shear.
+          const y = level && even - bottom < 0.7 * step ? bottom : even;
           return { y, uy: y };
         });
       },

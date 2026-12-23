@@ -1002,6 +1002,32 @@ describe.skipIf(findBrowser() === undefined)(
       expect(pngs).toEqual([]);
     }, 60_000);
 
+    it("refuses a field a projected turn leaves nothing to do, and the angle a cue fitted", async () => {
+      const { layers } = await parts();
+      const refused = async (over: Partial<LadderInput>) => {
+        const r = await renderRigPlanLadder({
+          layers,
+          field: "turn.angle",
+          outDir: tmpDir(),
+          ...over,
+        });
+        if (r.ok) throw new Error("expected a refusal");
+        expect(r.kind).toBe("refusal");
+        return r.error;
+      };
+      expect(
+        await refused({
+          field: "hair.crown",
+          values: [0.5],
+          rigPlan: { turn: { angle: 28 } },
+        }),
+      ).toMatch(/^hair\.crown is without effect under rigPlan\.turn\.angle/);
+      // 0, the current value, is the parallax: the cue fits its amount alone.
+      expect(
+        await refused({ values: [28], turnTargets: { eyeShift: 0.15 } }),
+      ).toMatch(/^turn\.angle is fitted by turnTargets\.eyeShift/);
+    }, 60_000);
+
     it("ladders normally on a set with no nose, which ignores turnTargets", async () => {
       const { layers } = await parts(["nose.png"]);
       const r = await ok({

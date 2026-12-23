@@ -267,7 +267,7 @@ describe("turn targets", () => {
     const withOptions = (o: object) => () =>
       generateIkiFromLayerSet(layers, CANVAS, { ...options, ...o });
     expect(withOptions({ rigPlan: { turn: { amuont: 2 } } })).toThrow(
-      /rigPlan\.turn\.amuont is not one of amount, featureLead/,
+      /rigPlan\.turn\.amuont is not one of amount, angle, featureLead/,
     );
     expect(withOptions({ rigPlan: "abc" })).toThrow(
       /rigPlan must be a plain object/,

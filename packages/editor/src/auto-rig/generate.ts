@@ -83,6 +83,7 @@ import { renderedLander, sideIrises, solveContext } from "./context";
 import { buildHeadFrame, fitCrown, type HeadFrame } from "./head";
 import { buildFaceMesh, type Region } from "./face-mesh";
 import { applyPatches } from "./patches";
+import { measureHead, PROJECTED_NECK, type HeadShape } from "./projection";
 import { applyBakes, parseBakes } from "./bakes";
 import {
   buildCustomParts,
@@ -211,6 +212,12 @@ const MESH_CELLS: Record<string, Cells> = {
   hair_side_L: { px: 20, min: 3, max: 24 },
   hair_side_R: { px: 20, min: 3, max: 24 },
   hair_back: { px: 56, min: 3, max: 18 },
+};
+/** The hair's cells under a projected turn (`projection.ts`): a row's motion
+ *  bends near the hair's outline, which a coarser mesh draws as facets. */
+const PROJECTED_CELLS: Record<string, Cells> = {
+  hair_front: { px: 24, min: 3, max: 32 },
+  hair_back: { px: 28, min: 3, max: 36 },
 };
 const NECK_CELLS: Cells = { px: 20, min: 3, max: 12 };
 const FEATURE_MESH_CELLS: Cells = { px: 14, min: 2, max: 12 };
@@ -431,7 +438,7 @@ export function generateIkiFromLayerSet(
     | "hairFrontGrid"
     | "crown"
     | "hairBackRows"
-  > = {
+  > & { shape?: HeadShape } = {
     boxes,
     noseAt: ctx.noseAt,
     noseTopY: ctx.noseBox?.y1,
@@ -440,7 +447,12 @@ export function generateIkiFromLayerSet(
     // The field reads the grid the mesh is built on (the rebuilt frame below
     // differs only in the jaw's cut, which the grid does not read).
     hairFrontGrid: has("hair_front")
-      ? hairFrontGrid(box("hair_front"), solveFrame, boxes)
+      ? hairFrontGrid(
+          box("hair_front"),
+          solveFrame,
+          boxes,
+          cellsOf("hair_front", plan)!,
+        )
       : undefined,
     crown:
       has("hair_front") && plan.hair.surface > 0
@@ -448,8 +460,16 @@ export function generateIkiFromLayerSet(
         : undefined,
     // The parting's roll, the nape's lift and the optional surface use these rows.
     hairBackRows: has("hair_back")
-      ? backHairRows(box("hair_back"), solveFrame)
+      ? backHairRows(box("hair_back"), solveFrame, plan)
       : undefined,
+    shape:
+      plan.turn.angle > 0
+        ? measureHead(
+            solveFrame,
+            has("hair_front") ? box("hair_front").y1 : solveFrame.face.y1,
+            has("hair_front"),
+          )
+        : undefined,
   };
   const build = (q: Parameters<typeof buildTurn>[2]) =>
     buildTurn(solveFrame, landmarks, q, plan.profile.TURN);
@@ -489,7 +509,12 @@ export function generateIkiFromLayerSet(
         body: byRole.get("body")!,
         chin: { x: frame.axisX, y: frame.chinY },
         hh: frame.hh,
-        neckSlide: frame.neck === undefined ? turn.face : undefined,
+        neckSlide:
+          frame.neck !== undefined
+            ? undefined
+            : turn.projection === undefined
+              ? turn.face
+              : PROJECTED_NECK * turn.face,
         pivots: [...arms.values(), ...drawnArms.values()].map(
           (g) => g.shoulder,
         ),
@@ -923,20 +948,29 @@ function shutLashParts(
 }
 
 /** The back hair mesh's vertex rows, model y, top to bottom. */
-function backHairRows(b: Box, frame: HeadFrame): number[] {
-  const { cols, rows } = gridCells("hair_back", b, frame);
+function backHairRows(
+  b: Box,
+  frame: HeadFrame,
+  plan: ResolvedRigPlan,
+): number[] {
+  const { cols, rows } = gridCells("hair_back", b, frame, plan);
   return meshPoints(gridMesh(cols, rows), b)
     .filter((_, i) => i % (cols + 1) === 0)
     .map(([, y]) => y);
 }
+
+/** A role's own cells under the plan's turn, where it has any. */
+const cellsOf = (role: string, plan: ResolvedRigPlan): Cells | undefined =>
+  (plan.turn.angle > 0 ? PROJECTED_CELLS[role] : undefined) ?? MESH_CELLS[role];
 
 /** The cell counts of a role's even grid mesh over `b`. */
 function gridCells(
   role: string,
   b: Box,
   frame: HeadFrame,
+  plan: ResolvedRigPlan,
 ): { cols: number; rows: number } {
-  const cells = MESH_CELLS[role] ?? FEATURE_MESH_CELLS;
+  const cells = cellsOf(role, plan) ?? FEATURE_MESH_CELLS;
   // No coarser than a fraction of the head, whatever its size.
   const px = Math.min(cells.px, meshScale(role, frame));
   return {
@@ -974,7 +1008,13 @@ function buildPart(
   let headStart = 0;
   if (spec.role === "face") {
     const px = faceCellPx(frame);
-    const fm = buildFaceMesh(frame, b, { ...MESH_CELLS.face, px }, NECK_CELLS);
+    const fm = buildFaceMesh(
+      frame,
+      b,
+      { ...MESH_CELLS.face, px },
+      NECK_CELLS,
+      plan.turn.angle > 0,
+    );
     mesh = fm.mesh;
     region = fm.region;
     headStart = fm.headStart;
@@ -988,7 +1028,7 @@ function buildPart(
   ) {
     ({ mesh, xs: knotXs } = mouthMesh(b, lips.knots));
   } else if (spec.family !== "body") {
-    const { cols, rows } = gridCells(spec.role, b, frame);
+    const { cols, rows } = gridCells(spec.role, b, frame, plan);
     mesh = gridMesh(cols, rows);
   }
   if (mesh !== undefined) part.mesh = mesh;
@@ -1230,8 +1270,8 @@ function hairFrontGrid(
   b: Box,
   frame: HeadFrame,
   boxes: TurnModel["boxes"],
+  cells: Cells,
 ): HairFrontGrid {
-  const cells = MESH_CELLS.hair_front;
   const px = Math.min(cells.px, meshScale("hair_front", frame));
   const cols = cellsFor(bw(b), px, cells.min, cells.max);
   const rows = cellsFor(bh(b), px, cells.min, cells.max);

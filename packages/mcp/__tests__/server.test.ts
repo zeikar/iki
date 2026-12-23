@@ -1347,6 +1347,7 @@ describe("MCP server integration", () => {
     const sc = result.structuredContent as { fields: { path: string }[] };
     expect(sc.fields.map((f) => f.path)).toEqual([
       "turn.amount",
+      "turn.angle",
       "turn.featureLead",
       "turn.eyeForeshorten",
       "turn.noseLead",

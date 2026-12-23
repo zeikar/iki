@@ -18,6 +18,7 @@ each constant is what it is.
 | `forearm-pose.ts`     | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
 | `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
 | `fields.ts`           | one displacement field per family, off the profile                                                                                                             |
+| `projection.ts`       | the turn as a projected rotation (`turn.angle`): the head measured off the layers, each surface's travel round it                                              |
 | `grid.ts`             | warp lattices, the AngleX × AngleY bake, and landing a point the engine's way                                                                                  |
 | `solve.ts`            | the profile in this head's pixels; fitting the cues; room, clamps, refusals; report                                                                            |
 | `context.ts`          | what the solve reads off the layers; the lander that reads a rig back as drawn                                                                                 |
@@ -532,6 +533,95 @@ up to 72 px on `hair_front` (median 20), 98 px on `hair_back` (median 30) and
 ±30, the rig's ±15 being interpolated between its 0 and ±30 stops. Her script
 keeps its own turn.
 
+### The projected turn
+
+`turn.angle` (degrees, default 0: the rig of before, byte for byte) rigs the
+head's turn as a rotation projected onto the picture (`projection.ts`) instead
+of the parallax above. The parallax keeps every surface a rigid sheet with its
+own shift, so a larger `turn.amount` slides the face out of hair that stands
+still; here each row of a surface bends round the head, and the size of the
+turn is the angle.
+
+- **The head** (`measureHead`) is measured off the layers at rest: a sphere
+  on the axis, its radius R the plate's half-width 0.35 hh above the eyes, and
+  the hair a dome on it, as tall as the hair on the axis above the eye row and
+  as wide as a least-squares fit to the two hair layers' outline over the brows.
+  The outline itself is read too, stray tips left out (the least over ±0.055 hh,
+  averaged). Without `rowRuns` the held silhouette stands for it.
+- **A row** (`rotateRow`) is a circle of radius r rotated by the angle: a point
+  u along the turn lands at u·cos + √(r² − u²)·sin. On the far side, from where
+  the line of sight to the end of its paint grazes the circle, the row runs
+  straight to that end, which holds, so the far side narrows and never folds.
+  On the near side the circle runs off steeper than a mesh can follow, so from
+  −0.8 r the row is drawn out toward its outline, more the larger the angle.
+  The hair's rows turn so; the face's do not hold at their outline.
+- **The bangs** lie at 1.06 R, their rows smaller circles up the dome, their
+  outline held; `hair.follow` is their angle over the head's, cut at 1.2 (and
+  at 45° in all) and reported `clamped`: past it the forehead under them shears
+  off the eyes' rows, so a `follow` tuned for the parallax (Stella's 1.65) does
+  not carry over.
+- **The skin.** A row of the face stands forward of the head's axis, so turned
+  it is as wide as before and both its outlines go by R·sin times how far
+  forward it stands: 0.4 at the cheeks, 0.8 at the chin, the one fading into the
+  other over 0.19 hh. That keeps the jaw line's curve on both sides; rows held at
+  their outline, as the hair's are, break it at a corner on the far side. Between
+  the outlines the skin goes further, up to R·sin in the middle of the eye row
+  and no further on any other, by one parabola for all rows (shallower where a
+  wide jaw would pass that): one of each row's own width shows the mesh's cells
+  on a shallow jaw (kuro). Level with the eyes the near half goes further than
+  the far one (`lean`), and the far outline loses 0.4 of its travel (`farHold`):
+  it is more the head's own there. From the eyes to 0.45 hh over them it eases
+  into the bangs' field, where there are bangs, so what they cover at rest stays
+  covered; it replaces the forehead's hold.
+- **The features** sit on the sphere at R, the nose at 1.25 R. An eye or a brow
+  narrows round a flatter 1.35 R, a near one never wider than drawn; the mouth by
+  the cosine. The skin round the nose takes half its lead (`noseSkin`), so a
+  glint painted on the plate stays by it, squeezed evenly toward the outline. The
+  features' leads, `turn.eyeForeshorten`, the cues' fits and the room scale these
+  numbers as they scale the profile's; `turnTargets.eyeShift` fits the amount, so
+  the angle turned to, and the narrowing follows from that.
+- **The back hair** travels 0.35 of the bangs' way through its middle, up to the
+  whole of it at the crown, nothing at its outline, less and less under the chin
+  and nothing 1.3 hh below it. So the near side shows the back hair the bangs
+  covered at rest: **its paint there is what the turn looks like**. It must be
+  lit hair, painted from the outline inward past the temples; a hollow, dark
+  inside shows as a dark smear beside the bangs (Stella's first cut).
+- **The rest.** A side lock turns with the bangs at its centre, the far one
+  0.85 as wide, its ends moving less below the chin. The far ear goes in under
+  the cheek as the side of the head does (`turn.farEar` 1: with its root, whole);
+  the near ear's outer edge goes 0.7 of its root's way. A neck the body paints
+  leans after the plate by 0.1 of its travel; one painted on the plate holds.
+- **The meshes** get finer hair grids (`PROJECTED_CELLS`), and the plate's rows
+  run level across its columns: a cell slanted along the jaw folds where its
+  corners travel by different rows. A level row ending just over a column's cut
+  goes down to it: the slivers fanned out under an ear fold otherwise. One more
+  column stands beside the plate's widest, which keeps the cheek's line beside an
+  ear on the head's part of the plate; without it the line breaks over the ear as
+  the head turns (twin-tails, Stella).
+
+The nod is the profile's own. `hair.outlineFollow`, `hair.crown` and
+`hair.surface` have nothing to act on, and the echo lists them in
+`overriddenBy`.
+
+**Where the proportions come from.** An image model drew Stella and bob turned
+from their own front renders; each drawing was laid over its front and the
+travel of the irises, nose, mouth, chin, jaw, ears and hair strands read off.
+Both follow one rotated sphere, and the radius that fits is the plate's own
+half-width above the eyes (181 against 180.4 px on Stella, 165 against 163.4 on
+bob), so R takes no constant. The jaw's constants are the travel of both
+outlines row by row over the chin; they leave out the 0.07 R·sin by which the
+body's own turn moves the whole head. From the chin to the eyes the rig's far
+outline lies within 5 px of the nearer of the two drawings made of each
+character. An image model asked for 30° draws 43 to 49°: that is a three-quarter
+view, too far for a full turn on the parameter, the far eye under half its
+width. Asked for a slight turn it draws about 27°, and the rig at 28 lies on
+that drawing: start there. The proportions are the same for every character. The
+fold report is empty from 22 to 40° on seven corpus characters (bob, mint,
+mint-locks, silver-hood, twin-tails, kuro, Stella); at 45 one cell of the hair
+or the plate gets thin on four of them, and with `hair.follow` at 1.2 one beside
+that added column does from 28 on (mint, under the ear). A pin painted on the
+bangs narrows with them on the far side; as a custom part it keeps its shape.
+
 ## The plate, the neck and the ears
 
 The neck comes one of two ways. Either the torso draws it, rising behind the
@@ -962,6 +1052,7 @@ each field named `group.key`; a field not set is the profile's:
 | Path                  | Was `style.`    | What it tunes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `turn.amount`         | `turn`          | the whole turn — plate, features, hair, the eyes' foreshortening, the far ear's narrowing; ignored when `turnTargets.eyeShift` is given, which fits it instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `turn.angle`          | —               | the degrees the head turns to at `turn.amount` 1, as a projected rotation in place of the parallax (absolute; 0: off, the rig of before; amount × angle turns at most 45°, 28 a natural full turn): see the projected turn. `hair.follow` then scales the bangs' travel, and `hair.outlineFollow`, `hair.crown` and `hair.surface` have no effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `turn.featureLead`    | `featureLead`   | the features' lead over the plate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `turn.eyeForeshorten` | —               | how much the far eye narrows (and the near one widens) as the head turns — the eyes and the front hair's follow of the far eye's corner over its rows, nothing else; turn only, never the nod; ignored when `turnTargets.farEyeRatio` is given, which fits it instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `turn.noseLead`       | —               | how far the nose leads the plate on the turn (the lead over the plate, not the plate's own slide); turn only, the nod keeps the profile's nose depth; ignored when `turnTargets.noseShift` is given, which fits it instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -1005,8 +1096,10 @@ the fitted narrowing over the amount the fit started from; `turn.noseLead` as
 the nose's lead the fit built, over the profile's, or the requested value where
 `turn.amount` or `turn.featureLead` is 0 and there is no lead to measure it
 against), `clamped` (`{ field, bound }` for a plan-owned field the art's room
-cut, and `hair.surface` at bound 0 where the front hair draws no dome or has no
-vertex row above the start row) and `overriddenBy` (path to the `turnTargets` cue that fitted it instead).
+cut, `hair.follow` past what a raised `turn.angle` takes, and `hair.surface` at bound 0 where the front hair draws no dome or has no
+vertex row above the start row) and `overriddenBy` (path to the `turnTargets`
+cue that fitted it instead, or to `rigPlan.turn.angle`, under which
+`hair.outlineFollow`, `hair.crown` and `hair.surface` have no effect).
 
 `options.turnTargets` are the cues `measure_turn_reference` reads off a front
 and a turned image. With none, the profile itself renders and the report says
@@ -1014,16 +1107,17 @@ what the cues then read. A given cue is fitted by the one knob it reads, and
 owns the plan field it fits — the plan's value for that field has no say
 (the echo's `overriddenBy` names it):
 
-| Cue           | Owns                  |
-| ------------- | --------------------- |
-| `eyeShift`    | `turn.amount`         |
-| `farEyeRatio` | `turn.eyeForeshorten` |
-| `noseShift`   | `turn.noseLead`       |
+| Cue           | Owns                                                                       |
+| ------------- | -------------------------------------------------------------------------- |
+| `eyeShift`    | `turn.amount` (and a raised `turn.angle`: the head turns to their product) |
+| `farEyeRatio` | `turn.eyeForeshorten`                                                      |
+| `noseShift`   | `turn.noseLead`                                                            |
 
 `turn.featureLead`, `hair.*` and `eyes.blink` are never fitted.
 
 - `eyeShift` (the eye pair's slide against the head's silhouette, over its
-  half-width) by the turn's amount, up to 3× the profile's — past that, or
+  half-width) by the turn's amount, up to 3× the profile's (under a raised
+  `turn.angle`, up to 45°) — past that, or
   past the art's room, it is clamped;
 - `farEyeRatio` (far/near eye width, over the same at rest) by the eyes'
   foreshortening — the profile's 0.8 / 1.05 is 0.76;

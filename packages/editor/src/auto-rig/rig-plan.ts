@@ -21,6 +21,10 @@ export interface RigPlan {
   turn?: {
     /** The whole turn — plate, features and hair. */
     amount?: number;
+    /** Degrees the head turns to at ParamAngleX 30 (times `amount`), as a
+     *  projected rotation of a head measured off the layers. 0 is off: the
+     *  profile's parallax. */
+    angle?: number;
     /** How far the features lead the plate. */
     featureLead?: number;
     /** How far the eyes foreshorten as the head turns (turn only). */
@@ -133,6 +137,23 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     what: "the whole head turn — plate, features, hair and the eyes' foreshortening",
   },
   {
+    path: "turn.angle",
+    group: "turn",
+    key: "angle",
+    kind: "absolute",
+    unit: "degrees at ParamAngleX 30",
+    default: 0,
+    range: [0, 45],
+    recommended: [22, 34],
+    step: 4,
+    poses: TURN_POSES,
+    cue: "turn.achieved.eyeShift",
+    fitBy: null,
+    provisional: false,
+    migratedFrom: null,
+    what: "the angle the head turns to, as a rotation projected onto the picture instead of the profile's parallax: the face, its features and the bangs travel round a head measured off the layers, the far side narrows, the near ear and the side of the hair come into view, and the hair's own outline holds (0: off, the parallax). It shows the hair_back paint beside the bangs, so that layer must be painted, lit, from the outline inward, and hair_front needs clean opaque edges. A natural full turn is about 28. The head turns to amount × angle, at most 45; hair.follow scales the bangs' travel; hair.outlineFollow, hair.crown and hair.surface do nothing while it is on",
+  },
+  {
     path: "turn.featureLead",
     group: "turn",
     key: "featureLead",
@@ -198,7 +219,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "how far the far ear's outer edge follows the face on the turn (0: it holds and the head slides over it, about half of a default-sized ear going under the face; 1: it rides with the face and stays whole)",
+    what: "how far the far ear's outer edge follows the face on the turn (0: it holds and the head slides over it, about half of a default-sized ear going under the face, all of it under turn.angle; 1: it rides with the face and stays whole)",
   },
   {
     path: "hair.follow",
@@ -215,7 +236,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting while hair.surface is 0`,
+    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect; under turn.angle the bangs' angle over the head's, at most 1.2 and 45 degrees in all); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting while hair.surface is 0`,
   },
   {
     path: "hair.outlineFollow",
@@ -307,6 +328,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
 export interface ResolvedRigPlan {
   turn: {
     amount: number;
+    angle: number;
     featureLead: number;
     eyeForeshorten: number;
     noseLead: number;
@@ -399,9 +421,11 @@ export interface RigPlanReport {
   requested: RigPlan;
   /** Every catalog path → the value the rig built with. */
   effective: Record<string, number>;
-  /** Plan-owned fields the art's room cut, with the value they stopped at. */
+  /** Plan-owned fields the art's room or the plan's own limits cut, with the
+   *  value they stopped at. */
   clamped: { field: string; bound: number }[];
-  /** Fields a given `turnTargets` cue fitted instead: path → cue. */
+  /** Fields something else decided: path → the `turnTargets` cue that fitted
+   *  it, or the plan field that leaves it nothing to do. */
   overriddenBy: Record<string, string>;
 }
 
@@ -418,6 +442,7 @@ export function rigPlanReport(
     )[f.group][f.key];
   }
   const { params } = fit;
+  const { projection } = fit.model;
   effective["turn.amount"] = params.turn;
   // The fit and the room clamp rescale `fore` to keep the eyes' own
   // narrowing, so the final `fore` is not the field's value: it is the
@@ -425,7 +450,10 @@ export function rigPlanReport(
   if (targets.given.has("farEyeRatio")) {
     const start = targets.given.has("eyeShift") ? 1 : plan.turn.amount;
     if (start !== 0) {
-      effective["turn.eyeForeshorten"] = (params.fore * params.turn) / start;
+      effective["turn.eyeForeshorten"] =
+        projection === undefined
+          ? (params.fore * params.turn) / start
+          : params.fore;
     }
   }
   if (params.nose === undefined) {
@@ -433,27 +461,51 @@ export function rigPlanReport(
   } else {
     const { TURN } = plan.profile;
     const lead =
-      params.turn * params.lead * fit.model.frame.hh * (TURN.nose - TURN.face);
+      projection === undefined
+        ? params.turn *
+          params.lead *
+          fit.model.frame.hh *
+          (TURN.nose - TURN.face)
+        : params.lead * (projection.nose - fit.model.face);
     if (lead !== 0) {
       effective["turn.noseLead"] = (params.nose - fit.model.face) / lead;
     }
   }
   const clamped: RigPlanReport["clamped"] = [];
+  const overriddenBy: Record<string, string> = {};
+  if (projection !== undefined) {
+    for (const key of ["outlineFollow", "crown", "surface"])
+      overriddenBy[`hair.${key}`] = "rigPlan.turn.angle";
+    if (projection.follow < plan.hair.follow) {
+      effective["hair.follow"] = projection.follow;
+      clamped.push({ field: "hair.follow", bound: projection.follow });
+    }
+  }
   // A field with no dome to draw, or no row above the start row, does nothing.
-  if (plan.hair.surface > 0 && !hairSurfaced(fit.model)) {
+  if (
+    projection === undefined &&
+    plan.hair.surface > 0 &&
+    !hairSurfaced(fit.model)
+  ) {
     effective["hair.surface"] = 0;
     clamped.push({ field: "hair.surface", bound: 0 });
   }
-  const overriddenBy: Record<string, string> = {};
   const owned = [
     ["eyeShift", "turn.amount"],
+    // The head turns to their product, so the cue leaves neither a say.
+    ...(projection === undefined
+      ? []
+      : ([["eyeShift", "turn.angle"]] as const)),
     ["farEyeRatio", "turn.eyeForeshorten"],
     ["noseShift", "turn.noseLead"],
   ] as const;
   for (const [cue, path] of owned) {
     if (targets.given.has(cue)) {
       overriddenBy[path] = `turnTargets.${cue}`;
-    } else if ((fit.clamped as string[]).includes(cue)) {
+    } else if (
+      (fit.clamped as string[]).includes(cue) &&
+      path !== "turn.angle"
+    ) {
       clamped.push({ field: path, bound: effective[path] });
     }
   }
