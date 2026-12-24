@@ -677,8 +677,10 @@ crossfade's own: say so once, as no finding.
 
 On a full body, `rig` also looks at `body-renders` for: a gap or seam at a
 shoulder's cap at `ParamArmL` / `ParamArmR` 16 and 32; the elbow's cap at
-`ParamElbowL` / `ParamElbowR` −10, 45 and 90; the legs planted — the feet still — at every
-BodyAngle pose; and a smooth waist, with no kink at the hip line. With a pose forearm, at
+`ParamElbowL` / `ParamElbowR` −10, 45 and 90; the feet still at every
+BodyAngle pose (the legs too, unless `legs.sway`'s effective value is over 0:
+the hips then shift, tilt and sink over the feet, by design); and a smooth
+waist, with no kink at the hip line. With a pose forearm, at
 `full-pose-l` and `full-pose-r` no hanging forearm or elbow cap shows and the
 pose forearm's elbow end covers the seam at the arm's elbow; the hand draws
 over the hair and the face where it passes; the joint stays closed at
@@ -820,7 +822,11 @@ further than its outline) is a `retune` of `rigPlan.body.angle`, only when
 chest: its first value is 10, not a step from 0; once raised, a turn too weak or
 too strong there is a step of it. Under it the far half of the chest narrows and
 its middle goes further than the shoulders, by design; a drawstring or a strap that
-slides under the far sleeve is a step of it down. Name at most ONE plan field of any kind per round (a gated
+slides under the far sleeve is a step of it down. On a full body, legs that
+stand like two posts while the body leans or sinks over them are a `retune` of
+`rigPlan.legs.sway`, only when `plan-catalog` lists it and its effective value
+is 0 with no clamp: its first value is 1, not a step from 0; once raised, a step
+down where a knee, an ankle or the waist kinks. Name at most ONE plan field of any kind per round (a gated
 one is judged alone, never on top of another plan change), never a field the
 `rig-plan-report` lists as `overriddenBy`, never an increase of one it lists as
 `clamped` past its clamp (a reduction inside the recommended span is allowed),
@@ -864,7 +870,7 @@ of tipping is then a `retune` of it, its first value 18, not a step from 0; once
 raised, a nod too weak or too strong is a step of it. The others,
 `rigPlan.turn.amount`, `turn.angle`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
 `hair.outlineFollow`, `hair.crown` and `hair.surface` (the turn's), `eyes.blink` and `hair.sway` (their own
-parameters) and `body.angle` (the body's turn, half of it with the head's) all leave the nod as measured. A nod defect local to one feature (one
+parameters) and `body.angle` and `legs.sway` (the body's own, a share of them with the head's turn and tilt) all leave the nod as measured. A nod defect local to one feature (one
 feature sliding against its neighbour, say) is therefore a `patch` at the
 `ParamAngleY` stop past the 15° render, which shows it at half strength —
 except a second crown on the bottom row, which is the art (`turn`, above); a

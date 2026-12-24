@@ -366,8 +366,8 @@ export interface CustomPart {
   after: string;
   /** What it hangs on: `headDeformer` (the default), or `bodyWarp` for a part
    *  worn on the body (a bow on the chest), which then moves with the torso
-   *  and not with the head. `bodyWarp` needs a `body` layer, and the part's box
-   *  within 6 px of the body's. */
+   *  and not with the head. `bodyWarp` needs a `body` layer; its lattice widens
+   *  to a part that reaches past the body (a skirt), its bakes' pushes too. */
   deformer?: string;
   /** The art does not bend (a hairpin, a ribbon): a bake that bends it more
    *  than 0.0025 face widths at a stop is refused (`BakeError`). */

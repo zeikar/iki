@@ -128,6 +128,35 @@ export interface ParsedBakes {
   meshes: Map<string, MeshChoice>;
 }
 
+/**
+ * How far a part at `box` can come to reach, canvas px: its box, and past each
+ * edge the most each of its targets pushes out over its stops, summed, as the
+ * targets themselves are.
+ */
+export function bakedReach(id: string, box: Box, bakes?: ParsedBakes): Box {
+  const [left, up, right, down] = [
+    ([dx]: Point) => -dx,
+    ([, dy]: Point) => -dy,
+    ([dx]: Point) => dx,
+    ([, dy]: Point) => dy,
+  ].map((past) =>
+    (bakes?.targets ?? [])
+      .filter((t) => t.parts.includes(id))
+      .map((t) =>
+        [...t.stops.values()]
+          .flat()
+          .reduce((most, by) => Math.max(most, past(by)), 0),
+      )
+      .reduce((sum, most) => sum + most, 0),
+  );
+  return {
+    x: box.x - left,
+    y: box.y - up,
+    w: box.w + left + right,
+    h: box.h + up + down,
+  };
+}
+
 function mirrorLattice(lattice: Point[], cols: number, rows: number): Point[] {
   const out: Point[] = new Array(lattice.length);
   for (let r = 0; r <= rows; r++) {
@@ -921,6 +950,6 @@ function checkRoom(
     .filter((t) => t.parts.includes(id) && params.includes(t.param))
     .map((t) => `bakes.targets[${parsed.targets.indexOf(t)}] ("${t.id}")`);
   throw new BakeError(
-    `${names.join(", ")}: "${id}" leaves its warp's lattice on ${axis === 0 ? "x" : "y"} (${up ? (axis === 0 ? "right" : "down") : axis === 0 ? "left" : "up"} edge): ${params.join(", ")} together move a vertex ${over.toFixed(2)} px past the ${room.toFixed(2)} px of room the lattice leaves there (it ends ${BODY_GRID_PAD} px past the body; the engine pins what leaves it)`,
+    `${names.join(", ")}: "${id}" leaves its warp's lattice on ${axis === 0 ? "x" : "y"} (${up ? (axis === 0 ? "right" : "down") : axis === 0 ? "left" : "up"} edge): ${params.join(", ")} together move a vertex ${over.toFixed(2)} px past the ${room.toFixed(2)} px of room the lattice leaves there (it ends ${BODY_GRID_PAD} px past the body, or where a part worn on it reaches; the engine pins what leaves it)`,
   );
 }

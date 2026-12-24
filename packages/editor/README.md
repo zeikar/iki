@@ -93,8 +93,8 @@ it), the ears lag the face, the far one held while the head slides partly over i
 On diagonal turns the eyes and brows tilt together. AngleZ rolls the head
 14° about the chin.
 A `body` rides a body warp that breathes, follows the head's turn and tilt a
-little and turns on `ParamBodyAngleX/Y/Z`, its legs planted, and the head
-hangs from it. A neck painted on the torso bends toward the jaw above
+little and turns on `ParamBodyAngleX/Y/Z`, its legs planted (its feet alone
+under `rigPlan.legs.sway`), and the head hangs from it. A neck painted on the torso bends toward the jaw above
 the head and arm pivots. `arm_L` / `arm_R`, each a whole arm drawn hanging with its
 shoulder at the top, hang from it too: each becomes an elbow cap, an upper
 arm and a forearm cut from the one crop, turning about the shoulder and the
@@ -110,9 +110,9 @@ whether the silhouette holds) — are **fitted** each by the one knob it reads:
 the turn's amount, the eyes' foreshortening, the hair's width, a feature's own
 shift. With none given the profile itself renders (`DEFAULT_TURN_TARGETS`
 expresses it in the cues' units). `options.rigPlan` tunes a character from the
-profile in five groups (`turn`, `nod`, `hair`, `eyes`, `body`: the whole turn, the
+profile in six groups (`turn`, `nod`, `hair`, `eyes`, `body`, `legs`: the whole turn, the
 features' lead, the far ear's follow, the projected nod, the front hair's follow, its outline's and its top's share, the blink, the
-hair sway and the projected torso), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
+hair sway, the projected torso and the hips' sway over the feet), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
 stops (`RigPatch`), replayed on every rig and reported through
 `options.onPatchesApplied`. A feature-grid patch still takes −30, 0 or 30
 on each axis. Its correction interpolates linearly through the intermediate
@@ -121,7 +121,8 @@ auto-rigger has no role for (`CustomPart`: `id`, `layer`, `anchor`, `tie`,
 `after`, and `occlusion`: roles whose parts hide it by an amount keyed on a
 parameter), unrigged on `headDeformer` (or, with `deformer: "bodyWarp"`, on the
 torso's warp) with a plain mesh and drawn after the `after` role's last part; the rest of the model is as without them but for
-the `order` of every part after an inserted one (a set rigged without
+the `order` of every part after an inserted one and, under a part worn on the
+body that reaches past it with its bakes' pushes added, a wider torso's warp (a set rigged without
 `customParts` is byte-identical), and a malformed entry throws
 `CustomPartError`. `options.eyeSets` (`EyeSet`: an `expression` of
 the model with a plain-identifier id, drawn `eyes` per side and optional

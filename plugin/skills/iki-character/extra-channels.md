@@ -107,13 +107,16 @@ line reads; this file does not restate them.
   of the lattice near the hairline zero and grade them to the full lag at the
   tips, with a stop at the half value too. `hair_front`'s mesh has about 32 px
   cells, so a field finer than that is read at its vertices only.
-- **A weight shift.** Put the largest pull at the pelvis (the waistband's
+- **A weight shift.** From `@ikijs/mcp` 0.58.0 `rigPlan.legs.sway` makes one on
+  the body's own angles: use that, and a channel only for a shift something else
+  drives. For the channel, put the largest pull at the pelvis (the waistband's
   row) and let it fall in a straight line to zero at the ankles, the feet
   held, with the rows just above the waistband following a little. A peak at
   the thigh under a held waistband bows the legs and shears the shorts, and
   reads as knees swaying under a still pelvis.
 - **The body's room.** The body's lattice ends 6 px past its box, and no
-  vertex may land outside it. That limits the body's outline at the box's
+  vertex of `body` may land outside it (for a custom part worn on the body it
+  widens, so that part has no such limit). That limits the body's outline at the box's
   edges, not the size of a pull: legs that stand well inside the box of a
   wider jacket can shift by tens of px, and a shift of a few px is hard to
   see on a whole figure. Hold the lattice's outer columns still, or keep
@@ -121,7 +124,8 @@ line reads; this file does not restate them.
   keep the SUM of their largest pulls inside it: two channels that each fit
   and leave together are refused. The head, the neck and the arms do not
   follow a body bake; it moves the torso's drawing.
-  A vertex under the hips' line at rest keeps the written displacement at
+  A vertex under the hips' line at rest (under the ankles', with
+  `rigPlan.legs.sway`) keeps the written displacement at
   every pose; one above it is carried by the body warp there.
 - **A spring.** Lag for a movement that trails and returns to rest, follow for
   one that holds while the input is held. Pick an input something moves: the

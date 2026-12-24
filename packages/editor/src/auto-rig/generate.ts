@@ -3,7 +3,8 @@
  *
  * The rig's shape is a 2D head rig's usual one (`profile.ts`): a body warp
  * (`body.ts`) that breathes, follows the head's turn and tilt a little and
- * turns on BodyAngleX/Y/Z, its legs planted; a head deformer hung from it
+ * turns on BodyAngleX/Y/Z, its legs planted (its feet alone under the plan's
+ * `legs.sway`, `legs.ts`); a head deformer hung from it
  * that rolls about the chin and breathes; each arm hung from it too, as an
  * upper arm, a forearm and an elbow cap turning about the shoulder and the
  * elbow (`arms.ts`; a side given in `drawnArms` is one rigid part turning
@@ -93,7 +94,7 @@ import {
   type HeadShape,
 } from "./projection";
 import { nodLayer } from "./nod-layer";
-import { applyBakes, parseBakes } from "./bakes";
+import { applyBakes, bakedReach, parseBakes } from "./bakes";
 import {
   buildCustomParts,
   checkCustomParts,
@@ -542,6 +543,13 @@ export function generateIkiFromLayerSet(
   const bodyWarp = has("body")
     ? buildBodyWarp({
         torso,
+        sway: plan.legs.sway,
+        worn: entries
+          .filter((e) => e.deformer === BODY_WARP_ID)
+          .map((e) => {
+            const reach = bakedReach(e.id, e.layer.bbox, bakes);
+            return boxOfPixels(reach, canvas.width, canvas.height);
+          }),
         body: byRole.get("body")!,
         chin: { x: frame.axisX, y: frame.chinY },
         hh: frame.hh,
@@ -847,7 +855,7 @@ export function generateIkiFromLayerSet(
       plan,
       targets,
       fit,
-      bodyWarp?.angle ?? 0,
+      bodyWarp ?? { angle: 0, sway: 0 },
     ),
   );
   if (hasNose && options.onTurnSolved) {

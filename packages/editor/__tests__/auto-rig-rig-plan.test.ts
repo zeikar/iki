@@ -337,7 +337,7 @@ describe("rigPlan", () => {
   });
 
   it("keeps a consistent catalog", () => {
-    expect(RIG_PLAN_FIELDS).toHaveLength(14);
+    expect(RIG_PLAN_FIELDS).toHaveLength(15);
     expect(
       RIG_PLAN_FIELDS.filter((f) => f.provisional).map((f) => f.path),
     ).toEqual(["turn.eyeForeshorten", "turn.noseLead"]);

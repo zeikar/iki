@@ -15,6 +15,7 @@ each constant is what it is.
 | `face-mesh.ts`        | the face plate's mesh: a head island and, under the jaw, a neck island                                                                                         |
 | `body.ts`             | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                                                              |
 | `torso.ts`            | the torso's turn as a projected rotation (`body.angle`): the chest's depth and width off the layers, its travel, the angle held short of a fold                |
+| `legs.ts`             | the standing legs (`legs.sway`): the hips' poses over planted feet, how far each point goes with them                                                          |
 | `arms.ts`             | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
 | `forearm-pose.ts`     | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
 | `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
@@ -178,7 +179,7 @@ the head:
 | side locks           | as the front hair (graded above its end row), down to the row where the lock first shows under the bangs; below it, the plate's                                                                                                                                                                 | `hair_side_*`: eased from the one to the other over 0.2 hh by row alone, a shear; from there down the lock keeps its width (see The side locks)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | back hair            | 0.036                                                                                                                                                                                                                                                                                           | the head's shell follows the head, 0.3 of the plate's slide: the face still moves in front of it, and the front hair's held edges move with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | neck (under the jaw) | 0                                                                                                                                                                                                                                                                                               | the chin slides over it; the chin's shade on it slides with the chin (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| torso                | 0.03 at the chest (`bodyFollowX` × BodyAngleX's slide)                                                                                                                                                                                                                                          | the body warp's follow, easing to nothing at the hips: the legs stay planted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| torso                | 0.03 at the chest (`bodyFollowX` × BodyAngleX's slide)                                                                                                                                                                                                                                          | the body warp's follow, easing to nothing at the hips: the legs stay planted (`legs.sway` moves the hips too)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 The near eye travels 1.2 × `lead` farther than the far eye. Each brow
 travels with its eye. The mouth takes the mean of the two shifts. The
@@ -886,7 +887,8 @@ from −30 through +30 on AngleX and at −30, 0, +30 on AngleY (and −20 and �
 With a `body` layer, the body rides one root warp, `bodyWarp` (`body.ts`). It
 turns the upper body on BodyAngleX/Y/Z (±10), follows the head's turn
 (AngleX) and tilt (AngleZ) a little, and breathes, while everything under the
-hips stays planted. `headDeformer` hangs from it: a matrix deformer under a
+hips stays planted (under `legs.sway` the feet are, and the hips move: The
+standing legs). `headDeformer` hangs from it: a matrix deformer under a
 warp rides the cell that holds its pivot rigidly (the engine's
 `warpRigidFrame`), so the head moves and turns with the upper body but is
 never sheared or narrowed by it.
@@ -901,6 +903,12 @@ its row line's weight times one field. Its row lines run, top to bottom:
   eases out of the hips and into the chest;
 - the hips' line, weight 0, and one weight-0 cell down to 6 px under the lower
   of the hips and the body's bottom.
+
+A custom part worn on the body widens it, each edge out to that part's box and
+as far as its bakes push it there, each target's most over its stops, summed over
+the targets: the engine pins what leaves a lattice, and a skirt or a coat is
+wider than the body in it. A part whose box, grown by those pushes, stays inside leaves the
+lattice as it was.
 
 Every pivot lies above `yFull`, and the engine binds a point on a row line
 into the cell below it, so each pivot's cell is all weight 1: it moves by one
@@ -1056,6 +1064,51 @@ buttons as one sheet; here what stands forward travels furthest.
   the chest lean by up to 15 to 19° at BodyAngleX 10, and up to 27° with the
   head's full turn on top. Fine lines on the far half break up at small sizes,
   as the engine shrinks textures without mipmaps.
+
+### The standing legs
+
+`legs.sway` (default 0: everything under the leg split stands still, byte for
+byte) moves the hips over planted feet (`legs.ts`), as a weight shift does:
+without it a full body turns and leans from the waist over two posts.
+
+- **The poses.** On BodyAngleX the hips shift the way the chest turns; on
+  BodyAngleZ they shift against the lean and tilt, the weight on one leg and
+  the other's knee let in; on BodyAngleY −10 they sink and both knees go out,
+  and on +10 they hardly rise, the legs being straight already. The head's turn
+  and tilt take 0.35 and 0.2 of the first two. Everything above rides along,
+  the arms and the head as it hangs from the warp.
+- **The lean.** A hip shift alone would carry the head against the lean, so
+  the chest rolls a further 3.5° over the hips on BodyAngleZ: the figure bends
+  into an S and the head ends a little to the side it leans to.
+- **The lines.** The hip joints lie a little over the leg split, the knees 0.6
+  and the ankles 0.1 of the way from the soles up to the split. Between two
+  lines the motion is linear, so the lattice has those rows and no others
+  below the ramp, and a shin or a thigh stays straight. From the ankles down
+  nothing moves.
+- **The knees** go each by its own shift, blended over the gap between them on
+  their row (`rowRuns`: the gap nearest the chin's axis, so a coat's tail beside a leg is not taken for one, unless the knees touch), and over 0.029 of the height at least (more with a
+  sway over 1), or a knee let in would fold the gap. So a knee goes as one piece where the gap is that wide, but for up to 12 px of its
+  inner edge where the blend ends on a column the lattice already has, and on a
+  narrower one its inner edge goes less.
+  The lattice has a column at each end of the blend, on a lattice of any width.
+- **Sizes** are shares of the height from the soles to the chin, not of the head
+  unit: by the head, a short body under a big one would sink a quarter of its
+  legs and lean the wrong way.
+- **Under `body.angle`** the hips turn after the chest by 0.6 of its angle,
+  easing to nothing at the ankles, where alone it eases out at the split.
+- **A cut body** whose legs show is held at the cut, where its feet would be,
+  and its knees stay straight, their row not being in the picture.
+- **The hold.** By tenths, to where no cell comes to less than a tenth of its
+  area (the fold report's collapse) and none loses four fifths of its width
+  under `body.angle`; the echo reports it `clamped`. Without two legs drawn
+  apart (a bust, a long dress) it is held at 0.
+- **The evidence.** The values are our own, picked by eye on one figure moving
+  and then looked at on three others (Mint, mint-locks, silver-hood): the same
+  values stand on all four. At 1.5 the poses still
+  hold on the first and the leg kinks at the ankle.
+- A skirt drawn on the body goes with it, its hem read as the split, and looks
+  right but stiff. Cut apart and worn (`customParts` on `bodyWarp`), it can
+  swing on springs of its own.
 
 ## The arms
 
@@ -1237,7 +1290,7 @@ nothing there.
 
 ## The rig plan and the fit
 
-`options.rigPlan` tunes a character from the profile. It has five groups,
+`options.rigPlan` tunes a character from the profile. It has six groups,
 each field named `group.key`; a field not set is the profile's:
 
 | Path                  | Was `style.`    | What it tunes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -1256,6 +1309,7 @@ each field named `group.key`; a field not set is the profile's:
 | `hair.sway`           | `sway`          | the hair sway amplitude                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `eyes.blink`          | `blink`         | how far the upper lid comes down at the eye's ends, over the eye's height (its middle lands lower, along the lower lid)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `body.angle`          | —               | the degrees the torso turns to at ParamBodyAngleX 10, and half of them with the head at ParamAngleX 30, as a projected rotation in place of the profile's slide (absolute, at most 15; 0: off, the rig of before; 10 a natural full turn): see the projected torso. Needs a `body`; without one the echo reports it `clamped` at 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `legs.sway`           | —               | how far the hips move over the planted feet as the body turns, leans and sinks, the legs leaning and the knees bending with them, as a multiple of our own poses (absolute, at most 1.5; 0: off, the rig of before; 1 the poses as picked): see the standing legs. Needs a `body` whose legs are drawn apart; without one the echo reports it `clamped` at 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Defaults, hard ranges, recommended spans (the span our candidates rendered
 without a defect on our own characters; at the top end `turn.amount` and
@@ -1291,7 +1345,8 @@ the nose's lead the fit built, over the profile's, or the requested value where
 against), `clamped` (`{ field, bound }` for a plan-owned field the art's room
 cut, `hair.follow` past what a raised `turn.angle` takes, `nod.angle` at bound 0
 without `turn.angle`, `body.angle` at bound 0 without a `body` or at the angle a
-chest narrow for its depth is held at, and `hair.surface` at bound 0 where the front hair draws no dome or has no
+chest narrow for its depth is held at, `legs.sway` at bound 0 without two legs
+drawn apart or at the sway its cells are held at, and `hair.surface` at bound 0 where the front hair draws no dome or has no
 vertex row above the start row) and `overriddenBy` (path to the `turnTargets`
 cue that fitted it instead, or to `rigPlan.turn.angle`, under which
 `hair.outlineFollow`, `hair.crown` and `hair.surface` have no effect).
@@ -1308,7 +1363,7 @@ owns the plan field it fits — the plan's value for that field has no say
 | `farEyeRatio` | `turn.eyeForeshorten`                                                      |
 | `noseShift`   | `turn.noseLead`                                                            |
 
-`turn.featureLead`, `nod.angle`, `hair.*`, `eyes.blink` and `body.angle` are never fitted.
+`turn.featureLead`, `nod.angle`, `hair.*`, `eyes.blink`, `body.angle` and `legs.sway` are never fitted.
 
 - `eyeShift` (the eye pair's slide against the head's silhouette, over its
   half-width) by the turn's amount, up to 3× the profile's (under a raised
@@ -1420,15 +1475,16 @@ layer's), the role whose layer it is fixed against, where it meets that layer
   warp2d: see the projected nod).
 - **On the body** — with `deformer: "bodyWarp"` the part rides the torso's warp
   instead, as the body's own drawing there does, and nothing of the head
-  reaches it. The set needs a `body` layer, and the part's box may reach
-  `BODY_GRID_PAD` (6 px) past the body's, the least the warp's lattice covers:
-  the engine pins what leaves a lattice. Its motion on the rig's parameters is
+  reaches it. The set needs a `body` layer. A part that reaches past the body
+  widens the warp's lattice (The body). Its motion on the rig's parameters is
   the body's; a bake moves it on a parameter `extraParameters` declares, and
   is refused on any other.
 - **Kept out of the head's measurement** — a custom layer is never in the
   layer set the turn, the frame and the grids read, so adding one changes
   nothing else: the model without it is the model with it minus the part
-  (and the `order`s), and the turn and rig-plan reports are equal. It is also
+  (and the `order`s), and the turn and rig-plan reports are equal. One worn on the body whose box, grown by its bakes' pushes, leaves the body's lattice is the exception: the body warp's lattice is
+  wider, so its lines, the body's mesh and where `body.angle` and `legs.sway`
+  are held can differ. A custom part is also
   built after the patch replay and the role loops, which look every part up by
   role, so a patch aimed at it is an unknown target.
 - **Occlusion** — `occlusion: { by, parameter, stops }` hides the part where
@@ -1446,7 +1502,7 @@ layer's), the role whose layer it is fixed against, where it meets that layer
 - **Refused** — `CustomPartError`, `customParts[i].<field>`, before anything
   is rigged: an id that is not a plain identifier, a role's name or a part id a
   role yields, or repeated; a layer or box off the canvas; on `bodyWarp`, a
-  set without a body or a box past the lattice; an `anchor` or
+  set without a body; an `anchor` or
   `after` that is not a role of the set; a `tie` outside either box; any
   `deformer` but `headDeformer` and `bodyWarp`; a `rigid` that is not true or false; an
   `occlusion` with an unknown key, a `by` that is empty, repeats a role or names a role the set lacks (the
@@ -1819,7 +1875,8 @@ refusal rigs nothing.
   so it rides the warp: at any pose a vertex lands where the warp maps its
   rest position plus the written displacement. A vertex under the hips' line
   (weight 0) at rest and still under it once displaced lands as written at
-  every pose of the rig's parameters; one above the line, or lifted over it by
+  every pose of the rig's parameters (under `legs.sway`, one under the ankles);
+  one above the line, or lifted over it by
   the stop, is carried by the warp there. The head, the neck island and the
   arms hang from the warp's cells, not from the body part, so a body bake
   moves the torso's drawing only.
@@ -1829,7 +1886,7 @@ refusal rigs nothing.
   | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
   | Hair on the head      | `hair_back`, `hair_front`, `hair_side_L`, `hair_side_R`                                             | bakeable (on `headDeformer`)                                                                                                                      |
   | Torso and legs        | `body`                                                                                              | bakeable, inside its room                                                                                                                         |
-  | Custom parts          | any `customParts` id                                                                                | bakeable, as always; one on `bodyWarp` inside its room, and on a declared parameter only                                                          |
+  | Custom parts          | any `customParts` id                                                                                | bakeable, as always; one on `bodyWarp` on a declared parameter only                                                                               |
   | Face plate            | `face`, `blush_*`                                                                                   | refused: the features over the plate ride their own lattices and would not follow it; the plate masks a brow and carries the neck and ear islands |
   | Feature-lattice parts | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_*`, `brow_*`, `nose`, the mouths and the lip set | refused: each hangs on a `warp2d` sized to its own reach that pins what leaves it, with no closed form here                                       |
   | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_pose_*`                                                   | refused: one crop cut into three parts on two chained matrix deformers; the pose forearm has no mesh                                              |
@@ -1877,8 +1934,8 @@ refusal rigs nothing.
   stop (the warp's own motion on a declared parameter is zero and its lattice
   maps a point inside it to itself), so the offset is the written
   displacement. The lattice ends `BODY_GRID_PAD` (6 px) past the body's box
-  and the pivots, and the engine pins what leaves it, so what hangs there
-  has a room: for each vertex and each axis, the lowest and the highest displacement
+  and the pivots, or as far as a worn part and its bakes reach (which so never
+  leave it), and the engine pins what leaves it, so the body has a room: for each vertex and each axis, the lowest and the highest displacement
   over one parameter's stops and end keys (rest counts as zero), summed over
   every declared parameter that moves the part, must leave the rest position
   inside the lattice or on its edge (an epsilon of 1e-9 px for floating-point
@@ -1894,8 +1951,8 @@ refusal rigs nothing.
   part in `meshes` is refused: `hair_front`'s mesh aims at 32 px cells
   (capped at 24 a side, so a tall fringe is coarser) with columns at its
   bends, and the body's has rows at most 48 px tall on the lattice's lines and
-  2 to 16 even columns (under `body.angle`, its lattice's: at most 48 px apart,
-  uneven). That is enough for a graded lag and a knee bend; a
+  2 to 16 even columns (under `body.angle` its lattice's, uneven, at most 48 px
+  apart; under `legs.sway` alone its lattice's too, at most 8 of some 96 px, wider under a wide worn part, and the knees' two, so a field across the body is read more coarsely). That is enough for a graded lag and a knee bend; a
   field finer than the part's mesh is read at the mesh's vertices only.
 - **`rigid`** — `CustomPart.rigid` marks art that does not bend. A stop that
   bends such a part by more than 0.0025 face widths (the `face` layer's crop
@@ -2438,8 +2495,8 @@ Keys are `[t s, value]`.
 
 - A bake on a declared parameter has limits of its own. The body's room is
   `BODY_GRID_PAD` (6 px) past its box, on the channels' sum: it limits how far
-  a vertex leaves the box, not how far one inside it moves. A lattice that
-  grows for more would change the body warp's bytes. The head, the neck and
+  a vertex leaves the box, not how far one inside it moves. The lattice
+  widens for a part worn on the body, not for the body's own bakes. The head, the neck and
   the arms do not follow a body bake: they hang from the warp's cells. A
   custom part tied to a baked role part comes off it unless the channel is
   still at the tie or the part is baked with it, and the custom gate sees
@@ -2668,7 +2725,10 @@ Keys are `[t s, value]`.
 - The swap is a crossfade, so midway both forearms show at half strength, and
   a clip interrupted mid-wave fades the switch back over its fade rather than
   snapping it.
-- The legs never move: everything under the hips is planted.
+- The legs stand still unless `legs.sway` is raised, and never step: under it the
+  feet hold still, a sink shortens each leg as drawn by about a twentieth, the
+  knees going apart over it, and a leg drawn crossed over the other or bent is
+  moved as if it stood straight.
 - `laugh` shuts into the smiling lash's arch (EyeSmile), and the eye closes
   onto it, the white and the lashes bending toward the arch with the smile.
   Only the shut eye smiles: an open eye is the same at any EyeSmile, so

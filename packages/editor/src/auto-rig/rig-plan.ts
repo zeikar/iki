@@ -49,6 +49,13 @@ export interface RigPlan {
      *  profile's slide. */
     angle?: number;
   };
+  legs?: {
+    /** How far the hips move over the feet as the body turns, leans and
+     *  sinks, the legs leaning and the knees bending with them: 1 is our own
+     *  poses. It needs a `body` layer whose legs are drawn apart. 0 is off:
+     *  the legs stand still. */
+    sway?: number;
+  };
   hair?: {
     /** The front hair's share of the face's turn, from just above the eyes
      *  down; above that its ride over the back hair's turn eases to `crown`
@@ -141,6 +148,13 @@ const BODY_POSES: Record<string, number>[] = [
   { ParamBodyAngleX: -10 },
   { ParamBodyAngleX: 10 },
   { ParamAngleX: 30 },
+];
+
+const LEG_POSES: Record<string, number>[] = [
+  { ParamBodyAngleZ: -10 },
+  { ParamBodyAngleZ: 10 },
+  { ParamBodyAngleX: 10 },
+  { ParamBodyAngleY: -10 },
 ];
 
 export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
@@ -382,6 +396,23 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     migratedFrom: null,
     what: "the angle the torso turns to at ParamBodyAngleX 10, half of which follows the head at ParamAngleX 30, as a rotation of the chest projected onto the picture instead of the profile's slide: what lies down the middle of the chest (a bow, the buttons) travels further than the outline, its far half narrows and its near half opens, the shoulders only draw in, and the turn eases out toward the hips (0: off, the profile's slide). It needs a body layer (reported clamped at 0 without one), and it is held where the far side of a chest narrow for its depth would fold. An arm drawn over the body stays in front, so on the far side the chest slides under it: a hand on the chest, a drawstring beside the sleeve (armsBehind lets the chest cover the arm instead)",
   },
+  {
+    path: "legs.sway",
+    group: "legs",
+    key: "sway",
+    kind: "absolute",
+    unit: "our own poses = 1",
+    default: 0,
+    range: [0, 1.5],
+    recommended: [0.6, 1.2],
+    step: 0.2,
+    poses: LEG_POSES,
+    cue: null,
+    fitBy: null,
+    provisional: false,
+    migratedFrom: null,
+    what: "how far the hips move over the planted feet, everything above them riding along and the legs leaning from the ankles: at ParamBodyAngleX they shift the way the body turns (and turn after the chest under body.angle), at ParamBodyAngleZ they shift and tilt against the lean, over one leg while the other's knee comes in, at ParamBodyAngleY -10 they sink and the knees go out; the head's turn and tilt take a share of the first two (0: off, everything under the leg split stands still). It needs a body layer whose legs are drawn apart (reported clamped at 0 without them: a bust, a long dress), a body the picture cuts is held at the cut with its knees straight, and it is held where the body would fold",
+  },
 ];
 
 export interface ResolvedRigPlan {
@@ -395,6 +426,7 @@ export interface ResolvedRigPlan {
   };
   nod: { angle: number };
   body: { angle: number };
+  legs: { sway: number };
   hair: {
     follow: number;
     outlineFollow: number;
@@ -495,8 +527,8 @@ export function rigPlanReport(
   plan: ResolvedRigPlan,
   targets: ResolvedTargets,
   fit: TurnFit,
-  /** The torso's angle as rigged: 0 on a set without a body. */
-  bodyAngle: number,
+  /** The torso's angle and the legs' sway as rigged: 0 without a body. */
+  body: { angle: number; sway: number },
 ): RigPlanReport {
   const effective: Record<string, number> = {};
   for (const f of RIG_PLAN_FIELDS) {
@@ -550,9 +582,14 @@ export function rigPlanReport(
     clamped.push({ field: "nod.angle", bound: 0 });
   }
   // No body to turn, or a chest too deep for its width to turn as far.
-  if (bodyAngle < plan.body.angle) {
-    effective["body.angle"] = bodyAngle;
-    clamped.push({ field: "body.angle", bound: bodyAngle });
+  if (body.angle < plan.body.angle) {
+    effective["body.angle"] = body.angle;
+    clamped.push({ field: "body.angle", bound: body.angle });
+  }
+  // No legs drawn apart, or a body their motion would fold.
+  if (body.sway < plan.legs.sway) {
+    effective["legs.sway"] = body.sway;
+    clamped.push({ field: "legs.sway", bound: body.sway });
   }
   // A field with no dome to draw, or no row above the start row, does nothing.
   if (

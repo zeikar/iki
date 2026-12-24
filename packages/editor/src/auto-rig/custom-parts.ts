@@ -5,7 +5,7 @@
  */
 
 import type { IkiParameter, IkiPart } from "@ikijs/format";
-import { BODY_GRID_PAD, BODY_WARP_ID } from "./body";
+import { BODY_WARP_ID } from "./body";
 import { bh, boxOfPixels, bw, cx, cy, gridMesh } from "./layout";
 import { ROLE_TABLE, partIdsOfRole } from "./roles";
 import { checkedKeys } from "./solve";
@@ -152,8 +152,10 @@ export function checkCustomParts(
         `${at}.deformer "${String(deformer)}" is not accepted: a custom part hangs on ${HEAD_DEFORMER} (the default) or on ${BODY_WARP_ID}`,
       );
     }
-    if (deformer === BODY_WARP_ID) {
-      checkOnBody(at, box, byRole.get("body")?.bbox);
+    if (deformer === BODY_WARP_ID && !byRole.has("body")) {
+      throw new CustomPartError(
+        `${at}.deformer "${BODY_WARP_ID}" needs a body layer: the set has none`,
+      );
     }
 
     if (rigid !== undefined && typeof rigid !== "boolean") {
@@ -173,28 +175,6 @@ export function checkCustomParts(
     }
   });
   return customParts as CustomPart[];
-}
-
-/** A part on the body warp: the engine pins what leaves the warp's lattice, so
- *  the part's box must lie inside the least the lattice ever covers, the
- *  body's box grown by `BODY_GRID_PAD`. */
-function checkOnBody(at: string, box: Box, body: Box | undefined): void {
-  if (body === undefined) {
-    throw new CustomPartError(
-      `${at}.deformer "${BODY_WARP_ID}" needs a body layer: the set has none`,
-    );
-  }
-  const past = Math.max(
-    body.x - box.x,
-    body.y - box.y,
-    box.x + box.w - (body.x + body.w),
-    box.y + box.h - (body.y + body.h),
-  );
-  if (past > BODY_GRID_PAD) {
-    throw new CustomPartError(
-      `${at}.layer.bbox reaches ${past} px past the body layer's box; a part on ${BODY_WARP_ID} may reach ${BODY_GRID_PAD} px past it, where the warp's lattice ends (the engine pins what leaves it)`,
-    );
-  }
 }
 
 /** `occlusion`, by the format's rules for `IkiPart.occlusion` (the roles stand

@@ -29,7 +29,7 @@ and round the face.
 | art already split into layers, or a PSD                                                                        | the editor's "Import layer set", no skill |
 | an existing `.iki` posed or tried out                                                                          | the playground, no skill                  |
 
-`parts.md` is beside this file, like `full-body.md`, `extra-animations.md`,
+`parts.md` is beside this file, like `full-body.md`, `skirt.md`, `extra-animations.md`,
 `extra-channels.md` and `rig-plan-ladder.md` (resolve them from the loaded skill
 directory). On this route read one of them only for its own subject
 (`extra-animations.md`: an expression, a motion or a loop of the character's own;

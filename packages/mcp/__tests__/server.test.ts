@@ -1360,6 +1360,7 @@ describe("MCP server integration", () => {
       "hair.sway",
       "eyes.blink",
       "body.angle",
+      "legs.sway",
     ]);
   });
 

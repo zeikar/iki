@@ -14,6 +14,7 @@ import { ROLE_TABLE, partIdsOfRole } from "../src/auto-rig/roles";
 import { CustomPartError, type LayerInput } from "../src/auto-rig/types";
 import { CANVAS, character } from "./helpers/character";
 import { fullBody } from "./helpers/full-body";
+import * as oracle from "./helpers/render-oracle";
 
 const { layers } = character();
 const byRole = new Map<string, LayerInput>(layers.map((l) => [l.role, l]));
@@ -238,16 +239,10 @@ describe("checkCustomParts", () => {
       deformer: "bodyWarp",
     });
 
-    it("takes a part inside the body's lattice, up to its edge", () => {
+    it("takes a part inside the body, and one that reaches past it", () => {
       expect(w).toBeGreaterThan(60);
-      expect(check([bow(0)], roles, fb.canvas)).toHaveLength(1);
-      expect(check([bow(6)], roles, fb.canvas)).toHaveLength(1);
-    });
-
-    it("refuses one that reaches past it, which the engine would pin", () => {
-      expect(() => check([bow(7)], roles, fb.canvas)).toThrow(
-        /^customParts\[0\]\.layer\.bbox .*body/,
-      );
+      for (const out of [0, 6, 45])
+        expect(check([bow(out)], roles, fb.canvas)).toHaveLength(1);
     });
 
     it("refuses it on a set with no body", () => {
@@ -695,34 +690,88 @@ describe("customParts in the generated rig", () => {
       );
     });
 
-    it("refuses a bake that takes it off the warp's lattice", () => {
-      const box = { ...bow.layer.bbox, x: body.x };
-      const edge = {
+    /** The body warp's lattice, canvas px. */
+    const reachOf = (m: IkiModel) => {
+      const warp = m.deformers!.find((d) => d.id === "bodyWarp")!;
+      if (warp.kind !== "warp") throw new Error("bodyWarp is not a warp");
+      const xs = warp.grid.points.filter((_, i) => i % 2 === 0);
+      const ys = warp.grid.points.filter((_, i) => i % 2 === 1);
+      return {
+        x0: Math.min(...xs) + fb.canvas.width / 2,
+        x1: Math.max(...xs) + fb.canvas.width / 2,
+        y0: fb.canvas.height / 2 - Math.max(...ys),
+        y1: fb.canvas.height / 2 - Math.min(...ys),
+      };
+    };
+
+    it("widens the lattice to one that reaches past the body, and only then", () => {
+      expect(reachOf(model)).toEqual(reachOf(rig({ customParts: [] })));
+      // A coat wider and longer than the body it is worn on, its collar over it.
+      const box = {
+        x: body.x - 120,
+        y: body.y - 90,
+        w: body.w + 240,
+        h: body.h + 170,
+      };
+      const skirt = {
         ...bow,
         layer: { ...bow.layer, bbox: box },
-        tie: [box.x + 4, tie[1]],
       } as CustomPart;
-      const pull = (dx: number) =>
-        rig({
-          customParts: [edge],
-          extraParameters: [sway],
-          bakes: {
-            targets: [
-              {
-                param: sway.id,
-                parts: ["bow"],
-                grid: { cols: 1, rows: 1 },
-                stops: { 1: Array.from({ length: 4 }, () => [dx, 0]) },
-              },
-            ],
-          },
-        });
-      const warp = model.deformers!.find((d) => d.id === "bodyWarp")!;
-      if (warp.kind !== "warp") throw new Error("bodyWarp is not a warp");
-      const room = box.x - (warp.grid.points[0] + fb.canvas.width / 2);
-      expect(room).toBeGreaterThanOrEqual(6);
-      expect(() => pull(-room)).not.toThrow();
-      expect(() => pull(-room - 1)).toThrow(BakeError);
+      const wide = rig({ customParts: [skirt] });
+      const at = reachOf(wide);
+      expect(at.x0).toBeLessThanOrEqual(box.x);
+      expect(at.x0).toBeGreaterThan(box.x - 1);
+      expect(at.x1).toBeGreaterThanOrEqual(box.x + box.w);
+      expect(at.x1).toBeLessThan(box.x + box.w + 1);
+      expect(at.y0).toBeLessThanOrEqual(box.y);
+      expect(at.y0).toBeGreaterThan(box.y - 1);
+      expect(at.y1).toBeGreaterThanOrEqual(box.y + box.h);
+      expect(at.y1).toBeLessThan(box.y + box.h + 1);
+      // The body under it goes as it did.
+      const pose = { ParamBodyAngleX: 10, ParamBodyAngleZ: -10 };
+      const [was, is] = [model, wide].map((m) =>
+        oracle.landerFor(m, "body", pose)(0, fb.canvas.height / 2 - tie[1]),
+      );
+      expect(is.x).toBeCloseTo(was.x, 0);
+      expect(is.y).toBeCloseTo(was.y, 0);
+    });
+
+    it("widens it to where the bakes push the part, all targets together", () => {
+      const lag = { ...sway, id: "ParamBowLag" };
+      const push = (param: string, dx: number, dy: number) => ({
+        param,
+        parts: ["bow"],
+        grid: { cols: 1, rows: 1 },
+        stops: {
+          1: Array.from({ length: 4 }, () => [dx, dy]),
+          "-1": Array.from({ length: 4 }, () => [-dx / 2, 0]),
+        },
+      });
+      const edge = {
+        ...bow,
+        layer: { ...bow.layer, bbox: { ...bow.layer.bbox, x: body.x } },
+        tie: [body.x + 4, tie[1]],
+      } as CustomPart;
+      const pulled = rig({
+        customParts: [edge],
+        extraParameters: [sway, lag],
+        bakes: {
+          targets: [
+            push(sway.id, -50, 0),
+            push(sway.id, -30, -700),
+            push(lag.id, -60, 1900),
+          ],
+        },
+      });
+      const { x0, y0, y1 } = reachOf(pulled);
+      const high = bow.layer.bbox.y - 700;
+      expect(y0).toBeLessThanOrEqual(high);
+      expect(y0).toBeGreaterThan(high - 1);
+      const low = bow.layer.bbox.y + bow.layer.bbox.h + 1900;
+      expect(y1).toBeGreaterThanOrEqual(low);
+      expect(y1).toBeLessThan(low + 1);
+      expect(x0).toBeLessThanOrEqual(body.x - 140);
+      expect(x0).toBeGreaterThan(body.x - 141);
     });
   });
 

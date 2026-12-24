@@ -49,9 +49,9 @@ You own the character assets. You do not own the packages.
   left-right as it reads them (its `mirrorParts`). Absent until a part comes
   back drawn facing the other way.
 - `<workdir>/rig-plan.json` — the `rigPlan` you hand to `auto_rig_from_layers`,
-  tuning the rig from the profile (`{}` is the profile itself), in five
+  tuning the rig from the profile (`{}` is the profile itself), in six
   groups: `turn` (`amount`, `angle`, `featureLead`, `eyeForeshorten`, `noseLead`,
-  `farEar`), `nod` (`angle`), `hair` (`follow`, `outlineFollow`, `crown`, `surface`, `sway`), `eyes` (`blink`) and `body` (`angle`). Each path's default, range, recommended span and
+  `farEar`), `nod` (`angle`), `hair` (`follow`, `outlineFollow`, `crown`, `surface`, `sway`), `eyes` (`blink`), `body` (`angle`) and `legs` (`sway`). Each path's default, range, recommended span and
   step are in `plan-catalog`. Change it only on a critic `retune` that names a
   path.
 - `<workdir>/patches.json` — the ACCEPTED patch ops, `{ "patches": [ … ] }`

@@ -132,7 +132,8 @@ bust's `body.png` prompt.
   arm's and shows as a flap when the arm rises (street's round 1); a tank cut
   narrows the shoulders ~12 % and bares the shoulder between the armhole and
   the sleeve at a raise (round 2). The rig
-  plants the legs below the hip line, the first row 35–75% of the way down the
+  plants the legs below the hip line (under `legs.sway` it moves them from
+  there, Step 3), the first row 35–75% of the way down the
   body where two legs show apart; with no gap there, it plants them halfway down
   the body, so keep the gap.)_
 - **arm.png** — "One anime character's arm, `<STYLE>`, dressed as in the
@@ -283,6 +284,15 @@ previews (`preview.png`, `preview-pose.png`).
   The elbow has to hang clear of the body, since its round cap is drawn in
   front. In the loop, `armsBehind` goes into `custom-parts.json` beside
   `customParts`, where the artist finds it.
+- Pass `"rigPlan": { "legs": { "sway": 1 } }`, beside the plan's other fields
+  (`@ikijs/mcp` 0.58.0; `parts.md`'s table has the field): the hips then shift
+  and sink over the planted feet as the body moves, where the figure otherwise
+  bends at the waist over two posts. Render `ParamBodyAngleZ` ±10 and
+  `ParamBodyAngleY` -10 with a `crop` of the whole canvas, and read the
+  `RIGPLAN:` line: `clamped at 0` says the legs are not drawn apart, or that a
+  very short waist has no room for it.
+- A skirt that is to swing is a part of its own, not the body's: `skirt.md`
+  beside this file, read when the user wants it.
 - An atlas page can reach 4096 px on a side. A device whose WebGL limit is
   2048 then loads the model with those parts untextured; a limit of 4096 or
   more is near universal.

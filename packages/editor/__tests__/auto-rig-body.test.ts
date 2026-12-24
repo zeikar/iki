@@ -1286,6 +1286,17 @@ describe("the body's mesh at the warps' extremes", () => {
         armed.canvas,
       ).model,
     ],
+    [
+      "with arms, its hips swaying by legs.sway's most under the same turn",
+      rigged(
+        armed.layers,
+        {
+          ...armed.options,
+          rigPlan: { body: { angle: 15 }, legs: { sway: 1.5 } },
+        },
+        armed.canvas,
+      ).model,
+    ],
     ["SLIM", minimalModel(SLIM, slim, [{ x: 0, y: 100 }])],
   ];
 

@@ -37,7 +37,8 @@ Every call of the search is one `render_rig_plan_ladder` call with:
   value, so the call is a two-cell A/B);
 - `sweep: true` on a field that shows on the turn (on `nod.angle` it renders the
   `turn-nod` sweep; `body.angle` shows half of itself there, the body following
-  the head);
+  the head, and `legs.sway` about a third, so judge that one on its pose
+  stills);
 - its own `outDir`: `<workdir>/renders/ladder/c1` for the first call, then `c2`
   to `c4`, so the pictures of the whole path remain.
 
