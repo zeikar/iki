@@ -82,7 +82,9 @@ outline, where it draws it, only as the back hair turns — though on its cap, w
 edge further outside the back hair painted behind it than the nod alone does —
 and the back hair follows 0.3 of the face's turn. Looking down rolls the
 parting along the curve of the head, brings the fringe down with the upper
-lashes and lifts the nape. The rig reads both layers' painted outlines and
+lashes and lifts the nape (`nod.angle`, under `turn.angle`, replaces the whole
+nod with that head's rotation: the hair's outline holds, the face goes down
+and up past the ears, and a turned head looking down tips its far side up). The rig reads both layers' painted outlines and
 measures where the bangs end between the eyes from `hair_front`'s opaque
 rows, falling back to the turn's end row without them.
 The neck and the ears the face layer paints are cut off into islands of the plate's own mesh,
@@ -108,8 +110,8 @@ whether the silhouette holds) — are **fitted** each by the one knob it reads:
 the turn's amount, the eyes' foreshortening, the hair's width, a feature's own
 shift. With none given the profile itself renders (`DEFAULT_TURN_TARGETS`
 expresses it in the cues' units). `options.rigPlan` tunes a character from the
-profile in three groups (`turn`, `hair`, `eyes`: the whole turn, the
-features' lead, the far ear's follow, the front hair's follow, its outline's and its top's share, the blink and the
+profile in four groups (`turn`, `nod`, `hair`, `eyes`: the whole turn, the
+features' lead, the far ear's follow, the projected nod, the front hair's follow, its outline's and its top's share, the blink and the
 hair sway), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
 stops (`RigPatch`), replayed on every rig and reported through
 `options.onPatchesApplied`. A feature-grid patch still takes −30, 0 or 30

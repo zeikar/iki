@@ -150,7 +150,8 @@ const NOD_ENDS = [0, -LADDER_MIN, LADDER_MAX - LADDER_MIN];
  * width) moves along each ladder; `corner` is the AngleX × AngleY additivity
  * residual per landmark, the rest term included, so a rig whose parts add the
  * turn and the nod reads 0. Both are read against each other and against the
- * rendered motion. The default rig tips the eyes vertically on diagonals.
+ * rendered motion. The default rig tips the eyes vertically on diagonals, and a
+ * raised `nod.angle` tips the whole head at the two looking down.
  */
 export function checkNod(model: IkiModel): NodReport {
   const face = model.parts.find((p) => p.id === "face");

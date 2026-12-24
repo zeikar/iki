@@ -133,11 +133,21 @@ describe("ladderValues", () => {
 describe("ladderPoses", () => {
   const head = model([
     { id: "ParamAngleX", default: 0 },
+    { id: "ParamAngleY", default: 0 },
     { id: "ParamEyeLOpen", default: 1 },
     { id: "ParamEyeROpen", default: 1 },
     { id: "ParamHairSwayX", default: 0 },
     { id: "ParamHairBackSway", default: 0 },
   ]);
+
+  it("puts the nod on ParamAngleY alone", () => {
+    expect(ladderPoses(field("nod.angle"), head).map((p) => p.values)).toEqual([
+      { ParamAngleY: -30 },
+      { ParamAngleY: -15 },
+      { ParamAngleY: 15 },
+      { ParamAngleY: 30 },
+    ]);
+  });
 
   it("gives the turn fields -30, -15, 15 and 30", () => {
     for (const path of ["hair.crown", "turn.amount"]) {
@@ -687,6 +697,7 @@ describe("overviewLabel", () => {
   it("keeps every catalog pose's exact value in the longest overview", () => {
     const declared = model([
       { id: "ParamAngleX", default: 0 },
+      { id: "ParamAngleY", default: 0 },
       { id: "ParamEyeLOpen", default: 1 },
       { id: "ParamEyeROpen", default: 1 },
       { id: "ParamHairSwayX", default: 0 },
@@ -919,6 +930,21 @@ describe.skipIf(findBrowser() === undefined)(
         expect(fs.existsSync(v.sweepSheet!)).toBe(true);
       }
       expect(r.report).toContain("sweep ");
+    }, 60_000);
+
+    it("sweeps the nod of a field that is judged on it", async () => {
+      const { layers } = await parts();
+      const r = await ok({
+        layers,
+        rigPlan: { turn: { angle: 28 } },
+        field: "nod.angle",
+        values: [25],
+        outDir: tmpDir(),
+        sweep: true,
+      });
+      expect(r.values.map((v) => v.sweepSheet)).toEqual(
+        r.values.map((v) => path.join(v.dir, "turn-nod", "sheet.png")),
+      );
     }, 60_000);
 
     it("counts the folds the render found at the poses it was asked for", async () => {

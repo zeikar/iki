@@ -83,7 +83,13 @@ import { renderedLander, sideIrises, solveContext } from "./context";
 import { buildHeadFrame, fitCrown, type HeadFrame } from "./head";
 import { buildFaceMesh, type Region } from "./face-mesh";
 import { applyPatches } from "./patches";
-import { measureHead, PROJECTED_NECK, type HeadShape } from "./projection";
+import {
+  measureHead,
+  PROJECTED_NECK,
+  projectedNod,
+  type HeadShape,
+} from "./projection";
+import { nodLayer } from "./nod-layer";
 import { applyBakes, parseBakes } from "./bakes";
 import {
   buildCustomParts,
@@ -486,6 +492,7 @@ export function generateIkiFromLayerSet(
     chinSlide: chinSlide(fit.model),
   });
   const turn: TurnModel = { ...fit.model, frame };
+  turn.nod = projectedNod(turn, plan.nod.angle);
 
   // --- the body warp the head and the arms hang from ---
   // An arm implies a body (`checkLayers`); its side is read off the body's
@@ -667,6 +674,18 @@ export function generateIkiFromLayerSet(
     ];
   }
 
+  // Built before the model literal: the bake solves through the head's chain.
+  // Its grids hold the arrays the patches edit.
+  const deformerList = deformers(
+    frame,
+    grids,
+    bodyWarp?.deformer,
+    arms,
+    drawnArms,
+    byRole,
+  );
+  const layNod = turn.nod && nodLayer(turn.nod, parts, deformerList);
+
   // Every keyform is baked by now, and the model and the turn report below
   // read these same arrays, so both describe the patched rig.
   const reports =
@@ -681,15 +700,6 @@ export function generateIkiFromLayerSet(
           faceWidth: byRole.get("face")!.cropW,
           parameters,
         });
-  // Built before the model literal: the bake solves through the head's chain.
-  const deformerList = deformers(
-    frame,
-    grids,
-    bodyWarp?.deformer,
-    arms,
-    drawnArms,
-    byRole,
-  );
   let bakeReports: BakeReport[] | undefined;
   // Like the custom parts below, built after the patch replay and the role
   // loops, which look every part up by role.
@@ -778,6 +788,7 @@ export function generateIkiFromLayerSet(
       faceWidth: byRole.get("face")!.cropW,
     });
   }
+  layNod?.({ canvas, axisX: frame.axisX, box, regionOf, entries });
   const model: IkiModel = {
     version: IKI_FORMAT_VERSION,
     name: "auto-rigged",

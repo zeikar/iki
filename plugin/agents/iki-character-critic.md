@@ -268,7 +268,8 @@ artist agent applies your findings; the orchestrator arbitrates.
   defaults. From `@ikijs/mcp` 0.39.3 on, a part's entry may also carry
   `keyforms2d` (its own two-parameter keyforms: `parameterX`, `parameterY`,
   `stopsX`, `stopsY`); it is shown and is NOT a patch target: a patch names
-  one of the part's `warps` stops or a feature grid. An older server's entry has no
+  one of the part's `warps` stops or a feature grid, a grid only where each axis
+  stands at -30, 0 or 30, whatever stops it lists between. An older server's entry has no
   such key. `unavailable` means the server predates it.
 - `patches` — the accepted patch ops (`[]` for none), already in the rig and
   in every render, so a fix one of them made is not found again. A `patch`
@@ -740,7 +741,9 @@ columns is the turn's swing settling, judged under `rig`'s physics rules,
 never a nod finding. Looking down (the bottom row; the `stress` still
 without `nod`) the head's outline drops a little and the parting rolls
 forward inside it, the fringe coming down to the lashes — that is the rig's
-nod, not a defect. A SECOND outlined arc there is a defect: the front hair's
+nod, not a defect. Under a raised `nod.angle` the hair's outline holds instead,
+the crown opens, the face goes down past the ears and the nape lifts, and a
+turned head looking down tips its far side up, by design. A SECOND outlined arc there is a defect: the front hair's
 own top edge drawn as a stroke, or the crown point inked dark where the
 strands meet, merged at rest into the back hair's rim line a few px outside
 it and reading as a second crown above the first once the parting rolls. That edge is drawn
@@ -749,7 +752,9 @@ art — the stroke the `hair_front.png` prompt already forbids — so it is a
 `patch` of the nod nor a `rigPlan` retune. The numbers are quoted under MEASUREMENTS, never
 thresholds: a `nod` range that differs between the three turns, or a non-zero
 `corner` residual, says a corner keyform or a stop-local patch departs from the
-edges — where to look, not a finding.
+edges — where to look, not a finding. Under a raised `nod.angle` that tip alone
+leaves, at 18, about 0.02 fw on the far eye and 0.01 on the near eye and the nose at the two
+corners looking down, and nothing on the `nod` ranges.
 An `x kink` on the eyes far above the nose's, with the amplitude normal, is
 evidence for the `rigPlan.turn.eyeForeshorten` retune below. The nose's
 `width kink` is always n/a, so judge the eyes' `width kink` on its own (the two
@@ -845,17 +850,20 @@ rule: they route as "Zoom the far side" says, never as a `patch`.
 
 At the `ParamAngleY` midpoint (15°) the question is whether the face reads as
 tipping — the features moving further than the plate, the face shortening a
-little looking down — or the whole head slides up and down unchanged. No
-plan field reaches the nod: its keyforms are the profile's own vertical
-displacements, which `rigPlan.turn.amount`, `turn.angle`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
+little looking down — or the whole head slides up and down unchanged. One plan
+field reaches the nod, `rigPlan.nod.angle`, and only where `plan-catalog` lists
+it and `turn.angle`'s effective value is over 0: a whole head that slides instead
+of tipping is then a `retune` of it, its first value 18, not a step from 0; once
+raised, a nod too weak or too strong is a step of it. The others,
+`rigPlan.turn.amount`, `turn.angle`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
 `hair.outlineFollow`, `hair.crown` and `hair.surface` (the turn's) and `eyes.blink` and `hair.sway` (their own
-parameters) all leave as measured. A nod defect local to one feature (one
+parameters) all leave the nod as measured. A nod defect local to one feature (one
 feature sliding against its neighbour, say) is therefore a `patch` at the
 `ParamAngleY` stop past the 15° render, which shows it at half strength —
 except a second crown on the bottom row, which is the art (`turn`, above); a
-nod of the whole head that slides instead of tipping is an `escalate` on
-`packages/editor/src/auto-rig/` with the 15° render as evidence. Neither is a
-`rigPlan` retune.
+nod of the whole head that slides instead of tipping, where `nod.angle` cannot
+act, is an `escalate` on `packages/editor/src/auto-rig/` with the 15° render as
+evidence. Neither is a `rigPlan` retune.
 
 The deltas from Step 1 check the render against the rig's report, not whether
 the turn reads right: a delta within ±0.05 clears nothing about the look, and

@@ -29,12 +29,18 @@ export interface RigPlan {
     featureLead?: number;
     /** How far the eyes foreshorten as the head turns (turn only). */
     eyeForeshorten?: number;
-    /** How far the nose leads the plate (turn only — the nod keeps the
-     *  profile's nose depth). */
+    /** How far the nose leads the plate (turn only — the nod's nose is
+     *  untouched). */
     noseLead?: number;
     /** How far the far ear's outer edge follows the face (0: it holds and
      *  the head slides over it; 1: it rides with the face and stays whole). */
     farEar?: number;
+  };
+  nod?: {
+    /** Degrees the head goes down at ParamAngleY −30 (0.72 of it up at 30),
+     *  as the same head's projected rotation; it needs `turn.angle`. 0 is
+     *  off: the profile's nod. */
+    angle?: number;
   };
   hair?: {
     /** The front hair's share of the face's turn, from just above the eyes
@@ -116,6 +122,12 @@ const TURN_POSES = [
   { ParamAngleX: -30 },
   { ParamAngleX: 30 },
   { ParamAngleX: 15 },
+];
+
+const NOD_POSES = [
+  { ParamAngleY: -30 },
+  { ParamAngleY: 30 },
+  { ParamAngleY: -15 },
 ];
 
 export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
@@ -202,7 +214,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: "turnTargets.noseShift",
     provisional: true,
     migratedFrom: null,
-    what: "how far the nose leads the face plate on the turn — turn only, the nod keeps the profile's nose depth",
+    what: "how far the nose leads the face plate on the turn — turn only, the nod's nose is untouched",
   },
   {
     path: "turn.farEar",
@@ -220,6 +232,23 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     provisional: false,
     migratedFrom: null,
     what: "how far the far ear's outer edge follows the face on the turn (0: it holds and the head slides over it, about half of a default-sized ear going under the face, all of it under turn.angle; 1: it rides with the face and stays whole)",
+  },
+  {
+    path: "nod.angle",
+    group: "nod",
+    key: "angle",
+    kind: "absolute",
+    unit: "degrees down at ParamAngleY -30",
+    default: 0,
+    range: [0, 30],
+    recommended: [15, 20],
+    step: 5,
+    poses: NOD_POSES,
+    cue: null,
+    fitBy: null,
+    provisional: false,
+    migratedFrom: null,
+    what: "the angle the head nods to looking down, and 0.72 of it looking up, as a rotation projected onto the picture instead of the profile's slide: the features, the bangs and the chin go by how far forward they stand, the hair's own outline holds, the crown opens looking down and the jaw rounds looking up, and a turned head looking down tips its far side up (0: off, the profile's nod). It acts only with turn.angle over 0, whose measured head it nods. A natural full nod is about 18; read the fold report and the nod poses",
   },
   {
     path: "hair.follow",
@@ -334,6 +363,7 @@ export interface ResolvedRigPlan {
     noseLead: number;
     farEar: number;
   };
+  nod: { angle: number };
   hair: {
     follow: number;
     outlineFollow: number;
@@ -480,6 +510,11 @@ export function rigPlanReport(
       effective["hair.follow"] = projection.follow;
       clamped.push({ field: "hair.follow", bound: projection.follow });
     }
+  }
+  // The nod turns the head the turn measured.
+  if (projection === undefined && plan.nod.angle > 0) {
+    effective["nod.angle"] = 0;
+    clamped.push({ field: "nod.angle", bound: 0 });
   }
   // A field with no dome to draw, or no row above the start row, does nothing.
   if (

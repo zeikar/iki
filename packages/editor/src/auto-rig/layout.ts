@@ -140,6 +140,21 @@ export function columnMesh(
   return { vertices, uvs, indices };
 }
 
+/** Splits the cells left of `axisX` along their other diagonal, in place, so
+ *  that a mesh of `gridMesh`'s cells is its own mirror image about the axis: a
+ *  dome's outline then runs along the diagonals on both sides, and a bent row
+ *  does not notch it at every cell on one of them. */
+export function mirrorSplit(mesh: IkiMesh, box: Box, axisX: number): void {
+  const at = meshPoints(mesh, box);
+  const { indices } = mesh;
+  for (let i = 0; i < indices.length; i += 6) {
+    const [bl, br, tl] = indices.slice(i, i + 3);
+    const tr = indices[i + 5];
+    if ((at[tl][0] + at[tr][0]) / 2 < axisX)
+      indices.splice(i, 6, bl, br, tr, tl, bl, tr);
+  }
+}
+
 /** Model-space position of each mesh vertex of a part laid over `box`. */
 export function meshPoints(mesh: IkiMesh, box: Box): [number, number][] {
   const out: [number, number][] = [];

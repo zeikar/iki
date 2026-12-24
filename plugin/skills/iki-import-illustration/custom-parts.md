@@ -115,7 +115,7 @@ The simplest bake that passes the gate is:
 2. One `probe_rig` call on `iki-char/bare.iki` with
    `"outputPath": "iki-char/bare.probe.json"` and 16 queries, each
    `{ "op": "displacement", "part": "hair_back", "points": [<every part's tie>], "pose": { <one parameter>: <value> } }`
-   for `ParamAngleX` at -30, -15, 15, 30; `ParamAngleY` at -30, -15, 15, 30;
+   for `ParamAngleX` at -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 30;
    `ParamAngleZ` at -30, -20, -10, 10, 20, 30; and `ParamHairBackSway` at -20
    and 20. Keep that list of (parameter, value) in your script: the file is a
    JSON array of `{ op, part, points }`, one per query **in query order**,
@@ -157,8 +157,8 @@ own lattice:
   top-left, are `[x + w × i / 8, y + h × j / 6]` for `j` 0 to 6 and, in each
   row, `i` 0 to 8.
 - The `probe_rig` queries take `"part": "hair_back"` and every such part's 63
-  points, one query per (parameter, value): `ParamAngleX` and `ParamAngleY` at
-  -30, -15, 15, 30; `ParamAngleZ` at -30, -20, -10, 10, 20, 30;
+  points, one query per (parameter, value): `ParamAngleX` at
+  -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 30; `ParamAngleZ` at -30, -20, -10, 10, 20, 30;
   `ParamHairBackSway` at -20, -10, 10, 20; `ParamBodyAngleX`,
   `ParamBodyAngleY` and `ParamBodyAngleZ` at -10, -5, 5, 10; `ParamBreath` at 1.
 - Per part and per parameter, one target

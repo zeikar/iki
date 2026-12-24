@@ -332,7 +332,7 @@ export interface TurnParams {
   /** The hair's width at full turn (the silhouette). */
   shell: number;
   /** The nose's lead over the plate (1 = the profile's); unset is the
-   *  default path. The nod keeps the profile's nose. */
+   *  default path. The nod's nose is untouched. */
   noseLead?: number;
   /** A nose or mouth shift fitted or capped on its own, px. */
   nose?: number;

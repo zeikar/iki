@@ -1,11 +1,26 @@
-// The turn as a projected rotation: the plan's `turn.angle`.
+// The turn and the nod as a projected rotation: the plan's `turn.angle` and
+// `nod.angle`.
 
 import { describe, expect, it } from "vitest";
+import { generateIkiFromLayerSet } from "@ikijs/editor";
 import { StandardParameter as P, type IkiModel } from "@ikijs/format";
 import { buildHeadFrame } from "../src/auto-rig/head";
-import { measureHead, projectHead } from "../src/auto-rig/projection";
+import {
+  measureHead,
+  projectedNod,
+  projectHead,
+} from "../src/auto-rig/projection";
+import type { TurnModel } from "../src/auto-rig/fields";
+import {
+  DEG,
+  gridMesh,
+  meshPoints,
+  mirrorSplit,
+  roundTo,
+} from "../src/auto-rig/layout";
 import type { GenerateOptions } from "../src/auto-rig/types";
-import { character, type CharacterOptions } from "./helpers/character";
+import { CANVAS, character, type CharacterOptions } from "./helpers/character";
+import { fullBody } from "./helpers/full-body";
 import {
   CHIN_Y,
   EYE_Y,
@@ -13,11 +28,13 @@ import {
   X30,
   landVertices,
   landedXAt,
+  landedYAt,
   landerFor,
   rig,
   signedAreas,
   withEars,
 } from "./helpers/head-rig";
+import { landerFor as carriedLander } from "./helpers/render-oracle";
 
 type Plan = NonNullable<GenerateOptions["rigPlan"]>;
 
@@ -28,10 +45,36 @@ const turned = (opts: CharacterOptions, angle = 28, plan: Plan = {}) =>
   built(opts, { ...plan, turn: { ...plan.turn, angle } });
 
 const axisX = buildHeadFrame(character(dome).layers, {}).axisX;
+const nodded = (opts: CharacterOptions, angle = 25, plan: Plan = {}) =>
+  turned(opts, 28, { ...plan, nod: { angle } });
 const part = (m: IkiModel, id: string) => m.parts.find((p) => p.id === id)!;
 /** How far a rest point travels at a full turn toward +x. */
 const travel = (m: IkiModel, id: string, x: number, y: number) =>
   landedXAt(m, id, x, y, X30(30)) - x;
+
+/** How far up a rest point goes at a full nod: 30 up, −30 down. */
+const rise = (m: IkiModel, id: string, x: number, y: number, ay: number) =>
+  landedYAt(m, id, x, y, { [P.AngleY]: ay }) - y;
+
+/** No triangle of a turning part closes to a tenth at any corner. */
+function expectUnfolded(name: string, model: IkiModel): void {
+  for (const p of model.parts) {
+    if (p.mesh === undefined || p.warps === undefined) continue;
+    const { indices } = p.mesh;
+    const rest = signedAreas(landVertices(model, p.id), indices);
+    for (const ax of [-30, 0, 30]) {
+      for (const ay of [-30, 0, 30]) {
+        const pose = { ...X30(ax), [P.AngleY]: ay };
+        signedAreas(landVertices(model, p.id, pose), indices).forEach((a, t) =>
+          expect(
+            a / rest[t],
+            `${name}: ${p.id} ${t} at ${ax}, ${ay}`,
+          ).toBeGreaterThan(0.1),
+        );
+      }
+    }
+  }
+}
 
 describe("measureHead", () => {
   it("fits the dome the hair draws over the eyes", () => {
@@ -271,25 +314,7 @@ describe("turn.angle", () => {
       "ears",
       withEars(dome, {}, undefined, { turn: { angle: 28 } }).m,
     ]);
-    for (const [name, model] of rigged) {
-      for (const p of model.parts) {
-        if (p.mesh === undefined || p.warps === undefined) continue;
-        const { indices } = p.mesh;
-        const rest = signedAreas(landVertices(model, p.id), indices);
-        for (const ax of [-30, 30]) {
-          for (const ay of [-30, 0, 30]) {
-            const pose = { ...X30(ax), [P.AngleY]: ay };
-            signedAreas(landVertices(model, p.id, pose), indices).forEach(
-              (a, t) =>
-                expect(
-                  a / rest[t],
-                  `${name}: ${p.id} ${t} at ${ax}, ${ay}`,
-                ).toBeGreaterThan(0.1),
-            );
-          }
-        }
-      }
-    }
+    for (const [name, model] of rigged) expectUnfolded(name, model);
   });
 
   it("takes the far ear in under the cheek, or leaves it whole", () => {
@@ -406,5 +431,743 @@ describe("turn.angle", () => {
   it("reads the nose's lead back as asked", () => {
     const { plan } = turned(dome, 28, { turn: { noseLead: 1.5 } });
     expect(plan!.effective["turn.noseLead"]).toBeCloseTo(1.5, 6);
+  });
+});
+
+describe("nod.angle", () => {
+  const off = turned(dome).model;
+  const on = nodded(dome).model;
+  const boxOf = (role: string, opts: CharacterOptions = dome) => {
+    const { bbox } = character(opts).layers.find((l) => l.role === role)!;
+    return {
+      x: bbox.x + bbox.w / 2 - 500,
+      y: 500 - (bbox.y + bbox.h / 2),
+      top: 500 - bbox.y,
+      bottom: 500 - (bbox.y + bbox.h),
+    };
+  };
+
+  it("rigs the same model at 0 as without it", () => {
+    expect(nodded(dome, 0).model).toEqual(off);
+  });
+
+  it("does nothing without turn.angle, and says so", () => {
+    const { model, plan } = built(dome, { nod: { angle: 25 } });
+    expect(model).toEqual(built(dome).model);
+    expect(plan!.effective["nod.angle"]).toBe(0);
+    expect(plan!.clamped).toEqual([{ field: "nod.angle", bound: 0 }]);
+    const { plan: kept } = nodded(dome);
+    expect(kept!.effective["nod.angle"]).toBe(25);
+    expect(kept!.clamped).toEqual([]);
+  });
+
+  it("leaves the level turn as it is", () => {
+    for (const id of ["face", "hair_front", "hair_back", "nose", "mouth"]) {
+      for (const y of [EYE_Y - HH / 2, EYE_Y, EYE_Y + HH / 2]) {
+        const at = (m: IkiModel) => landerFor(m, id, X30(30))(axisX + 60, y);
+        // Within what the hair's other split shows of a row's bend.
+        expect(at(on).x, `${id} ${y}`).toBeCloseTo(at(off).x, 1);
+        expect(at(on).y, `${id} ${y}`).toBeCloseTo(at(off).y, 1);
+      }
+    }
+  });
+
+  it("carries what stands further forward further, both ways", () => {
+    const [nose, mouth] = [boxOf("nose"), boxOf("mouth")];
+    for (const ay of [-30, 30]) {
+      const s = Math.sign(ay);
+      const goes = (id: string, x: number, y: number) =>
+        s * rise(on, id, x, y, ay);
+      const chin = goes("face", axisX, CHIN_Y + 4);
+      const eye = goes("iris_L", 106, EYE_Y);
+      expect(goes("nose", nose.x, nose.y)).toBeGreaterThan(eye + 2);
+      expect(goes("nose", nose.x, nose.y)).toBeGreaterThan(
+        goes("mouth", mouth.x, mouth.y) + 5,
+      );
+      expect(goes("iris_L", 143, EYE_Y)).toBeLessThan(eye);
+      expect(chin).toBeGreaterThan(0.12 * HH);
+      // Looking down the lower face is foreshortened, the chin going least.
+      if (ay < 0) expect(chin).toBeLessThan(eye - 10);
+    }
+  });
+
+  it("goes further down than up, and further with the angle", () => {
+    const eye = (m: IkiModel, ay: number) =>
+      Math.abs(rise(m, "iris_L", 106, EYE_Y, ay));
+    expect(eye(on, -30)).toBeGreaterThan(1.3 * eye(on, 30));
+    expect(eye(on, -30)).toBeGreaterThan(1.1 * eye(off, -30));
+    expect(eye(nodded(dome, 15).model, -30)).toBeLessThan(0.7 * eye(on, -30));
+    // Straight on the way up.
+    expect(eye(on, 15)).toBeCloseTo(eye(on, 30) / 2, 0);
+  });
+
+  it("starts down at the pace it goes up, skin, features and hair as one", () => {
+    const { top } = boxOf("hair_front");
+    const spots: [string, number, number][] = [
+      ["iris_L", 106, EYE_Y],
+      ["face", 106, EYE_Y],
+      ["face", axisX, CHIN_Y + 4],
+      ["hair_front", axisX, EYE_Y + 0.6 * (top - EYE_Y)],
+      ["hair_back", 170, CHIN_Y],
+    ];
+    for (const [id, x, y] of spots) {
+      const [up, down] = [30, -30].map((ay) => rise(on, id, x, y, ay));
+      for (const s of [1 / 3, 2 / 3]) {
+        const goes = rise(on, id, x, y, -30 * s);
+        // Without the square it would jump to the end's own pace at once.
+        const due = -up * s + (up + down) * s * s;
+        expect(Math.abs(goes - due), `${id} ${s}`).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it("holds the hair's top and its sides while the bangs go", () => {
+    const { top } = boxOf("hair_front");
+    for (const ay of [-30, 30]) {
+      const s = Math.sign(ay);
+      const bangs = (y: number) => s * rise(on, "hair_front", axisX, y, ay);
+      expect(Math.abs(bangs(top - 1))).toBeLessThan(0.05 * HH);
+      const fringe = bangs(EYE_Y + 0.4 * HH);
+      expect(fringe).toBeGreaterThan(0.15 * HH);
+      // Looking down they come as one piece, the parting nearly as far as the
+      // fringe, and the hair between is not drawn out.
+      const parting = bangs(EYE_Y + 0.6 * (top - EYE_Y)) / fringe;
+      if (ay < 0) expect(parting).toBeGreaterThan(0.78);
+      else expect(parting).toBeLessThan(0.75);
+      // The back hair beside the eyes holds; the nape goes the other way.
+      expect(Math.abs(rise(on, "hair_back", 200, EYE_Y, ay))).toBeLessThan(1);
+      expect(s * rise(on, "hair_back", 200, CHIN_Y - 10, ay)).toBeLessThan(-10);
+    }
+  });
+
+  /** The nod by itself, over a chin and a dome of its own. */
+  const bareNod = (chinY = CHIN_Y, ry?: number) => {
+    const { frame } = withEars(dome);
+    const shape = measureHead(frame, 400, true);
+    return projectedNod(
+      {
+        frame: { ...frame, backHairCut: true, cheekY: chinY + 60 },
+        projection: projectHead(
+          {
+            ...shape,
+            chinY,
+            dome: { ...shape.dome, ry: ry ?? shape.dome.ry },
+          },
+          28,
+          1,
+        ),
+      } as unknown as TurnModel,
+      25,
+    )!;
+  };
+
+  /** A nodding head whose side locks lie `down` px lower than drawn. */
+  const withLocks = (down: number) => {
+    const { layers, options } = character({ ...dome, sideLocks: true });
+    const moved = layers.map((l) =>
+      l.role.startsWith("hair_side")
+        ? { ...l, bbox: { ...l.bbox, y: l.bbox.y + down } }
+        : l,
+    );
+    return generateIkiFromLayerSet(moved, CANVAS, {
+      ...options,
+      rigPlan: { turn: { angle: 28 }, nod: { angle: 25 } },
+    });
+  };
+
+  /** How much of the tip of a real rotation the head takes. */
+  const TIP = 0.4;
+
+  it("tips by a part of what a turn and a nod apart leave out", () => {
+    const { tip } = bareNod();
+    const [turn, nod] = [28 * DEG, -25 * DEG];
+    /** Up the screen, a point turned about the upright axis, then nodded
+     *  about the viewer's level one. */
+    const up = (x: number, y: number, z: number, t: number, n: number) =>
+      y * Math.cos(n) + (z * Math.cos(t) - x * Math.sin(t)) * Math.sin(n);
+    for (const [x, y, z] of [
+      [106, 0, 130],
+      [-106, 0, 130],
+      [0, -120, 150],
+      [90, 200, 0],
+    ]) {
+      const at = x * Math.cos(turn) + z * Math.sin(turn);
+      const besides =
+        up(x, y, z, turn, nod) -
+        up(x, y, z, 0, nod) -
+        (up(x, y, z, turn, 0) - y);
+      expect(tip(axisX + x, axisX + at, 30, -30)).toBeCloseTo(TIP * besides, 6);
+    }
+  });
+
+  /** How much further up a rest point goes turned and nodded at once than the
+   *  turn and the nod alone add to, and what the tip makes it. */
+  const besides = (
+    m: IkiModel,
+    id: string,
+    [x, y]: [number, number],
+    ax: number,
+    ay: number,
+  ) => {
+    const at = (px: number, py: number) =>
+      landerFor(m, id, { [P.AngleX]: px, [P.AngleY]: py })(x, y);
+    const [turn, nod, both] = [at(ax, 0), at(0, ay), at(ax, ay)];
+    expect(Math.abs(both.x - turn.x - nod.x + x), id).toBeLessThan(1);
+    return {
+      up: both.y - turn.y - nod.y + y,
+      due:
+        TIP *
+        (ax / 30) *
+        (ay / 30) ** 2 *
+        Math.tan(14 * DEG) *
+        Math.sin(25 * DEG) *
+        (x + turn.x - 2 * axisX),
+    };
+  };
+  const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+  it("tips a turned head that looks down, its far side up", () => {
+    // The skin, the features on their grids and a drawn eye's cover each have
+    // their own keyforms: at any turn they go as one.
+    const { layers, options } = character({ ...dome, extras: true });
+    const drawn = (x: number, w: number, h: number) => ({
+      fileName: "x.png",
+      bbox: box(x - w / 2, 500 - EYE_Y - h / 2, w, h),
+    });
+    const on = generateIkiFromLayerSet(layers, CANVAS, {
+      ...options,
+      rigPlan: { turn: { angle: 28 }, nod: { angle: 25 } },
+      eyeSets: [
+        {
+          expression: "squeeze",
+          eyes: { L: drawn(606, 160, 110), R: drawn(394, 160, 110) },
+          covers: { L: drawn(606, 180, 130), R: drawn(394, 180, 130) },
+        },
+      ],
+    });
+    const nose = boxOf("nose");
+    const spots: [string, [number, number]][] = [
+      ["iris_L", [106, EYE_Y]],
+      ["iris_R", [-106, EYE_Y]],
+      ["nose", [nose.x, nose.y]],
+      ["face", [-80, EYE_Y - HH / 3]],
+      ["face", [106, EYE_Y]],
+      ["eyes_squeeze_L", [106, EYE_Y]],
+      ["eyes_squeeze_cover_L", [106, EYE_Y]],
+      ["blush_L", [131, -20]],
+    ];
+    for (const [id, spot] of spots) {
+      for (const ax of [-30, -15, 15, 30]) {
+        for (const ay of [-30, -15]) {
+          const { up, due } = besides(on, id, spot, ax, ay);
+          expect(Math.abs(up - due), `${id} ${ax} ${ay}`).toBeLessThan(0.7);
+        }
+        // Drawings of a head turned and looking up keep the eyes level.
+        expect(Math.abs(besides(on, id, spot, ax, 30).up)).toBeLessThan(0.5);
+      }
+    }
+    for (const p of off.parts.filter((q) => q.deformer === "headDeformer"))
+      expect(p.warp2d, p.id).toBeUndefined();
+  });
+
+  it("tips the bangs inside the head's outline, which stays round", () => {
+    const rest = landVertices(on, "face");
+    const neck = [...rest.keys()].filter((i) => i % 2 === 1 && rest[i] < -255);
+    expect(neck.length).toBeGreaterThan(3);
+    /** How far out the hair reaches over the eyes, every 10° around. */
+    const outline = (m: IkiModel, params: Record<string, number>) => {
+      const out = Array<number>(17).fill(0);
+      for (const id of ["hair_front", "hair_back"]) {
+        const v = landVertices(m, id, params);
+        for (let i = 0; i < v.length; i += 2) {
+          const [x, y] = [v[i] - axisX, v[i + 1] - EYE_Y];
+          const k = Math.round((Math.atan2(y, x) / DEG - 10) / 10);
+          if (k in out) out[k] = Math.max(out[k], Math.hypot(x, y));
+        }
+      }
+      return out;
+    };
+    for (const ax of [-30, 30]) {
+      const turn = X30(ax);
+      const both = { ...turn, [P.AngleY]: -30 };
+      const v = landVertices(on, "face", both);
+      for (const i of neck) expect(Math.abs(v[i] - rest[i])).toBeLessThan(0.5);
+      const [level, down] = [outline(on, turn), outline(on, both)];
+      level.forEach((r, k) => {
+        expect(r).toBeGreaterThan(HH);
+        expect(Math.abs(down[k] - r), `${ax} ${10 * k + 10}°`).toBeLessThan(3);
+      });
+      // The forehead goes with the hair over it, or slips out past it.
+      const brow = boxOf("face").top - 20;
+      for (const x of [-110, 110]) {
+        const [skin, hair] = ["face", "hair_front"].map((id) =>
+          besides(on, id, [x, brow], ax, -30),
+        );
+        expect(Math.abs(skin.up - hair.up)).toBeLessThan(0.5);
+      }
+      for (const x of [-60, 60]) {
+        const { up, due } = besides(on, "hair_front", [x, EYE_Y], ax, -30);
+        expect(up / due).toBeGreaterThan(0.6);
+        expect(up / due).toBeLessThan(1);
+      }
+      // The canvas cuts the back hair off: it does not leave that edge.
+      expect(
+        Math.abs(besides(on, "hair_back", [100, -499], ax, -30).up),
+      ).toBeLessThan(0.2);
+    }
+  });
+
+  /** A custom part of 80 × 40 px, tied at the model point (x, y), `off` px
+   *  left of its middle. */
+  const tied = (
+    id: string,
+    anchor: string,
+    [x, y]: [number, number],
+    rigid = false,
+    off = 0,
+  ) => ({
+    id,
+    layer: {
+      fileName: `${id}.png`,
+      bbox: box(500 + x + off - 40, 500 - y - 20, 80, 40),
+    },
+    anchor,
+    tie: [500 + x, 500 - y] as [number, number],
+    after: anchor,
+    rigid,
+  });
+
+  it("tips a custom part as what it is tied to, a rigid one whole", () => {
+    const LOW_Y = CHIN_Y - 0.3 * HH;
+    const brow = boxOf("face").top - 20;
+    const { layers: drawn, options } = character(dome);
+    // A collar that reaches over the chin's row.
+    const layers = drawn.map((l) =>
+      l.role === "body"
+        ? { ...l, cropH: 360, bbox: { ...l.bbox, y: 640, h: 360 } }
+        : l,
+    );
+    const model = generateIkiFromLayerSet(layers, CANVAS, {
+      ...options,
+      rigPlan: { turn: { angle: 28 }, nod: { angle: 25 } },
+      customParts: [
+        tied("lace", "hair_front", [140, 220]),
+        tied("pin", "hair_front", [140, 220], true),
+        tied("tail", "hair_back", [100, LOW_Y]),
+        tied("bead", "hair_back", [100, LOW_Y], true),
+        tied("mark", "face", [-110, brow]),
+        tied("choker", "face", [0, CHIN_Y - 40]),
+        // Beside the jaw the neck shows over the chin's row.
+        tied("collar", "face", [70, CHIN_Y + 12]),
+        tied("bow", "body", [100, -160]),
+      ],
+    });
+    const at = (id: string, x: number, y: number) =>
+      besides(model, id, [x, y], 30, -30);
+    for (const x of [-35, 35]) {
+      const [front, back] = [140, 100].map((tie) => [tie + x, tie]);
+      const bangs = front.map((px) => at("hair_front", px, 220).up);
+      const hair = back.map((px) => at("hair_back", px, LOW_Y).up);
+      expect(Math.min(...bangs, ...hair)).toBeGreaterThan(1);
+      for (const [id, px, y, due] of [
+        ["lace", front[0], 220, bangs[0]],
+        ["pin", front[0], 220, bangs[1]],
+        ["tail", back[0], LOW_Y, hair[0]],
+        ["bead", back[0], LOW_Y, hair[1]],
+        ["mark", -110, brow, at("face", -110, brow).up],
+      ] as const)
+        expect(Math.abs(at(id, px, y).up - due), id).toBeLessThan(2);
+      expect(at("pin", front[0], 220).up).toBeCloseTo(at("pin", 140, 220).up);
+      expect(at("bead", back[0], LOW_Y).up).toBeCloseTo(
+        at("bead", 100, LOW_Y).up,
+      );
+    }
+    for (const x of [-35, 35]) {
+      expect(at("choker", x, CHIN_Y - 40).up).toBeCloseTo(0, 3);
+      expect(at("collar", 70 + x, CHIN_Y + 12).up).toBeCloseTo(0, 3);
+      expect(at("bow", 100 + x, -160).up).toBeCloseTo(0, 3);
+    }
+    const { layers: whole, options: tall, canvas } = fullBody({ arms: true });
+    const [w, h] = [canvas.width / 2, canvas.height / 2];
+    const cuff = tied("cuff", "arm_L", [751 - w, 0]);
+    cuff.layer.bbox.y = 900;
+    cuff.tie[1] = 920;
+    const armed = generateIkiFromLayerSet(whole, canvas, {
+      ...tall,
+      rigPlan: { turn: { angle: 28 }, nod: { angle: 25 } },
+      customParts: [cuff],
+    });
+    expect(
+      besides(armed, "cuff", [751 - w + 30, h - 920], 30, -30).up,
+    ).toBeCloseTo(0, 3);
+  });
+
+  const rigged = (extra: Partial<GenerateOptions>) => {
+    const { layers, options } = character(dome);
+    return generateIkiFromLayerSet(layers, CANVAS, {
+      ...options,
+      rigPlan: { turn: { angle: 28 }, nod: { angle: 25 } },
+      ...extra,
+    });
+  };
+
+  it("leaves a patch and a bake that writes one way as written", () => {
+    const tie: [number, number] = [140, 220];
+    const spots: [string, string, number, number][] = [
+      ["face", "face", 106, EYE_Y - 40],
+      ["mouthWarp", "mouth", boxOf("mouth").x, boxOf("mouth").y],
+    ];
+    for (const end of [-30, 30]) {
+      const patched = rigged({
+        patches: spots.map(([target, role]) => ({
+          target,
+          at:
+            target === "face"
+              ? { [P.AngleY]: end }
+              : { [P.AngleX]: 0, [P.AngleY]: end },
+          region: { role, x: [0, 1], y: [0, 1] },
+          by: { dx: 0, dy: -0.1 },
+        })),
+      });
+      const baked = rigged({
+        customParts: [tied("pin", "hair_front", tie, true)],
+        bakes: {
+          targets: [
+            {
+              param: P.AngleY,
+              parts: ["pin"],
+              grid: { cols: 1, rows: 1 },
+              stops: { [end]: Array.from({ length: 4 }, () => [0, -40]) },
+            },
+          ],
+        },
+      });
+      const more = (id: string, x: number, y: number, ay: number) =>
+        id === "pin"
+          ? rise(baked, id, x, y, ay)
+          : rise(patched, id, x, y, ay) - rise(on, id, x, y, ay);
+      for (const [, id, x, y] of [...spots, ["pin", "pin", ...tie] as const]) {
+        const whole = more(id, x, y, end);
+        expect(whole, id).toBeGreaterThan(20);
+        // Half of it halfway, and nothing the other way.
+        for (const ay of [-20, -15, -10, 15]) {
+          const due = Math.max(0, ay / end) * whole;
+          expect(
+            Math.abs(more(id, x, y, ay) - due),
+            `${id} ${ay}`,
+          ).toBeLessThan(0.3);
+        }
+      }
+    }
+  });
+
+  it("keeps the shape of a rigid part a bake turns", () => {
+    const [w, h] = [160, 120];
+    const pin = tied("pin", "hair_front", [140, 220], true);
+    pin.layer.bbox = box(560, 220, w, h);
+    /** The box's corners as the bake's lattice has them, turned about its
+     *  middle by `deg`. */
+    const turnedBy = (deg: number) =>
+      [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ].map(([i, j]) => {
+        const [x, y] = [(i * w) / 2, (j * h) / 2];
+        const [c, s] = [Math.cos(deg * DEG), Math.sin(deg * DEG)];
+        return [x * c - y * s - x, x * s + y * c - y] as [number, number];
+      });
+    const model = rigged({
+      customParts: [pin],
+      bakes: {
+        targets: [P.AngleX, P.AngleY].map((param) => ({
+          param,
+          parts: ["pin"],
+          box: { x: 560, y: 220, w, h },
+          grid: { cols: 1, rows: 1 },
+          stops: { "-30": turnedBy(12), "30": turnedBy(-6) },
+        })),
+      },
+    });
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+    ].map(([i, j]) => [140 + (i * w) / 2, 220 + (j * h) / 2]);
+    const sides = (ay: number) => {
+      const land = landerFor(model, "pin", { [P.AngleY]: ay });
+      const [a, b, c] = corners.map(([x, y]) => land(x, y));
+      const long = (p: typeof a, q: typeof a) =>
+        Math.hypot(p.x - q.x, p.y - q.y);
+      return [long(a, b), long(b, c), long(a, c)];
+    };
+    const rest = sides(0);
+    for (const ay of [-10, -15, -20])
+      sides(ay).forEach((side, k) =>
+        expect(Math.abs(side - rest[k]), `${ay} ${k}`).toBeLessThan(0.4),
+      );
+    // The turned head's tip goes on it whole.
+    const { valuesX, valuesY, keyforms2d } = part(model, "pin").warp2d!;
+    const down = (ax: number) =>
+      keyforms2d[
+        valuesY.indexOf(-30) * valuesX.length + valuesX.indexOf(ax)
+      ].offsets.filter((_, k) => k % 2 === 1);
+    const straight = down(0);
+    const tips = down(30).map((v, k) => v - straight[k]);
+    expect(tips[0]).toBeGreaterThan(0.01);
+    for (const tip of tips) expect(tip).toBeCloseTo(tips[0], 3);
+  });
+
+  it("holds a rigid part at its tie, off its middle", () => {
+    const bare = rigged({});
+    const tie: [number, number] = [140, 220];
+    /** The bangs' way at the tie as a bake writes it, the head's own carry in
+     *  it: canvas px, y down. */
+    const goes = (param: string, value: number) => {
+      const at = carriedLander(bare, "hair_front", { [param]: value });
+      const p = at(...tie);
+      return Array.from({ length: 4 }, () => [p.x - tie[0], tie[1] - p.y]);
+    };
+    const baked = (param: string, values: number[]) => ({
+      param,
+      parts: ["pin"],
+      grid: { cols: 1, rows: 1 },
+      stops: Object.fromEntries(values.map((v) => [v, goes(param, v)])),
+    });
+    for (const ys of [
+      [-30, 30],
+      // The stops the plugin's recipe reads the hair at.
+      [-30, -20, -10, 30],
+    ]) {
+      const model = rigged({
+        customParts: [tied("pin", "hair_front", tie, true, 34)],
+        bakes: { targets: [baked(P.AngleX, [-30, 30]), baked(P.AngleY, ys)] },
+      });
+      for (const ax of [-30, 0, 30]) {
+        for (const ay of [-30, -20, -15, -10, 30]) {
+          const [pin, bangs] = ["pin", "hair_front"].map((id) =>
+            carriedLander(model, id, { [P.AngleX]: ax, [P.AngleY]: ay })(
+              ...tie,
+            ),
+          );
+          expect(
+            Math.hypot(pin.x - bangs.x, pin.y - bangs.y),
+            `${ax} ${ay} ${ys}`,
+          ).toBeLessThan(ax === 0 ? 0.3 : 1);
+        }
+      }
+    }
+  });
+
+  it("splits the hair's cells alike on both sides of the head", () => {
+    const box = { x0: -40, x1: 40, y0: 0, y1: 30 };
+    const mesh = gridMesh(4, 3);
+    mirrorSplit(mesh, box, 0);
+    const pts = meshPoints(mesh, box);
+    const triangles = (sign: number) => {
+      const out: string[] = [];
+      for (let i = 0; i < mesh.indices.length; i += 3) {
+        const at = mesh.indices.slice(i, i + 3).map((k) => pts[k]);
+        const [a, b, c] = at;
+        expect(
+          (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+        ).toBeGreaterThan(0);
+        out.push(
+          at
+            .map(([x, y]) => `${roundTo(sign * x, 0.1) + 0},${roundTo(y, 0.1)}`)
+            .sort()
+            .join(" "),
+        );
+      }
+      return out.sort();
+    };
+    expect(triangles(-1)).toEqual(triangles(1));
+    for (const id of ["hair_front", "hair_back"])
+      expect(part(on, id).mesh!.indices).not.toEqual(
+        part(off, id).mesh!.indices,
+      );
+  });
+
+  it("holds hair the canvas cuts off still at that edge", () => {
+    expect(boxOf("hair_back").bottom).toBe(-500);
+    for (const ay of [-30, 30]) {
+      expect(Math.abs(rise(on, "hair_back", 200, -499, ay))).toBeLessThan(1);
+      expect(
+        Math.abs(rise(on, "hair_back", 200, CHIN_Y - 10, ay)),
+      ).toBeGreaterThan(5);
+    }
+  });
+
+  it("takes the ears by their roots, their outer edges less", () => {
+    const { m, frame } = withEars(dome, {}, undefined, {
+      turn: { angle: 28 },
+      nod: { angle: 25 },
+    });
+    const { ears } = frame;
+    for (const ay of [-30, 30]) {
+      for (const share of [0.2, 0.5, 0.8]) {
+        const y = ears!.bottom + share * (ears!.top - ears!.bottom);
+        const goes = (x: number) => rise(m, "face", frame.axisX + x, y, ay);
+        // Just outside the head's outline the ear goes as the head just
+        // inside it does: no slit opens between them.
+        const root = ears!.attachAt(y);
+        expect(
+          Math.abs(goes(root + 3) - goes(root - 3)),
+          `${ay} ${share}`,
+        ).toBeLessThan(4);
+        const outer = Math.abs(goes(ears!.outer - 2));
+        expect(outer).toBeLessThanOrEqual(Math.abs(goes(root + 3)) + 0.5);
+        // The face passes them.
+        expect(outer).toBeLessThan(
+          0.5 * Math.abs(rise(m, "iris_L", 106, EYE_Y, ay)),
+        );
+      }
+    }
+  });
+
+  it("closes an eye's height, more looking down, and takes the brow along", () => {
+    const eye = boxOf("eye_L");
+    const brow = boxOf("brow_L");
+    const height = (m: IkiModel, ay: number) => {
+      const at = (y: number) =>
+        landedYAt(m, "eye_L", eye.x, y, { [P.AngleY]: ay });
+      return (at(eye.top) - at(eye.bottom)) / (eye.top - eye.bottom);
+    };
+    const cos = (deg: number) => Math.cos((deg * Math.PI) / 180);
+    expect(height(on, 30)).toBeCloseTo(cos(18), 1);
+    expect(height(on, -30)).toBeCloseTo(cos(25) ** 2, 1);
+    for (const ay of [-30, 30]) {
+      const s = Math.sign(ay);
+      const goes = (m: IkiModel) => s * rise(m, "brow_L", brow.x, brow.y, ay);
+      const beside = s * rise(on, "eye_L", eye.x, eye.y, ay);
+      expect(Math.abs(goes(on) - beside)).toBeLessThan(0.05 * HH);
+      if (ay < 0) expect(goes(on)).toBeGreaterThan(1.2 * goes(off));
+    }
+  });
+
+  it("holds the face's outline looking up, the jaw rounding under it", () => {
+    const half = buildHeadFrame(character(dome).layers, {}).headHalfAt(EYE_Y);
+    const goes = (x: number, y: number, ay: number) =>
+      rise(on, "face", axisX + x, y, ay);
+    expect(Math.abs(goes(half - 1, EYE_Y, 30))).toBeLessThan(0.05 * HH);
+    // The jaw's corner goes along with the chin, less: the V under it opens.
+    const corner = goes(0.55 * half, CHIN_Y + 0.65 * HH, 30);
+    const chin = goes(0, CHIN_Y + 4, 30);
+    expect(corner).toBeGreaterThan(0.4 * chin);
+    expect(corner).toBeLessThan(0.75 * chin);
+    // Looking down the cheeks come part of the middle's way.
+    const cheek = goes(half - 1, EYE_Y, -30) / goes(0, EYE_Y, -30);
+    expect(cheek).toBeGreaterThan(0.3);
+    expect(cheek).toBeLessThan(0.55);
+  });
+
+  it("holds the top of a head without hair", () => {
+    const opts = { hair: false };
+    const { top } = boxOf("face", opts);
+    const { model } = nodded(opts);
+    for (const ay of [-30, 30])
+      expect(Math.abs(rise(model, "face", axisX, top - 1, ay))).toBeLessThan(4);
+  });
+
+  it("holds the hair's top under a low dome, and hair cut off at the chin", () => {
+    const { frame } = withEars(dome);
+    const shape = measureHead(frame, 400, true);
+    const low = 0.9 * shape.radius;
+    const bottom = -frame.canvasH / 2;
+    for (const ay of [-30, 30]) {
+      const top = bareNod(shape.chinY, low).front(axisX, shape.eyeY + low, ay);
+      expect(Math.abs(top)).toBeLessThan(1);
+      const edge = bareNod(bottom).back(axisX + 200, bottom, ay);
+      expect(Math.abs(edge)).toBeLessThan(0.1);
+    }
+  });
+
+  it("hangs a side lock from the bangs it comes out under", () => {
+    const opts = { ...dome, sideLocks: true };
+    const { model } = nodded(opts);
+    const lock = boxOf("hair_side_L", opts);
+    for (const ay of [-30, 30]) {
+      const s = Math.sign(ay);
+      const at = (y: number) => s * rise(model, "hair_side_L", lock.x, y, ay);
+      expect(
+        Math.abs(
+          at(lock.top - 2) -
+            s * rise(model, "hair_front", lock.x, lock.top - 2, ay),
+        ),
+      ).toBeLessThan(2);
+      expect(at(CHIN_Y)).toBeGreaterThan(20);
+      // Its end goes along less, as it does on the turn.
+      expect(at(lock.bottom + 2)).toBeLessThanOrEqual(at(CHIN_Y));
+    }
+  });
+
+  it("roots both side locks on the bangs as their mesh draws them", () => {
+    // Up where the bangs bend, off their mesh's rows.
+    const model = withLocks(-60);
+    for (const id of ["hair_side_L", "hair_side_R"]) {
+      const rest = landVertices(model, id);
+      const top = Math.max(...rest.filter((_, i) => i % 2 === 1));
+      for (const ay of [-30, 30]) {
+        const landed = landVertices(model, id, { [P.AngleY]: ay });
+        const off = [...rest.keys()]
+          .filter((i) => i % 2 === 1 && rest[i] === top)
+          .map((i) =>
+            Math.abs(
+              landed[i] - top - rise(model, "hair_front", rest[i - 1], top, ay),
+            ),
+          );
+        expect(off.length).toBeGreaterThan(1);
+        expect(Math.max(...off), id).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it("folds no hair a canvas ending just under the chin cuts off", () => {
+    const height = 760;
+    const cut = character({ wideBack: true })
+      .layers.filter((l) => l.role !== "body")
+      .map((l) => {
+        const h = Math.min(l.bbox.h, height - l.bbox.y);
+        const rows = <T>(r?: T[]) => r?.slice(0, h);
+        return {
+          ...l,
+          canvasH: height,
+          cropH: h,
+          bbox: { ...l.bbox, h },
+          rowHalfWidths: rows(l.rowHalfWidths),
+          rowRuns: rows(l.rowRuns),
+        };
+      });
+    const model = generateIkiFromLayerSet(
+      cut,
+      { ...CANVAS, height },
+      { rigPlan: { turn: { angle: 28 }, nod: { angle: 25 } } },
+    );
+    expectUnfolded("cut under the chin", model);
+  });
+
+  it("brings the locks under a high parting along with the fringe", () => {
+    const { front } = bareNod();
+    const { eyeY, dome: d } = measureHead(withEars(dome).frame, 400, true);
+    const goes = (h: number) => front(axisX, eyeY + h * d.ry, -30);
+    expect(goes(0.87) / goes(0)).toBeGreaterThan(0.5);
+  });
+
+  it("folds no triangle at the most it takes, level or turned", () => {
+    const cases: [string, CharacterOptions][] = [
+      ["dome", dome],
+      ["plain", {}],
+      ["locks", { ...dome, sideLocks: true }],
+      ["wide back", { wideBack: true }],
+      ["fringe", { fringe: true }],
+      ["no hair", { hair: false }],
+    ];
+    for (const [name, opts] of cases)
+      expectUnfolded(name, nodded(opts, 30).model);
+    expectUnfolded(
+      "ears",
+      withEars(dome, {}, undefined, { turn: { angle: 28 }, nod: { angle: 30 } })
+        .m,
+    );
   });
 });

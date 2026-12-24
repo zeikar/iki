@@ -140,7 +140,7 @@ describe("rigPlan", () => {
       /rigPlan\.eyes\.blink must be a finite number/,
     );
     expect(run({ hairs: {} })).toThrow(
-      /rigPlan\.hairs is not one of turn, hair, eyes/,
+      /rigPlan\.hairs is not one of turn, nod, hair, eyes/,
     );
     expect(run({ turn: [] })).toThrow(/rigPlan\.turn must be a plain object/);
   });
@@ -337,7 +337,7 @@ describe("rigPlan", () => {
   });
 
   it("keeps a consistent catalog", () => {
-    expect(RIG_PLAN_FIELDS).toHaveLength(12);
+    expect(RIG_PLAN_FIELDS).toHaveLength(13);
     expect(
       RIG_PLAN_FIELDS.filter((f) => f.provisional).map((f) => f.path),
     ).toEqual(["turn.eyeForeshorten", "turn.noseLead"]);

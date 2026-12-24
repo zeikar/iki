@@ -901,8 +901,9 @@ local keyform defect — one feature wrong at one stop, the far eye over the ear
 at ±30 or a bangs band shearing, which no knob reaches — is first a `patch`,
 kept only through the gate (Step 1, item 3). A defect of the whole rig is the
 package escalation: a seam, a fold, a part detaching from the one it sits on
-across the whole head, or a nod that slides instead of tipping (no plan
-field reaches `ParamAngleY`). The far eye too wide or too narrow at ±30 is a
+across the whole head, or a nod that slides instead of tipping
+where `nod.angle` cannot act (`turn.angle` at 0, or a `plan-catalog` without the
+field); where it can, it is that field's retune. The far eye too wide or too narrow at ±30 is a
 `turn.eyeForeshorten` retune, and the nose leading too much or too little on
 the turn renders a `turn.noseLead` one — both through the plan gate (Step 1,
 item 3). A render that disagrees with the rig's own report even on a

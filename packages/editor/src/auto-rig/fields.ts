@@ -12,7 +12,11 @@ import type { Family } from "./roles";
 import { clamp, cx, cy, DEG, smoothstep, type Box } from "./layout";
 import { outerEdge, runReach, type Crown, type HeadFrame } from "./head";
 import { NOD, TURN } from "./profile";
-import { PROJECTED_EAR_NEAR, type Projection } from "./projection";
+import {
+  PROJECTED_EAR_NEAR,
+  type HeadNod,
+  type Projection,
+} from "./projection";
 
 export type Field = (
   x: number,
@@ -63,6 +67,9 @@ export interface TurnModel {
    *  raised: the plate and the hair move by it instead of by the plate's
    *  widths and the hair's numbers above; the features' numbers are its. */
   projection?: Projection;
+  /** The nod as a projected rotation (the plan's `nod.angle`), where it is
+   *  raised: every part of the head nods by it instead of by the profile. */
+  nod?: HeadNod;
   /** The back hair's mesh vertex rows, model y, top to bottom. */
   hairBackRows?: number[];
   /** The hair layers' width at full turn, about the axis (the silhouette). */
@@ -178,6 +185,7 @@ function plateField(m: TurnModel): Field {
         ? s * a * (m.face + m.chinLead * chin) +
           a * (width - 1 + shell) * (x - f.axisX)
         : s * a * m.projection.skin(x, y, s) + a * shell * (x - f.axisX);
+    if (m.nod !== undefined) return [dx, m.nod.skin(x, y, ay)];
     // Ease flat at the temples so the ears stay with their roots without
     // shearing the rim. Blend the weight with its square on the way up
     // to keep the lag at the ears and some taper near the chin.
@@ -347,7 +355,8 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
 
 /**
  * The ears the plate paints: on the head, but behind the face, so they lag
- * its slide, and nod with it. The far one's outer edge lags most (at the
+ * its slide, and nod with it (under `nod.angle` their outer edges less than
+ * their roots). The far one's outer edge lags most (at the
  * plan's `turn.farEar` of 0 it holds, and the head slides over the ear), and
  * the ear narrows about it (to `earFarScale` of its width at a full turn,
  * where the head leaves it room): its root follows the head a little, under
@@ -369,10 +378,17 @@ export function earField(m: TurnModel): Field {
   return (x, y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
-    const dy = face(x, y, 0, ay)[1];
     const d = Math.abs(x - f.axisX);
     const attach = ears.attachAt(y);
     const span = Math.max(1, ears.outer - attach);
+    let dy = face(x, y, 0, ay)[1];
+    if (m.nod !== undefined) {
+      // The ear goes with the head's outline at its root, its outer edge less,
+      // as the near one does on a turn.
+      const root = f.axisX + Math.sign(x - f.axisX) * attach;
+      const out = clamp((d - attach) / span, 0, 1);
+      dy = m.nod.skin(root, y, ay) * (1 - (1 - PROJECTED_EAR_NEAR) * out);
+    }
     if (sideOf(m, x, s) === "far" && m.projection !== undefined) {
       // The ear turns out of sight behind the cheek, as deep under it as the
       // head's own side goes, or as far back out as the plan asks.
@@ -528,6 +544,10 @@ function eyeField(m: TurnModel, box: Box): Field {
       m.eye[right] + (m.eyeScale[right] - 1) * (x - xe),
       ax,
     );
+    if (m.nod !== undefined) {
+      const at = m.nod.point(ye, m.nod.depth(xe, x), ay);
+      return [dx, at + (m.nod.eyeHeight(ay) - 1) * (y - ye)];
+    }
     const up = Math.max(0, ay) / 30;
     const down = Math.max(0, -ay) / 30;
     const squash =
@@ -544,13 +564,14 @@ function browField(m: TurnModel, box: Box, eye: Box): Field {
   const xb = cx(box);
   const left = sideOf(m, xb, -1);
   const right = sideOf(m, xb, 1);
-  return (x, _y, ax, ay) => [
+  return (x, y, ax, ay) => [
     turnArc(
       -m.brow[left] + (m.browScale[left] - 1) * (x - xb),
       m.brow[right] + (m.browScale[right] - 1) * (x - xb),
       ax,
     ),
-    nodDy(NOD.brow, ay, m.frame.hh) - eyeLag(m, xe, x, ax, ay),
+    m.nod?.point(y, m.nod.depth(xb, x), ay) ??
+      nodDy(NOD.brow, ay, m.frame.hh) - eyeLag(m, xe, x, ax, ay),
   ];
 }
 
@@ -569,7 +590,9 @@ function noseField(m: TurnModel): Field {
       top,
       s * a * m.tilt * NOSE_TILT_DEG * DEG,
     );
-    return [s * a * m.nose + tx, nodDy(NOD.nose, ay, m.frame.hh) + ty];
+    const nod =
+      m.nod?.point(y, m.nod.nose, ay) ?? nodDy(NOD.nose, ay, m.frame.hh);
+    return [s * a * m.nose + tx, nod + ty];
   };
 }
 
@@ -588,10 +611,9 @@ function mouthField(m: TurnModel): Field {
       c.y,
       s * a * m.tilt * TURN.mouthTiltDeg * DEG,
     );
-    return [
-      s * a * m.mouth + wx - x + tx,
-      nodDy(NOD.mouth, ay, m.frame.hh) + ty,
-    ];
+    const nod =
+      m.nod?.point(y, m.nod.mouth, ay) ?? nodDy(NOD.mouth, ay, m.frame.hh);
+    return [s * a * m.mouth + wx - x + tx, nod + ty];
   };
 }
 
@@ -769,8 +791,9 @@ function hairBackField(m: TurnModel): Field {
     const turned = m.projection?.back(x, y) ?? m.hairBack;
     const dx = s * a * turned + a * (m.shellScale - 1) * (x - f.axisX);
     const dy =
+      m.nod?.back(x, y, ay) ??
       nodDy(NOD.hairBack, ay, f.hh) +
-      (ay < 0 ? (ay / 30) * (parting(x, y) - napeLift(f, y)) : 0);
+        (ay < 0 ? (ay / 30) * (parting(x, y) - napeLift(f, y)) : 0);
     return surface === undefined ? [dx, dy] : surface.roll(x, y, dx, dy, ax);
   };
 }
@@ -987,7 +1010,7 @@ function hairFrontField(m: TurnModel): Field {
       return [
         s * a * projection.front(x, y, s) +
           a * (m.shellScale - 1) * (x - f.axisX),
-        dyAt(x, y, ay),
+        m.nod?.front(x, y, ay) ?? dyAt(x, y, ay),
       ];
     };
   }
@@ -1126,7 +1149,11 @@ function hairSideField(m: TurnModel): Field {
         projection === undefined || box === undefined
           ? plate(x, y, ax, 0)[0]
           : (ax / 30) * projection.lock(x, cx(box), y, s),
-        centreNod(m.frame, y, ay),
+        m.nod === undefined
+          ? centreNod(m.frame, y, ay)
+          : // Halfway between each column's own nod, which its root under the
+            // bangs has, and the lock's as one piece.
+            m.nod.lock(box === undefined ? x : (x + cx(box)) / 2, y, ay),
       ];
     };
   const locks = (["hair_side_L", "hair_side_R"] as const).flatMap((role) => {
@@ -1143,8 +1170,14 @@ function hairSideField(m: TurnModel): Field {
     if (t === 1) return face(x, y, ax, ay);
     const [fx, dy] = front(x, y, ax, ay);
     const fy =
-      ay < 0 && m.hairFrontGrid
-        ? onFrontGrid(m.hairFrontGrid, x, y, (u, v) => front(u, v, ax, ay)[1])
+      (ay < 0 || m.nod !== undefined) && m.hairFrontGrid
+        ? onFrontGrid(
+            m.hairFrontGrid,
+            x,
+            y,
+            (u, v) => front(u, v, ax, ay)[1],
+            m.nod && m.frame.axisX,
+          )
         : dy;
     if (t === 0) return [fx, fy];
     const [gx, gy] = face(x, y, ax, ay);
@@ -1187,19 +1220,23 @@ function gridCol(xs: number[], x: number): { c: number; t: number } {
 }
 
 /** Interpolate a value on the bangs' mesh. `columnMesh` splits each
- *  cell along its top-left to bottom-right diagonal. */
+ *  cell along its top-left to bottom-right diagonal, and `mirrorSplit` those
+ *  left of `mirrored` along the other. */
 function onFrontGrid(
   { xs, ys }: HairFrontGrid,
   x: number,
   y: number,
   at: (x: number, y: number) => number,
+  mirrored = -Infinity,
 ): number {
-  const { c, t: u } = gridCol(xs, x);
+  const { c, t } = gridCol(xs, x);
   const { r, t: v } = gridRow(ys, y);
-  const corner = u > v ? at(xs[c + 1], ys[r]) : at(xs[c], ys[r + 1]);
+  const flip = (xs[c] + xs[c + 1]) / 2 < mirrored;
+  const [near, far, u] = flip ? [c + 1, c, 1 - t] : [c, c + 1, t];
+  const corner = u > v ? at(xs[far], ys[r]) : at(xs[near], ys[r + 1]);
   return (
-    (1 - Math.max(u, v)) * at(xs[c], ys[r]) +
-    Math.min(u, v) * at(xs[c + 1], ys[r + 1]) +
+    (1 - Math.max(u, v)) * at(xs[near], ys[r]) +
+    Math.min(u, v) * at(xs[far], ys[r + 1]) +
     Math.abs(u - v) * corner
   );
 }

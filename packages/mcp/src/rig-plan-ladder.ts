@@ -37,7 +37,8 @@ import {
 export const MIN_LADDER_VALUES = 2;
 /** Most values a ladder rigs and renders in one call (the 60 s request). */
 export const MAX_LADDER_VALUES = 10;
-/** Most values with `sweep: true`: a sweep costs about 4 s more a value. */
+/** Most values with `sweep: true`: a sweep costs about 4 s more a value,
+ *  a nod field's 9. */
 export const MAX_LADDER_VALUES_WITH_SWEEP = 4;
 
 // Values and poses are compared and named at this many decimals, so a walked
@@ -524,7 +525,8 @@ export interface LadderInput extends Omit<AutoRigInput, "outputPath"> {
   values?: number[];
   /** Existing directory under the working directory. */
   outDir: string;
-  /** Also render each value's turn sweep, cropped to the moved region. */
+  /** Also render each value's turn sweep (a nod field's turn-nod one), cropped
+   *  to the moved region. */
   sweep?: boolean;
 }
 
@@ -714,6 +716,11 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
   const parts = measureLadder(models, currentIndex, poses, landings);
   const region = movedRegion(models, currentIndex, poses, landings);
 
+  // A field judged on the nod shows nothing on a level turn.
+  const preset = field.poses.some((p) => "ParamAngleY" in p)
+    ? "turn-nod"
+    : "turn";
+
   // Render each value.
   const requested: RequestedPose[] = poses.map((p) => ({
     name: p.name,
@@ -738,8 +745,8 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
       modelPath: path.join(dirs[i], "model.iki"),
       outDir: dirs[i],
       poses: requested,
-      sweep: sweep
-        ? { name: "turn", preset: "turn", crop: region ?? undefined }
+      sweeps: sweep
+        ? [{ name: preset, preset, crop: region ?? undefined }]
         : undefined,
     });
     if (!r.ok) throw new LadderStop(`LADDER STOPPED: ${at}: ${r.error}`);
@@ -750,7 +757,7 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
     }
     stills.push(r.poses.map((p) => p.path));
     folds.push(r.folds);
-    sweepSheets.push(r.sweep?.sheet);
+    sweepSheets.push(r.sweeps?.[0].sheet);
   }
 
   // The sheets: a row a value and a column a pose, then one crop sheet a pose.

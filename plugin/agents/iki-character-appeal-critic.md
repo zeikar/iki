@@ -107,6 +107,9 @@ nod leg begins, so the hair settles through the first half of each outer
 column and is mid-swing on the corner cells and the (0,+30) cell — the
 features ride down with the face on a nod, and looking down the parting rolls
 forward inside the head's outline and the fringe comes down to the lashes.
+On some rigs the hair's top outline holds instead, the face passes the ears, the
+nape goes the other way and a turned head looking down tips its far side up:
+that is by design too.
 Side locks (`hair_side_*`, when drawn) lean with the face and keep their width:
 the far one tucks against the outline, and the near one leans inward,
 uncovering the ear and the back hair behind it. The locks hang from the
