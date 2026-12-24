@@ -53,6 +53,7 @@ import {
   type IkiDeformerBinding,
   type IkiMatrixDeformer,
   type IkiMesh,
+  type IkiOcclusion,
   type IkiPart,
 } from "@ikijs/format";
 import { BODY_WARP_ID } from "./body";
@@ -599,6 +600,46 @@ export function drawnArmPart(
     deformer: ARM_IDS[role].armDeformer,
   };
 }
+
+/** `armsBehind` as the roles it names, each a hanging arm of the set. */
+export function checkArmsBehind(
+  v: unknown,
+  byRole: Map<string, LayerInput>,
+  drawn: ReadonlyMap<ArmRole, unknown>,
+): Set<ArmRole> {
+  const out = new Set<ArmRole>();
+  if (v === undefined) return out;
+  if (!Array.isArray(v)) {
+    throw new DrawnArmError('armsBehind must be an array of "L" and "R"');
+  }
+  v.forEach((side: unknown, i) => {
+    const at = `armsBehind[${i}]`;
+    if (side !== "L" && side !== "R") {
+      throw new DrawnArmError(`${at} must be "L" or "R"`);
+    }
+    const role: ArmRole = `arm_${side}`;
+    if (out.has(role)) throw new DrawnArmError(`${at} repeats "${side}"`);
+    if (!byRole.has(role)) {
+      throw new DrawnArmError(`${at} needs an ${role} layer in the set`);
+    }
+    if (drawn.has(role)) {
+      throw new DrawnArmError(
+        `${at} "${side}" is given in drawnArms: a drawn arm is one piece, with no forearm to pass in front of the body`,
+      );
+    }
+    out.add(role);
+  });
+  return out;
+}
+
+/** What hides the upper arm where the body covers it, at every angle. Not a
+ *  draw order: the elbow cap must stay under the upper arm and the forearm
+ *  over the body. */
+export const behindBody = (role: ArmRole): IkiOcclusion => ({
+  by: ["body"],
+  parameter: ARM_PARAMS[role].arm,
+  stops: [{ value: 0, amount: 1 }],
+});
 
 /** The drawn arm's `armDeformer_X`: hung from the body warp at the shoulder,
  *  turning by side × ParamArmX in degrees, declared over `DRAWN_ARM_RANGE`. */

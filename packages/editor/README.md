@@ -119,8 +119,8 @@ on each axis. Its correction interpolates linearly through the intermediate
 turn samples. A refused op throws `PatchError`. `options.customParts` adds parts the
 auto-rigger has no role for (`CustomPart`: `id`, `layer`, `anchor`, `tie`,
 `after`, and `occlusion`: roles whose parts hide it by an amount keyed on a
-parameter), unrigged on `headDeformer` with a plain mesh and drawn after the
-`after` role's last part; the rest of the model is as without them but for
+parameter), unrigged on `headDeformer` (or, with `deformer: "bodyWarp"`, on the
+torso's warp) with a plain mesh and drawn after the `after` role's last part; the rest of the model is as without them but for
 the `order` of every part after an inserted one (a set rigged without
 `customParts` is byte-identical), and a malformed entry throws
 `CustomPartError`. `options.eyeSets` (`EyeSet`: an `expression` of
@@ -159,7 +159,10 @@ through `options.onClosedMouthApplied`; a refused input throws
 `ClosedMouthError`.
 `options.drawnArms` (`DrawnArms`: a shoulder pixel per side) rigs an arm a
 picture drew away from the body as one rigid part turning about that
-shoulder, with no elbow; a refused input throws `DrawnArmError`. The turn
+shoulder, with no elbow; `options.armsBehind` (`("L" | "R")[]`) hides the
+upper arm of a hanging arm where the body covers it, for a picture that draws
+the jacket over the sleeve. A refused input of either throws `DrawnArmError`.
+The turn
 is bounded by the art: the far eye stays inside the plate's outline and, given
 `options.strandEdges`, the far iris may not slide under the bangs' side strand
 any further than it is painted — best effort, never a refusal. The report's

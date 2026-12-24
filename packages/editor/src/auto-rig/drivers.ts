@@ -226,7 +226,8 @@ export interface LashShape {
 /**
  * The lash's body per column, off its `rowRuns`: the thickest run of its
  * paint, so a lid crease drawn apart above the lash, in the same layer, is
- * not the lash; a median over 5 columns drops a flick thinner than that. Its
+ * not the lash; a median over as many columns to each side as the lash is
+ * thick (fewer toward its ends) drops the flicks, which are thinner. Its
  * middle is the mean of 9 columns. A lash measured without runs is its box.
  */
 export function lashShape(layer: LayerInput, b: Box): LashShape {
@@ -256,9 +257,15 @@ export function lashShape(layer: LayerInput, b: Box): LashShape {
       Math.abs(q - k) < Math.abs(best - k) ? q : best,
     );
   const at = (x: number) => Math.max(0, Math.min(n - 1, Math.floor(x - left)));
+  const thick = painted.map((k) => runs[k]![0] - runs[k]![1]);
+  thick.sort((p, q) => p - q);
+  const wide = Math.round(thick[thick.length >> 1]);
+  const [first, last] = [painted[0], painted[painted.length - 1]];
   const median = (k: number, i: 0 | 1) => {
     const v: number[] = [];
-    for (let d = -2; d <= 2; d++) {
+    // Even on both sides, so a sloping end keeps its slope and its point.
+    const reach = Math.max(2, Math.min(wide, k - first, last - k));
+    for (let d = -reach; d <= reach; d++) {
       const r = runs[k + d];
       if (r) v.push(r[i]);
     }

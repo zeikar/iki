@@ -274,6 +274,10 @@ Add `arm_L` and `arm_R` to the layers, and `forearm_pose_L` and `forearm_pose_R`
 when the compose wrote them, with everything else the compose wrote but the
 previews (`preview.png`, `preview-pose.png`).
 
+- An arm lies on the body whole. For a jacket or a chest drawn over the
+  sleeves, pass `"armsBehind": ["L", "R"]` (`@ikijs/mcp` 0.56.0, checked on the
+  tool's input schema): the body then hides the upper arm where it covers it.
+
 - An atlas page can reach 4096 px on a side. A device whose WebGL limit is
   2048 then loads the model with those parts untextured; a limit of 4096 or
   more is near universal.

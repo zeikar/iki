@@ -5,6 +5,7 @@
  */
 
 import type { IkiParameter, IkiPart } from "@ikijs/format";
+import { BODY_GRID_PAD, BODY_WARP_ID } from "./body";
 import { bh, boxOfPixels, bw, cx, cy, gridMesh } from "./layout";
 import { ROLE_TABLE, partIdsOfRole } from "./roles";
 import { checkedKeys } from "./solve";
@@ -20,6 +21,8 @@ const KEYS = [
   "rigid",
   "occlusion",
 ];
+/** What a part hangs on when its entry names nothing. */
+const HEAD_DEFORMER = "headDeformer";
 const OCCLUSION_KEYS = ["by", "parameter", "stops"];
 const STOP_KEYS = ["value", "amount"];
 const LAYER_KEYS = ["fileName", "bbox"];
@@ -140,10 +143,17 @@ export function checkCustomParts(
       );
     }
 
-    if (deformer !== undefined && deformer !== "headDeformer") {
+    if (
+      deformer !== undefined &&
+      deformer !== HEAD_DEFORMER &&
+      deformer !== BODY_WARP_ID
+    ) {
       throw new CustomPartError(
-        `${at}.deformer "${String(deformer)}" is not accepted: headDeformer is the only deformer a custom part hangs on`,
+        `${at}.deformer "${String(deformer)}" is not accepted: a custom part hangs on ${HEAD_DEFORMER} (the default) or on ${BODY_WARP_ID}`,
       );
+    }
+    if (deformer === BODY_WARP_ID) {
+      checkOnBody(at, box, byRole.get("body")?.bbox);
     }
 
     if (rigid !== undefined && typeof rigid !== "boolean") {
@@ -163,6 +173,28 @@ export function checkCustomParts(
     }
   });
   return customParts as CustomPart[];
+}
+
+/** A part on the body warp: the engine pins what leaves the warp's lattice, so
+ *  the part's box must lie inside the least the lattice ever covers, the
+ *  body's box grown by `BODY_GRID_PAD`. */
+function checkOnBody(at: string, box: Box, body: Box | undefined): void {
+  if (body === undefined) {
+    throw new CustomPartError(
+      `${at}.deformer "${BODY_WARP_ID}" needs a body layer: the set has none`,
+    );
+  }
+  const past = Math.max(
+    body.x - box.x,
+    body.y - box.y,
+    box.x + box.w - (body.x + body.w),
+    box.y + box.h - (body.y + body.h),
+  );
+  if (past > BODY_GRID_PAD) {
+    throw new CustomPartError(
+      `${at}.layer.bbox reaches ${past} px past the body layer's box; a part on ${BODY_WARP_ID} may reach ${BODY_GRID_PAD} px past it, where the warp's lattice ends (the engine pins what leaves it)`,
+    );
+  }
 }
 
 /** `occlusion`, by the format's rules for `IkiPart.occlusion` (the roles stand
@@ -247,14 +279,14 @@ function checkOcclusion(
  *  can later move its vertices freely. */
 const CELL_PX = 20;
 
-/** One unrigged part per entry, on `headDeformer` with no warps and no
+/** One unrigged part per entry, on its deformer with no warps and no
  *  bindings, placed from the layer's box the way a role's part is. `order`
  *  is left for the caller, who places it among the role parts. */
 export function buildCustomParts(
   customParts: CustomPart[],
   canvas: { width: number; height: number },
 ): IkiPart[] {
-  return customParts.map(({ id, layer }) => {
+  return customParts.map(({ id, layer, deformer }) => {
     const b = boxOfPixels(layer.bbox, canvas.width, canvas.height);
     return {
       id,
@@ -263,7 +295,7 @@ export function buildCustomParts(
       height: bh(b),
       transform: { x: cx(b), y: cy(b) },
       order: 0,
-      deformer: "headDeformer",
+      deformer: deformer ?? HEAD_DEFORMER,
       mesh: gridMesh(
         Math.max(1, Math.round(bw(b) / CELL_PX)),
         Math.max(1, Math.round(bh(b) / CELL_PX)),
@@ -294,7 +326,9 @@ export function writeOcclusion(
             ? { is: "is clipped", kind: "a clipped part" }
             : part.mesh === undefined
               ? { is: "has no mesh", kind: "a part without a mesh" }
-              : undefined;
+              : part.occlusion !== undefined
+                ? { is: "is itself hidden", kind: "a part behind the body" }
+                : undefined;
         if (fault !== undefined) {
           throw new CustomPartError(
             `customParts[${i}].occlusion.by[${j}] "${role}" yields part "${id}", which ${fault.is}; ${fault.kind} cannot occlude`,

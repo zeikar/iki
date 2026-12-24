@@ -132,6 +132,11 @@ line reads; this file does not restate them.
   `scale` from the parameter's range and the bake's outermost stop, starting
   near 0.7 of the range; stiffness is how fast it swings and damping how soon
   it settles.
+- **A part worn on the body** (a bow: a custom part on `bodyWarp`). Hold the
+  knot, swing the tails about it more the further down they hang, and rock the
+  wings a little. A second, softer spring on the tips alone makes them trail.
+  Feed them `ParamBodyAngleX` and `ParamBodyAngleZ` with a share of
+  `ParamAngleX`, in lag mode, since the default motions turn the head alone.
 - **A custom part tied to a part the channel moves** (a hairpin on the
   fringe) comes off it. Either keep the channel's field at zero over the tied
   part's whole footprint on the anchor, or name the custom part in a target on

@@ -17,7 +17,7 @@ import {
   gridMesh,
   roundTo,
 } from "./layout";
-import { BODY_GRID_PAD } from "./body";
+import { BODY_GRID_PAD, BODY_WARP_ID } from "./body";
 import { ROLE_TABLE, type Family } from "./roles";
 import { checkedKeys, checkedNumber } from "./solve";
 import {
@@ -333,7 +333,9 @@ function checkTarget(
   }
   const rest = Math.min(info.max, Math.max(info.min, info.default));
 
-  const customIds = customParts.map((c) => c.id);
+  const customIds = customParts
+    .filter((c) => c.deformer !== BODY_WARP_ID || declared.has(info.id))
+    .map((c) => c.id);
   const roleIds = BAKEABLE_ROLES.filter((id) => roles.has(id));
   const options = [...customIds, ...(declared.has(info.id) ? roleIds : [])];
   if (!Array.isArray(t.parts) || t.parts.length === 0) {
@@ -347,6 +349,11 @@ function checkTarget(
     const pat = `${at}.parts[${k}]`;
     const custom = customParts.find((c) => c.id === id);
     if (custom !== undefined) {
+      if (custom.deformer === BODY_WARP_ID && !declared.has(info.id)) {
+        throw new BakeError(
+          `${pat}: "${custom.id}" hangs on ${BODY_WARP_ID}, and its motion on ${info.id} is the body's own; a bake moves it only on a parameter extraParameters declares`,
+        );
+      }
       boxes.push(custom.layer.bbox);
     } else {
       const reason = roleRefusal(id, info.id, declared, roles);
@@ -687,7 +694,8 @@ const IDENTITY: Affine = [1, 0, 0, 1, 0, 0];
  * are solved in closed form: with W0 the head's world at rest and W its world
  * with the parameter at the stop, a vertex's local position is
  * W⁻¹ · (W0 · rest + wanted), and its offset is that minus its rest position.
- * A part on a warp deformer (the body, on the root body warp) has no matrix
+ * A part on a warp deformer (the root body warp: the body, or a custom part
+ * hung on it) has no matrix
  * world: both are the identity, the warp's own motion at the stop being zero
  * on a parameter it does not key (its lattice maps a point inside it to
  * itself), and the lattice must hold the displaced vertices (`checkRoom`).

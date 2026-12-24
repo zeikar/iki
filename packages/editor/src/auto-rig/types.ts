@@ -336,8 +336,9 @@ export interface DrawnArm {
   shoulder: [number, number];
 }
 
-/** A `drawnArms` input that is malformed or misses its layer. Its message
- *  starts with the field's path (`drawnArms.L.shoulder`). */
+/** A `drawnArms` or `armsBehind` input that is malformed or misses its layer.
+ *  Its message starts with the field's path (`drawnArms.L.shoulder`,
+ *  `armsBehind[0]`). */
 export class DrawnArmError extends Error {
   constructor(message: string) {
     super(message);
@@ -347,7 +348,7 @@ export class DrawnArmError extends Error {
 
 /**
  * A part the auto-rigger has no role for (a hairpin, a twin tail): drawn from
- * its own canvas-sized layer, hung on the head with plain warps.
+ * its own canvas-sized layer, hung on the head or on the body.
  */
 export interface CustomPart {
   /** A plain identifier; never a role's name or a part id a role yields. */
@@ -363,8 +364,10 @@ export interface CustomPart {
   tie: [number, number];
   /** A role of the set: the part is drawn right after that role's last part. */
   after: string;
-  /** The matrix deformer it hangs on; only `headDeformer` (the default) is
-   *  accepted. */
+  /** What it hangs on: `headDeformer` (the default), or `bodyWarp` for a part
+   *  worn on the body (a bow on the chest), which then moves with the torso
+   *  and not with the head. `bodyWarp` needs a `body` layer, and the part's box
+   *  within 6 px of the body's. */
   deformer?: string;
   /** The art does not bend (a hairpin, a ribbon): a bake that bends it more
    *  than 0.0025 face widths at a stop is refused (`BakeError`). */
@@ -637,6 +640,12 @@ export interface GenerateOptions {
    *  throws `DrawnArmError` and rigs nothing; absent or `{}` changes
    *  nothing. */
   drawnArms?: DrawnArms;
+  /** The sides whose upper arm goes behind the body: it is hidden wherever
+   *  the body covers it, while the forearm still passes in front. For a
+   *  picture that draws the jacket or the chest over the sleeve; by default an
+   *  arm lies on the body whole. A hanging arm's only. A refused input throws
+   *  `DrawnArmError` and rigs nothing; absent or `[]` changes nothing. */
+  armsBehind?: ("L" | "R")[];
   /** Eyes drawn for an expression (`EyeSet`): put in the model beside the
    *  normal eyes, shown instead of them while the expression plays. Every
    *  entry is checked first (`EyeSetError`); absent or `[]` changes nothing. */

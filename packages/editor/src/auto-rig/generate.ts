@@ -50,6 +50,8 @@ import {
   armDeformers,
   armGeometry,
   armParts,
+  behindBody,
+  checkArmsBehind,
   checkDrawnArms,
   drawnArmDeformer,
   drawnArmGeometry,
@@ -278,6 +280,11 @@ export function generateIkiFromLayerSet(
   // Checked before any rigging, as `closedMouth` is below; the parameters
   // need to know which arms are drawn.
   const drawnShoulders = checkDrawnArms(options.drawnArms, byRole, canvas);
+  const armsBehind = checkArmsBehind(
+    options.armsBehind,
+    byRole,
+    drawnShoulders,
+  );
   const parameters = declareParameters(new Set(byRole.keys()), drawnShoulders);
   // An empty list runs nothing; a non-array still reaches the check.
   const entries =
@@ -550,15 +557,17 @@ export function generateIkiFromLayerSet(
       // Three parts cut from the one crop, on the arm's two deformers; with a
       // pose forearm, the forearm and the cap swap out for it.
       const pose = POSE_OF_ARM[spec.role];
-      parts.push(
-        ...armParts(
-          spec.role,
-          layer,
-          arms.get(spec.role)!,
-          parts.length,
-          has(pose) ? POSE_PARAMS[pose].pose : undefined,
-        ),
+      const arm = armParts(
+        spec.role,
+        layer,
+        arms.get(spec.role)!,
+        parts.length,
+        has(pose) ? POSE_PARAMS[pose].pose : undefined,
       );
+      if (armsBehind.has(spec.role)) {
+        arm.find((p) => p.id === spec.role)!.occlusion = behindBody(spec.role);
+      }
+      parts.push(...arm);
       continue;
     }
     if (isPose(spec)) {

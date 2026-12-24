@@ -930,6 +930,35 @@ describe("drawnArms", () => {
     ).toBe(true);
   }, 120_000);
 
+  it("passes armsBehind on: the body hides the upper arm, and a drawn side is refused", async () => {
+    const outPath = path.join(out, "behind.iki");
+    const rigged = await autoRigFromLayers({
+      layers,
+      outputPath: outPath,
+      armsBehind: ["L", "R"],
+    });
+    if (!rigged.ok) throw new Error(`rig failed: ${rigged.error}`);
+    const { parts } = parseIkiModel(
+      JSON.parse(fs.readFileSync(outPath, "utf8")),
+    );
+    expect(
+      parts.filter((p) => p.occlusion?.by[0] === "body").map((p) => p.id),
+    ).toEqual(["arm_L", "arm_R"]);
+
+    const refusedPath = path.join(out, "behind-drawn.iki");
+    const refused = await autoRigFromLayers({
+      layers,
+      outputPath: refusedPath,
+      drawnArms: { L: { shoulder: shoulderOf("arm_L") } },
+      armsBehind: ["L"],
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/^armsBehind\[0\]/),
+    });
+    expect(fs.existsSync(refusedPath)).toBe(false);
+  }, 120_000);
+
   it("prints the DRAWNARMS line right after the RIGPLAN line, and none without the input", async () => {
     const server = createIkiMcpServer();
     const client = new Client({ name: "t", version: "0" });

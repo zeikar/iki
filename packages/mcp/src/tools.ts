@@ -552,7 +552,7 @@ export interface AutoRigInput {
   patches?: RigPatch[];
   /** Parts the auto-rigger has no role for (a twin tail, a hairpin), each from
    *  a canvas-sized PNG of its own, put in the model unrigged on `headDeformer`
-   *  (see @ikijs/editor's `CustomPart`). Their pixels never reach the role
+   *  or `bodyWarp` (see @ikijs/editor's `CustomPart`). Their pixels never reach the role
    *  parse or the measurements the head's width and turn are fitted to. */
   customParts?: AutoRigCustomPartInput[];
   /** Parameters of the caller's own, appended to the model's list for a host
@@ -595,6 +595,9 @@ export interface AutoRigInput {
    *  rigid part turning about its shoulder (see @ikijs/editor's
    *  `DrawnArms`); a side left out rigs as the hanging arm. */
   drawnArms?: DrawnArms;
+  /** The sides whose upper arm is hidden where the body covers it (see
+   *  @ikijs/editor's `GenerateOptions.armsBehind`). */
+  armsBehind?: ("L" | "R")[];
 }
 
 /** One `eyeSets` entry: an `EyeSet` whose layers are read off PNG paths. */
@@ -1181,7 +1184,7 @@ export async function autoRigFromLayers(
     // art geometry the rig cannot build on (a body's hips with no room under
     // its pivots, an arm too short for its pivots, a lip set whose
     // mouth_inner has no opaque pixel) throws LayerGeometryError. The custom
-    // parts, the bakes, `closedMouth.line`, `drawnArms` and the extra
+    // parts, the bakes, `closedMouth.line`, the arm inputs and the extra
     // expressions, motions and loops are caller input too.
     let turn: TurnSolveReport | undefined;
     let patches: PatchReport[] | undefined;
@@ -1276,6 +1279,9 @@ export async function autoRigFromLayers(
           ...(input.drawnArms === undefined
             ? {}
             : { drawnArms: input.drawnArms }),
+          ...(input.armsBehind === undefined
+            ? {}
+            : { armsBehind: input.armsBehind }),
           ...(input.closedMouth === undefined
             ? {}
             : {

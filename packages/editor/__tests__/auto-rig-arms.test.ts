@@ -875,6 +875,65 @@ describe("a drawn arm", () => {
     );
   };
 
+  describe("armsBehind", () => {
+    const rig = (armsBehind?: unknown) =>
+      generateIkiFromLayerSet(layers, canvas, {
+        ...options,
+        ...(armsBehind === undefined
+          ? {}
+          : { armsBehind: armsBehind as ("L" | "R")[] }),
+      });
+    const refused = (v: unknown, message: RegExp) => {
+      expect(() => rig(v)).toThrow(DrawnArmError);
+      expect(() => rig(v)).toThrow(message);
+    };
+
+    it("hides the given side's upper arm under the body, and nothing else", () => {
+      const plain = rig();
+      const model = rig(["L"]);
+      expect(() => parseIkiModel(model)).not.toThrow();
+      const hidden = model.parts.filter((p) => p.occlusion !== undefined);
+      expect(hidden.map((p) => p.id)).toEqual(["arm_L"]);
+      // One stop: the same at every angle.
+      expect(hidden[0].occlusion).toEqual({
+        by: ["body"],
+        parameter: P.ArmLeft,
+        stops: [{ value: 0, amount: 1 }],
+      });
+      delete hidden[0].occlusion;
+      expect(model).toEqual(plain);
+    });
+
+    it("changes nothing when it is empty", () => {
+      expect(rig([])).toEqual(rig());
+    });
+
+    it("refuses what is not a list of sides, each once", () => {
+      for (const v of [null, "L", { L: true }]) {
+        refused(v, /^armsBehind must be an array/);
+      }
+      refused(["L", "left"], /^armsBehind\[1\] must be "L" or "R"/);
+      refused(["R", "R"], /^armsBehind\[1\] repeats "R"/);
+    });
+
+    it("refuses a side without its layer, and one drawn away from the body", () => {
+      const noArms = fullBody();
+      expect(() =>
+        generateIkiFromLayerSet(noArms.layers, noArms.canvas, {
+          ...noArms.options,
+          armsBehind: ["R"],
+        }),
+      ).toThrow(/^armsBehind\[0\] needs an arm_R layer/);
+      expect(() =>
+        generateIkiFromLayerSet(layers, canvas, {
+          ...options,
+          drawnArms: { L: { shoulder: SHOULDER_L } },
+          armsBehind: ["L"],
+        }),
+      ).toThrow(/^armsBehind\[0\] "L" is given in drawnArms/);
+    });
+  });
+
   describe("checkDrawnArms", () => {
     it("reads the shoulders by role, and nothing from {} or undefined", () => {
       expect(check(undefined).size).toBe(0);

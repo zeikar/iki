@@ -11,7 +11,8 @@ import {
   partIdsOfRole,
   type LayerInput,
 } from "@ikijs/editor";
-import { hairHangWeight } from "../src/auto-rig/drivers";
+import { hairHangWeight, lashShape } from "../src/auto-rig/drivers";
+import { boxOfLayer } from "../src/auto-rig/layout";
 import { AMPLITUDE, ROLL_DEG } from "../src/auto-rig/profile";
 import { ROLE_TABLE } from "../src/auto-rig/roles";
 import { CANVAS, character } from "./helpers/character";
@@ -606,6 +607,41 @@ describe("the other drivers", () => {
     let minV = Infinity;
     for (let i = 1; i < uvs.length; i += 2) minV = Math.min(minV, uvs[i]);
     expect(minV).toBeCloseTo((12 - 2) / lash.bbox.h, 2);
+  });
+
+  it("leaves the flicks out of the lash's body, however wide the picture draws them, and keeps its sloping ends", () => {
+    // A body 16 px thick, falling 1 px a column over its outer 40 columns,
+    // with a flick 11 columns wide standing on it and a wing 13 wide under it.
+    const [w, h, x0, y0] = [150, 90, 600, 400];
+    const top = (c: number) => 24 + Math.max(0, 40 - c, c - 109);
+    const inBody = (c: number, r: number) => r >= top(c) && r < top(c) + 16;
+    const flick = (c: number, r: number) =>
+      Math.abs(c - 90) <= 5 && r >= 2 && r < 30;
+    const wing = (c: number, r: number) =>
+      Math.abs(c - 60) <= 6 && r >= 30 && r < 80;
+    const rowRuns = Array.from({ length: h }, (_, r) => {
+      const runs: number[] = [];
+      for (let c = 0; c <= w; c++) {
+        const on = (k: number) =>
+          k >= 0 && k < w && (inBody(k, r) || flick(k, r) || wing(k, r));
+        if (on(c) !== on(c - 1)) runs.push(x0 + c);
+      }
+      return runs;
+    });
+    const layer = {
+      ...character().layers.find((l) => l.role === "lash_L")!,
+      bbox: { x: x0, y: y0, w, h },
+      rowRuns,
+    };
+    const b = boxOfLayer(layer);
+    const shape = lashShape(layer, b);
+    // The bend beside the wing comes out up to 3 px softer; left in, the flick
+    // would be 22 px off and the wing 40.
+    for (let c = 0; c < w; c++) {
+      const [up, down] = shape.body(b.x0 + c + 0.5)!;
+      expect(Math.abs(b.y1 - up - top(c))).toBeLessThanOrEqual(3);
+      expect(Math.abs(b.y1 - down - (top(c) + 16))).toBeLessThanOrEqual(3);
+    }
   });
 
   describe("the lower lash", () => {

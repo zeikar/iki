@@ -6,6 +6,7 @@ import {
   type RigPlanReport,
   type TurnSolveReport,
 } from "@ikijs/editor";
+import { landParts } from "@ikijs/engine";
 import { parseIkiModel, type IkiModel } from "@ikijs/format";
 import { checkCustomParts } from "../src/auto-rig/custom-parts";
 import { ROLE_TABLE, partIdsOfRole } from "../src/auto-rig/roles";
@@ -210,10 +211,51 @@ describe("checkCustomParts", () => {
     }
   });
 
-  it("refuses a deformer other than headDeformer, naming the one accepted", () => {
+  it("refuses an unknown deformer, naming the two accepted", () => {
     const m = refused([good({ deformer: "bodyDeformer" })]);
     expect(m).toMatch(/^customParts\[0\]\.deformer /);
     expect(m).toContain("headDeformer");
+    expect(m).toContain("bodyWarp");
+  });
+
+  describe("on bodyWarp", () => {
+    const fb = fullBody();
+    const roles = new Map<string, LayerInput>(
+      fb.layers.map((l) => [l.role, l]),
+    );
+    const { x, y, w } = roles.get("body")!.bbox;
+    // A bow on the chest, its box `out` px past the body's left edge.
+    const bow = (out: number) => ({
+      id: "bow",
+      layer: {
+        fileName: "b.png",
+        bbox: { x: x - out, y: y + 40, w: 60, h: 40 },
+      },
+      anchor: "body",
+      tie: [x + 10, y + 50],
+      after: "body",
+      deformer: "bodyWarp",
+    });
+
+    it("takes a part inside the body's lattice, up to its edge", () => {
+      expect(w).toBeGreaterThan(60);
+      expect(check([bow(0)], roles, fb.canvas)).toHaveLength(1);
+      expect(check([bow(6)], roles, fb.canvas)).toHaveLength(1);
+    });
+
+    it("refuses one that reaches past it, which the engine would pin", () => {
+      expect(() => check([bow(7)], roles, fb.canvas)).toThrow(
+        /^customParts\[0\]\.layer\.bbox .*body/,
+      );
+    });
+
+    it("refuses it on a set with no body", () => {
+      const bust = new Map(byRole);
+      bust.delete("body");
+      expect(() =>
+        check([good({ deformer: "bodyWarp" })], bust, CANVAS),
+      ).toThrow(/^customParts\[0\]\.deformer "bodyWarp" needs a body layer/);
+    });
   });
 
   it("checks rigid", () => {
@@ -502,6 +544,20 @@ describe("customParts in the generated rig", () => {
       );
     });
 
+    it("refuses an arm behind the body as an occluder", () => {
+      expect(() =>
+        generateIkiFromLayerSet(fb.layers, fb.canvas, {
+          ...fb.options,
+          armsBehind: ["L"],
+          customParts: [
+            { ...fbRibbon({ by: ["arm_L"], parameter: "ParamAngleX", stops }) },
+          ],
+        }),
+      ).toThrow(
+        /^customParts\[0\]\.occlusion\.by\[0\] "arm_L" yields part "arm_L", which is itself hidden/,
+      );
+    });
+
     it("gives the rig minus its custom parts as without, no occluder gaining a field", () => {
       const base = generateIkiFromLayerSet(fb.layers, fb.canvas, fb.options);
       const custom = rigFb({ by: ["arm_L"], parameter: "ParamAngleX", stops });
@@ -536,6 +592,107 @@ describe("customParts in the generated rig", () => {
     const backs = partIdsOfRole("hair_back").map((id) => ids.indexOf(id));
     expect(ids.indexOf("ribbon")).toBe(Math.max(...backs) + 1);
     expect(() => parseIkiModel(model)).not.toThrow();
+  });
+
+  describe("a part on bodyWarp", () => {
+    const fb = fullBody({ arms: true });
+    const body = fb.layers.find((l) => l.role === "body")!.bbox;
+    const arm = fb.layers.find((l) => l.role === "arm_L")!.bbox;
+    // At the shoulders' height: under the neck, over the waist's bend.
+    const tie: [number, number] = [body.x + body.w / 2, arm.y + 40];
+    const bow = {
+      id: "bow",
+      layer: {
+        fileName: "b.png",
+        bbox: { x: tie[0] - 40, y: tie[1] - 10, w: 80, h: 30 },
+      },
+      anchor: "body",
+      tie,
+      after: "body",
+      deformer: "bodyWarp",
+    } as CustomPart;
+    const sway = {
+      id: "ParamBowSway",
+      name: "Bow sway",
+      min: -1,
+      max: 1,
+      default: 0,
+    };
+    const rig = (extra: object = {}) =>
+      generateIkiFromLayerSet(fb.layers, fb.canvas, {
+        ...fb.options,
+        rigPlan: { turn: { angle: 28 }, nod: { angle: 18 } },
+        customParts: [bow],
+        ...extra,
+      });
+    const model = rig();
+    const land = (values: Record<string, number>, id: string) =>
+      landParts(model, values, [id]).get(id)!;
+
+    it("moves with the chest it is tied to", () => {
+      const part = model.parts.find((p) => p.id === "bow")!;
+      expect(part.deformer).toBe("bodyWarp");
+      expect(() => parseIkiModel(model)).not.toThrow();
+      const turned = { ParamBodyAngleX: 10 };
+      const points = (values: Record<string, number>, id: string) => {
+        const v = land(values, id);
+        return Array.from({ length: v.length / 2 }, (_, k) => [
+          v[k * 2],
+          v[k * 2 + 1],
+        ]);
+      };
+      // The body's own top row: over the waist's bend its slide is linear in x.
+      const row = points({}, "body")
+        .map(([x, y], k) => ({ x, y, k }))
+        .filter((q, _, all) => q.y === Math.max(...all.map((r) => r.y)));
+      const slide = points(turned, "body");
+      const [a, b] = [row[0], row[row.length - 1]];
+      const [da, db] = [slide[a.k][0] - a.x, slide[b.k][0] - b.x];
+      const moved = points(turned, "bow");
+      points({}, "bow").forEach(([x, y], k) => {
+        const want = da + ((x - a.x) / (b.x - a.x)) * (db - da);
+        expect(want).toBeGreaterThan(1);
+        expect(moved[k][0] - x).toBeCloseTo(want, 2);
+        expect(moved[k][1]).toBeCloseTo(y, 2);
+      });
+    });
+
+    it("does not tip with the head's nod", () => {
+      const rest = land({}, "bow");
+      const nod = land({ ParamAngleY: -30, ParamAngleX: 30 }, "bow");
+      const turned = land({ ParamAngleX: 30 }, "bow");
+      const ys = Array.from(nod).filter((_, i) => i % 2 === 1);
+      expect(ys).toEqual(Array.from(rest).filter((_, i) => i % 2 === 1));
+      expect(Array.from(nod)).toEqual(Array.from(turned));
+    });
+
+    it("bakes on a declared parameter, not on one the body warp keys", () => {
+      const target = (param: string, v: number) => ({
+        targets: [
+          {
+            id: "sway",
+            param,
+            parts: ["bow"],
+            grid: { cols: 1, rows: 1 },
+            stops: {
+              [v]: [
+                [0, 0],
+                [0, 0],
+                [6, 0],
+                [6, 0],
+              ],
+            },
+          },
+        ],
+      });
+      const swung = rig({ extraParameters: [sway], bakes: target(sway.id, 1) });
+      expect(
+        swung.parts.find((p) => p.id === "bow")!.warps!.map((x) => x.parameter),
+      ).toEqual([sway.id]);
+      expect(() => rig({ bakes: target("ParamBodyAngleX", 10) })).toThrow(
+        /^bakes\.targets\[0\]\.parts\[0\]: "bow" hangs on bodyWarp/,
+      );
+    });
   });
 
   it("sizes the mesh at about 20 px a cell, at least one", () => {

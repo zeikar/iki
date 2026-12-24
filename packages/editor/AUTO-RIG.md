@@ -1151,6 +1151,20 @@ off the canvas or outside the arm's `bbox`, a side without its arm layer, a
 pose forearm on the side. `{}` and absent change nothing. A hanging arm and a
 drawn one can share a model, one on each side.
 
+**An arm behind the body.** A picture can draw the jacket or the chest over
+the sleeve, where the rig lays an arm on the body whole. The generator input
+`options.armsBehind` (`("L" | "R")[]`) names the sides whose upper arm the
+body hides: `arm_X` gets an `occlusion` by `body` with the one stop amount 1,
+so the same at every angle, and the forearm and the elbow cap pass in front
+as before. It is not a draw order: under the body, the upper arm would also go
+under its own elbow cap, whose round would show. The arm layer is drawn on
+under the body's edge, its shoulder round whole, and the pivot is read off it
+as ever. `checkArmsBehind` refuses with `DrawnArmError` at the field's path
+(`armsBehind[0]`): not an array, an entry but `"L"` / `"R"`, a side twice, a
+side without its arm layer, and a side in `drawnArms`, which is one piece with
+no forearm to pass in front. A custom part's `occlusion` cannot name such an
+arm in `by`: the format allows no occluder that is itself occluded.
+
 The measurer keeps an arm out of the head's width: `createLayerSetMeasurer`
 folds neither `arm_L` / `arm_R` nor the pose forearms into the opaque union
 the head's half-width is read off at the eye row, nor into the per-role
@@ -1325,7 +1339,7 @@ Retune the layout or `rigPlan` and re-rig to apply it to the new shape.
 ## Custom parts
 
 `options.customParts` adds a part the auto-rigger has no role for (a hairpin,
-a twin tail). Each entry is `{ id, layer, anchor, tie, after, deformer?, rigid?, occlusion? }`:
+a twin tail, a bow on the chest). Each entry is `{ id, layer, anchor, tie, after, deformer?, rigid?, occlusion? }`:
 the part's own canvas-sized layer (`fileName` and its alpha `bbox`, as a role
 layer's), the role whose layer it is fixed against, where it meets that layer
 (`tie`, canvas px, inside both boxes), and the role it is drawn after.
@@ -1339,6 +1353,13 @@ layer's), the role whose layer it is fixed against, where it meets that layer
   bindings: the part rides `headDeformer` and moves with the head, nothing
   more (under `nod.angle` it gets the tip of a head turned and looking down as a
   warp2d: see the projected nod).
+- **On the body** — with `deformer: "bodyWarp"` the part rides the torso's warp
+  instead, as the body's own drawing there does, and nothing of the head
+  reaches it. The set needs a `body` layer, and the part's box may reach
+  `BODY_GRID_PAD` (6 px) past the body's, the least the warp's lattice covers:
+  the engine pins what leaves a lattice. Its motion on the rig's parameters is
+  the body's; a bake moves it on a parameter `extraParameters` declares, and
+  is refused on any other.
 - **Kept out of the head's measurement** — a custom layer is never in the
   layer set the turn, the frame and the grids read, so adding one changes
   nothing else: the model without it is the model with it minus the part
@@ -1359,17 +1380,18 @@ layer's), the role whose layer it is fixed against, where it meets that layer
   the model without the part is still the model minus it.
 - **Refused** — `CustomPartError`, `customParts[i].<field>`, before anything
   is rigged: an id that is not a plain identifier, a role's name or a part id a
-  role yields, or repeated; a layer or box off the canvas; an `anchor` or
+  role yields, or repeated; a layer or box off the canvas; on `bodyWarp`, a
+  set without a body or a box past the lattice; an `anchor` or
   `after` that is not a role of the set; a `tie` outside either box; any
-  `deformer` but `headDeformer`; a `rigid` that is not true or false; an
+  `deformer` but `headDeformer` and `bodyWarp`; a `rigid` that is not true or false; an
   `occlusion` with an unknown key, a `by` that is empty, repeats a role or names a role the set lacks (the
   message lists the roles present), a `parameter` the rig does not declare or
   that a physics rig outputs, or `stops` that break the format's rules
   (finite, inside the parameter's range, strictly ascending, amount 0..1; an
   unknown key inside a stop is refused too, stricter than the format, as
   generator inputs are). Once the part is placed, a `by` role that yields a
-  clipped part (`iris_L`) or a part without a mesh (`forearm_pose_L`) is
-  refused at `customParts[i].occlusion.by[j]`,
+  clipped part (`iris_L`), a part without a mesh (`forearm_pose_L`) or an arm
+  behind the body (`armsBehind`) is refused at `customParts[i].occlusion.by[j]`,
   naming the part, since the format would refuse that occluder.
 
 ## Extra parameters
@@ -1742,7 +1764,7 @@ refusal rigs nothing.
   | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
   | Hair on the head      | `hair_back`, `hair_front`, `hair_side_L`, `hair_side_R`                                             | bakeable (on `headDeformer`)                                                                                                                      |
   | Torso and legs        | `body`                                                                                              | bakeable, inside its room                                                                                                                         |
-  | Custom parts          | any `customParts` id                                                                                | bakeable, as always                                                                                                                               |
+  | Custom parts          | any `customParts` id                                                                                | bakeable, as always; one on `bodyWarp` inside its room, and on a declared parameter only                                                          |
   | Face plate            | `face`, `blush_*`                                                                                   | refused: the features over the plate ride their own lattices and would not follow it; the plate masks a brow and carries the neck and ear islands |
   | Feature-lattice parts | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_*`, `brow_*`, `nose`, the mouths and the lip set | refused: each hangs on a `warp2d` sized to its own reach that pins what leaves it, with no closed form here                                       |
   | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_pose_*`                                                   | refused: one crop cut into three parts on two chained matrix deformers; the pose forearm has no mesh                                              |
@@ -2009,8 +2031,9 @@ old eye is closing as it fades.
   (`creaseBindings`), the fold opening out as the lid shuts; painted on the
   face it stays with the plate, which the eye leads on a turn. The upper
   lash's layer is three parts. The drawn lash (`lash_*`) is
-  straightened along its own middle (its body's, read off `rowRuns`:
-  `lashShape`) as it comes down onto the line, holds 0.85 of its thickness
+  straightened along its own middle (its body's, read off `rowRuns`, a median
+  over as many columns to each side as the lash is thick, so a flick or a
+  wing drawn on it is not its body: `lashShape`) as it comes down onto the line, holds 0.85 of its thickness
   until the eye is a quarter open and 0.6 until a tenth, and thins to nothing
   shut. Over it lie the
   two shut lashes, each at (1 − open)^6, so neither shows at rest: the closed
