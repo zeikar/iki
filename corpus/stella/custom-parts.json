@@ -1,0 +1,12 @@
+{
+  "customParts": [
+    {
+      "id": "star",
+      "file": "star.png",
+      "anchor": "hair_front",
+      "tie": [715, 218],
+      "after": "hair_front",
+      "rigid": true
+    }
+  ]
+}

@@ -3,11 +3,11 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 40,
+  "partCount": 41,
   "parameterCount": 26,
-  "atlasBytes": 1047300,
-  "modelBytes": 1902130,
-  "modelSha256": "059d74378e77cd6d4322b83eed3b33c08d215d7bbf1cab61b3f186f52096fbb0",
+  "atlasBytes": 1045278,
+  "modelBytes": 1912730,
+  "modelSha256": "22b6ae8078ed82d87c0b261af1bc9e24a851b4d9898de1a1a3c9a6f73597b610",
   "turn": {
     "achieved": {
       "eyeShift": 0.2429,
@@ -67,7 +67,8 @@
       "drives": [
         "hair_side_L",
         "hair_side_R",
-        "hair_front"
+        "hair_front",
+        "star"
       ],
       "step": {
         "values": {
@@ -94,7 +95,8 @@
       "drives": [
         "hair_side_L",
         "hair_side_R",
-        "hair_front"
+        "hair_front",
+        "star"
       ],
       "step": {
         "values": {
@@ -160,6 +162,65 @@
     "relieved",
     "squeeze"
   ],
+  "customParts": {
+    "ok": false,
+    "poses": 803,
+    "parts": [
+      {
+        "id": "star",
+        "ok": false,
+        "folds": {
+          "ratio": 1,
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 1.597,
+        "slide": {
+          "px": 3.021,
+          "onAnchorPx": 2.617
+        },
+        "exposed": {
+          "hiddenPx": 1978,
+          "noTurnPx2": 364,
+          "turningPx2": 721
+        },
+        "rigidPx": 0,
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              54.422,
+              31.912
+            ],
+            "travel": 97.944
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              37.581,
+              19.352
+            ],
+            "travel": 56.933
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              17.888,
+              17.888
+            ],
+            "travel": 35.776
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              17.888,
+              17.888
+            ],
+            "travel": 35.776
+          }
+        ]
+      }
+    ]
+  },
   "eyeSets": {
     "rig": [
       {

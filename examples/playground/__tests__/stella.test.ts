@@ -113,6 +113,40 @@ describe("playground's starting model", () => {
     }
   });
 
+  it("carries the star pin on the bangs without bending it", () => {
+    const model = parseIkiModel(raw);
+    const ids = ["star", "hair_front"];
+    const rest = landParts(model, {}, ids);
+    const pin = rest.get("star")!;
+    const { x, y } = model.parts.find((p) => p.id === "star")!.transform;
+    const middle = nearest(pin, x, y);
+    const hair = rest.get("hair_front")!;
+    const under = nearest(hair, pin[middle], pin[middle + 1]);
+    for (const pose of [
+      { ParamAngleX: -30 },
+      { ParamAngleX: 30 },
+      { ParamAngleY: -30 },
+      { ParamAngleY: 30 },
+      { ParamAngleX: -30, ParamHairSwayX: 13 },
+      { ParamHairSwayZ: 20 },
+    ]) {
+      const posed = landParts(model, pose, ids);
+      const landed = posed.get("star")!;
+      const dx = landed[middle] - pin[middle];
+      const dy = landed[middle + 1] - pin[middle + 1];
+      for (let i = 0; i < pin.length; i += 2) {
+        expect(landed[i] - pin[i]).toBeCloseTo(dx, 1);
+        expect(landed[i + 1] - pin[i + 1]).toBeCloseTo(dy, 1);
+      }
+      const bangs = posed.get("hair_front")!;
+      const slip = Math.hypot(
+        bangs[under] - hair[under] - dx,
+        bangs[under + 1] - hair[under + 1] - dy,
+      );
+      expect(slip).toBeLessThan(1);
+    }
+  });
+
   it("keeps the tuned meshes unfolded when both springs swing together", () => {
     // The two springs add to the turn on the same vertices around the pin.
     const poses: FoldPose[] = [];
@@ -143,6 +177,7 @@ describe("playground's starting model", () => {
       "hair_side_L",
       "hair_side_R",
       "hair_back",
+      "star",
     ]) {
       expect(targets.find((t) => t.target.id === id)?.kind, id).toBe("ok");
     }

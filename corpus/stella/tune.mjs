@@ -5,6 +5,10 @@ export function tuneStella(model) {
   const part = (id) => model.parts.find((p) => p.id === id);
   tuneFace(part("face"));
   tuneHair(part);
+  pinStar(part("star"), part("hair_front"));
+  for (const lash of ["lash", "lash_closed", "lash_smile", "lash_lower"]) {
+    for (const side of ["L", "R"]) foreshortenWing(part(`${lash}_${side}`));
+  }
   turnNeck(part("body"));
 }
 
@@ -168,48 +172,11 @@ function shareRim(front, back) {
   });
 }
 
-// The projected turn squeezes the star with the bangs it is painted on.
-// Hold most of its shape; a flat pin still foreshortens a little.
-const star = { x: 167, y: 331 };
-function holdStar(hair) {
-  const { width, height, transform, mesh, warps } = hair;
-  const place = (i) => [
-    transform.x + mesh.vertices[i] * width,
-    transform.y + mesh.vertices[i + 1] * height,
-  ];
-  const at = (i) => {
-    const [x, y] = place(i);
-    return Math.hypot(x - star.x, y - star.y);
-  };
-  for (const { value, offsets } of warps.find((w) => w.parameter === X)
-    .keyforms) {
-    if (!value) continue;
-    let sum = 0;
-    const mid = [0, 0];
-    for (let i = 0; i < offsets.length; i += 2) {
-      const w = Math.exp(-(at(i) ** 2) / (2 * 14 ** 2));
-      sum += w;
-      mid[0] += w * offsets[i];
-      mid[1] += w * offsets[i + 1];
-    }
-    for (let i = 0; i < offsets.length; i += 2) {
-      // Let go before the rim, which stays with the back hair.
-      const hold =
-        0.9 * ease(130, 36, at(i)) * ease(0.92, 0.6, rimAt(...place(i)));
-      for (const j of [0, 1])
-        offsets[i + j] = Number(
-          mix(offsets[i + j], mid[j] / sum, hold).toFixed(5),
-        );
-    }
-  }
-}
-
 function tuneHair(part) {
   const front = part("hair_front");
   const back = part("hair_back");
   const locks = [part("hair_side_L"), part("hair_side_R")];
   shareRim(front, back);
-  holdStar(front);
   // The turn opens skin between the near ear and the lock in front of it.
   // Let the lock, and the bangs over its root, stay back by the gap.
   for (const hair of [front, ...locks]) {
@@ -255,6 +222,47 @@ function tuneHair(part) {
   }
 }
 
+// The pin keeps its shape and goes where the tuned bangs under its middle go.
+// Its bakes follow the bangs as rigged, before this file bends them.
+function pinStar(star, { width, height, transform, mesh, warps }) {
+  const { x, y } = star.transform;
+  const { vertices, indices } = mesh;
+  const px = (i) => transform.x + vertices[2 * i] * width;
+  const py = (i) => transform.y + vertices[2 * i + 1] * height;
+  // The cell under its middle, and how near that is to each corner.
+  let under;
+  for (let t = 0; t < indices.length && !under; t += 3) {
+    const [a, b, c] = indices.slice(t, t + 3);
+    const [ux, uy] = [px(b) - px(a), py(b) - py(a)];
+    const [vx, vy] = [px(c) - px(a), py(c) - py(a)];
+    const area = ux * vy - uy * vx;
+    const v = ((x - px(a)) * vy - (y - py(a)) * vx) / area;
+    const w = (ux * (y - py(a)) - uy * (x - px(a))) / area;
+    if (v >= 0 && w >= 0 && v + w <= 1) {
+      under = [
+        [a, 1 - v - w],
+        [b, v],
+        [c, w],
+      ];
+    }
+  }
+  star.warps = warps.map(({ parameter, keyforms }) => ({
+    parameter,
+    keyforms: keyforms.map(({ value, offsets }) => {
+      const move = (j) =>
+        under.reduce((sum, [i, share]) => sum + share * offsets[2 * i + j], 0);
+      const d = [
+        (move(0) * width) / star.width,
+        (move(1) * height) / star.height,
+      ];
+      return {
+        value,
+        offsets: star.mesh.vertices.map((_, i) => Number(d[i % 2].toFixed(5))),
+      };
+    }),
+  }));
+}
+
 function limitSway(hair, parameter, free) {
   const warp = hair.warps.find((w) => w.parameter === parameter);
   const [left, rest, right] = warp.keyforms;
@@ -269,15 +277,29 @@ function limitSway(hair, parameter, free) {
   });
 }
 
-// The painted V under her chin should turn without pulling the collar.
-function turnNeck(body) {
-  body.warps = [X, Y].map((parameter) => ({
+// Her lashes flick out into long wings. On a turn the far one runs under a
+// thin lock, and its tip came out beyond when the lock swung back. Draw the
+// wing in as it goes round the face.
+function foreshortenWing(lash) {
+  lash.warps.push(still(lash, X));
+  shape(lash, X, (x, _, d, v) =>
+    x * v > 0 ? d - 14 * Math.max(0, (Math.abs(x) - 132) / 38) : d,
+  );
+}
+
+function still({ mesh }, parameter) {
+  return {
     parameter,
     keyforms: [-30, 0, 30].map((value) => ({
       value,
-      offsets: body.mesh.vertices.map(() => 0),
+      offsets: mesh.vertices.map(() => 0),
     })),
-  }));
+  };
+}
+
+// The painted V under her chin should turn without pulling the collar.
+function turnNeck(body) {
+  body.warps = [still(body, X), still(body, Y)];
   const neck = (y) => ease(-90, -33, y) * ease(96, 20, y);
   shape(body, X, (x, y) => 16 * neck(y) * ease(46, 0, Math.abs(x)));
   shape(
