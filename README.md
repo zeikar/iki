@@ -34,6 +34,19 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 
 <p align="center"><sub>Both came from one finished picture. Nano Banana 3 split each into layers and painted what they had hidden, and an image model drew Stella's open mouth, the expression eyes of both and Kuro's ears down to their roots. Iki's auto-rigger rigged both, with no hand rigging; Kuro's ears move on channels of their own, perking, drooping and trailing her turns.</sub></p>
 
+<table align="center">
+  <tr>
+    <th colspan="3">Full body</th>
+  </tr>
+  <tr>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
+    <td>→</td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging and is startled." /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>She came from one finished picture too, but by a longer way than the plugin's own: Nano Banana 3 split it into layers, an image model painted the shirt behind the ribbon, and Claude wrote scripts for her that tidied the layers, cut the skirt out as a layer of its own, painted the tops of the legs under it and shaped how the ribbon and the skirt swing. The auto-rigger did the rest: her feet stay planted while the hips and knees move, and her hair sways on springs. For a full body, the plugin itself <a href="#describe-a-character">draws the parts one by one</a>.</sub></p>
+
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free
 and MIT-licensed, an alternative to Live2D and

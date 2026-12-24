@@ -36,6 +36,19 @@
 
 <p align="center"><sub>两者都来自一张画好的图：Nano Banana 3 把它们拆成图层，并补画了被遮住的部分；Stella 张开的嘴、两人表情用的眼睛、Kuro 连同耳根的耳朵也由图像模型画出。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定；Kuro 的耳朵由专属参数驱动，会竖起、耷拉，并在转头时慢一拍跟上。</sub></p>
 
+<table align="center">
+  <tr>
+    <th colspan="3">全身</th>
+  </tr>
+  <tr>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-picture.png" width="177" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
+    <td>→</td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间眨起一只眼，大笑，跳舞时裙摆飘动，最后吃了一惊。" /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>她同样来自一张画好的图，但步骤比插件自带的流程更多：Nano Banana 3 把图拆成图层，图像模型补画了蝴蝶结后面的衬衫，Claude 再用专门为她写的脚本修整图层、把裙子单独切出来、补画被裙子遮住的腿，并做出蝴蝶结和裙子的摆动。其余的绑定由自动绑定器完成：双脚站定，胯部和膝盖随动作移动，头发靠弹簧摆动。用插件制作全身角色时，<a href="#describe-a-character">各部件是逐个画出来的</a>。</sub></p>
+
 **Iki** 在网页里播放 VTuber 风格的 2D 动画角色：它们会眨眼、四处张望、说话、转头和点头，头发也会随之摆动。它免费、采用 MIT 许可，可以替代 Live2D 和 [Inochi2D](https://inochi2d.com/)，专为由 AI 驱动的角色而做：AI 虚拟主播（AITuber）、AI 伴侣、你的 Web 应用里的虚拟形象。
 
 它的自动绑定器接收拆分成部件（脸、眼睛、嘴、头发……）的角色，把这些部件串起来，让它们动起来。它只是从图层中测量出的普通几何计算，所以直接在你的浏览器里运行，什么都不用下载。AI 是可选的：它负责画出角色，并帮忙把图切成部件。
