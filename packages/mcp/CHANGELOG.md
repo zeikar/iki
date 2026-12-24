@@ -1,5 +1,20 @@
 # @ikijs/mcp
 
+## 0.56.0
+
+### Minor Changes
+
+- 1fa8fcb: A custom part can hang on the body: `deformer: "bodyWarp"` puts a bow or a brooch on the torso, where it moves with the chest and not with the head, and `bakes` with a parameter of its own gives it its sway. It needs a `body` layer and a box within 6 px of the body's.
+
+  Add the opt-in `armsBehind` (`["L", "R"]`): the upper arm is hidden where the body covers it, at every angle, while the forearm still passes in front, for a picture that draws the jacket or the chest over the sleeve.
+
+### Patch Changes
+
+- 1fa8fcb: A shut eye's lash is smooth where the picture draws wide flicks or a wing on it: they are no longer read as part of the lash's body, whatever the lash's size. Models rigged again change a little in the shut eye.
+- Updated dependencies [1fa8fcb]
+- Updated dependencies [1fa8fcb]
+  - @ikijs/editor@0.52.0
+
 ## 0.55.0
 
 ### Minor Changes
