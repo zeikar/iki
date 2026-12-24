@@ -1,6 +1,6 @@
 {
   "name": "iki",
-  "version": "0.64.0",
+  "version": "0.64.1",
   "description": "Make rigged, animated 2D puppet characters with AI: an image model draws the character, or you bring a finished picture, and Iki cuts the picture into layers and rigs it to blink, talk, turn and nod — in an open .iki model. Iki is free and MIT-licensed.",
   "author": {
     "name": "Zeikar",
