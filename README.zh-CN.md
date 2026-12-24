@@ -27,14 +27,14 @@
   <tr>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="190" alt="经 Iki 绑定后的同一张图，会转头、眨眼，并用图像模型画的眼睛做出紧闭双眼、大笑和吃惊的表情。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她环顾四周，身体随头一起转动，紧闭双眼摇头，大笑，边说话边左右摇摆，最后吃了一惊。" /></a></td>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="一张画好的正面图：戴铃铛项圈的黑发猫耳女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.gif" width="190" alt="经 Iki 绑定后的同一张图：左右转头时猫耳慢一拍跟上、抖一下，最后耷拉下来。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她耷拉着猫耳赌气扭过头，竖起耳朵，大笑，边说话边左右摇摆，吃了一惊，然后又赌起气来。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>两者都来自一张画好的图：Nano Banana 3 把它们拆成图层，并补画了被遮住的部分；Stella 张开的嘴和表情用的眼睛、Kuro 连同耳根的耳朵也由图像模型画出。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定；Kuro 的耳朵由专属参数驱动，会竖起、耷拉，并在转头时慢一拍跟上。</sub></p>
+<p align="center"><sub>两者都来自一张画好的图：Nano Banana 3 把它们拆成图层，并补画了被遮住的部分；Stella 张开的嘴、两人表情用的眼睛、Kuro 连同耳根的耳朵也由图像模型画出。两者都由 Iki 的自动绑定器完成绑定，全程无需手动绑定；Kuro 的耳朵由专属参数驱动，会竖起、耷拉，并在转头时慢一拍跟上。</sub></p>
 
 **Iki** 在网页里播放 VTuber 风格的 2D 动画角色：它们会眨眼、四处张望、说话、转头和点头，头发也会随之摆动。它免费、采用 MIT 许可，可以替代 Live2D 和 [Inochi2D](https://inochi2d.com/)，专为由 AI 驱动的角色而做：AI 虚拟主播（AITuber）、AI 伴侣、你的 Web 应用里的虚拟形象。
 

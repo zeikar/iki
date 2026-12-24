@@ -25,14 +25,14 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   <tr>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="190" alt="The same picture rigged by Iki, turning its head, blinking, then squeezing its eyes shut, laughing and looking shocked with eyes an image model drew." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="The same picture rigged by Iki: she looks around, her body turning with her head, shakes her head with her eyes squeezed shut, laughs, sways while she talks and is startled." /></a></td>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="A finished front-facing picture of a black-haired cat girl with a bell collar." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.gif" width="190" alt="The same picture rigged by Iki, turning her head each way while her cat ears trail behind, flick and then droop." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="The same picture rigged by Iki: she turns away in a sulk with her cat ears folded back, pricks them up, laughs, sways while she talks, is startled and sulks again." /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>Both came from one finished picture. Nano Banana 3 split each into layers and painted what they had hidden, and an image model drew Stella's open mouth and expression eyes and Kuro's ears down to their roots. Iki's auto-rigger rigged both, with no hand rigging; Kuro's ears move on channels of their own, perking, drooping and trailing her turns.</sub></p>
+<p align="center"><sub>Both came from one finished picture. Nano Banana 3 split each into layers and painted what they had hidden, and an image model drew Stella's open mouth, the expression eyes of both and Kuro's ears down to their roots. Iki's auto-rigger rigged both, with no hand rigging; Kuro's ears move on channels of their own, perking, drooping and trailing her turns.</sub></p>
 
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free

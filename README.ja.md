@@ -27,14 +27,14 @@
   <tr>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.gif" width="190" alt="同じイラストを Iki でリギングしたもの。顔を左右に向け、まばたきし、画像生成モデルが描いた目で、ぎゅっと目をつぶり、笑い、驚いています。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="同じイラストを Iki でリギングしたもの。頭と一緒に体もひねって辺りを見回し、ぎゅっと目をつぶって首を振り、笑い、話しながら体を揺らし、最後に驚きます。" /></a></td>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="黒髪で鈴付きの首輪をした猫耳の女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.gif" width="190" alt="同じ絵を Iki でリギングしたもの。顔を左右に向けると猫耳が遅れてついてきて、ぴくっと動き、最後に伏せます。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="同じ絵を Iki でリギングしたもの。猫耳を伏せてぷいとそっぽを向き、耳をぴんと立て、笑い、話しながら体を揺らし、驚いて、またすねます。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>どちらも完成した 1 枚絵から作りました。Nano Banana 3 が絵をレイヤーに分けて隠れていた部分を描き足し、Stella の開いた口と表情用の目、付け根まで描いた Kuro の耳も画像生成モデルが描きました。リギングはどちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。Kuro の耳は専用のパラメータで動き、ぴんと立ったり、伏せたり、振り向きに遅れてついてきたりします。</sub></p>
+<p align="center"><sub>どちらも完成した 1 枚絵から作りました。Nano Banana 3 が絵をレイヤーに分けて隠れていた部分を描き足し、Stella の開いた口、2 人の表情用の目、付け根まで描いた Kuro の耳も画像生成モデルが描きました。リギングはどちらも Iki の自動リガーによるもので、手作業のリギングは一切していません。Kuro の耳は専用のパラメータで動き、ぴんと立ったり、伏せたり、振り向きに遅れてついてきたりします。</sub></p>
 
 **Iki** は、VTuber のような動く 2D キャラクターを Web ページ上で再生します。キャラクターはまばたきし、視線を動かし、話し、顔を左右に向け、うなずき、髪も揺れます。MIT ライセンスの無料エンジンで、Live2D や [Inochi2D](https://inochi2d.com/) の代わりに使えます。AITuber（AI VTuber）や AI コンパニオン、Web アプリのアバターなど、AI が動かすキャラクターのために作られています。
 
