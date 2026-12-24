@@ -277,7 +277,9 @@ previews (`preview.png`, `preview-pose.png`).
 - An arm lies on the body whole. For a jacket or a chest drawn over the
   sleeves, pass `"armsBehind": ["L", "R"]` (`@ikijs/mcp` 0.56.0, checked on the
   tool's input schema): the body then hides the upper arm where it covers it.
-
+  Draw the arm on under the body, below the shoulder too, or a lifted arm bares
+  its cut end. Back hair in a bright colour behind that seam reads as a dotted
+  line along the body's edge: darken it there, where both cover it at rest.
 - An atlas page can reach 4096 px on a side. A device whose WebGL limit is
   2048 then loads the model with those parts untextured; a limit of 4096 or
   more is near universal.

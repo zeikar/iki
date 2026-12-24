@@ -1159,7 +1159,9 @@ so the same at every angle, and the forearm and the elbow cap pass in front
 as before. It is not a draw order: under the body, the upper arm would also go
 under its own elbow cap, whose round would show. The arm layer is drawn on
 under the body's edge, its shoulder round whole, and the pivot is read off it
-as ever. `checkArmsBehind` refuses with `DrawnArmError` at the field's path
+as ever. Cover is the body's alpha of 0.5 and up, so the soft half of its edge
+blends with what lies behind the arm, not with the arm: a contrasting back
+hair shows there as a hairline, which is the art's to darken. `checkArmsBehind` refuses with `DrawnArmError` at the field's path
 (`armsBehind[0]`): not an array, an entry but `"L"` / `"R"`, a side twice, a
 side without its arm layer, and a side in `drawnArms`, which is one piece with
 no forearm to pass in front. A custom part's `occlusion` cannot name such an
