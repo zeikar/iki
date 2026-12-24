@@ -934,6 +934,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(r.report).not.toContain("NO REGION");
     }, 60_000);
 
+    // The two sweeps take 32 to 60 s under CI's coverage run.
     it("returns each value's turn sweep sheet with sweep: true", async () => {
       const { layers } = await parts();
       const r = await ok({
@@ -948,7 +949,7 @@ describe.skipIf(findBrowser() === undefined)(
         expect(fs.existsSync(v.sweepSheet!)).toBe(true);
       }
       expect(r.report).toContain("sweep ");
-    }, 60_000);
+    }, 180_000);
 
     it("sweeps the nod of a field that is judged on it", async () => {
       const { layers } = await parts();
@@ -963,7 +964,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(r.values.map((v) => v.sweepSheet)).toEqual(
         r.values.map((v) => path.join(v.dir, "turn-nod", "sheet.png")),
       );
-    }, 60_000);
+    }, 180_000);
 
     it("counts the folds the render found at the poses it was asked for", async () => {
       const { layers } = await parts();
