@@ -1,8 +1,9 @@
-import type {
-  IkiDeformer,
-  IkiModel,
-  IkiPart,
-  IkiWarpDeformer,
+import {
+  type IkiDeformer,
+  type IkiModel,
+  type IkiPart,
+  type IkiWarpDeformer,
+  partWarps2d,
 } from "@ikijs/format";
 import { type Affine, multiply, rotate, scale, translate } from "./affine";
 import {
@@ -110,7 +111,13 @@ export function landPart(
   { worlds, grids }: ResolvedDeformers,
 ): Float32Array {
   const { part, warpDeformer, local, landed } = landing;
-  applyPartKeyforms(landing.vertices, part.warps, part.warp2d, store, local);
+  applyPartKeyforms(
+    landing.vertices,
+    part.warps,
+    partWarps2d(part),
+    store,
+    local,
+  );
   const placed = placement(
     part,
     evaluateTransform(part.transform, part.bindings, store),

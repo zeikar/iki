@@ -2,18 +2,16 @@
  * The expressions, motions and loops an auto-rigged model declares, each with
  * a description a host (an LLM, say) picks it by.
  *
- * The values are our own, picked by eye from soft, medium and strong
- * candidates: the first six expressions and Nod, Shake and Tilt on Bob and
- * the long-haired character (2026-10), nervous, relieved, Flinch, Bounce and
- * Droop on Twin (2026-12), the Wave on street, the loops on the six corpus
- * characters (2026-12). A term's blend follows its
- * parameter: EyeOpen multiplies, so the procedural blink keeps running under
- * it (at 0 the eyes stay shut); MouthOpenY overwrites, and a host's
- * lip-sync, written after the expression, wins; everything else adds onto a
- * parameter that rests at 0, clamped to its range. Shake, Flinch and Bounce
- * peak too soon for the default fade and set their own; the other motions
- * and the expressions play with the format's `DEFAULT_FADE_SECONDS`, capped
- * at half a clip; a loop's absent fade is the full `DEFAULT_FADE_SECONDS`.
+ * The values are our own, picked by eye on five corpus characters and a full
+ * body (2026-12), the Wave on street, Listening and Thinking on the six corpus
+ * characters (2026-12). A term's blend follows its parameter: EyeOpen
+ * multiplies, so the procedural blink keeps running under it (at 0 the eyes
+ * stay shut); MouthOpenY overwrites, and a host's lip-sync, written after the
+ * expression, wins; everything else adds onto a parameter that rests at 0,
+ * clamped to its range. The motions open on a small move the default fade would
+ * still be damping, so each sets its own fade in; the expressions play with the
+ * format's `DEFAULT_FADE_SECONDS`, and a loop's absent fade is the full
+ * `DEFAULT_FADE_SECONDS`.
  * Only the Wave's switch sets an interpolation (linear), so every other curve
  * is smooth, and the Wave's fades equal that switch's ramp.
  */
@@ -23,6 +21,7 @@ import {
   type IkiExpression,
   type IkiExpressionParameter,
   type IkiMotionClip,
+  type IkiMotionCurve,
 } from "@ikijs/format";
 
 /** Both brows up (+) or down (−), in BrowY units. */
@@ -51,6 +50,54 @@ function cheek(value: number): IkiExpressionParameter {
   return { parameter: P.Cheek, value, blend: "add" };
 }
 
+/** Both eyes held at `open` of what the blink leaves them. */
+function eyesOpen(open: number): IkiExpressionParameter[] {
+  return [
+    { parameter: P.EyeOpenLeft, value: open, blend: "multiply" },
+    { parameter: P.EyeOpenRight, value: open, blend: "multiply" },
+  ];
+}
+
+/** The arch both eyes shut into, where the model has upper lashes to draw it
+ *  with: at 1 even a blink is a smiling one. */
+function eyesSmile(value: number): IkiExpressionParameter[] {
+  return [
+    { parameter: P.EyeSmileLeft, value, blend: "add" },
+    { parameter: P.EyeSmileRight, value, blend: "add" },
+  ];
+}
+
+/** Both upper lids slanted: − brings the inner ends down (a glare), + the
+ *  outer ones (sad). It shows where bangs hide the brows. */
+function lids(form: number): IkiExpressionParameter[] {
+  return [
+    { parameter: P.EyeFormLeft, value: form, blend: "add" },
+    { parameter: P.EyeFormRight, value: form, blend: "add" },
+  ];
+}
+
+function mouth(form: number): IkiExpressionParameter {
+  return { parameter: P.MouthForm, value: form, blend: "add" };
+}
+
+/** The terms of `[parameter, value]` pairs, those at 0 left out. */
+const adds = (
+  ...pairs: [parameter: string, value: number][]
+): IkiExpressionParameter[] =>
+  pairs
+    .filter(([, value]) => value !== 0)
+    .map(([parameter, value]) => ({ parameter, value, blend: "add" }));
+
+/** Where the eyes look: + toward the viewer's right and up. */
+const gaze = (x: number, y: number): IkiExpressionParameter[] =>
+  adds([P.EyeballX, x], [P.EyeballY, y]);
+
+/** The head's posture, on top of what the idle, a loop or a motion does with
+ *  it: + turns toward the viewer's right, looks up, and tilts the top toward
+ *  the viewer's right. */
+const head = (x: number, y: number, z: number): IkiExpressionParameter[] =>
+  adds([P.AngleX, x], [P.AngleY, y], [P.AngleZ, z]);
+
 /** The form an expression's id must have to carry an eye set: a plain
  *  identifier (the rule `checkExtraParameters` uses for ids), so
  *  `eyeSetParameter`, the `eyes_<expression>` part ids and a directory named
@@ -76,29 +123,29 @@ const eyeSetTerm = (expression: string): IkiExpressionParameter => ({
 const EYE_SET_FADE_IN = 0.12;
 const EYE_SET_FADE_OUT = 0.2;
 
-const BROWS = [P.BrowLeftY, P.BrowRightY, P.BrowLeftAngle, P.BrowRightAngle];
-
 interface DefaultExpression extends IkiExpression {
   /** The parameters its look rests on: a model that declares none of them
    *  could not show what the description promises, so it goes without. */
   needs?: string[];
 }
 
-// A model declares the brows, the gaze and Cheek only with the layers they
-// move, so `defaultExpressions` filters these terms, and leaves out an entry
-// whose look rests on a missing part: shy on the blush, angry and sad on the
-// brows. Every entry keeps a term on EyeOpen, MouthOpenY or MouthForm, which
-// the rig always declares, so a kept one is never emptied (`parseIkiModel`
-// would reject one that was).
+// A model declares the brows, the gaze, the lids' slant and Cheek only with the
+// layers they move, so `defaultExpressions` filters these terms, and leaves out
+// an entry whose look rests on a missing part: shy on the blush or the glance.
+// The others keep their lids, mouth and head, which every rig declares, so a
+// kept one is never emptied (`parseIkiModel` would reject one that was).
 const EXPRESSIONS: DefaultExpression[] = [
   {
     id: "smile",
     description:
       "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness.",
     parameters: [
-      { parameter: P.MouthForm, value: 1, blend: "add" },
+      ...eyesOpen(0.85),
+      ...eyesSmile(1),
+      ...lids(0.3),
+      mouth(1),
       ...browsY(0.25),
-      cheek(0.4),
+      cheek(0.5),
     ],
   },
   {
@@ -106,38 +153,57 @@ const EXPRESSIONS: DefaultExpression[] = [
     description:
       "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy.",
     parameters: [
-      { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
-      { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
-      // Shut into the arch of a laughing eye, where the model has upper
-      // lashes to draw it with.
-      { parameter: P.EyeSmileLeft, value: 1, blend: "add" },
-      { parameter: P.EyeSmileRight, value: 1, blend: "add" },
-      { parameter: P.MouthForm, value: 1, blend: "add" },
+      ...eyesOpen(0),
+      ...eyesSmile(1),
+      mouth(1),
       { parameter: P.MouthOpen, value: 0.8, blend: "overwrite" },
       ...browsY(0.4),
       cheek(0.65),
+      ...head(0, 4, 0),
+    ],
+  },
+  {
+    id: "wink",
+    description:
+      "Winking, one eye shut over a smile: playful, teasing, a shared secret. For a joke between friends, a hint or a cheeky line.",
+    // The other eye keeps its blink.
+    parameters: [
+      { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
+      { parameter: P.EyeSmileLeft, value: 1, blend: "add" },
+      mouth(1),
+      { parameter: P.BrowLeftY, value: -0.35, blend: "add" },
+      { parameter: P.BrowRightY, value: 0.4, blend: "add" },
+      cheek(0.5),
+      ...head(0, 0, 7),
     ],
   },
   {
     id: "angry",
     description:
-      "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding.",
-    needs: BROWS,
+      "Angry or annoyed, glaring from under the brows. For irritation, frustration, indignation or scolding.",
+    // The chin down and the eyes up again: the glare.
     parameters: [
-      ...browsY(-0.5),
-      ...browsTilt(0.8),
-      { parameter: P.MouthForm, value: -0.9, blend: "add" },
+      ...eyesOpen(0.88),
+      ...lids(-1),
+      ...gaze(0, 0.35),
+      mouth(-0.75),
+      ...browsY(-0.6),
+      ...browsTilt(1),
+      ...head(0, -9, 0),
     ],
   },
   {
     id: "sad",
     description:
       "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy.",
-    needs: BROWS,
     parameters: [
+      ...eyesOpen(0.78),
+      ...lids(1),
+      ...gaze(0, -0.55),
+      mouth(-1),
       ...browsY(0.35),
-      ...browsTilt(-0.8),
-      { parameter: P.MouthForm, value: -0.8, blend: "add" },
+      ...browsTilt(-1),
+      ...head(0, -10, 6),
     ],
   },
   {
@@ -145,53 +211,87 @@ const EXPRESSIONS: DefaultExpression[] = [
     description:
       "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief.",
     parameters: [
-      ...browsY(0.8),
+      ...browsY(1),
+      // Rounder than a laugh's.
+      mouth(-0.3),
       { parameter: P.MouthOpen, value: 0.9, blend: "overwrite" },
+      ...head(0, 6, 0),
     ],
   },
   {
     id: "shy",
     description:
       "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard.",
-    needs: [P.Cheek],
+    needs: [P.Cheek, P.EyeballX],
+    // The face goes one way and the eyes the other, down.
     parameters: [
+      ...eyesOpen(0.8),
+      ...eyesSmile(1),
+      ...lids(0.4),
+      ...gaze(-0.55, -0.5),
+      mouth(0.5),
       cheek(1),
-      // Gaze down.
-      { parameter: P.EyeballY, value: -0.65, blend: "add" },
-      { parameter: P.MouthForm, value: 0.4, blend: "add" },
-      ...browsTilt(-0.25),
+      ...browsY(0.1),
+      ...browsTilt(-0.4),
+      ...head(7, -7, 6),
     ],
   },
   {
     id: "nervous",
     description:
       "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead.",
-    // The brows or the glance: the mouth alone would be a plain frown.
-    needs: [...BROWS, P.EyeballX],
+    // No MouthOpen: held at a sliver, the two-drawing mouth would show both
+    // drawings at once.
     parameters: [
-      ...browsY(0.3),
-      ...browsTilt(-0.6),
-      // The brows may hide under the bangs, so the mouth and a glance away
-      // carry the look too. No MouthOpen: held at a sliver, the two-drawing
-      // mouth would show both drawings at once.
-      { parameter: P.MouthForm, value: -0.6, blend: "add" },
-      { parameter: P.EyeballX, value: 0.45, blend: "add" },
-      { parameter: P.EyeballY, value: -0.2, blend: "add" },
+      ...eyesOpen(0.95),
+      ...lids(0.7),
+      ...gaze(0.7, -0.15),
+      mouth(-0.6),
+      ...browsY(0.4),
+      ...browsTilt(-0.8),
+      ...head(-8, 0, 0),
     ],
   },
   {
     id: "relieved",
     description:
-      "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry.",
+      "Relieved or relaxed, the tension let go: eyes gently shut over a small smile. For a narrow escape, a risk that paid off, good news after worry or a calm moment.",
+    // Shut on the resting curve, not the laugh's arch.
     parameters: [
-      { parameter: P.EyeOpenLeft, value: 0.5, blend: "multiply" },
-      { parameter: P.EyeOpenRight, value: 0.5, blend: "multiply" },
-      { parameter: P.EyeSmileLeft, value: 0.5, blend: "add" },
-      { parameter: P.EyeSmileRight, value: 0.5, blend: "add" },
-      { parameter: P.MouthForm, value: 0.7, blend: "add" },
-      ...browsY(0.1),
-      ...browsTilt(-0.5),
-      cheek(0.2),
+      ...eyesOpen(0),
+      mouth(0.7),
+      ...browsY(0.15),
+      ...browsTilt(-0.6),
+      cheek(0.3),
+      ...head(0, -5, 0),
+    ],
+  },
+  {
+    id: "smug",
+    description:
+      "Smug, half-lidded with a knowing smile and the chin up: proud, teasing, told you so. For boasting, a win or friendly provocation.",
+    parameters: [
+      ...eyesOpen(0.65),
+      ...lids(-0.35),
+      ...gaze(0, -0.35),
+      mouth(1),
+      { parameter: P.BrowLeftY, value: 0.7, blend: "add" },
+      { parameter: P.BrowRightY, value: -0.3, blend: "add" },
+      ...browsTilt(0.4),
+      ...head(0, 7, -6),
+    ],
+  },
+  {
+    id: "unimpressed",
+    description:
+      "Unimpressed, a flat half-lidded stare: deadpan, bored, doubtful, sleepy. For a bad joke, a dull topic, mild disgust or being tired.",
+    parameters: [
+      ...eyesOpen(0.5),
+      ...gaze(0.25, 0),
+      mouth(-0.6),
+      ...browsY(-0.4),
+      ...browsTilt(0.2),
+      ...head(-6, 0, 0),
     ],
   },
   {
@@ -199,10 +299,7 @@ const EXPRESSIONS: DefaultExpression[] = [
     description:
       "Eyes squeezed tightly shut, the (>_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince.",
     // The old eye shuts as the drawn one fades in.
-    parameters: [
-      { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
-      { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
-    ],
+    parameters: eyesOpen(0),
   },
 ];
 
@@ -246,51 +343,91 @@ export function withEyeSets(
   );
 }
 
+type Keys = IkiMotionCurve["keys"];
+type Pair = readonly [left: string, right: string];
+
+const curve = (parameter: string, ...keys: Keys): IkiMotionCurve => ({
+  parameter,
+  keys,
+});
+/** The same keys on a left and a right parameter. */
+const both = (pair: Pair, ...keys: Keys): IkiMotionCurve[] =>
+  pair.map((parameter) => curve(parameter, ...keys));
+
+/** `browsTilt` over time: + drops the inner ends. */
+const browsTilted = (...keys: Keys): IkiMotionCurve[] => [
+  curve(P.BrowLeftAngle, ...keys),
+  curve(P.BrowRightAngle, ...keys.map(([t, v]): Keys[number] => [t, 0 - v])),
+];
+
+const BROWS: Pair = [P.BrowLeftY, P.BrowRightY];
+const EYES_OPEN: Pair = [P.EyeOpenLeft, P.EyeOpenRight];
+const EYES_SMILE: Pair = [P.EyeSmileLeft, P.EyeSmileRight];
+const LIDS: Pair = [P.EyeFormLeft, P.EyeFormRight];
+const ARMS: Pair = [P.ArmLeft, P.ArmRight];
+const ELBOWS: Pair = [P.ElbowLeft, P.ElbowRight];
+
 /**
  * The motions every model plays, one clip per group: a host plays (`Nod`, 0).
- * AngleX, AngleY and AngleZ are always declared; the body's are not, and
- * `defaultMotions` filters them out. AngleY −30
- * looks down and +30 up, so a nod dips negative; AngleZ + tilts the top of
- * the head toward the viewer's right.
+ * AngleX, AngleY and AngleZ are always declared; the body's, the arms' and the
+ * lids' slant are not, and `defaultMotions` filters them out. AngleY −30 looks
+ * down and +30 up, so a nod dips negative; AngleZ + tilts the top of the head
+ * toward the viewer's right; BodyAngleY − bows and sinks a good deal, + hardly
+ * rises, so what is to be seen of the body dips.
+ *
+ * A clip opens with a small move the other way, the body comes about a tenth
+ * of a second after the head, and it settles past rest or slowly. A one-shot
+ * replaces what the idle and a loop write, so Nod and Shake leave AngleZ alone:
+ * a nod while listening keeps the tilt. An arm's keys stay within ±12, a drawn
+ * arm's range. A lid's curve starts and ends open, at 1, and holds the blink
+ * off while it plays. A motion with a feeling in it moves the face too, or the
+ * body would sulk under a blank one; an expression adds onto that. Nod, Shake,
+ * Tilt and Bow leave the mouth and the brows to the expression.
  */
 const MOTIONS: Record<string, IkiMotionClip[]> = {
   Nod: [
     {
       description: "Nods yes: agreement, acknowledgement, understanding.",
-      duration: 1,
+      duration: 1.1,
+      fadeIn: 0.12,
       curves: [
-        {
-          parameter: P.AngleY,
-          keys: [
-            [0, 0],
-            [0.3, -18],
-            [0.6, 4],
-            [0.8, -1],
-            [1, 0],
-          ],
-        },
+        curve(
+          P.AngleY,
+          [0, 0],
+          [0.12, 4],
+          [0.37, -20],
+          [0.64, 4],
+          [0.86, -2],
+          [1.1, 0],
+        ),
+        curve(P.BodyAngleY, [0, 0], [0.44, -4], [0.74, 1], [1.1, 0]),
       ],
     },
   ],
   Shake: [
     {
       description: "Shakes the head no: disagreement, refusal, disbelief.",
-      duration: 1.2,
-      // The first swing peaks at 0.2 s, which the default fade would still
-      // be damping.
-      fadeIn: 0.15,
+      duration: 1.35,
+      fadeIn: 0.1,
       curves: [
-        {
-          parameter: P.AngleX,
-          keys: [
-            [0, 0],
-            [0.2, -18],
-            [0.45, 18],
-            [0.7, -16],
-            [0.95, 10],
-            [1.2, 0],
-          ],
-        },
+        curve(
+          P.AngleX,
+          [0, 0],
+          [0.08, 3],
+          [0.28, -19],
+          [0.53, 17],
+          [0.78, -12],
+          [1.02, 5],
+          [1.35, 0],
+        ),
+        curve(
+          P.BodyAngleX,
+          [0, 0],
+          [0.37, -4],
+          [0.62, 3.5],
+          [0.87, -2.5],
+          [1.35, 0],
+        ),
       ],
     },
   ],
@@ -298,50 +435,47 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
     {
       description:
         "Tilts the head to one side and back: curiosity, puzzlement, a question.",
-      duration: 1.4,
+      duration: 1.7,
+      fadeIn: 0.12,
       curves: [
-        {
-          parameter: P.AngleZ,
-          keys: [
-            [0, 0],
-            [0.35, 20],
-            [1, 20],
-            [1.4, 0],
-          ],
-        },
+        curve(
+          P.AngleZ,
+          [0, 0],
+          [0.12, -3],
+          [0.44, 20],
+          [0.65, 17.5],
+          [1.2, 17.5],
+          [1.7, 0],
+        ),
+        curve(P.AngleX, [0, 0], [0.46, 6], [1.2, 6], [1.7, 0]),
+        curve(P.BodyAngleZ, [0, 0], [0.14, 0], [0.56, 3], [1.3, 3], [1.7, 0]),
       ],
     },
   ],
-  // The three below also move the body, where the model has one
-  // (`defaultMotions` drops a curve on an undeclared parameter). BodyAngleY
-  // + rises and − bows. Flinch and Bounce peak sooner than the default fade
-  // would let them, so they set their own.
   Flinch: [
     {
       description:
-        "Flinches back in a short start: a sudden scare, a jolt, something going wrong at once.",
-      duration: 0.7,
+        "Flinches back in a short start, blinking: a sudden scare, a jolt, something going wrong at once.",
+      duration: 0.95,
       fadeIn: 0.05,
       fadeOut: 0.2,
       curves: [
-        {
-          parameter: P.AngleY,
-          keys: [
-            [0, 0],
-            [0.08, 8],
-            [0.3, 5],
-            [0.7, 0],
-          ],
-        },
-        {
-          parameter: P.BodyAngleY,
-          keys: [
-            [0, 0],
-            [0.08, 4],
-            [0.3, 2],
-            [0.7, 0],
-          ],
-        },
+        curve(P.AngleY, [0, 0], [0.12, 13], [0.3, 7], [0.5, 8], [0.95, 0]),
+        curve(
+          P.BodyAngleY,
+          [0, 0],
+          [0.06, -5],
+          [0.17, 9],
+          [0.34, 1],
+          [0.55, 3],
+          [0.95, 0],
+        ),
+        ...both(EYES_OPEN, [0, 1], [0.05, 0], [0.16, 0], [0.28, 1], [0.95, 1]),
+        ...both(LIDS, [0, 0], [0.16, 0.5], [0.6, 0.5], [0.95, 0]),
+        ...both(BROWS, [0, 0], [0.12, 0.8], [0.55, 0.6], [0.95, 0]),
+        ...browsTilted([0, 0], [0.14, -0.6], [0.55, -0.6], [0.95, 0]),
+        curve(P.MouthForm, [0, 0], [0.12, -0.7], [0.6, -0.6], [0.95, 0]),
+        ...both(ARMS, [0, 0], [0.16, 12], [0.36, 4], [0.6, 5], [0.95, 0]),
       ],
     },
   ],
@@ -349,67 +483,247 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
     {
       description:
         "Bounces twice with excitement: cheering, celebrating, a win or big joy.",
-      duration: 1,
-      fadeIn: 0.1,
+      duration: 1.25,
+      fadeIn: 0.08,
       curves: [
-        {
-          parameter: P.BodyAngleY,
-          keys: [
-            [0, 0],
-            [0.15, 6],
-            [0.3, 0],
-            [0.45, 6],
-            [0.6, 0],
-            [1, 0],
-          ],
-        },
-        {
-          parameter: P.AngleY,
-          keys: [
-            [0, 0],
-            [0.18, 6],
-            [0.33, -2],
-            [0.48, 6],
-            [0.63, -2],
-            [1, 0],
-          ],
-        },
+        curve(
+          P.BodyAngleY,
+          [0, 0],
+          [0.12, -9],
+          [0.28, 7],
+          [0.44, -9],
+          [0.6, 7],
+          [0.77, -5],
+          [0.95, 2],
+          [1.25, 0],
+        ),
+        curve(
+          P.AngleY,
+          [0, 0],
+          [0.16, -7],
+          [0.32, 10],
+          [0.48, -7],
+          [0.64, 10],
+          [0.82, -4],
+          [1.25, 0],
+        ),
+        curve(P.AngleZ, [0, 0], [0.32, 5], [0.64, -5], [1.25, 0]),
+        ...both(EYES_SMILE, [0, 0], [0.1, 1], [1.05, 1], [1.25, 0]),
+        ...both(BROWS, [0, 0], [0.16, 0.5], [0.9, 0.5], [1.25, 0]),
+        curve(P.MouthForm, [0, 0], [0.15, 1], [0.95, 1], [1.25, 0]),
+        curve(P.Cheek, [0, 0], [0.2, 0.5], [0.95, 0.5], [1.25, 0]),
+        ...both(
+          ARMS,
+          [0, 0],
+          [0.14, -3],
+          [0.32, 12],
+          [0.46, 2],
+          [0.64, 12],
+          [0.82, 1],
+          [1.25, 0],
+        ),
+        ...both(ELBOWS, [0, 0], [0.34, 22], [0.66, 22], [1.25, 0]),
       ],
     },
   ],
   Droop: [
     {
       description:
-        "Droops the head and slumps, then slowly recovers: defeat, disappointment, a deflated sigh.",
-      duration: 2.4,
+        "Breathes in, then droops the head and slumps, and slowly recovers: defeat, disappointment, a deflated sigh.",
+      duration: 2.8,
+      fadeIn: 0.25,
       curves: [
-        {
-          parameter: P.AngleY,
-          keys: [
-            [0, 0],
-            [0.5, -20],
-            [1.6, -18],
-            [2.4, 0],
-          ],
-        },
-        {
-          parameter: P.AngleZ,
-          keys: [
-            [0, 0],
-            [0.5, 4],
-            [1.6, 4],
-            [2.4, 0],
-          ],
-        },
-        {
-          parameter: P.BodyAngleY,
-          keys: [
-            [0, 0],
-            [0.6, -4],
-            [1.6, -4],
-            [2.4, 0],
-          ],
-        },
+        curve(P.AngleY, [0, 0], [0.35, 4], [0.95, -23], [1.9, -21], [2.8, 0]),
+        curve(P.AngleZ, [0, 0], [0.35, 0], [1, 6], [1.9, 6], [2.8, 0]),
+        curve(P.BodyAngleY, [0, 0], [0.42, 2], [1.1, -8], [2, -7], [2.8, 0]),
+        ...both(
+          EYES_OPEN,
+          [0, 1],
+          [0.45, 1],
+          [0.95, 0.5],
+          [1.9, 0.55],
+          [2.4, 1],
+          [2.8, 1],
+        ),
+        ...both(
+          LIDS,
+          [0, 0],
+          [0.45, 0],
+          [0.95, 0.8],
+          [1.9, 0.8],
+          [2.6, 0],
+          [2.8, 0],
+        ),
+        ...both(BROWS, [0, 0], [0.45, 0.1], [1, 0.3], [1.9, 0.3], [2.8, 0]),
+        ...browsTilted([0, 0], [0.45, 0], [1, -0.9], [1.9, -0.9], [2.8, 0]),
+        curve(
+          P.MouthForm,
+          [0, 0],
+          [0.45, 0],
+          [1, -0.9],
+          [1.9, -0.9],
+          [2.6, 0],
+          [2.8, 0],
+        ),
+        ...both(ARMS, [0, 0], [0.45, 3], [1.1, -4], [2, -4], [2.8, 0]),
+      ],
+    },
+  ],
+  Wink: [
+    {
+      description:
+        "Winks once and smiles: playful, a shared secret, just kidding.",
+      duration: 1.2,
+      fadeIn: 0.08,
+      fadeOut: 0.25,
+      curves: [
+        curve(P.EyeOpenLeft, [0, 1], [0.12, 0], [0.72, 0], [0.9, 1], [1.2, 1]),
+        // Held open, or a blink of the idle's could make it two eyes.
+        curve(P.EyeOpenRight, [0, 1], [1.2, 1]),
+        curve(P.EyeSmileLeft, [0, 0], [0.08, 1], [0.92, 1], [1.2, 0]),
+        curve(P.AngleZ, [0, 0], [0.1, -2], [0.34, 11], [0.76, 9], [1.2, 0]),
+        curve(P.MouthForm, [0, 0], [0.16, 0.9], [0.8, 0.9], [1.2, 0]),
+        curve(P.BrowLeftY, [0, 0], [0.12, -0.35], [0.72, -0.35], [1.2, 0]),
+        curve(P.BrowRightY, [0, 0], [0.16, 0.4], [0.72, 0.4], [1.2, 0]),
+        curve(P.Cheek, [0, 0], [0.2, 0.5], [0.8, 0.5], [1.2, 0]),
+        curve(
+          P.BodyAngleZ,
+          [0, 0],
+          [0.12, 0],
+          [0.44, 3],
+          [0.82, 2.5],
+          [1.2, 0],
+        ),
+      ],
+    },
+  ],
+  Giggle: [
+    {
+      description:
+        "Giggles with the eyes shut and the shoulders shaking: amused, tickled, holding in a laugh.",
+      duration: 1.5,
+      fadeIn: 0.1,
+      curves: [
+        curve(
+          P.AngleY,
+          [0, 0],
+          [0.1, 3],
+          [0.28, -8],
+          [0.42, -4],
+          [0.56, -9],
+          [0.7, -4],
+          [0.84, -9],
+          [1, -4],
+          [1.5, 0],
+        ),
+        curve(
+          P.BodyAngleY,
+          [0, 0],
+          [0.2, -6],
+          [0.34, -1.5],
+          [0.48, -7],
+          [0.62, -2],
+          [0.76, -7],
+          [0.9, -2],
+          [1.05, -4],
+          [1.5, 0],
+        ),
+        curve(P.AngleZ, [0, 0], [0.45, 7], [1, 6], [1.5, 0]),
+        ...both(EYES_OPEN, [0, 1], [0.18, 0], [1.05, 0], [1.25, 1], [1.5, 1]),
+        ...both(EYES_SMILE, [0, 0], [0.1, 1], [1.25, 1], [1.5, 0]),
+        curve(P.MouthForm, [0, 0], [0.18, 0.9], [1.1, 0.9], [1.5, 0]),
+        curve(P.Cheek, [0, 0], [0.25, 0.5], [1.1, 0.5], [1.5, 0]),
+      ],
+    },
+  ],
+  Bow: [
+    {
+      description:
+        "Bows with the eyes closed: a formal greeting, thanks, an apology, goodbye.",
+      duration: 2.4,
+      fadeIn: 0.15,
+      curves: [
+        curve(P.AngleY, [0, 0], [0.15, 3], [0.7, -28], [1.35, -28], [2.4, 0]),
+        curve(P.BodyAngleY, [0, 0], [0.2, 1], [0.8, -10], [1.4, -10], [2.4, 0]),
+        ...both(
+          EYES_OPEN,
+          [0, 1],
+          [0.3, 1],
+          [0.6, 0],
+          [1.5, 0],
+          [1.85, 1],
+          [2.4, 1],
+        ),
+      ],
+    },
+  ],
+  TurnAway: [
+    {
+      description:
+        "Turns the face away with a huff, eyes shut and pouting, then peeks back: sulking, offended, embarrassed, not wanting to look.",
+      duration: 2.4,
+      fadeIn: 0.12,
+      curves: [
+        // The eyes open again on the peek: they look back before the head does.
+        ...both(
+          EYES_OPEN,
+          [0, 1],
+          [0.1, 1],
+          [0.24, 0],
+          [1.2, 0],
+          [1.4, 0.85],
+          [1.8, 0.85],
+          [2.1, 1],
+          [2.4, 1],
+        ),
+        curve(
+          P.EyeballX,
+          [0, 0],
+          [0.12, -0.5],
+          [0.5, -0.6],
+          [1.15, -0.6],
+          [1.4, 0.6],
+          [1.75, 0.5],
+          [2.4, 0],
+        ),
+        ...both(LIDS, [0, 0], [1.2, 0], [1.4, -0.5], [1.8, -0.5], [2.4, 0]),
+        ...both(
+          BROWS,
+          [0, 0],
+          [0.3, -0.5],
+          [1.2, -0.5],
+          [1.45, 0.1],
+          [1.8, 0.1],
+          [2.4, 0],
+        ),
+        ...browsTilted(
+          [0, 0],
+          [0.3, 0.9],
+          [1.2, 0.9],
+          [1.5, 0.3],
+          [1.8, 0.3],
+          [2.4, 0],
+        ),
+        curve(P.MouthForm, [0, 0], [0.32, -1], [1.75, -1], [2.4, 0]),
+        curve(P.Cheek, [0, 0], [0.5, 0.6], [1.8, 0.6], [2.4, 0]),
+        curve(
+          P.AngleX,
+          [0, 0],
+          [0.12, 3],
+          [0.5, -24],
+          [0.72, -21],
+          [1.65, -21],
+          [2.4, 0],
+        ),
+        curve(P.AngleY, [0, 0], [0.5, 6], [1.65, 5], [2.4, 0]),
+        curve(
+          P.BodyAngleX,
+          [0, 0],
+          [0.15, 1],
+          [0.62, -6],
+          [1.75, -5],
+          [2.4, 0],
+        ),
       ],
     },
   ],
@@ -465,6 +779,9 @@ const WAVE: Record<string, IkiMotionClip[]> = {
             [2.2, 0],
           ],
         },
+        // The head tilts away from the raised hand, the body after it.
+        curve(P.AngleZ, [0, 0], [0.45, 8], [1.7, 7], [2.2, 0]),
+        curve(P.BodyAngleZ, [0, 0], [0.12, 0], [0.58, 3], [1.75, 3], [2.2, 0]),
       ],
     },
   ],
@@ -493,14 +810,14 @@ function keepDeclaredCurves(
  * the nod, so the turn and the eyes stay the idle's: saccades, a host's gaze
  * target and the head's turn toward it keep working (the head no longer
  * follows a target up and down while listening). Its nods are a few degrees,
- * far smaller than the `Nod` motion's 18, which still plays over the loop,
+ * far smaller than the `Nod` motion's 20, which still plays over the loop,
  * and sit unevenly inside one long clip (a single nod, then a double one) so
  * the loop does not tick like a metronome; the body already follows the
- * head's tilt. Thinking keys all
- * five head and gaze parameters, so the head does not follow gaze picks the
- * loop hides. Every curve starts and ends on one value at a turning point, so
- * a `smooth` curve, which rests at its first and last key, loops without a
- * hitch. Keys stay inside the parameter's range, because a loop key outside
+ * head's tilt. Thinking keys all five head and gaze parameters, so the head
+ * does not follow gaze picks the loop hides. Swaying leaves the turn and the
+ * eyes to the idle. Every curve starts and ends on one value at a turning
+ * point, so a `smooth` curve, which rests at its first and last key, loops
+ * without a hitch. Keys stay inside the parameter's range, because a loop key outside
  * it stalls a switch. No `Idle` (the procedural idle is the default) and no
  * `Speaking` (lip-sync is the host's). AngleZ + tilts the top of the head
  * toward the viewer's right, AngleX + turns it toward the viewer's right and
@@ -597,6 +914,65 @@ const LOOPS: Record<string, IkiMotionClip[]> = {
             [9, 0.45],
           ],
         },
+      ],
+    },
+  ],
+  // Two sways, 0.6 s a beat. The body crosses the middle before the head and
+  // both turn back on the beat, so the seam falls on a turning point.
+  Swaying: [
+    {
+      description:
+        "Swaying side to side to a beat: singing along, humming, enjoying music. For a song, a cheerful break or waiting in a good mood.",
+      duration: 4.8,
+      curves: [
+        curve(
+          P.AngleZ,
+          [0, -9],
+          [0.7, 0],
+          [1.2, 9],
+          [1.9, 0],
+          [2.4, -9],
+          [3.1, 0],
+          [3.6, 9],
+          [4.3, 0],
+          [4.8, -9],
+        ),
+        curve(
+          P.BodyAngleZ,
+          [0, -6],
+          [0.45, 0],
+          [1.2, 6],
+          [1.65, 0],
+          [2.4, -6],
+          [2.85, 0],
+          [3.6, 6],
+          [4.05, 0],
+          [4.8, -6],
+        ),
+        curve(
+          P.AngleY,
+          [0, -3],
+          [0.6, 3],
+          [1.2, -3],
+          [1.8, 3],
+          [2.4, -3],
+          [3, 3],
+          [3.6, -3],
+          [4.2, 3],
+          [4.8, -3],
+        ),
+        curve(
+          P.BodyAngleY,
+          [0, -3],
+          [0.55, 1.5],
+          [1.2, -3],
+          [1.75, 1.5],
+          [2.4, -3],
+          [2.95, 1.5],
+          [3.6, -3],
+          [4.15, 1.5],
+          [4.8, -3],
+        ),
       ],
     },
   ],

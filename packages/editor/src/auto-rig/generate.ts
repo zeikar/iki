@@ -34,6 +34,7 @@ import {
   type IkiParameter,
   type IkiPart,
   type IkiPhysics,
+  type IkiGrid2DWarp,
   type IkiWarp,
   type IkiWarpDeformer,
 } from "@ikijs/format";
@@ -137,6 +138,7 @@ import {
 } from "./roles";
 import {
   buildMouthRig,
+  frownDepth,
   checkClosedMouth,
   isLipSet,
   mouthFoldWarp,
@@ -189,6 +191,11 @@ import {
   motionReach,
   shutLashFades,
   smileBend,
+  slantBend,
+  lidSlant,
+  creaseSlant,
+  closedLine,
+  frownBend,
   smileLashFold,
   mouthForm,
   mouthOpenGrow,
@@ -952,6 +959,7 @@ function shutLashParts(
   const left = role === "lash_L";
   const eyeOpen = left ? P.EyeOpenLeft : P.EyeOpenRight;
   const eyeSmile = left ? P.EyeSmileLeft : P.EyeSmileRight;
+  const eyeForm = left ? P.EyeFormLeft : P.EyeFormRight;
   const [, closedId, smileId] = partIdsOfRole(role);
   const own = {
     color: lash.color,
@@ -964,13 +972,9 @@ function shutLashParts(
   const bend = (mesh: IkiMesh, shutsOn: "closed" | "arch") =>
     smileBend(eyeOpen, eyeSmile, mesh, b, eye, travel, shutsOn);
   const arch = bend(lash.mesh!, "arch");
-  // At open 0, smile 0 the arch drops to the closed line. Include that
-  // corner in the reach so the eye lattice never clamps a fading lash.
-  const shut = smile.keyforms[0];
-  const lowered = {
-    value: shut.value,
-    offsets: shut.offsets.map((v, i) => v + arch.keyforms2d[0].offsets[i]),
-  };
+  const slant = lidSlant(eye, travel, shape, left ? -1 : 1);
+  const closedSlant = slantBend(eyeOpen, eyeForm, closed.mesh, b, slant);
+  const smileSlant = slantBend(eyeOpen, eyeForm, lash.mesh!, b, slant);
   return [
     {
       part: {
@@ -980,9 +984,10 @@ function shutLashParts(
         mesh: closed.mesh,
         warps: [closed.warp],
         warp2d: bend(closed.mesh, "closed"),
+        warps2d: [closedSlant],
         bindings: shutLashFades(eyeOpen, eyeSmile, false),
       },
-      reach: motionReach([closed.warp], closed.mesh, b),
+      reach: motionReach([closed.warp], closed.mesh, b, [0, 0], [closedSlant]),
     },
     {
       part: {
@@ -992,13 +997,12 @@ function shutLashParts(
         mesh: structuredClone(lash.mesh!),
         warps: [smile],
         warp2d: arch,
+        warps2d: [smileSlant],
         bindings: shutLashFades(eyeOpen, eyeSmile, true),
       },
-      reach: motionReach(
-        [{ ...smile, keyforms: [...smile.keyforms, lowered] }],
-        lash.mesh!,
-        b,
-      ),
+      // At open 0, smile 0 the arch drops to the closed line: that corner is
+      // in the reach, so the eye lattice never clamps a fading lash.
+      reach: motionReach([smile], lash.mesh!, b, [0, 0], [arch, smileSlant]),
     },
   ];
 }
@@ -1058,6 +1062,8 @@ function buildPart(
   const warps: IkiWarp[] = [];
   const bindings: IkiBinding[] = [];
   let extra: [number, number] = [0, 0];
+  // The two-parameter warps that carry the part past where its warps do.
+  const bends: IkiGrid2DWarp[] = [];
   let mesh: IkiMesh | undefined;
   let knotXs: number[] | undefined;
   let region: Region[] | undefined;
@@ -1093,7 +1099,7 @@ function buildPart(
   const eyeSmile = side === "L" ? P.EyeSmileLeft : P.EyeSmileRight;
   // The shut line bends with the smile for every part that shuts onto it, and
   // EyeSmile is declared only with an upper lash.
-  const bendWithSmile = () => {
+  const bendWithSmile = (lowerLid = false) => {
     if (!byRole.has(`lash_${side}`)) return;
     part.warp2d = smileBend(
       eyeOpen,
@@ -1103,7 +1109,31 @@ function buildPart(
       box(`eye_${side}`),
       plan.eyes.blink,
       "closed",
+      lowerLid,
     );
+  };
+  const upperLash = () => {
+    const lash = byRole.get(`lash_${side}`);
+    return lash && lashShape(lash, boxOfLayer(lash));
+  };
+  // The slant is the upper lash's, so EyeForm too is declared with one alone.
+  const slantWithForm = () => {
+    const shape = upperLash();
+    if (shape === undefined) return;
+    const eye = box(`eye_${side}`);
+    const slant = lidSlant(eye, plan.eyes.blink, shape, side === "L" ? -1 : 1);
+    const eyeForm = side === "L" ? P.EyeFormLeft : P.EyeFormRight;
+    if (spec.role === `crease_${side}`) {
+      warps.push(creaseSlant(eyeForm, mesh!, b, slant));
+      return;
+    }
+    const rows =
+      spec.role === `lash_${side}`
+        ? undefined
+        : { line: closedLine(eye, plan.eyes.blink), lashMid: shape.mid };
+    const bend = slantBend(eyeOpen, eyeForm, mesh!, b, slant, rows);
+    part.warps2d = [bend];
+    bends.push(bend);
   };
   const hh = frame.hh;
   const swayAmp = plan.hair.sway * plan.profile.AMPLITUDE.sway * hh;
@@ -1137,19 +1167,24 @@ function buildPart(
       break;
     case "eye_L":
     case "eye_R":
-      warps.push(blinkFold(eyeOpen, mesh!, b, plan.eyes.blink));
-      bendWithSmile();
+      warps.push(
+        blinkFold(eyeOpen, mesh!, b, plan.eyes.blink, b, upperLash()?.mid),
+      );
+      bendWithSmile(true);
+      slantWithForm();
       break;
     case "crease_L":
     case "crease_R":
       bindings.push(...creaseBindings(eyeOpen, box(`eye_${side}`)));
+      slantWithForm();
       break;
     case "lash_lower_L":
     case "lash_lower_R":
       warps.push(
         blinkFold(eyeOpen, mesh!, b, plan.eyes.blink, box(`eye_${side}`)),
       );
-      bendWithSmile();
+      bendWithSmile(true);
+      slantWithForm();
       break;
     case "lash_L":
     case "lash_R":
@@ -1164,6 +1199,7 @@ function buildPart(
         ),
       );
       bendWithSmile();
+      slantWithForm();
       break;
     case "iris_L":
     case "iris_R":
@@ -1261,6 +1297,10 @@ function buildPart(
         // tapered closed line, and on top of it the widening read as the
         // mouth stretching sideways (+25..34 % at full open on the corpus).
       );
+      if (frownDepth(lips!) > 0) {
+        part.warp2d = frownBend(mesh!, b, lips!.frame, frownDepth(lips!));
+        bends.push(part.warp2d);
+      }
       break;
     case "blush_L":
     case "blush_R":
@@ -1311,7 +1351,7 @@ function buildPart(
   if (bindings.length > 0) part.bindings = bindings;
   return {
     part,
-    reach: motionReach(part.warps, mesh, b, extra),
+    reach: motionReach(part.warps, mesh, b, extra, bends),
     region,
     headStart,
   };
@@ -1592,9 +1632,12 @@ function declareParameters(
   }
   add(P.EyeOpenLeft, "Eye L", 0, 1, 1);
   add(P.EyeOpenRight, "Eye R", 0, 1, 1);
-  // The shape an eye shuts into is its upper lash's (`shutLashParts`).
+  // The shape an eye shuts into is its upper lash's (`shutLashParts`), and so
+  // is the lid's slant (`lidSlant`).
   if (roles.has("lash_L")) add(P.EyeSmileLeft, "Eye L Smile", 0, 1, 0);
   if (roles.has("lash_R")) add(P.EyeSmileRight, "Eye R Smile", 0, 1, 0);
+  if (roles.has("lash_L")) add(P.EyeFormLeft, "Eye L Form", -1, 1, 0);
+  if (roles.has("lash_R")) add(P.EyeFormRight, "Eye R Form", -1, 1, 0);
   if ([...roles].some((r) => /^(iris|pupil|highlight)_/.test(r))) {
     add(P.EyeballX, "Gaze X", -1, 1, 0);
     add(P.EyeballY, "Gaze Y", -1, 1, 0);

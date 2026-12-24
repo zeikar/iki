@@ -291,7 +291,7 @@ function partStop(
   if (!isRest(param, value) && !isShut(param, value)) return keyform.offsets;
 
   // Where to patch instead: the part's other stops, and the feature grid it
-  // hangs from — an eye white's only stops are its rest and its closure.
+  // hangs from, for a part keyed at its rest and its closure alone.
   const open = listStops(warps, (p, v) => !isRest(p, v) && !isShut(p, v));
   const grid =
     part.deformer !== undefined && ctx.grids.has(part.deformer)

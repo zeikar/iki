@@ -670,7 +670,7 @@ ones kept in `iki-char/animations.json`. When that file exists (an earlier
 run's), read it first and pass its `extraExpressions`, `extraMotions` and
 `extraLoops` on every rig of this run, a key left out when the file lacks it.
 An expression, a motion or a loop that suits this picture (ears that droop
-when sad, a wink), on your judgement or the user's request, is added to that
+when sad, a pout), on your judgement or the user's request, is added to that
 file and passed on this rig and every later one (Step 10's, Step 11's
 candidate); an `INVALID: extraExpressions…`, `extraMotions…` or
 `extraLoops…` is your own input to correct before rigging again. The

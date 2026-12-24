@@ -160,8 +160,9 @@ breaking schema change bumps it. Until then the v1 schema is still settling: a
 0.x release may tighten validation and reject a model an earlier one accepted —
 canvas extents must now be `> 0`, for instance. Such changes are called out in
 the changelog. The TypeScript surface can likewise shift between 0.x minors. A release
-from before `IkiPart.warp2d` drops that key without an error and draws the part
-without that bend.
+from before `IkiPart.warp2d`, or before `IkiPart.warps2d` (a part's further
+two-parameter warps, summed with it; `partWarps2d(part)` lists them all), drops
+that key without an error and draws the part without that bend.
 
 ## License
 

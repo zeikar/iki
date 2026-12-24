@@ -248,7 +248,7 @@ describe("applyPartKeyforms", () => {
     const a = new Float32Array(4);
     const b = new Float32Array(4);
     applyWarps(REST, [oneD], s, a);
-    applyPartKeyforms(REST, [oneD], undefined, s, b);
+    applyPartKeyforms(REST, [oneD], [], s, b);
     expect(Array.from(b)).toEqual(Array.from(a));
   });
 
@@ -258,15 +258,15 @@ describe("applyPartKeyforms", () => {
     const out = new Float32Array(4);
     s.set("ParamAngleX", 30);
     s.set("ParamAngleY", 30);
-    applyPartKeyforms(REST, undefined, w, s, out);
+    applyPartKeyforms(REST, undefined, [w], s, out);
     expect(Array.from(out)).toEqual([4, 8, 1, 0]);
     s.set("ParamAngleX", 30);
     s.set("ParamAngleY", -30);
-    applyPartKeyforms(REST, undefined, w, s, out);
+    applyPartKeyforms(REST, undefined, [w], s, out);
     expect(Array.from(out)).toEqual([0, 0, 1, 0]);
     s.set("ParamAngleX", 0);
     s.set("ParamAngleY", 0);
-    applyPartKeyforms(REST, undefined, w, s, out);
+    applyPartKeyforms(REST, undefined, [w], s, out);
     expect(out[0]).toBeCloseTo(1);
     expect(out[1]).toBeCloseTo(2);
   });
@@ -276,8 +276,19 @@ describe("applyPartKeyforms", () => {
     const s = store();
     s.set("ParamAngleX", 30);
     const out = new Float32Array(4);
-    applyPartKeyforms(REST, [oneD], w, s, out);
+    applyPartKeyforms(REST, [oneD], [w], s, out);
     expect(Array.from(out)).toEqual([0 + 3 + 1, 0, 1 + 3, 0]);
+  });
+
+  it("sums every two-parameter warp, on the same pair or not", () => {
+    const x = grid2d([ZERO, [1, 0, 0, 0], ZERO, [1, 0, 0, 0]]);
+    const y = grid2d([ZERO, ZERO, [0, 2, 0, 0], [0, 2, 0, 0]]);
+    const s = store();
+    s.set("ParamAngleX", 30);
+    s.set("ParamAngleY", 30);
+    const out = new Float32Array(4);
+    applyPartKeyforms(REST, undefined, [x, y], s, out);
+    expect(Array.from(out)).toEqual([1, 2, 1, 0]);
   });
 
   it("clamps outside the stops", () => {
@@ -285,7 +296,7 @@ describe("applyPartKeyforms", () => {
     const s = store();
     const out = new Float32Array(4);
     s.set("ParamAngleX", 500);
-    applyPartKeyforms(REST, undefined, w, s, out);
+    applyPartKeyforms(REST, undefined, [w], s, out);
     expect(out[0]).toBe(5);
   });
 
@@ -297,7 +308,7 @@ describe("applyPartKeyforms", () => {
     const a = new Float32Array(4);
     const b = new Float32Array(4);
     applyWarps(REST, [oneD], s, a);
-    applyPartKeyforms(REST, [oneD], w, s, b);
+    applyPartKeyforms(REST, [oneD], [w], s, b);
     expect(Array.from(b)).toEqual(Array.from(a));
   });
 
@@ -309,7 +320,7 @@ describe("applyPartKeyforms", () => {
     applyPartKeyforms(
       rest,
       [oneD],
-      grid2d([ZERO, ZERO, ZERO, [9, 9, 9, 9]]),
+      [grid2d([ZERO, ZERO, ZERO, [9, 9, 9, 9]])],
       s,
       new Float32Array(4),
     );

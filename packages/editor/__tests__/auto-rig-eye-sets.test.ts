@@ -189,10 +189,10 @@ describe("an eye set's expression must be the model's", () => {
       eyeSets,
     });
 
-  it("refuses shy on a rig without a blush, listing the model's expressions", () => {
-    expect(() => bareRig([set("shy")])).toThrow(EyeSetError);
-    expect(() => bareRig([set("shy")])).toThrow(
-      /^eyeSets\[0\]\.expression "shy" is not an expression of this model \(it has smile, laugh, angry, sad, surprised, nervous, relieved\)/,
+  it("refuses an id the model has no expression for, listing the ones it has", () => {
+    expect(() => bareRig([set("pout")])).toThrow(EyeSetError);
+    expect(() => bareRig([set("pout")])).toThrow(
+      /^eyeSets\[0\]\.expression "pout" is not an expression of this model \(it has smile, laugh, wink, angry, sad, surprised, shy, nervous, relieved, smug, unimpressed\)/,
     );
   });
 

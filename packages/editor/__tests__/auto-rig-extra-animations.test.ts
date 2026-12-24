@@ -241,21 +241,23 @@ describe("the editor's own refusals", () => {
     );
     expect(message).toContain("new expression");
     expect(message).toContain(base.expressions!.map((e) => e.id).join(", "));
-    // A default the rig left out is new here: no brows, no angry.
-    const browless = {
-      layers: layers.filter((l) => !l.role.startsWith("brow_")),
+    // A default the rig left out is new here: no blush and no gaze, no shy.
+    const faceless = {
+      layers: layers.filter(
+        (l) => !/^(blush|iris|pupil|highlight)_/.test(l.role),
+      ),
     };
     refused(
       {
         extraExpressions: [
           {
-            id: "angry",
+            id: "shy",
             parameters: [{ parameter: "ParamMouthForm", value: -1 }],
           },
         ],
       },
       "extraExpressions[0].description",
-      browless,
+      faceless,
     );
     // squeeze is the rig's only with its set.
     refused(
@@ -493,18 +495,18 @@ const eyeSet = (expression: string): EyeSet => ({
 });
 
 describe("an eye set on an extra expression", () => {
-  const wink = {
-    id: "wink",
-    description: "Winks: playful, teasing, in on a joke.",
+  const dizzy = {
+    id: "dizzy",
+    description: "Dizzy: eyes spinning, overwhelmed.",
     parameters: [{ parameter: "ParamEyeLOpen", value: 0, blend: "multiply" }],
   };
 
   it("names an extraExpressions expression", () => {
-    const m = rig({ extraExpressions: [wink], eyeSets: [eyeSet("wink")] });
-    expect(m.parameters.some((p) => p.id === "ParamEyeSetWink")).toBe(true);
-    const own = expression(m, "wink");
+    const m = rig({ extraExpressions: [dizzy], eyeSets: [eyeSet("dizzy")] });
+    expect(m.parameters.some((p) => p.id === "ParamEyeSetDizzy")).toBe(true);
+    const own = expression(m, "dizzy");
     expect(own.parameters.at(-1)).toEqual({
-      parameter: "ParamEyeSetWink",
+      parameter: "ParamEyeSetDizzy",
       value: 1,
       blend: "overwrite",
     });
@@ -513,8 +515,8 @@ describe("an eye set on an extra expression", () => {
   });
 
   it("refuses a set on an id nobody gives, or on a non-identifier", () => {
-    expect(() => rig({ eyeSets: [eyeSet("wink")] })).toThrow(EyeSetError);
-    const halfSmile = { ...wink, id: "half-smile" };
+    expect(() => rig({ eyeSets: [eyeSet("dizzy")] })).toThrow(EyeSetError);
+    const halfSmile = { ...dizzy, id: "half-smile" };
     expect(() =>
       rig({ extraExpressions: [halfSmile], eyeSets: [eyeSet("half-smile")] }),
     ).toThrow(EyeSetError);

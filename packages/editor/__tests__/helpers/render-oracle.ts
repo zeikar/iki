@@ -10,7 +10,7 @@
  * asserting bindings or grid columns.
  *
  * The pipeline mirrored per part:
- *   1. part-local mesh warps and the part's `warp2d` summed onto the rest
+ *   1. part-local mesh warps and the part's two-parameter ones summed onto the rest
  *      mesh (`applyPartKeyforms`);
  *   2. the part's live TRS from `evaluateTransform` — bindings are ADDITIVE
  *      (scale starts at 1 and adds each value, rotate and translate sum,
@@ -35,7 +35,7 @@ import {
   scale,
   translate,
 } from "@ikijs/engine";
-import type { IkiModel, IkiPart } from "@ikijs/format";
+import { type IkiModel, type IkiPart, partWarps2d } from "@ikijs/format";
 import {
   evaluateTransform,
   resolveDeformers,
@@ -102,7 +102,7 @@ function prepare(model: IkiModel, partId: string, params: ParamValues) {
   const store = storeFor(model, params);
   const rest = Float32Array.from(part.mesh?.vertices ?? UNIT_QUAD);
   const local = new Float32Array(rest.length);
-  applyPartKeyforms(rest, part.warps, part.warp2d, store, local);
+  applyPartKeyforms(rest, part.warps, partWarps2d(part), store, local);
   const trs = evaluateTransform(part.transform, part.bindings, store);
   const partAffine = multiply(
     multiply(translate(trs.x, trs.y), rotate(trs.rotation)),

@@ -115,7 +115,12 @@ import {
   type IkiMesh,
   type IkiWarp,
 } from "@ikijs/format";
-import { localWarp, mouthFrameOf, type MouthFrame } from "./drivers";
+import {
+  FROWN_DROP,
+  localWarp,
+  mouthFrameOf,
+  type MouthFrame,
+} from "./drivers";
 import {
   bh,
   bw,
@@ -913,6 +918,27 @@ export function buildMouthRig(
         }
       : {}),
   };
+}
+
+/** The least share of the lips' width their opening is taken for in a frown;
+ *  the corpus openings are 0.85 to 0.97 of it. */
+const FROWN_REACH = 0.85;
+
+/** The bend a frown still lacks on the shut mouth (`frownBend`), model units:
+ *  what takes its corners from where `mouthForm` leaves them to `FROWN_DROP`
+ *  of the mouth's width under its middle. The shut line's own bend is read
+ *  from its ends and its middle, as the `u²` term of the shared frame; it runs
+ *  flat past the opening, so an opening much narrower than the lips counts as
+ *  `FROWN_REACH` of them, or the term would grow without end. 0 when the lips
+ *  frown that far already. */
+export function frownDepth({ opening, frame, shift }: MouthRig): number {
+  const { x0, x1, centre } = opening;
+  const y = (col: number) =>
+    opening.closedCentre(col) +
+    (shift === undefined ? 0 : shift.straight(col) + shift.curve(col));
+  const reach = Math.max(FROWN_REACH, (x1 - x0 + 1) / 2 / frame.half);
+  const smile = ((y(x0) + y(x1)) / 2 - y(centre)) / reach ** 2;
+  return Math.max(0, FROWN_DROP * 2 * frame.half + smile - frame.amp);
 }
 
 /** Where the mouth is, for the head's frame and the turn: a lip set's

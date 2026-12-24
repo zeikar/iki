@@ -137,6 +137,8 @@ export interface PartSummary {
     stopsX: number[];
     stopsY: number[];
   };
+  /** Its further two-parameter keyforms (`warps2d`), in the same shape. */
+  moreKeyforms2d?: NonNullable<PartSummary["keyforms2d"]>[];
 }
 
 export interface DeformerSummary {
@@ -236,6 +238,14 @@ export function describeIki(model: unknown): DescribeResult {
         stopsX: p.warp2d.valuesX,
         stopsY: p.warp2d.valuesY,
       };
+    }
+    if (p.warps2d !== undefined && p.warps2d.length > 0) {
+      entry.moreKeyforms2d = p.warps2d.map((w) => ({
+        parameterX: w.parameter,
+        parameterY: w.parameterY,
+        stopsX: w.valuesX,
+        stopsY: w.valuesY,
+      }));
     }
     return entry;
   });
@@ -358,6 +368,15 @@ const STANDARD_PARAMETER_INFO: StandardParameterInfo[] = [
   {
     id: StandardParameter.EyeSmileRight,
     description: "Right eye's smile (0 .. 1).",
+  },
+  {
+    id: StandardParameter.EyeFormLeft,
+    description:
+      "Left eye's upper lid slant (-1 .. 1): -1 brings its inner end down (a glare), +1 its outer end (sad, worried). The same sign means the same look on both eyes. A shut eye looks the same at any value.",
+  },
+  {
+    id: StandardParameter.EyeFormRight,
+    description: "Right eye's upper lid slant (-1 .. 1).",
   },
   {
     id: StandardParameter.EyeballX,

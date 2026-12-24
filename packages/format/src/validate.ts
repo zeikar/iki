@@ -984,7 +984,8 @@ function parsePart(
     );
   }
 
-  // Unlike a deformer's, a part's warp2d sums with its warps (no either-or).
+  // Unlike a deformer's, a part's warp2d and warps2d sum with its warps (no
+  // either-or).
   let warp2d: IkiPart["warp2d"];
   if (value.warp2d !== undefined) {
     if (mesh === undefined) {
@@ -996,6 +997,25 @@ function parsePart(
       paramDescriptors,
       componentCount,
       "mesh.vertices",
+    );
+  }
+
+  let warps2d: IkiPart["warps2d"];
+  if (value.warps2d !== undefined) {
+    if (!Array.isArray(value.warps2d)) {
+      throw new IkiFormatError(`${path}.warps2d must be an array`);
+    }
+    if (mesh === undefined) {
+      throw new IkiFormatError(`${path}.warps2d requires a mesh`);
+    }
+    warps2d = value.warps2d.map((w, i) =>
+      parseGrid2DWarp(
+        w,
+        `${path}.warps2d[${i}]`,
+        paramDescriptors,
+        componentCount,
+        "mesh.vertices",
+      ),
     );
   }
 
@@ -1045,6 +1065,7 @@ function parsePart(
     warps,
     // Added only when declared, so a part without it gains no key.
     ...(warp2d ? { warp2d } : {}),
+    ...(warps2d ? { warps2d } : {}),
     clip,
     ...occlusion,
   };

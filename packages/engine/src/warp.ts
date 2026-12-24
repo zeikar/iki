@@ -156,25 +156,27 @@ export function applyWarps(
 
 /**
  * A part's mesh at the live parameters, part-local: `rest`, plus every 1D warp
- * ({@link applyWarps}), plus its `warp2d`'s bilinear blend on the two live
- * values. The two sum, even on the same parameter. Like {@link applyWarps} it
- * writes `out` only and allocates nothing.
+ * ({@link applyWarps}), plus each two-parameter warp's (`partWarps2d`)
+ * bilinear blend on its two live values. All of them sum, even on the same
+ * parameter. Like {@link applyWarps} it writes `out` only and allocates
+ * nothing.
  */
 export function applyPartKeyforms(
   rest: Float32Array,
   warps: IkiWarp[] | undefined,
-  warp2d: IkiGrid2DWarp | undefined,
+  warps2d: readonly IkiGrid2DWarp[],
   params: ParameterStore,
   out: Float32Array,
 ): void {
   applyWarps(rest, warps, params, out);
-  if (warp2d === undefined) return;
-  accumulate2DKeyformOffsets(
-    warp2d.valuesX,
-    warp2d.valuesY,
-    warp2d.keyforms2d,
-    params.get(warp2d.parameter),
-    params.get(warp2d.parameterY),
-    out,
-  );
+  for (const warp2d of warps2d) {
+    accumulate2DKeyformOffsets(
+      warp2d.valuesX,
+      warp2d.valuesY,
+      warp2d.keyforms2d,
+      params.get(warp2d.parameter),
+      params.get(warp2d.parameterY),
+      out,
+    );
+  }
 }

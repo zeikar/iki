@@ -4,10 +4,10 @@
     "height": 1100
   },
   "partCount": 29,
-  "parameterCount": 25,
+  "parameterCount": 27,
   "atlasBytes": 654966,
-  "modelBytes": 1631648,
-  "modelSha256": "86c5187898fe0ed432510bfb3bd18b52b352951e2073b07b7f4004f4379c4749",
+  "modelBytes": 1676575,
+  "modelSha256": "2a666a550825536dacd0879d21f1e949aadc702cb88233151ed5b3fe1c1aea27",
   "turn": {
     "achieved": {
       "eyeShift": 0.1453,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 763,
+    "poses": 787,
     "offenders": []
   },
   "physics": [
@@ -137,25 +137,33 @@
     "Tilt",
     "Flinch",
     "Bounce",
-    "Droop"
+    "Droop",
+    "Wink",
+    "Giggle",
+    "Bow",
+    "TurnAway"
   ],
   "loops": [
     "Listening",
-    "Thinking"
+    "Thinking",
+    "Swaying"
   ],
   "expressions": [
     "smile",
     "laugh",
+    "wink",
     "angry",
     "sad",
     "surprised",
     "shy",
     "nervous",
-    "relieved"
+    "relieved",
+    "smug",
+    "unimpressed"
   ],
   "customParts": {
     "ok": true,
-    "poses": 1113,
+    "poses": 1137,
     "parts": [
       {
         "id": "tail_R",

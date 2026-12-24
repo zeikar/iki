@@ -130,9 +130,11 @@ line reads; this file does not restate them.
 - **A spring.** Lag for a movement that trails and returns to rest, follow for
   one that holds while the input is held. Pick an input something moves: the
   idle moves the head's angles and `ParamAmbientSway`, the default motions the
-  head's angles and `ParamBodyAngleY`; no default animation moves
-  `ParamBodyAngleX`, so a spring on it stands still until a host, or a motion
-  or a loop of `animations.json` (`extra-animations.md`), turns the body. `ParamAmbientSway` is the follow input for a drift in idle. Pick
+  head's angles and `ParamBodyAngleY`. `ParamBodyAngleX` moves in Shake and
+  TurnAway alone and `ParamBodyAngleZ` in Tilt, Wink, Wave and the Swaying loop
+  (`@ikijs/mcp` 0.59.0; none before), so a spring on one stands still until
+  those play, or a host or an entry of `animations.json`
+  (`extra-animations.md`) turns the body. `ParamAmbientSway` is the follow input for a drift in idle. Pick
   `scale` from the parameter's range and the bake's outermost stop, starting
   near 0.7 of the range; stiffness is how fast it swings and damping how soon
   it settles.
@@ -140,7 +142,7 @@ line reads; this file does not restate them.
   knot, swing the tails about it more the further down they hang, and rock the
   wings a little. A second, softer spring on the tips alone makes them trail.
   Feed them `ParamBodyAngleX` and `ParamBodyAngleZ` with a share of
-  `ParamAngleX`, in lag mode, since the default motions turn the head alone.
+  `ParamAngleX`, in lag mode, since the idle turns the head alone.
   The gate counts the shirt the bow bares as it swings (`EXPOSED`): about 10 px
   at the tails passes on a 400 px face, less for wide ones. For a character of
   parts a fail blocks the model, so keep the swing inside it. A picture's import

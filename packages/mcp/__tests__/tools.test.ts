@@ -336,6 +336,17 @@ describe("describeIki", () => {
               offsets: Array(6).fill(0),
             })),
           },
+          warps2d: [
+            {
+              parameter: "ParamB",
+              parameterY: "ParamA",
+              valuesX: [0, 1],
+              valuesY: [-1, 1],
+              keyforms2d: Array.from({ length: 4 }, () => ({
+                offsets: Array(6).fill(0),
+              })),
+            },
+          ],
         },
         { ...base.parts[0], id: "plain", order: 1 },
       ],
@@ -350,7 +361,16 @@ describe("describeIki", () => {
       stopsX: [-1, 0, 1],
       stopsY: [0, 1],
     });
+    expect(withWarp.moreKeyforms2d).toEqual([
+      {
+        parameterX: "ParamB",
+        parameterY: "ParamA",
+        stopsX: [0, 1],
+        stopsY: [-1, 1],
+      },
+    ]);
     expect("keyforms2d" in plain).toBe(false);
+    expect("moreKeyforms2d" in plain).toBe(false);
   });
 
   it("puts a part's box at its transform and reports faceWidth from the face part", () => {
@@ -428,8 +448,8 @@ describe("describeIkiAt", () => {
 });
 
 describe("listStandardParameters", () => {
-  it("returns exactly 32 entries", () => {
-    expect(listStandardParameters()).toHaveLength(32);
+  it("returns exactly 34 entries", () => {
+    expect(listStandardParameters()).toHaveLength(34);
   });
 
   it("ids match the full set of StandardParameter values", () => {

@@ -256,7 +256,7 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    (`<workdir>/plan-rejected.json`'s), both critics' findings
    (none on round 1 but, restarting, the user's carried ones), `animations`
    (the expressions, motions and loops the user asked for, in their words, a
-   wink or an ear flick; absent when none: nothing else tells the artist, who
+   whistle or an ear flick; absent when none: nothing else tells the artist, who
    writes `animations.json`), and on a
    restart's round 1 `restart: true` (Step 0). A full body
    also passes `reference-full` (`<workdir>/reference-full.png`, which its

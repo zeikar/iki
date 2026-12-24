@@ -10,10 +10,11 @@ export function tuneWave(model) {
     default: 0,
   });
   const surprised = model.expressions.find((e) => e.id === "surprised");
-  surprised.parameters.push(
+  surprised.parameters = [
+    ...surprised.parameters.filter((t) => t.parameter !== "ParamMouthForm"),
     { parameter, value: 1, blend: "overwrite" },
     { parameter: "ParamMouthForm", value: -0.68, blend: "overwrite" },
-  );
+  ];
   const bind = (channel, to) => ({ parameter, channel, from: 0, to });
   for (const part of model.parts) {
     if (part.id.startsWith("iris_")) {

@@ -1069,6 +1069,14 @@ function isWarpDeformer(model: IkiModel, deformerId: string): boolean {
   return d?.kind === "warp";
 }
 
+/** Which key holds a part's two-parameter keyforms, `undefined` with none. */
+const grid2DKey = (part: IkiPart): "warp2d" | "warps2d" | undefined =>
+  part.warp2d !== undefined
+    ? "warp2d"
+    : part.warps2d !== undefined
+      ? "warps2d"
+      : undefined;
+
 /**
  * Add, regenerate, or remove the triangle mesh on a part.
  *
@@ -1084,10 +1092,10 @@ function isWarpDeformer(model: IkiModel, deformerId: string): boolean {
  *   - ADD/REPLACE while `part.warps` has authored offsets (`length > 0`) —
  *     regenerating the mesh invalidates offset positions silently; the user
  *     must remove the warps first.
- *   - REMOVE or ADD/REPLACE while `part.warp2d` is present — its keyform
- *     offsets are bound to the mesh's vertex count AND order, so even a
- *     same-count replacement would scramble them; the user must remove the
- *     `warp2d` first.
+ *   - REMOVE or ADD/REPLACE while `part.warp2d` or `part.warps2d` is
+ *     present — their keyform offsets are bound to the mesh's vertex count AND
+ *     order, so even a same-count replacement would scramble them; the user
+ *     must remove them first.
  *
  * The remove guard checks PRESENCE of `part.warps` (not length) while the
  * add/replace guard checks LENGTH > 0. This asymmetry is intentional: the
@@ -1165,10 +1173,12 @@ export class SetPartMesh implements EditCommand {
           `parts."${this.partId}": cannot remove mesh — part has warps or is attached to a warp deformer; remove its warps / detach from the warp deformer first`,
         );
       }
-      // `warp2d` requires a mesh too (the format rejects it without one).
-      if (part.warp2d !== undefined) {
+      // `warp2d` and `warps2d` require a mesh too (the format rejects them
+      // without one).
+      const key = grid2DKey(part);
+      if (key !== undefined) {
         throw new IkiFormatError(
-          `parts."${this.partId}": cannot remove mesh — part has a warp2d, which requires a mesh; remove its warp2d first`,
+          `parts."${this.partId}": cannot remove mesh — part has a ${key}, which requires a mesh; remove its ${key} first`,
         );
       }
       // Clip-mask guard — the format requires a clip mask to be a mesh part, so
@@ -1205,9 +1215,10 @@ export class SetPartMesh implements EditCommand {
       }
       // Unlike `warps`, any replacement is refused: the offsets are bound to
       // vertex order, so a same-count mesh would still scramble them.
-      if (part.warp2d !== undefined) {
+      const key = grid2DKey(part);
+      if (key !== undefined) {
         throw new IkiFormatError(
-          `parts."${this.partId}": cannot regenerate mesh — part has a warp2d whose offsets are bound to the current rest mesh's vertices; remove its warp2d first`,
+          `parts."${this.partId}": cannot regenerate mesh — part has a ${key} whose offsets are bound to the current rest mesh's vertices; remove its ${key} first`,
         );
       }
     }

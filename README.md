@@ -268,7 +268,7 @@ That is the whole integration, in a module script. The engine knows nothing abou
 set parameters (named sliders such as mouth open or head angle), and it draws.
 Auto-rigged models share the same
 [standard parameter ids](./packages/format/src/parameters.ts), so nothing is
-wired per model. Expressions, motions, loops (`Listening`, `Thinking`) and a
+wired per model. Expressions, motions, loops (`Listening`, `Thinking`, `Swaying`) and a
 gaze target are one call each on `IkiMotion`
 ([usage](./packages/engine#motion-drivers)).
 

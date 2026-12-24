@@ -64,11 +64,11 @@ a body warp that breathes, follows the head a little and turns on
 hair-sway physics rig when a `hair_front` layer is present. With a `blush_*`
 layer it declares `ParamCheek`, which fades the blush from faint at rest to
 as drawn. Every rigged model also declares the motions Nod, Shake, Tilt,
-Flinch, Bounce and Droop (the last three also move the body, where there is
-one), the loops Listening and Thinking (switched with the engine's
-`IkiMotion.setLoop`) and up to eight default expressions (smile, laugh, angry, sad,
-surprised, shy, nervous, relieved; shy needs a blush, angry and sad need
-brows, nervous brows or the gaze), plus `squeeze` with a drawn eye set, each with a description a host picks by (`AUTO-RIG.md`).
+Flinch, Bounce, Droop, Wink, Giggle, Bow and TurnAway (the body and the arms
+move too, where there are any), the loops Listening, Thinking and Swaying
+(switched with the engine's `IkiMotion.setLoop`) and up to eleven default
+expressions (smile, laugh, wink, angry, sad, surprised, shy, nervous, relieved,
+smug, unimpressed; shy needs a blush or the gaze), plus `squeeze` with a drawn eye set, each with a description a host picks by (`AUTO-RIG.md`).
 
 The rig turns the head by parallax, not a reshaped face, with values of our
 own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
@@ -256,6 +256,13 @@ the arch with the smile (a part `warp2d` on EyeOpen × EyeSmile), so at smile 1
 it bends toward the arch as it closes and lies on it shut. At smile 0 it closes as before,
 and an engine without part `warp2d` draws the old closing line under a fading
 arch. The default `laugh` expression shuts the eyes at 1.
+
+`ParamEyeLForm` / `ParamEyeRForm` (−1 to 1, declared with the upper lash) slant
+the upper lid: −1 brings its inner end down, a glare, and +1 its outer end, a
+sad or worried eye. The lash tilts whole, with the arch it was drawn with; the
+white follows it and the lower lid stays. A shut eye is the same at any slant.
+It is a second two-parameter warp on the part (`warps2d`), which an older engine
+ignores, drawing the lid level.
 
 `createLayerSetMeasurer(canvas)` measures all of it — `rowHalfWidths`,
 `rowRuns`, `denseCore`, `headHalfWidth`, `headEdges` and `strandEdges` — off

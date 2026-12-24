@@ -13,12 +13,13 @@ nods and tilts its head with hair that sways behind it, and emotes with its
 brows — playable in the browser with [`@ikijs/engine`](https://www.npmjs.com/package/@ikijs/engine).
 Drawn full body (opt-in, part by part), a character raises and bends its arms and turns its
 body too, and with a pose forearm waves. It also declares motions (Nod,
-Shake, Tilt, Flinch, Bounce, Droop) and, with a pose forearm, a Wave, and up to
-eight default expressions (smile, laugh, angry, sad, surprised, shy, nervous,
-relieved; shy needs the cheek blush), each with a description a host picks by;
+Shake, Tilt, Flinch, Bounce, Droop, Wink, Giggle, Bow, TurnAway) and, with a
+pose forearm, a Wave, and up to eleven default expressions (smile, laugh, wink,
+angry, sad, surprised, shy, nervous, relieved, smug, unimpressed; shy needs the
+cheek blush or a gaze), each with a description a host picks by;
 a model cut from a picture can also show eyes an image model drew for laugh,
-surprised and a squeezed-shut `squeeze` while that expression plays. It also declares two loops, Listening
-and Thinking, which a host switches to with `IkiMotion.setLoop` over the
+surprised and a squeezed-shut `squeeze` while that expression plays. It also declares three loops, Listening,
+Thinking and Swaying, which a host switches to with `IkiMotion.setLoop` over the
 procedural idle.
 
 When you import a finished picture, `iki-import-illustration` fits the

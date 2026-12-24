@@ -29,6 +29,12 @@ export const StandardParameter = {
   EyeSmileLeft: "ParamEyeLSmile",
   /** Right eye's smile (0 .. 1). */
   EyeSmileRight: "ParamEyeRSmile",
+  /** Left eye's upper lid slant (-1 .. 1): -1 brings its inner end down (a
+   *  glare), +1 its outer end (sad, worried). The same sign means the same
+   *  look on both eyes. A shut eye looks the same at any value. */
+  EyeFormLeft: "ParamEyeLForm",
+  /** Right eye's upper lid slant (-1 .. 1). */
+  EyeFormRight: "ParamEyeRForm",
   /** Eyeball gaze, horizontal (-1 .. 1). */
   EyeballX: "ParamEyeBallX",
   /** Eyeball gaze, vertical (-1 .. 1). */

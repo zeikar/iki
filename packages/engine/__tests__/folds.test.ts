@@ -892,6 +892,17 @@ describe("foldPoses — a part's warp2d", () => {
   const A = unit("ParamA");
   const B = unit("ParamB");
 
+  it("a warps2d entry's stop pairs are poses too", () => {
+    const part = warp2dPart("p", "ParamA", "ParamB", [0, 1], [0, 1]);
+    const { warp2d } = warp2dPart("q", "ParamA", "ParamC", [0, 1], [0, 0.5, 1]);
+    part.warps2d = [warp2d!];
+    const names = foldPoses(model([A, B, unit("ParamC")], [], [part])).map(
+      (p) => p.name,
+    );
+    expect(names).toContain("ParamA=1 ParamB=1");
+    expect(names).toContain("ParamA=1 ParamC=0.5");
+  });
+
   it("every stop pair is a pose of its own, interior stops included, never crossed with an angle", () => {
     const part = warp2dPart("p", "ParamA", "ParamB", [0, 0.5, 1], [0, 1]);
     const names = foldPoses(model([...HEAD, A, B], [], [part])).map(

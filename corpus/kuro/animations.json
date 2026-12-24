@@ -19,6 +19,15 @@
       ]
     },
     {
+      "id": "wink",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": 0.4
+        }
+      ]
+    },
+    {
       "id": "angry",
       "parameters": [
         {
@@ -46,6 +55,15 @@
       ]
     },
     {
+      "id": "shy",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -0.5
+        }
+      ]
+    },
+    {
       "id": "nervous",
       "parameters": [
         {
@@ -60,6 +78,24 @@
         {
           "parameter": "ParamEarPose",
           "value": -0.3
+        }
+      ]
+    },
+    {
+      "id": "smug",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "id": "unimpressed",
+      "parameters": [
+        {
+          "parameter": "ParamEarPose",
+          "value": -0.4
         }
       ]
     },

@@ -6,6 +6,7 @@ import {
   loadIkiModel,
   parseIkiGenerator,
   parseIkiModel,
+  partWarps2d,
 } from "@ikijs/format";
 
 /** A minimal model that exercises every required field plus one binding. */
@@ -3334,6 +3335,42 @@ describe("parseIkiModel — part warp2d", () => {
   it("a part without warp2d parses with no warp2d key", () => {
     const model = parseIkiModel(partModel());
     expect("warp2d" in model.parts[0]).toBe(false);
+  });
+
+  it("accepts warps2d, a list beside warp2d, and partWarps2d reads them all", () => {
+    const other = {
+      ...goodWarp2d(),
+      parameter: "ParamY",
+      parameterY: "ParamX",
+    };
+    const [part] = parseIkiModel(
+      partModel({ warp2d: goodWarp2d(), warps2d: [other] }),
+    ).parts;
+    expect(part.warps2d).toEqual([other]);
+    expect(partWarps2d(part)).toEqual([goodWarp2d(), other]);
+    const [alone] = parseIkiModel(partModel({ warps2d: [other] })).parts;
+    expect(partWarps2d(alone)).toEqual([other]);
+    const [bare] = parseIkiModel(partModel()).parts;
+    expect("warps2d" in bare).toBe(false);
+    expect(partWarps2d(bare)).toEqual([]);
+  });
+
+  it("refuses warps2d that is no list, has no mesh, or holds a bad entry", () => {
+    expect(() => parseIkiModel(partModel({ warps2d: goodWarp2d() }))).toThrow(
+      /parts\[0\]\.warps2d must be an array/,
+    );
+    const meshless = partModel({ warps2d: [goodWarp2d()] });
+    delete (meshless.parts[0] as { mesh?: unknown }).mesh;
+    expect(() => parseIkiModel(meshless)).toThrow(
+      /parts\[0\]\.warps2d requires a mesh/,
+    );
+    const short = goodWarp2d();
+    short.keyforms2d[2] = { offsets: [0, 0] };
+    expect(() =>
+      parseIkiModel(partModel({ warps2d: [goodWarp2d(), short] })),
+    ).toThrow(
+      /parts\[0\]\.warps2d\[1\]\.keyforms2d\[2\]\.offsets length must equal/,
+    );
   });
 
   it("refuses warp2d on a part without a mesh", () => {

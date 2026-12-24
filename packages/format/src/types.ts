@@ -8,7 +8,7 @@
  * ({@link IkiWarp}/{@link IkiKeyform}) — both are part of the v1 contract.
  * Two-parameter (joint X+Y) warps via {@link IkiGrid2DWarp} (`warp2d`) are supported, on a deformer's control points
  * or a part's mesh vertices. A deformer carries 1D grid warps (`warps`, several allowed, one per parameter, summed)
- * or a 2D warp (`warp2d`), not both; a part sums its `warps` and its `warp2d`. Further
+ * or a 2D warp (`warp2d`), not both; a part sums its `warps`, its `warp2d` and its `warps2d`. Further
  * advanced warp types remain deferred. Group warp deformers ({@link IkiWarpDeformer}) are part of the v1 contract.
  * A model may also declare named {@link IkiExpression}s and grouped {@link IkiMotionClip}s for a host to play (see animations.ts).
  */
@@ -176,6 +176,12 @@ export interface IkiPart {
    * declare both, even on the same parameter); requires `mesh`.
    */
   warp2d?: IkiGrid2DWarp;
+  /**
+   * More two-parameter keyforms, on any pairs, all summed with `warps` and
+   * `warp2d`: a lid that bends with its smile and slants with its
+   * form carries both. Requires `mesh`. Read a part's through `partWarps2d`.
+   */
+  warps2d?: IkiGrid2DWarp[];
   /**
    * Clipping mask. This part renders only inside the (union of the) alpha
    * coverage of the referenced mask parts — e.g. an iris clipped to the eye

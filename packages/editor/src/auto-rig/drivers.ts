@@ -78,7 +78,9 @@ export const rollOf = (v: number, deg = ROLL_DEG): number =>
 
 /** How far past its own box, per side, a part's vertices can travel under
  *  its warps (each at its extremes, summed) and its translate bindings —
- *  the margin its turn grid must cover, or the engine clamps it flat. */
+ *  the margin its turn grid must cover, or the engine clamps it flat. A
+ *  two-parameter warp of `bends` counts with the warp on its own first
+ *  parameter, corner by corner, since the two never reach further than there. */
 export interface Reach {
   left: number;
   right: number;
@@ -91,6 +93,7 @@ export function motionReach(
   mesh: IkiMesh | undefined,
   box: Box,
   extra: Vec = [0, 0],
+  bends: IkiGrid2DWarp[] = [],
 ): Reach {
   const out: Reach = {
     left: extra[0],
@@ -101,14 +104,26 @@ export function motionReach(
   if (mesh === undefined) return out;
   const pts = meshPoints(mesh, box);
   for (const warp of warps ?? []) {
+    const corners = bends
+      .filter((bend) => bend.parameter === warp.parameter)
+      .flatMap(({ valuesX, keyforms2d }) =>
+        keyforms2d.map(({ offsets }, k) => {
+          const at = valuesX[k % valuesX.length];
+          const own = warp.keyforms.find((f) => f.value === at)!.offsets;
+          return offsets.map((v, i) => v + own[i]);
+        }),
+      );
     let l = 0;
     let r = 0;
     let b = 0;
     let t = 0;
-    for (const k of warp.keyforms) {
+    for (const offsets of [
+      ...warp.keyforms.map((k) => k.offsets),
+      ...corners,
+    ]) {
       pts.forEach(([x, y], i) => {
-        const px = x + k.offsets[2 * i] * bw(box);
-        const py = y + k.offsets[2 * i + 1] * bh(box);
+        const px = x + offsets[2 * i] * bw(box);
+        const py = y + offsets[2 * i + 1] * bh(box);
         l = Math.max(l, box.x0 - px);
         r = Math.max(r, px - box.x1);
         b = Math.max(b, box.y0 - py);
@@ -191,24 +206,53 @@ export function closedLine(eye: Box, travel: number): (x: number) => number {
   };
 }
 
+/** The lower lid holds still until the eye is this far shut, then comes up to
+ *  the closed line: a drawn half-lidded eye is the upper lid coming down, and
+ *  a lower lid that rose with it cut the bottom off the iris. */
+const LOWER_LID_FROM = 0.5;
+/** By this eye-open value the white above the lash's middle has gone in under
+ *  the lash. A cut's white can hold bits of the lid crease up there; the lash
+ *  keeps its thickness as it comes down while the white shrinks, so they came
+ *  out above it with the iris showing through. */
+const WHITE_TUCKED_BY = 0.9;
+/** What those rows keep of their height: under the lash still, and not so flat
+ *  that a half-shut eye reads as a fold. */
+const WHITE_TUCK_KEEPS = 0.25;
+
 /** The eye white folds shut onto the closed line, the upper lid coming
  *  `travel` of the eye's height down at its ends; as its clip region closes,
  *  the iris is cut away rather than squashed. Shut, it has no height at all:
- *  any band left open shows a strip of iris under the lash. A lower lash
- *  (`box`, drawn over the iris) folds onto the same line of its `eye`, so it
- *  moves with the white's rows and closes into the seam under the upper
- *  lash. */
+ *  any band left open shows a strip of iris under the lash. The rows under
+ *  the line are the lower lid's (`LOWER_LID_FROM`); the ones over `lashMid`,
+ *  the upper lash's middle where the eye has one, tuck in under it
+ *  (`WHITE_TUCKED_BY`). A lower lash (`box`, drawn over the iris) folds onto
+ *  the same line of its `eye`, so it moves with the white's rows and closes
+ *  into the seam under the upper lash. */
 export function blinkFold(
   param: string,
   mesh: IkiMesh,
   box: Box,
   travel: number,
   eye: Box = box,
+  lashMid?: (x: number) => number,
 ): IkiWarp {
   const line = closedLine(eye, travel);
-  return localWarp(param, mesh, box, [0, 1], ([x, y], v) =>
-    v === 1 ? [0, 0] : [0, line(x) - y],
-  );
+  const stops = [
+    0,
+    LOWER_LID_FROM,
+    ...(lashMid === undefined ? [] : [WHITE_TUCKED_BY]),
+    1,
+  ];
+  return localWarp(param, mesh, box, stops, ([x, y], v) => {
+    if (v === 1) return [0, 0];
+    const shut = line(x);
+    if (y <= shut) {
+      return [0, (1 - Math.min(1, v / LOWER_LID_FROM)) * (shut - y)];
+    }
+    const mid = Math.max(shut, lashMid?.(x) ?? y);
+    const tucked = y > mid ? mid + WHITE_TUCK_KEEPS * (y - mid) : y;
+    return [0, shut + v * (tucked - shut) - y];
+  });
 }
 
 /** A lash's drawn body, in model space. */
@@ -346,8 +390,8 @@ const smileLift = (eye: Box, travel: number): ((x: number) => number) => {
 
 /**
  * What lets an eye's parts shut onto one line that bends with EyeSmile: at
- * eye-open `o` and smile `s` they lie on (1 - o)(closed line + s lift) + o
- * (their own rest line). The 1D warps already take each part to the closed
+ * eye-open `o` and smile `s` the line they come down on lies (1 - o) s lift
+ * over where the 1D warps have it. Those already take each part to the closed
  * line at open 0, so this is a `warp2d` on (eye-open, smile) whose only
  * non-zero corner is the interaction: the lift at (open 0, smile 1) for the
  * white, the lower lash, the drawn lash and the closed lash, which then lie on
@@ -357,6 +401,12 @@ const smileLift = (eye: Box, travel: number): ((x: number) => number) => {
  * line, which the smile then lifts, or the arch, which a smile 0 lowers.
  * Every other corner is an exact zero, so smile 0 and an open eye are the
  * part's 1D warps alone. Offsets are y only, at each vertex's rest x.
+ *
+ * The white and the lower lash (`lowerLid`) hold a lower lid, which stays until
+ * `LOWER_LID_FROM`: carried down with the arch's ends, it hung out under the
+ * eye half way through a smiling blink. So theirs has a stop there too, and a
+ * second non-zero keyform at it (smile 1), where the rows under the line close
+ * up between it and the eye's bottom.
  */
 export function smileBend(
   eyeOpen: string,
@@ -366,26 +416,136 @@ export function smileBend(
   eye: Box,
   travel: number,
   shutsOn: "closed" | "arch",
+  lowerLid = false,
 ): IkiGrid2DWarp {
   const lift = smileLift(eye, travel);
+  const line = closedLine(eye, travel);
   const h = bh(box);
-  const at = shutsOn === "closed" ? 2 : 0;
   const sign = shutsOn === "closed" ? 1 : -1;
   const pts = meshPoints(mesh, box);
-  const zeros = () => pts.flatMap(() => [0, 0]);
+  /** The offsets at `open` and `smile`, + up. */
+  const at = (open: number, smile: number) => {
+    const moves = open < 1 && smile === (shutsOn === "closed" ? 1 : 0);
+    return pts.flatMap(([x, y]) => {
+      if (!moves) return [0, 0];
+      let dy = sign * (1 - open) * lift(x);
+      if (open > 0) {
+        // On a shallow eye the line itself lies on the eye's bottom.
+        const over = y - eye.y0;
+        dy *= over > 0 ? Math.min(1, over / (line(x) - eye.y0)) : 0;
+      }
+      return [0, roundTo(dy / h, 1e-4)];
+    });
+  };
+  const opens = lowerLid ? [0, LOWER_LID_FROM, 1] : [0, 1];
   return {
     parameter: eyeOpen,
     parameterY: eyeSmile,
-    valuesX: [0, 1],
+    valuesX: opens,
     valuesY: [0, 1],
-    keyforms2d: [0, 1, 2, 3].map((k) => ({
-      offsets:
-        k === at
-          ? pts.flatMap(([x]) => [0, roundTo((sign * lift(x)) / h, 1e-4)])
-          : zeros(),
-    })),
+    keyforms2d: [0, 1].flatMap((smile) =>
+      opens.map((open) => ({ offsets: at(open, smile) })),
+    ),
   };
 }
+
+/** How far a full slant (EyeForm) brings the upper lid's lowered end down, of
+ *  its way to the closed line: the inner end for a glare (-1), the outer for a
+ *  sad eye (+1). Less for the outer: the lash is thick there, and its wing hung
+ *  off the eye beyond it. */
+const LID_GLARE = 0.9;
+const LID_DROOP = 0.6;
+/** Where along the eye's half-width an end of the lid is read: inside the
+ *  corner, whose lash tapers. */
+const LID_END = 0.85;
+/** The most a slant takes of a column's height over the closed line. */
+const SLANT_ROWS = 0.85;
+/** What a lid crease moves of the lash's slant. */
+const CREASE_SLANT = 0.6;
+
+/** The upper lash's drop at model x under a full slant, model units, at most
+ *  0: straight from none at the end that stays to the most at the end that
+ *  comes down, so the lash keeps the arch it was drawn with. Pulling each
+ *  column its own share of the way to the closed line bent it into an S. */
+export function lidSlant(
+  eye: Box,
+  travel: number,
+  shape: LashShape,
+  /** The inner end's side: -1 where it lies at smaller x (the character's
+   *  left eye), +1 at larger. */
+  inner: 1 | -1,
+): (x: number, form: 1 | -1) => number {
+  const line = closedLine(eye, travel);
+  const c = cx(eye);
+  const half = bw(eye) / 2;
+  const most = (side: 1 | -1, share: number) => {
+    const end = c + side * LID_END * half;
+    return share * Math.max(0, shape.mid(end) - line(end));
+  };
+  const outer = inner === 1 ? -1 : 1;
+  const glare = most(inner, LID_GLARE);
+  const droop = most(outer, LID_DROOP);
+  return (x, form) => {
+    const [side, drop] = form < 0 ? [inner, glare] : [outer, droop];
+    const u = Math.max(-1.15, Math.min(1.15, (x - c) / half));
+    return -drop * Math.max(0, (1 + side * u) / 2);
+  };
+}
+
+/**
+ * An eye part's slant with EyeForm: a lattice on (eye-open, form) with stops
+ * [0, 1] x [-1, 0, 1], non-zero only at open 1 and form -1 or +1, so a shut eye
+ * and form 0 are the part's other warps alone and the lids still meet on one
+ * line. A lash moves whole (`rows` left out); the white and the lower lash
+ * move by their rows, all of the drop at the lash's middle and above, none at
+ * the closed line and under it, which is the lower lid's. Toward the eye's
+ * corner, where the lash tapers onto that line, they stop short of it
+ * (`SLANT_ROWS`), or the rows would turn over.
+ */
+export function slantBend(
+  eyeOpen: string,
+  eyeForm: string,
+  mesh: IkiMesh,
+  box: Box,
+  slant: (x: number, form: 1 | -1) => number,
+  rows?: { line: (x: number) => number; lashMid: (x: number) => number },
+): IkiGrid2DWarp {
+  const h = bh(box);
+  const pts = meshPoints(mesh, box);
+  const zeros = () => pts.flatMap(() => [0, 0]);
+  const at = (form: 1 | -1) =>
+    pts.flatMap(([x, y]) => {
+      let dy = slant(x, form);
+      if (rows !== undefined) {
+        const shut = rows.line(x);
+        const span = rows.lashMid(x) - shut;
+        const share = Math.max(0, Math.min(1, (y - shut) / span));
+        dy = span > 0 ? share * Math.max(dy, -SLANT_ROWS * span) : 0;
+      }
+      return [0, roundTo(dy / h, 1e-4)];
+    });
+  return {
+    parameter: eyeOpen,
+    parameterY: eyeForm,
+    valuesX: [0, 1],
+    valuesY: [-1, 0, 1],
+    keyforms2d: [zeros(), at(-1), zeros(), zeros(), zeros(), at(1)].map(
+      (offsets) => ({ offsets }),
+    ),
+  };
+}
+
+/** A lid crease's own slant: it rides the lid part of the way. It has faded
+ *  out by the time the eye is shut, so it needs no eye-open axis. */
+export const creaseSlant = (
+  eyeForm: string,
+  mesh: IkiMesh,
+  box: Box,
+  slant: (x: number, form: 1 | -1) => number,
+): IkiWarp =>
+  localWarp(eyeForm, mesh, box, [-1, 0, 1], ([x], v) =>
+    v === 0 ? [0, 0] : [0, CREASE_SLANT * slant(x, v as 1 | -1)],
+  );
 
 /** How far a lid crease comes down with the shutting lid, over the eye's
  *  height. */
@@ -577,6 +737,42 @@ export function mouthForm(
     const share = v > 0 ? lift(p, i) : 1;
     return [v * widen * (x - c), v * a * (share * u * u - 0.3)];
   });
+}
+
+/** How far under its middle a full frown puts a shut mouth's corners, over
+ *  the mouth's width: as far as a full smile lifts them on the corpus (0.19 to
+ *  0.22). Under 0.15 it reads as a flat line at a face's size, and past 0.22
+ *  the thinned line's tips break up. */
+export const FROWN_DROP = 0.2;
+
+/** What a frown lacks on a shut mouth. `mouthForm` bends every line by the
+ *  same amount, and a lip set shuts on a line that smiles by itself, so a
+ *  frown only straightened it. This adds, on the same bend, the `depth` that
+ *  is missing (`frownDepth`), at mouth-open 0 and form -1 alone: the other
+ *  three corners are exact zeros, so an open mouth, a smile and rest are the
+ *  part's 1D warps alone. */
+export function frownBend(
+  mesh: IkiMesh,
+  box: Box,
+  { c, half }: MouthFrame,
+  depth: number,
+): IkiGrid2DWarp {
+  const pts = meshPoints(mesh, box);
+  return {
+    parameter: P.MouthOpen,
+    parameterY: P.MouthForm,
+    valuesX: [0, 1],
+    valuesY: [-1, 0],
+    keyforms2d: [0, 1, 2, 3].map((k) => ({
+      offsets: pts.flatMap(([x]) => {
+        const u = (x - c) / half;
+        return [
+          0,
+          k === 0 ? roundTo((-depth * (u * u - 0.3)) / bh(box), 1e-4) : 0,
+        ];
+      }),
+    })),
+  };
 }
 
 /** The open drawing grows out of the closed lips: shut, it is a line along

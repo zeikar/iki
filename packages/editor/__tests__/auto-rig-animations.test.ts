@@ -34,44 +34,97 @@ const ids = (m: IkiModel) => (m.expressions ?? []).map((e) => e.id);
 const value = (e: IkiExpression, parameter: string) =>
   e.parameters.find((t) => t.parameter === parameter)!.value;
 
-const MOTIONS = ["Nod", "Shake", "Tilt", "Flinch", "Bounce", "Droop"];
+const EXPRESSIONS = [
+  "smile",
+  "laugh",
+  "wink",
+  "angry",
+  "sad",
+  "surprised",
+  "shy",
+  "nervous",
+  "relieved",
+  "smug",
+  "unimpressed",
+];
+const MOTIONS = [
+  "Nod",
+  "Shake",
+  "Tilt",
+  "Flinch",
+  "Bounce",
+  "Droop",
+  "Wink",
+  "Giggle",
+  "Bow",
+  "TurnAway",
+];
+const LOOPS = ["Listening", "Thinking", "Swaying"];
 
 describe("the auto-rig's default expressions and motions", () => {
   const withBlush = rig({ extras: true });
   const hero = rig();
+  const f = fullBody({ arms: true });
+  const armed = generateIkiFromLayerSet(f.layers, f.canvas, f.options);
+  /** A drawn arm turns over ±12, a hanging one over −8..32. */
+  const drawnRange = (p: IkiModel["parameters"][number]) =>
+    /^ParamArm[LR]$/.test(p.id) ? { ...p, min: -12, max: 12 } : p;
 
-  it("declares eight described expressions and the six motion clips", () => {
-    expect(ids(withBlush)).toEqual([
-      "smile",
-      "laugh",
-      "angry",
-      "sad",
-      "surprised",
-      "shy",
-      "nervous",
-      "relieved",
-    ]);
+  it("declares the described expressions and the motion clips", () => {
+    expect(ids(withBlush)).toEqual(EXPRESSIONS);
     for (const e of withBlush.expressions!) {
       expect(e.description.trim()).not.toBe("");
     }
     const motions = withBlush.motions!;
     expect(Object.keys(motions)).toEqual(MOTIONS);
-    const curves = (group: string) =>
-      motions[group].map((c) => c.curves.map((k) => k.parameter));
-    expect(curves("Nod")).toEqual([[P.AngleY]]);
-    expect(curves("Shake")).toEqual([[P.AngleX]]);
-    expect(curves("Tilt")).toEqual([[P.AngleZ]]);
-    expect(curves("Flinch")).toEqual([[P.AngleY, P.BodyAngleY]]);
-    expect(curves("Bounce")).toEqual([[P.BodyAngleY, P.AngleY]]);
-    expect(curves("Droop")).toEqual([[P.AngleY, P.AngleZ, P.BodyAngleY]]);
+    for (const [clip] of Object.values(motions)) {
+      expect(clip.description!.trim()).not.toBe("");
+    }
+    // A nod or a shake over Listening keeps the loop's tilt: a one-shot
+    // replaces every parameter it keys.
+    const keyed = (group: string) =>
+      motions[group][0].curves.map((c) => c.parameter);
+    expect(keyed("Nod")).toEqual([P.AngleY, P.BodyAngleY]);
+    expect(keyed("Shake")).toEqual([P.AngleX, P.BodyAngleX]);
   });
 
-  it("keys every clip back to rest and within range", () => {
-    for (const [group, [clip]] of Object.entries(withBlush.motions!)) {
+  it("winks with the left eye alone, held as an expression and once as a motion", () => {
+    const wink = withBlush.expressions!.find((e) => e.id === "wink")!;
+    expect(value(wink, P.EyeOpenLeft)).toBe(0);
+    expect(value(wink, P.EyeSmileLeft)).toBe(1);
+    expect(wink.parameters.some((t) => /EyeR/.test(t.parameter))).toBe(false);
+    const keys = (parameter: string) =>
+      withBlush
+        .motions!.Wink[0].curves.find((c) => c.parameter === parameter)!
+        .keys.map(([, v]) => v);
+    expect(Math.min(...keys(P.EyeOpenLeft))).toBe(0);
+    // A blink of the idle's would make it two eyes.
+    expect(keys(P.EyeOpenRight)).toEqual([1, 1]);
+  });
+
+  it("slants the lids down inward in angry and outward in sad, the same on both eyes", () => {
+    for (const [id, sign] of [
+      ["angry", -1],
+      ["sad", 1],
+      ["nervous", 1],
+    ] as const) {
+      const e = withBlush.expressions!.find((x) => x.id === id)!;
+      expect([id, Math.sign(value(e, P.EyeFormLeft))]).toEqual([id, sign]);
+      expect(value(e, P.EyeFormRight)).toBe(value(e, P.EyeFormLeft));
+    }
+  });
+
+  it.each([
+    ["a bust", withBlush],
+    ["a full body", armed],
+    ["drawn arms", { ...armed, parameters: armed.parameters.map(drawnRange) }],
+  ])("keys every clip back to rest and within range, %s", (_name, m) => {
+    for (const [group, [clip]] of Object.entries(m.motions!)) {
       for (const c of clip.curves) {
-        const param = withBlush.parameters.find((p) => p.id === c.parameter)!;
-        expect([group, c.keys[0]]).toEqual([group, [0, 0]]);
-        expect([group, c.keys.at(-1)]).toEqual([group, [clip.duration, 0]]);
+        const param = m.parameters.find((p) => p.id === c.parameter)!;
+        const rest = param.default;
+        expect([group, c.keys[0]]).toEqual([group, [0, rest]]);
+        expect([group, c.keys.at(-1)]).toEqual([group, [clip.duration, rest]]);
         for (const [, v] of c.keys) {
           expect(v).toBeGreaterThanOrEqual(param.min);
           expect(v).toBeLessThanOrEqual(param.max);
@@ -80,7 +133,7 @@ describe("the auto-rig's default expressions and motions", () => {
     }
   });
 
-  it("raises the body in Flinch and Bounce and bows head and body in Droop", () => {
+  it("lifts the head in Flinch, dips the body in Bounce and bows both in Droop and Bow", () => {
     const peak = (group: string, parameter: string) => {
       const keys = withBlush.motions![group][0].curves.find(
         (c) => c.parameter === parameter,
@@ -89,9 +142,11 @@ describe("the auto-rig's default expressions and motions", () => {
     };
     expect(peak("Flinch", P.AngleY)).toBeGreaterThan(0);
     expect(peak("Flinch", P.BodyAngleY)).toBeGreaterThan(0);
-    expect(peak("Bounce", P.BodyAngleY)).toBeGreaterThan(0);
-    expect(peak("Droop", P.AngleY)).toBeLessThan(0);
-    expect(peak("Droop", P.BodyAngleY)).toBeLessThan(0);
+    expect(peak("Bounce", P.BodyAngleY)).toBeLessThan(0);
+    for (const group of ["Droop", "Bow"]) {
+      expect(peak(group, P.AngleY)).toBeLessThan(0);
+      expect(peak(group, P.BodyAngleY)).toBeLessThan(0);
+    }
   });
 
   it("drops the body's curves on a character without a body", () => {
@@ -99,10 +154,7 @@ describe("the auto-rig's default expressions and motions", () => {
     expect(bodiless.parameters.some((p) => p.id === P.BodyAngleY)).toBe(false);
     const motions = bodiless.motions!;
     expect(Object.keys(motions)).toEqual(MOTIONS);
-    expect(motions.Droop[0].curves.map((c) => c.parameter)).toEqual([
-      P.AngleY,
-      P.AngleZ,
-    ]);
+    expect(motions.Nod[0].curves.map((c) => c.parameter)).toEqual([P.AngleY]);
     for (const clips of Object.values(motions))
       for (const c of clips[0].curves)
         expect(c.parameter.startsWith("ParamBody")).toBe(false);
@@ -114,16 +166,8 @@ describe("the auto-rig's default expressions and motions", () => {
   });
 
   it("declares an expression only where the face has what it shows", () => {
-    // shy needs the blush, angry and sad the brows.
-    expect(ids(hero)).toEqual([
-      "smile",
-      "laugh",
-      "angry",
-      "sad",
-      "surprised",
-      "nervous",
-      "relieved",
-    ]);
+    // shy shows on a blush or on the glance aside.
+    expect(ids(hero)).toEqual(EXPRESSIONS);
     // The required roles and the closed mouth alone, without the measured
     // options naming others.
     const bare = generateIkiFromLayerSet(
@@ -132,8 +176,7 @@ describe("the auto-rig's default expressions and motions", () => {
       ),
       CANVAS,
     );
-    // nervous needs a brow or the gaze, the bare face has neither.
-    expect(ids(bare)).toEqual(["smile", "laugh", "surprised", "relieved"]);
+    expect(ids(bare)).toEqual(EXPRESSIONS.filter((id) => id !== "shy"));
   });
 
   it("shuts laugh's eyes into the smiling lash's arch, where the character has upper lashes", () => {
@@ -157,34 +200,10 @@ describe("the auto-rig's default expressions and motions", () => {
 
   it("leaves out the brow terms on a character without brows", () => {
     const m = rig({ extras: true }, (l) => !l.role.startsWith("brow_"));
-    expect(ids(m)).toEqual([
-      "smile",
-      "laugh",
-      "surprised",
-      "shy",
-      "nervous",
-      "relieved",
-    ]);
+    expect(ids(m)).toEqual(EXPRESSIONS);
     expect(terms(m).filter((t) => t.parameter.startsWith("ParamBrow"))).toEqual(
       [],
     );
-  });
-
-  it("keeps nervous on brows alone, without its glance", () => {
-    // The ids a face with brows and no iris, pupil or highlight declares.
-    const declared = new Set(hero.parameters.map((p) => p.id));
-    declared.delete(P.EyeballX);
-    declared.delete(P.EyeballY);
-    const nervous = defaultExpressions(declared, []).find(
-      (e) => e.id === "nervous",
-    )!;
-    expect(nervous.parameters.map((t) => t.parameter)).toEqual([
-      P.BrowLeftY,
-      P.BrowRightY,
-      P.BrowLeftAngle,
-      P.BrowRightAngle,
-      P.MouthForm,
-    ]);
   });
 
   it("tilts the brows as a mirror pair: inner ends down in angry, up in sad", () => {
@@ -235,16 +254,7 @@ describe("the expressions of a drawn eye set", () => {
 
   it("leaves the declared list as it was without any set", () => {
     const list = withSets();
-    expect(list.map((e) => e.id)).toEqual([
-      "smile",
-      "laugh",
-      "angry",
-      "sad",
-      "surprised",
-      "shy",
-      "nervous",
-      "relieved",
-    ]);
+    expect(list.map((e) => e.id)).toEqual(EXPRESSIONS);
     for (const e of list) {
       expect(e.fadeIn).toBeUndefined();
       expect(e.fadeOut).toBeUndefined();
@@ -317,12 +327,14 @@ describe("the Wave motion", () => {
     }
   });
 
-  it("keys three curves back to rest, within range, fading as the switch ramps", () => {
+  it("keys its curves back to rest, within range, fading as the switch ramps", () => {
     const [clip] = posed.motions!.Wave;
     expect(clip.curves.map((c) => c.parameter)).toEqual([
       P.ArmPoseRight,
       P.ArmRight,
       P.ArmPoseAngleRight,
+      P.AngleZ,
+      P.BodyAngleZ,
     ]);
     const [sw, ...others] = clip.curves;
     expect(sw.interpolation).toBe("linear");
@@ -359,8 +371,8 @@ describe("the auto-rig's default loops", () => {
   const curveOf = (group: string, parameter: string) =>
     loops[group][0].curves.find((c) => c.parameter === parameter)!;
 
-  it("declares Listening and Thinking, one described clip each, and no Idle", () => {
-    expect(Object.keys(loops)).toEqual(["Listening", "Thinking"]);
+  it("declares Listening, Thinking and Swaying, one described clip each, and no Idle", () => {
+    expect(Object.keys(loops)).toEqual(LOOPS);
     for (const clips of Object.values(loops)) {
       expect(clips).toHaveLength(1);
       expect(clips[0].description!.trim()).not.toBe("");
@@ -426,7 +438,7 @@ describe("the auto-rig's default loops", () => {
   });
 
   it("keeps Thinking's head curves on a face without an iris", () => {
-    expect(Object.keys(bare.loops!)).toEqual(["Listening", "Thinking"]);
+    expect(Object.keys(bare.loops!)).toEqual(LOOPS);
     expect(params(bare.loops!.Thinking[0])).toEqual([
       P.AngleX,
       P.AngleY,
@@ -446,10 +458,22 @@ describe("the auto-rig's default loops", () => {
     }
   });
 
-  it("declares the same loops with or without a body and with arms and poses", () => {
-    for (const m of [bodiless, posed]) {
-      expect(m.loops).toEqual(loops);
-    }
+  it("declares the same loops with arms and poses, and without a body all but its curves", () => {
+    expect(posed.loops).toEqual(loops);
+    expect(params(loops.Swaying[0])).toContain(P.BodyAngleZ);
+    expect(bodiless.loops).toEqual(
+      Object.fromEntries(
+        Object.entries(loops).map(([group, clips]) => [
+          group,
+          clips.map((clip) => ({
+            ...clip,
+            curves: clip.curves.filter(
+              (c) => !c.parameter.startsWith("ParamBody"),
+            ),
+          })),
+        ]),
+      ),
+    );
   });
 
   it("validates: the parsed model keeps the generated loops", () => {

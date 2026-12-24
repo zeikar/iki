@@ -382,6 +382,18 @@ describe("checkPhysics — a part's warp2d", () => {
     expect(t.step.displacementPx).toBeGreaterThan(1);
   });
 
+  it("reads a warps2d entry as it does the warp2d", () => {
+    const corner = QUAD.map((_, i) => (i % 2 === 0 ? 0.3 : 0));
+    const listed = only(
+      model({
+        parameters: [ANGLE_X, SWAY_X, ANGLE_Y],
+        parts: [quad("hair", { warps2d: [cornerWarp2d(corner)!] })],
+        physics: [hairSway()],
+      }),
+    );
+    expect(listed).toEqual(only(withWarp2d(corner)));
+  });
+
   it("reads the same part with every keyform zero as frozen", () => {
     const t = only(withWarp2d(QUAD.map(() => 0)));
     expect(t.drives).toEqual([{ kind: "part", id: "hair" }]);

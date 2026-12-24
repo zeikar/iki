@@ -6,6 +6,7 @@ import {
   type IkiPart,
   type IkiWarpDeformer,
   StandardParameter as P,
+  partWarps2d,
 } from "@ikijs/format";
 import type { Affine } from "./affine";
 import { resolveDeformers } from "./deform";
@@ -91,8 +92,9 @@ const CROSSES = [
 /**
  * Each eye's open and smile parameters. Only this interaction is crossed with
  * the angle corners: crossing every lattice stop with the 2⁶ corners would
- * swamp the sweep, and this is the one corner the auto-rig keys on a part (the
- * shut line bending into the smile arch).
+ * swamp the sweep, and this is the corner where two folds of a part meet (the
+ * shut line bending into the smile arch). The auto-rig's other lattices (the
+ * lid's slant, the frown) are sampled at their own stop pairs alone.
  */
 const EYE_SMILES = [
   [P.EyeOpenLeft, P.EyeSmileLeft],
@@ -107,11 +109,12 @@ const EYE_SMILES = [
  * shut/open — 2⁶ + 2⁶ · 2⁵ = 2112 original angle-cross poses at most — where
  * moves no single extreme shows stack up.
  *
- * Two rules add to those, both only for what a part's `warp2d` carries.
+ * Two rules add to those, both only for what a part's two-parameter
+ * warps (`warp2d`, `warps2d`) carry.
  * Every authored stop pair (`valuesX` × `valuesY`) is a pose of its own,
  * interior stops and pairs with one axis at its default included, never
  * crossed with an angle: that grows with the keyforms the model carries. And
- * for each eye whose EyeOpen and EyeSmile some part's `warp2d` is keyed on
+ * for each eye whose EyeOpen and EyeSmile some part's lattice is keyed on
  * together, every angle corner with that EyeOpen at its min and that EyeSmile
  * at its max — the shut smiling eye — at most 2 · 2⁶ = 128 poses whatever the
  * lattice's size. Deduplicated by `name`.
@@ -140,7 +143,7 @@ export function foldPoses(model: IkiModel): FoldPose[] {
     add({ [p.id]: p.max });
   }
 
-  const lattices = model.parts.flatMap((part) => part.warp2d ?? []);
+  const lattices = model.parts.flatMap(partWarps2d);
   for (const { parameter, parameterY, valuesX, valuesY } of lattices) {
     if (!byId.has(parameter) || !byId.has(parameterY)) continue;
     for (const y of valuesY) {

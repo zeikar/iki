@@ -201,7 +201,7 @@ requestAnimationFrame(tick);
 player.start();
 ```
 
-这就是全部的集成代码，放在 module 脚本里即可。引擎对你的应用一无所知：你设置参数（有名字的滑块，比如嘴部张合或头部角度），它负责绘制。自动绑定的模型共用同一套[标准参数 id](./packages/format/src/parameters.ts)，所以不需要为每个模型单独适配。表情、动作、循环（`Listening`、`Thinking`）和视线目标，在 `IkiMotion` 上各只需一次调用（[用法](./packages/engine#motion-drivers)）。
+这就是全部的集成代码，放在 module 脚本里即可。引擎对你的应用一无所知：你设置参数（有名字的滑块，比如嘴部张合或头部角度），它负责绘制。自动绑定的模型共用同一套[标准参数 id](./packages/format/src/parameters.ts)，所以不需要为每个模型单独适配。表情、动作、循环（`Listening`、`Thinking`、`Swaying`）和视线目标，在 `IkiMotion` 上各只需一次调用（[用法](./packages/engine#motion-drivers)）。
 
 只要支持 WebGL2 就能运行：浏览器、Electron 窗口、OBS 的浏览器源。没有原生运行时，也没有 Unity 运行时。如果角色要说话，这个循环不用你自己写：[`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki) 在 Charivo 应用里渲染 `.iki` 模型，由 Charivo 的聊天、语音、口型同步和表情来驱动它。
 

@@ -1657,10 +1657,11 @@ generically.
   wants both reads the value after `update` and writes the sum. A spring moves
   only when something moves its input: the idle moves the head's angles and
   `ParamAmbientSway` (and the arms a model declares), the default motions and
-  loops the head's angles and `ParamBodyAngleY`. Nothing the default
-  animations carry moves `ParamBodyAngleX` or `ParamBodyAngleZ` (an extra
-  expression, motion or loop may): a spring fed by one stands still until a
-  host turns the body or such an animation plays.
+  loops the head's angles and `ParamBodyAngleY`. `ParamBodyAngleX` moves in
+  Shake and TurnAway alone, `ParamBodyAngleZ` in Tilt, Wink, Wave and the
+  Swaying loop (an extra expression, motion or loop may move either): a spring
+  fed by one stands still until such an animation plays or a host turns the
+  body.
 - **Bakes and custom parts** — a part's warps add: a part baked on a
   spring-driven declared parameter and on anything else gets one warp each,
   summed in the head's frame. A custom part has no physics of its own
@@ -1740,9 +1741,9 @@ generically.
   - _Mint_ — `ParamLegShift` on `body`, the waistband-peak lattice (30 px at
     the waistband's row falling straight to zero above the shoes, the two rows
     over it at 0.4 and 0.1, the outer columns held), stiffness 34, damping
-    3.6. `ParamBodyAngleX` ranges -10 to 10, and nothing the default animations
-    carry moves it: its two drivers read what a host's body turn would show and stand
-    still in the playground (idle `peak` 0). `ParamAngleX`, follow, weight 1,
+    3.6. `ParamBodyAngleX` ranges -10 to 10, and of the default animations only
+    Shake and TurnAway move it: its two drivers stand still in the idle (idle
+    `peak` 0). `ParamAngleX`, follow, weight 1,
     scale 0.5: `ok`, drives `body`, step peak 0.6775 (0.55 s), `final`
     0.5000, `displacementPx` 20.16, idle peak 0.2355 and 7.00 px.
     `ParamBodyAngleX`, lag, weight 1, scale 1: step peak -0.9906,
@@ -1783,7 +1784,7 @@ non-empty, unique expression id and any non-empty group name, and
   value and blend (an absent blend is left absent, so it adds), any other term
   is appended, and a given `description` replaces the default's. Any other id
   is a new expression, appended after the rig's in list order, and needs a
-  `description`; a default the rig left out (`angry` without brows, `squeeze`
+  `description`; a default the rig left out (`shy` without a blush or a gaze, `squeeze`
   without its set) is new here. An id is any non-empty string, as the
   format's (`half-smile`, `윙크`); only an eye set's needs a plain identifier.
   An entry takes no `fadeIn` or `fadeOut`: the rig's fades apply, the eye
@@ -1824,10 +1825,9 @@ non-empty, unique expression id and any non-empty group name, and
   the loop, the one-shot and the expression, then physics, which writes every
   output on every update, so a term or a curve on one would never show.
 - **What they may move** — any declared parameter no spring writes: a channel
-  of `extraParameters` (an ear's pose a motion flicks) or a rig parameter the
-  default animations leave still, `ParamBodyAngleX` and `ParamBodyAngleZ`
-  among them, so a spring fed by one of those moves while such an animation
-  plays.
+  of `extraParameters` (an ear's pose a motion flicks) or a rig parameter, the
+  ones the idle leaves still among them (`ParamBodyAngleX`, `ParamBodyAngleZ`),
+  so a spring fed by one of those moves while such an animation plays.
 - **Errors** are `ExtraAnimationError`, never `IkiFormatError`, the message
   starting at the input's path: `extraExpressions[i]…`,
   `extraMotions["<group>"][k]…`, `extraLoops["<group>"][k]…` (the field alone
@@ -2067,10 +2067,10 @@ covers?: { L, R } }`, every layer `{ fileName, bbox }` as a custom part's is,
   rigged: an `expression` that is not a plain identifier
   (`isEyeSetExpressionId`: letters, digits, underscore, not starting with a
   digit, because the id builds the parameter, the part ids and a directory), or
-  one given twice, or deriving a parameter an earlier entry derives (`wink` and
-  `Wink` both give `ParamEyeSetWink`); an `expression` that is not an expression
+  one given twice, or deriving a parameter an earlier entry derives (`dizzy` and
+  `Dizzy` both give `ParamEyeSetDizzy`); an `expression` that is not an expression
   of the model (`squeeze` exists with its set, a default dropped from a rig
-  without the parts it needs, `shy` without a blush, could be shown by nothing,
+  without the parts it needs, `shy` without a blush or a gaze, could be shown by nothing,
   so a set tied to one is refused, the message listing the model's ids; an
   `extraExpressions` expression counts, and a set may name one whose id is a
   plain identifier); a layer that is malformed or off the canvas;
@@ -2168,32 +2168,63 @@ old eye is closing as it fades.
   smile. An open eye is the same at any smile, since the drawn lash carries
   no binding; a shut eye between 0 and 1 shows both in part. Every part of
   the eye shuts onto one line that bends with the smile: at eye-open `o` and
-  smile `s` the white, the lower lash, the drawn lash and the closed lash lie
-  on (1 − o)·(closed line + s·lift) + o·(their own rest line), `lift` being
+  smile `s` the drawn lash and the closed lash lie on (1 − o)·(closed line +
+  s·lift) + o·(their own rest line), the white and the lower lash shut on the
+  same line but by their own stops (below), `lift` being
   the arch less the closed line at the vertex's rest x (`smileLift`: positive
   across the eye's middle, negative toward its corners, |u| > 1/√2, where the
   arch's ends dip below the closed line's, so the smile lowers the corners as
   well as raising the middle; read per vertex from the two clamped lines,
   never a closed form).
-  It is a part `warp2d` (`smileBend`) on (EyeOpen, EyeSmile) with stops
-  [0, 1] × [0, 1] and four keyforms of the mesh's length, y offsets only, and
-  one non-zero corner: `+lift` at (open 0, smile 1) on those four parts, whose
-  1D warps already close them onto the closed line; the smiling lash's 1D warp
-  already goes to the arch, so its `warp2d` is `−lift` at (open 0, smile 0).
+  It is a part `warp2d` (`smileBend`) on (EyeOpen, EyeSmile), of the mesh's
+  length and y offsets only. On the three lashes it has stops [0, 1] × [0, 1],
+  four keyforms and one non-zero corner: `+lift` at (open 0, smile 1) on the
+  drawn and the closed one, whose 1D warps already close them onto the closed
+  line; the smiling lash's 1D warp already goes to the arch, so its is `−lift`
+  at (open 0, smile 0). The white and the lower lash have the first of those
+  corners, and stops [0, 0.5, 1] on EyeOpen for a second non-zero keyform at
+  (open 0.5, smile 1), which keeps the lower lid in place (below).
   A part gets one only where its side has an upper lash, since EyeSmile is
-  declared only then. Every other corner is an exact zero, so smile 0, an
+  declared only then. Every other keyform is an exact zero, so smile 0, an
   open eye and the rest pose are as they were. The fully shut laughing eye
-  looks as it did, though those four parts' vertices do move at (open 0,
+  looks as it did, though all but the smiling lash's vertices do move at (open 0,
   smile 1): the white, the drawn lash and the lower lash have no height
   there, the closed lash's opacity is 0 at smile 1, and the smiling lash has
   a zero at that corner. A closing eye at smile 1 bends toward the arch as it
   closes, on (1 − o)·arch + o·its rest line, and reaches it shut, rather than
   closing on the closed line under a fading arch. The iris, pupil and highlight get none:
   they are clipped to the white, which the line closes. `motionReach`
-  includes the smiling lash at the shut, unsmiling corner, adding its
-  bend to the shut keyform. This keeps its lowest rows inside the eye
-  lattice even as the arch fades. An engine without part `warp2d` draws the previous
-  eye (the closed line under a fading arch).
+  counts the smiling lash at the shut, unsmiling corner (a bend is summed with
+  the warp on its first parameter, corner by corner), which keeps its lowest
+  rows inside the eye lattice even as the arch fades. An engine without part
+  `warp2d` draws the previous eye (the closed line under a fading arch).
+  The two lids do not come together evenly (`blinkFold`): what lies under the
+  closed line, the lower lid, holds still until the eye is half shut
+  (`LOWER_LID_FROM`), so a half-lidded eye is the upper lid coming down and the
+  iris keeps its bottom; and the white over the upper lash's middle has gone in
+  under the lash by open 0.9 (`WHITE_TUCKED_BY`, down to a quarter of its
+  height), since a cut's white can hold flecks of the lid crease there, which
+  came out above a half-shut lash. A smile leaves the lower lid in place too:
+  the white's and the lower lash's `smileBend` takes a stop at 0.5, where the
+  rows under the line close up between it and the eye's bottom (to half their
+  height at most). Bent with the arch's ends alone they hung
+  out under the eye half way through a smiling blink.
+- **Lid slant** — `ParamEyeLForm` / `ParamEyeRForm` (−1..1, rest 0; declared
+  with the upper lash) tilt the upper lid: −1 brings the inner end down, a
+  glare, and +1 the outer, a sad or worried eye, the same sign meaning the same
+  on both eyes. `lidSlant` is a straight drop in x, from none at the end that
+  stays to 0.9 (`LID_GLARE`) or 0.6 (`LID_DROOP`) of the way to the closed line
+  at the end that comes down, so the lash keeps the arch it was drawn with;
+  each column pulled its own share of the way bent it into an S. It is a second
+  two-parameter lattice (`slantBend`) on (EyeOpen, EyeForm) with stops [0, 1] ×
+  [−1, 0, 1], non-zero at open 1 alone, so a shut eye is the same at any slant
+  and a blink closes from the slanted lid. A part's `warp2d` is the smile's, so
+  this one is in its `warps2d`. The three lashes move whole; the white and the
+  lower lash by their rows, all of the drop at the lash's middle and none at the
+  closed line and under it, at most 0.85 of a column's height
+  (`SLANT_ROWS`), or the rows would turn over at the eye's corner. A crease on
+  its own layer takes 0.6 of it (`creaseSlant`), by a plain warp, since it has
+  faded out on a shut eye. An engine without `warps2d` draws the lids unslanted.
 - **Gaze** — iris, pupil (and half as far, a highlight) translate 0.2 of the
   iris's width sideways and 0.1 up or down, clipped to the white; they sit
   under the eye grid, so the turn carries them.
@@ -2201,7 +2232,8 @@ old eye is closing as it fades.
 - **Cheek** — with a blush, `ParamCheek` (0..1, rest 0) fades each blush
   part's opacity from `blushRest` (0.4) up to 1: the blush rests faint, and an
   expression raises it to the look drawn. Without a blush there is no Cheek.
-- **Mouth** — MouthForm lifts the corners and widens a little; with
+- **Mouth** — MouthForm lifts the corners and widens a little; a lip set's shut
+  line frowns further than that (below); with
   `mouth_open`, MouthOpen fades the closed lips out (twice, so they are gone
   by the time the open drawing is half grown) while the open drawing grows out
   of its top lip, both widening to 1.2×; without it, the closed mouth opens
@@ -2261,8 +2293,14 @@ old eye is closing as it fades.
   centre like every part, but of the corners' lift their top edge takes all,
   so it stays under the line, and their bottom edge none, so it stays as
   straight as drawn; the band is taller toward the corners. A frown bends
-  them whole. The mouth's anchor for the head's frame and the turn is the
-  seam at the opening's centre.
+  them whole. A shut set frowns to one depth: MouthForm bends every line by the
+  same amount and the set shuts on a line that smiles, so at −1 it only came
+  out flat. `frownDepth` is what is missing for the corners to lie 0.2 of the
+  mouth's width (`FROWN_DROP`) under the middle, as far as a full smile lifts
+  them on the corpus, and the five parts share it as a `warp2d` (`frownBend`)
+  on (MouthOpen, MouthForm), non-zero at open 0 and form −1 alone; so an open
+  mouth, a smile and rest are as they were. The mouth's anchor for the head's
+  frame and the turn is the seam at the opening's centre.
   Given `options.closedMouth` (`{ line }`, a picture's drawn closed mouth's
   centre line in continuous canvas coordinates, y down, a pixel's centre at
   +0.5, x strictly ascending; a column reads it at its centre), the set shuts onto the
@@ -2354,8 +2392,8 @@ old eye is closing as it fades.
 
 ## Expressions and motions
 
-By default, every rigged model declares six motions, two loops and up to eight expressions
-(nine with a `squeeze` eye set; a caller's own add more; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
+By default, every rigged model declares ten motions, three loops and up to eleven expressions
+(twelve with a `squeeze` eye set; a caller's own add more; `src/animations.ts`: `defaultExpressions`, then `withEyeSets`), each with a description a host picks it by — an LLM
 choosing from the descriptions, say. A caller's own merge into them (`Extra
 expressions, motions and loops`). A term adds unless noted. A rig with a
 drawn eye set (`Eye sets`, above) naming `squeeze` adds the `squeeze` row, and
@@ -2363,46 +2401,108 @@ a set on any expression the model has adds the "with its eye set" term (the
 table lists the three drawn today); with any set every expression takes
 `fadeIn` 0.12 s, and each one that carries a set `fadeOut` 0.2 s.
 
-| Expression  | Terms                                                                                                                                                                                     | Description                                                                                                                              |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `smile`     | MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.4                                                                                                                                           | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                   |
-| `laugh`     | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 · with its eye set: ParamEyeSetLaugh 1 (overwrite) | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                             |
-| `angry`     | BrowLY/BrowRY −0.5 · BrowLAngle +0.8 / BrowRAngle −0.8 · MouthForm −0.9                                                                                                                   | "Angry or annoyed, frowning. For irritation, frustration, indignation or scolding."                                                      |
-| `sad`       | BrowLY/BrowRY +0.35 · BrowLAngle −0.8 / BrowRAngle +0.8 · MouthForm −0.8                                                                                                                  | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                                |
-| `surprised` | BrowLY/BrowRY +0.8 · MouthOpenY 0.9 (overwrite) · with its eye set: ParamEyeSetSurprised 1 (overwrite)                                                                                    | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                                  |
-| `shy`       | Cheek +1 · EyeBallY −0.65 (gaze down) · MouthForm +0.4 · BrowLAngle −0.25 / BrowRAngle +0.25                                                                                              | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                                 |
-| `nervous`   | BrowLY/BrowRY +0.3 · BrowLAngle −0.6 / BrowRAngle +0.6 · MouthForm −0.6 · EyeBallX +0.45 · EyeBallY −0.2                                                                                  | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                            |
-| `relieved`  | EyeLOpen/EyeROpen 0.5 (multiply) · EyeLSmile/EyeRSmile +0.5 · MouthForm +0.7 · BrowLY/BrowRY +0.1 · BrowLAngle −0.5 / BrowRAngle +0.5 · Cheek +0.2                                        | "Relieved, the tension let go: eyes softened into a small smile. For a narrow escape, a risk that paid off or good news after worry."    |
-| `squeeze`   | with its eye set only: EyeLOpen/EyeROpen 0 (multiply) · ParamEyeSetSqueeze 1 (overwrite)                                                                                                  | "Eyes squeezed tightly shut, the (>\_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince." |
+| Expression    | Terms                                                                                                                                                                                                                                        | Description                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `smile`       | EyeLOpen/EyeROpen 0.85 (multiply) · EyeLSmile/EyeRSmile +1 · EyeLForm/EyeRForm +0.3 · MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.5                                                                                                        | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                                             |
+| `laugh`       | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 · AngleY +4 · with its eye set: ParamEyeSetLaugh 1 (overwrite)                                        | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                                                       |
+| `wink`        | EyeLOpen 0 (multiply) · EyeLSmile +1 · MouthForm +1 · BrowLY −0.35 / BrowRY +0.4 · Cheek +0.5 · AngleZ +7                                                                                                                                    | "Winking, one eye shut over a smile: playful, teasing, a shared secret. For a joke between friends, a hint or a cheeky line."                                      |
+| `angry`       | EyeLOpen/EyeROpen 0.88 (multiply) · EyeLForm/EyeRForm −1 · EyeBallY +0.35 · MouthForm −0.75 · BrowLY/BrowRY −0.6 · BrowLAngle +1 / BrowRAngle −1 · AngleY −9                                                                                 | "Angry or annoyed, glaring from under the brows. For irritation, frustration, indignation or scolding."                                                            |
+| `sad`         | EyeLOpen/EyeROpen 0.78 (multiply) · EyeLForm/EyeRForm +1 · EyeBallY −0.55 · MouthForm −1 · BrowLY/BrowRY +0.35 · BrowLAngle −1 / BrowRAngle +1 · AngleY −10 · AngleZ +6                                                                      | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                                                          |
+| `surprised`   | BrowLY/BrowRY +1 · MouthForm −0.3 · MouthOpenY 0.9 (overwrite) · AngleY +6 · with its eye set: ParamEyeSetSurprised 1 (overwrite)                                                                                                            | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                                                            |
+| `shy`         | EyeLOpen/EyeROpen 0.8 (multiply) · EyeLSmile/EyeRSmile +1 · EyeLForm/EyeRForm +0.4 · EyeBallX −0.55 · EyeBallY −0.5 · MouthForm +0.5 · Cheek +1 · BrowLY/BrowRY +0.1 · BrowLAngle −0.4 / BrowRAngle +0.4 · AngleX +7 · AngleY −7 · AngleZ +6 | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                                                           |
+| `nervous`     | EyeLOpen/EyeROpen 0.95 (multiply) · EyeLForm/EyeRForm +0.7 · EyeBallX +0.7 · EyeBallY −0.15 · MouthForm −0.6 · BrowLY/BrowRY +0.4 · BrowLAngle −0.8 / BrowRAngle +0.8 · AngleX −8                                                            | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                                                      |
+| `relieved`    | EyeLOpen/EyeROpen 0 (multiply) · MouthForm +0.7 · BrowLY/BrowRY +0.15 · BrowLAngle −0.6 / BrowRAngle +0.6 · Cheek +0.3 · AngleY −5                                                                                                           | "Relieved or relaxed, the tension let go: eyes gently shut over a small smile. For a narrow escape, a risk that paid off, good news after worry or a calm moment." |
+| `smug`        | EyeLOpen/EyeROpen 0.65 (multiply) · EyeLForm/EyeRForm −0.35 · EyeBallY −0.35 · MouthForm +1 · BrowLY +0.7 / BrowRY −0.3 · BrowLAngle +0.4 / BrowRAngle −0.4 · AngleY +7 · AngleZ −6                                                          | "Smug, half-lidded with a knowing smile and the chin up: proud, teasing, told you so. For boasting, a win or friendly provocation."                                |
+| `unimpressed` | EyeLOpen/EyeROpen 0.5 (multiply) · EyeBallX +0.25 · MouthForm −0.6 · BrowLY/BrowRY −0.4 · BrowLAngle +0.2 / BrowRAngle −0.2 · AngleX −6                                                                                                      | "Unimpressed, a flat half-lidded stare: deadpan, bored, doubtful, sleepy. For a bad joke, a dull topic, mild disgust or being tired."                              |
+| `squeeze`     | with its eye set only: EyeLOpen/EyeROpen 0 (multiply) · ParamEyeSetSqueeze 1 (overwrite)                                                                                                                                                     | "Eyes squeezed tightly shut, the (>\_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince."                           |
 
 One clip per group, so a host plays (`Nod`, 0). Keys are `[t s, value]`. A
 model with a pose forearm adds `Wave` (below the table).
 
-| Group    | Curve      | Keys                                                        | Duration | Fade-in | Description                                                                                  |
-| -------- | ---------- | ----------------------------------------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
-| `Nod`    | AngleY     | (0, 0) (0.3, −18) (0.6, 4) (0.8, −1) (1, 0)                 | 1.0 s    | 0.4 s   | "Nods yes: agreement, acknowledgement, understanding."                                       |
-| `Shake`  | AngleX     | (0, 0) (0.2, −18) (0.45, 18) (0.7, −16) (0.95, 10) (1.2, 0) | 1.2 s    | 0.15 s  | "Shakes the head no: disagreement, refusal, disbelief."                                      |
-| `Tilt`   | AngleZ     | (0, 0) (0.35, 20) (1, 20) (1.4, 0)                          | 1.4 s    | 0.4 s   | "Tilts the head to one side and back: curiosity, puzzlement, a question."                    |
-| `Flinch` | AngleY     | (0, 0) (0.08, 8) (0.3, 5) (0.7, 0)                          | 0.7 s    | 0.05 s  | "Flinches back in a short start: a sudden scare, a jolt, something going wrong at once."     |
-|          | BodyAngleY | (0, 0) (0.08, 4) (0.3, 2) (0.7, 0)                          |          |         |                                                                                              |
-| `Bounce` | BodyAngleY | (0, 0) (0.15, 6) (0.3, 0) (0.45, 6) (0.6, 0) (1, 0)         | 1.0 s    | 0.1 s   | "Bounces twice with excitement: cheering, celebrating, a win or big joy."                    |
-|          | AngleY     | (0, 0) (0.18, 6) (0.33, −2) (0.48, 6) (0.63, −2) (1, 0)     |          |         |                                                                                              |
-| `Droop`  | AngleY     | (0, 0) (0.5, −20) (1.6, −18) (2.4, 0)                       | 2.4 s    | 0.4 s   | "Droops the head and slumps, then slowly recovers: defeat, disappointment, a deflated sigh." |
-|          | AngleZ     | (0, 0) (0.5, 4) (1.6, 4) (2.4, 0)                           |          |         |                                                                                              |
-|          | BodyAngleY | (0, 0) (0.6, −4) (1.6, −4) (2.4, 0)                         |          |         |                                                                                              |
+| Group      | Curve               | Keys                                                                                         | Duration | Fade-in | Description                                                                                                                     |
+| ---------- | ------------------- | -------------------------------------------------------------------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Nod`      | AngleY              | (0, 0) (0.12, 4) (0.37, −20) (0.64, 4) (0.86, −2) (1.1, 0)                                   | 1.1 s    | 0.12 s  | "Nods yes: agreement, acknowledgement, understanding."                                                                          |
+|            | BodyAngleY          | (0, 0) (0.44, −4) (0.74, 1) (1.1, 0)                                                         |          |         |                                                                                                                                 |
+| `Shake`    | AngleX              | (0, 0) (0.08, 3) (0.28, −19) (0.53, 17) (0.78, −12) (1.02, 5) (1.35, 0)                      | 1.35 s   | 0.1 s   | "Shakes the head no: disagreement, refusal, disbelief."                                                                         |
+|            | BodyAngleX          | (0, 0) (0.37, −4) (0.62, 3.5) (0.87, −2.5) (1.35, 0)                                         |          |         |                                                                                                                                 |
+| `Tilt`     | AngleZ              | (0, 0) (0.12, −3) (0.44, 20) (0.65, 17.5) (1.2, 17.5) (1.7, 0)                               | 1.7 s    | 0.12 s  | "Tilts the head to one side and back: curiosity, puzzlement, a question."                                                       |
+|            | AngleX              | (0, 0) (0.46, 6) (1.2, 6) (1.7, 0)                                                           |          |         |                                                                                                                                 |
+|            | BodyAngleZ          | (0, 0) (0.14, 0) (0.56, 3) (1.3, 3) (1.7, 0)                                                 |          |         |                                                                                                                                 |
+| `Flinch`   | AngleY              | (0, 0) (0.12, 13) (0.3, 7) (0.5, 8) (0.95, 0)                                                | 0.95 s   | 0.05 s  | "Flinches back in a short start, blinking: a sudden scare, a jolt, something going wrong at once."                              |
+|            | BodyAngleY          | (0, 0) (0.06, −5) (0.17, 9) (0.34, 1) (0.55, 3) (0.95, 0)                                    |          |         |                                                                                                                                 |
+|            | EyeLOpen/EyeROpen   | (0, 1) (0.05, 0) (0.16, 0) (0.28, 1) (0.95, 1)                                               |          |         |                                                                                                                                 |
+|            | EyeLForm/EyeRForm   | (0, 0) (0.16, 0.5) (0.6, 0.5) (0.95, 0)                                                      |          |         |                                                                                                                                 |
+|            | BrowLY/BrowRY       | (0, 0) (0.12, 0.8) (0.55, 0.6) (0.95, 0)                                                     |          |         |                                                                                                                                 |
+|            | BrowLAngle          | (0, 0) (0.14, −0.6) (0.55, −0.6) (0.95, 0)                                                   |          |         |                                                                                                                                 |
+|            | BrowRAngle          | (0, 0) (0.14, 0.6) (0.55, 0.6) (0.95, 0)                                                     |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.12, −0.7) (0.6, −0.6) (0.95, 0)                                                    |          |         |                                                                                                                                 |
+|            | ArmL/ArmR           | (0, 0) (0.16, 12) (0.36, 4) (0.6, 5) (0.95, 0)                                               |          |         |                                                                                                                                 |
+| `Bounce`   | BodyAngleY          | (0, 0) (0.12, −9) (0.28, 7) (0.44, −9) (0.6, 7) (0.77, −5) (0.95, 2) (1.25, 0)               | 1.25 s   | 0.08 s  | "Bounces twice with excitement: cheering, celebrating, a win or big joy."                                                       |
+|            | AngleY              | (0, 0) (0.16, −7) (0.32, 10) (0.48, −7) (0.64, 10) (0.82, −4) (1.25, 0)                      |          |         |                                                                                                                                 |
+|            | AngleZ              | (0, 0) (0.32, 5) (0.64, −5) (1.25, 0)                                                        |          |         |                                                                                                                                 |
+|            | EyeLSmile/EyeRSmile | (0, 0) (0.1, 1) (1.05, 1) (1.25, 0)                                                          |          |         |                                                                                                                                 |
+|            | BrowLY/BrowRY       | (0, 0) (0.16, 0.5) (0.9, 0.5) (1.25, 0)                                                      |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.15, 1) (0.95, 1) (1.25, 0)                                                         |          |         |                                                                                                                                 |
+|            | Cheek               | (0, 0) (0.2, 0.5) (0.95, 0.5) (1.25, 0)                                                      |          |         |                                                                                                                                 |
+|            | ArmL/ArmR           | (0, 0) (0.14, −3) (0.32, 12) (0.46, 2) (0.64, 12) (0.82, 1) (1.25, 0)                        |          |         |                                                                                                                                 |
+|            | ElbowL/ElbowR       | (0, 0) (0.34, 22) (0.66, 22) (1.25, 0)                                                       |          |         |                                                                                                                                 |
+| `Droop`    | AngleY              | (0, 0) (0.35, 4) (0.95, −23) (1.9, −21) (2.8, 0)                                             | 2.8 s    | 0.25 s  | "Breathes in, then droops the head and slumps, and slowly recovers: defeat, disappointment, a deflated sigh."                   |
+|            | AngleZ              | (0, 0) (0.35, 0) (1, 6) (1.9, 6) (2.8, 0)                                                    |          |         |                                                                                                                                 |
+|            | BodyAngleY          | (0, 0) (0.42, 2) (1.1, −8) (2, −7) (2.8, 0)                                                  |          |         |                                                                                                                                 |
+|            | EyeLOpen/EyeROpen   | (0, 1) (0.45, 1) (0.95, 0.5) (1.9, 0.55) (2.4, 1) (2.8, 1)                                   |          |         |                                                                                                                                 |
+|            | EyeLForm/EyeRForm   | (0, 0) (0.45, 0) (0.95, 0.8) (1.9, 0.8) (2.6, 0) (2.8, 0)                                    |          |         |                                                                                                                                 |
+|            | BrowLY/BrowRY       | (0, 0) (0.45, 0.1) (1, 0.3) (1.9, 0.3) (2.8, 0)                                              |          |         |                                                                                                                                 |
+|            | BrowLAngle          | (0, 0) (0.45, 0) (1, −0.9) (1.9, −0.9) (2.8, 0)                                              |          |         |                                                                                                                                 |
+|            | BrowRAngle          | (0, 0) (0.45, 0) (1, 0.9) (1.9, 0.9) (2.8, 0)                                                |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.45, 0) (1, −0.9) (1.9, −0.9) (2.6, 0) (2.8, 0)                                     |          |         |                                                                                                                                 |
+|            | ArmL/ArmR           | (0, 0) (0.45, 3) (1.1, −4) (2, −4) (2.8, 0)                                                  |          |         |                                                                                                                                 |
+| `Wink`     | EyeLOpen            | (0, 1) (0.12, 0) (0.72, 0) (0.9, 1) (1.2, 1)                                                 | 1.2 s    | 0.08 s  | "Winks once and smiles: playful, a shared secret, just kidding."                                                                |
+|            | EyeROpen            | (0, 1) (1.2, 1)                                                                              |          |         |                                                                                                                                 |
+|            | EyeLSmile           | (0, 0) (0.08, 1) (0.92, 1) (1.2, 0)                                                          |          |         |                                                                                                                                 |
+|            | AngleZ              | (0, 0) (0.1, −2) (0.34, 11) (0.76, 9) (1.2, 0)                                               |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.16, 0.9) (0.8, 0.9) (1.2, 0)                                                       |          |         |                                                                                                                                 |
+|            | BrowLY              | (0, 0) (0.12, −0.35) (0.72, −0.35) (1.2, 0)                                                  |          |         |                                                                                                                                 |
+|            | BrowRY              | (0, 0) (0.16, 0.4) (0.72, 0.4) (1.2, 0)                                                      |          |         |                                                                                                                                 |
+|            | Cheek               | (0, 0) (0.2, 0.5) (0.8, 0.5) (1.2, 0)                                                        |          |         |                                                                                                                                 |
+|            | BodyAngleZ          | (0, 0) (0.12, 0) (0.44, 3) (0.82, 2.5) (1.2, 0)                                              |          |         |                                                                                                                                 |
+| `Giggle`   | AngleY              | (0, 0) (0.1, 3) (0.28, −8) (0.42, −4) (0.56, −9) (0.7, −4) (0.84, −9) (1, −4) (1.5, 0)       | 1.5 s    | 0.1 s   | "Giggles with the eyes shut and the shoulders shaking: amused, tickled, holding in a laugh."                                    |
+|            | BodyAngleY          | (0, 0) (0.2, −6) (0.34, −1.5) (0.48, −7) (0.62, −2) (0.76, −7) (0.9, −2) (1.05, −4) (1.5, 0) |          |         |                                                                                                                                 |
+|            | AngleZ              | (0, 0) (0.45, 7) (1, 6) (1.5, 0)                                                             |          |         |                                                                                                                                 |
+|            | EyeLOpen/EyeROpen   | (0, 1) (0.18, 0) (1.05, 0) (1.25, 1) (1.5, 1)                                                |          |         |                                                                                                                                 |
+|            | EyeLSmile/EyeRSmile | (0, 0) (0.1, 1) (1.25, 1) (1.5, 0)                                                           |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.18, 0.9) (1.1, 0.9) (1.5, 0)                                                       |          |         |                                                                                                                                 |
+|            | Cheek               | (0, 0) (0.25, 0.5) (1.1, 0.5) (1.5, 0)                                                       |          |         |                                                                                                                                 |
+| `Bow`      | AngleY              | (0, 0) (0.15, 3) (0.7, −28) (1.35, −28) (2.4, 0)                                             | 2.4 s    | 0.15 s  | "Bows with the eyes closed: a formal greeting, thanks, an apology, goodbye."                                                    |
+|            | BodyAngleY          | (0, 0) (0.2, 1) (0.8, −10) (1.4, −10) (2.4, 0)                                               |          |         |                                                                                                                                 |
+|            | EyeLOpen/EyeROpen   | (0, 1) (0.3, 1) (0.6, 0) (1.5, 0) (1.85, 1) (2.4, 1)                                         |          |         |                                                                                                                                 |
+| `TurnAway` | EyeLOpen/EyeROpen   | (0, 1) (0.1, 1) (0.24, 0) (1.2, 0) (1.4, 0.85) (1.8, 0.85) (2.1, 1) (2.4, 1)                 | 2.4 s    | 0.12 s  | "Turns the face away with a huff, eyes shut and pouting, then peeks back: sulking, offended, embarrassed, not wanting to look." |
+|            | EyeBallX            | (0, 0) (0.12, −0.5) (0.5, −0.6) (1.15, −0.6) (1.4, 0.6) (1.75, 0.5) (2.4, 0)                 |          |         |                                                                                                                                 |
+|            | EyeLForm/EyeRForm   | (0, 0) (1.2, 0) (1.4, −0.5) (1.8, −0.5) (2.4, 0)                                             |          |         |                                                                                                                                 |
+|            | BrowLY/BrowRY       | (0, 0) (0.3, −0.5) (1.2, −0.5) (1.45, 0.1) (1.8, 0.1) (2.4, 0)                               |          |         |                                                                                                                                 |
+|            | BrowLAngle          | (0, 0) (0.3, 0.9) (1.2, 0.9) (1.5, 0.3) (1.8, 0.3) (2.4, 0)                                  |          |         |                                                                                                                                 |
+|            | BrowRAngle          | (0, 0) (0.3, −0.9) (1.2, −0.9) (1.5, −0.3) (1.8, −0.3) (2.4, 0)                              |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.32, −1) (1.75, −1) (2.4, 0)                                                        |          |         |                                                                                                                                 |
+|            | Cheek               | (0, 0) (0.5, 0.6) (1.8, 0.6) (2.4, 0)                                                        |          |         |                                                                                                                                 |
+|            | AngleX              | (0, 0) (0.12, 3) (0.5, −24) (0.72, −21) (1.65, −21) (2.4, 0)                                 |          |         |                                                                                                                                 |
+|            | AngleY              | (0, 0) (0.5, 6) (1.65, 5) (2.4, 0)                                                           |          |         |                                                                                                                                 |
+|            | BodyAngleX          | (0, 0) (0.15, 1) (0.62, −6) (1.75, −5) (2.4, 0)                                              |          |         |                                                                                                                                 |
 
-Two loops, one clip each, which a host switches to with `IkiMotion.setLoop`.
+Three loops, one clip each, which a host switches to with `IkiMotion.setLoop`.
 Keys are `[t s, value]`.
 
-| Group       | Curve    | Keys                                                                                                                                                                           | Duration | Description                                                                                                                               |
-| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `Listening` | AngleY   | (0, 0) (2.2, 1) (3.6, 0.6) (3.9, −5) (4.2, 1.2) (4.5, 0) (5.8, 0.8) (8, 0.2) (10, 1.2) (13.2, 0.5) (13.5, −5) (13.8, 0.8) (14.1, −3) (14.4, 1) (14.8, 0.2) (16.5, 0.8) (18, 0) | 18 s     | "Listening with the head tilted a little, nodding along now and then: attentive, taking it in. For while the user is speaking or typing." |
-|             | AngleZ   | (0, 7.8) (2.4, 10.4) (4.8, 8.5) (7.5, 10.8) (10, 8.2) (13, 11.1) (15.6, 8.8) (18, 7.8)                                                                                         |          |                                                                                                                                           |
-| `Thinking`  | AngleX   | (0, 9) (3.5, 11) (9, 9)                                                                                                                                                        | 9 s      | "Thinking it over, looking up and aside with the head tilted: pondering, recalling, working something out. For the wait before a reply."  |
-|             | AngleY   | (0, 5) (5, 7) (9, 5)                                                                                                                                                           |          |                                                                                                                                           |
-|             | AngleZ   | (0, −6) (4.5, −8) (9, −6)                                                                                                                                                      |          |                                                                                                                                           |
-|             | EyeballX | (0, 0.55) (4, 0.65) (9, 0.55)                                                                                                                                                  |          |                                                                                                                                           |
-|             | EyeballY | (0, 0.45) (5.5, 0.55) (9, 0.45)                                                                                                                                                |          |                                                                                                                                           |
+| Group       | Curve      | Keys                                                                                                                                                                           | Duration | Description                                                                                                                               |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Listening` | AngleY     | (0, 0) (2.2, 1) (3.6, 0.6) (3.9, −5) (4.2, 1.2) (4.5, 0) (5.8, 0.8) (8, 0.2) (10, 1.2) (13.2, 0.5) (13.5, −5) (13.8, 0.8) (14.1, −3) (14.4, 1) (14.8, 0.2) (16.5, 0.8) (18, 0) | 18.0 s   | "Listening with the head tilted a little, nodding along now and then: attentive, taking it in. For while the user is speaking or typing." |
+|             | AngleZ     | (0, 7.8) (2.4, 10.4) (4.8, 8.5) (7.5, 10.8) (10, 8.2) (13, 11.1) (15.6, 8.8) (18, 7.8)                                                                                         |          |                                                                                                                                           |
+| `Thinking`  | AngleX     | (0, 9) (3.5, 11) (9, 9)                                                                                                                                                        | 9.0 s    | "Thinking it over, looking up and aside with the head tilted: pondering, recalling, working something out. For the wait before a reply."  |
+|             | AngleY     | (0, 5) (5, 7) (9, 5)                                                                                                                                                           |          |                                                                                                                                           |
+|             | AngleZ     | (0, −6) (4.5, −8) (9, −6)                                                                                                                                                      |          |                                                                                                                                           |
+|             | EyeBallX   | (0, 0.55) (4, 0.65) (9, 0.55)                                                                                                                                                  |          |                                                                                                                                           |
+|             | EyeBallY   | (0, 0.45) (5.5, 0.55) (9, 0.45)                                                                                                                                                |          |                                                                                                                                           |
+| `Swaying`   | AngleZ     | (0, −9) (0.7, 0) (1.2, 9) (1.9, 0) (2.4, −9) (3.1, 0) (3.6, 9) (4.3, 0) (4.8, −9)                                                                                              | 4.8 s    | "Swaying side to side to a beat: singing along, humming, enjoying music. For a song, a cheerful break or waiting in a good mood."         |
+|             | BodyAngleZ | (0, −6) (0.45, 0) (1.2, 6) (1.65, 0) (2.4, −6) (2.85, 0) (3.6, 6) (4.05, 0) (4.8, −6)                                                                                          |          |                                                                                                                                           |
+|             | AngleY     | (0, −3) (0.6, 3) (1.2, −3) (1.8, 3) (2.4, −3) (3, 3) (3.6, −3) (4.2, 3) (4.8, −3)                                                                                              |          |                                                                                                                                           |
+|             | BodyAngleY | (0, −3) (0.55, 1.5) (1.2, −3) (1.75, 1.5) (2.4, −3) (2.95, 1.5) (3.6, −3) (4.15, 1.5) (4.8, −3)                                                                                |          |                                                                                                                                           |
 
 - **Loops.** A host switches with `IkiMotion.setLoop(group)`; `"Idle"` is the
   procedural idle, the default. A loop takes from the idle only the head and gaze parameters it
@@ -2411,27 +2511,31 @@ Keys are `[t s, value]`.
   and a slow drift of about a degree between them. So the turn (AngleX) and
   the eyes stay the idle's: saccades, a host's gaze target and the head's turn
   toward it keep working, but the head no longer follows a target up and down
-  while listening. The `Nod` motion (18°) still plays over the loop and hands
+  while listening. The `Nod` motion (20°) still plays over the loop and hands
   back to it. `Thinking` keys all five head and gaze parameters, so the head
   does not chase the idle's gaze picks, which nobody sees while the loop has
   the eyes. A held `setGazeTarget` still takes the eyes under `Thinking`, but
   no longer the head, so a host calls `clearGazeTarget()` while it thinks. A
   model without the gaze parameters (no iris layer) keeps `Thinking` as a
-  head-only pose. Every curve starts and ends on one value, at a turning
+  head-only pose. `Swaying` keys AngleZ, AngleY and the body's same two: two
+  sways of 2.4 s, the body crossing the middle about a quarter of a second
+  before the head, a dip on each beat; the turn and the eyes stay the idle's.
+  Every curve starts and ends on one value, at a turning
   point, so a `smooth` curve, which rests at its first and last key, loops
   without a hitch. Blink, the `Breath` parameter and the ambient sway run
-  under both; the head's breath lift goes with AngleY, which both loops key.
+  under all three; the head's breath lift goes with AngleY, which they all key.
   The rig writes no `Speaking` loop, because lip-sync is the host's, and no `Idle`,
   because the procedural idle is the better default.
 
-- **The Wave.** `defaultMotions(declared)` returns the six groups always
+- **The Wave.** `defaultMotions(declared)` returns the ten groups always
   and `Wave` only when `ParamArmR`, `ParamArmPoseR` and `ParamArmPoseAngleR`
   are all declared: the validator rejects a curve on an undeclared parameter,
   and a bust has none of them. "Waves hello with the right hand: greeting,
   goodbye, getting attention.", 2.2 s: the switch linear, 0 → 1 over the
   first 0.15 s, held, 1 → 0 over the last 0.15 s; `ParamArmR` a small lift
   (10) through the wave; `ParamArmPoseAngleR` three rocks (±12) between 0.5
-  and 1.7 s. Every curve is keyed 0 at its first and last key. `fadeIn` and
+  and 1.7 s; the head tilted away from the hand (`ParamAngleZ` 8), the body
+  after it (`ParamBodyAngleZ` 3). Every curve is keyed 0 at its first and last key. `fadeIn` and
   `fadeOut` equal the switch's ramp (0.15 s), because a clip's fade blends
   every curve, the switch included, and the default 0.4 s would stretch the
   crossfade. The values are our own, picked by eye on street.
@@ -2439,48 +2543,59 @@ Keys are `[t s, value]`.
   under it and at 0 the eyes stay shut. MouthOpenY overwrites, and a host's
   lip-sync, written after the expression, wins. Every other term adds onto a
   parameter that rests at 0, and the engine clamps the sum to its range.
-- **The filter.** A model declares the brows, the gaze and Cheek only with the
-  layers they move (`brow_L` / `brow_R`; an iris, pupil or highlight; a
-  blush). An expression whose look rests on a missing part is left out, so a
-  host never picks one the face cannot show: `shy` needs the blush, `angry`
-  and `sad` need a brow, and `nervous` a brow or the gaze, because on the
-  mouth alone it would be a plain frown. It takes either one because the bangs
-  may hide the brows: then its mouth and a glance aside carry it. `smile`,
-  `laugh`, `surprised` and `relieved` rest on the mouth and the eyes, which
-  the rig always declares, so a model with only the required layers keeps
-  those four. A kept expression keeps only its terms on parameters the model
-  declares; each keeps a term on EyeOpen, MouthOpenY or MouthForm, so none is
-  emptied. Flinch, Bounce and Droop also move the body, whose ids a bust
-  without a `body` layer does not declare: a clip keeps only its curves on
-  declared ids, and each keeps a head curve, so none is emptied. The Wave
+- **The filter.** A model declares the brows, the gaze, the lids' slant and
+  Cheek only with the layers they move (`brow_L` / `brow_R`; an iris, pupil or
+  highlight; an upper lash; a blush). A kept expression keeps only its terms on
+  parameters the model declares. An expression whose look rests on a missing
+  part is left out, so a host never picks one the face cannot show: only `shy`,
+  which needs the blush or the glance aside. The others show in the lids, the
+  mouth and the head, which every rig declares, so a model with only the
+  required layers keeps those ten, and none is emptied. A clip keeps only its
+  curves on declared ids (a bust without a `body` layer declares no body ids, a
+  bust no arms), and each keeps a head curve, so none is emptied. The Wave
   moves the right arm and its pose forearm, so it is attached only when its
   three ids are declared.
+- **The head in an expression.** An expression adds a posture of a few degrees
+  on AngleX, AngleY and AngleZ over what the idle, a loop or a motion does with
+  them, held for as long as it shows. It is half of what tells the
+  sad face from the angry one at a chat window's size.
+- **How a motion is keyed.** It opens with a small move the other way (0.08 to
+  0.15 s), the body follows the head by about 0.1 s, and it passes rest once
+  before it settles, or comes back slowly. BodyAngleY + hardly raises the body
+  and − sinks it a good deal, so what is to be seen of the body dips. The arms
+  stay within ±12, the drawn arms' range. A motion with a feeling in it
+  (Flinch, Bounce, Droop, Wink, Giggle, TurnAway) moves the eyes and the mouth
+  too, and all but Giggle the brows: on the head and the body alone TurnAway sulked under a blank
+  face. An expression adds onto them. Nod, Shake, Tilt and Bow leave the mouth
+  and the brows to the expression. A curve on a lid starts and ends
+  open, at 1, and holds the blink off while it plays. `Nod` and `Shake` leave
+  AngleZ alone, since a one-shot replaces what a loop writes: a nod while
+  `Listening` keeps the tilt.
 - **Brow signs.** Brow angles are raw per side and CCW-positive on screen.
   The character's left brow sits at +x, so its inner end is its screen-left
   end, which a CCW turn drops; the right brow's inner end is its screen-right
   end, which a CCW turn lifts. A mirror pair therefore takes opposite signs:
-  `angry` is L +, R − (inner ends down); `sad`, `shy`, `nervous` and
-  `relieved` are L −, R + (inner ends up).
+  `angry`, `smug` and `unimpressed` are L +, R − (inner ends down); `sad`,
+  `shy`, `nervous` and `relieved` are L −, R + (inner ends up). EyeForm needs
+  no such care: the same sign is the same look on both eyes.
 - **Fades.** Without a drawn eye set no expression sets a fade, so each fades over the format's
-  `DEFAULT_FADE_SECONDS` (0.4 s); so do Nod, Tilt and Droop, capped at half
-  the clip. Shake fades in over 0.15 s: its first swing peaks at 0.2 s, and
-  the default fade damped it. Flinch (0.05 s in, 0.2 s out) and Bounce (0.1 s
-  in) peak sooner still. The Wave fades in and out over its switch's 0.15 s
-  ramp, and its switch curve is `linear`, so the crossfade lasts exactly the
-  ramp. Neither loop sets a fade, so a switch into one takes the full 0.4 s,
-  not capped by the clip. No other curve sets an interpolation, so each is `smooth`.
-- **How the values were picked.** By eye, on Bob (with his blush) and the
-  long-haired character, in 2026-10: soft, medium and strong candidates
-  (0.7, 1 and 1.3 times a starting set of our own) for the expressions, the
-  motions and `blushRest`, rendered side by side on both characters; the
-  picked set was then confirmed as one clip on both. The strong set won for
-  every expression and motion, the medium for `blushRest`; Shake's shorter
-  fade-in was the one change of shape. `nervous`, `relieved`, Flinch, Bounce
-  and Droop were picked the same way on Twin (the hero) in 2026-12; the
-  medium set won. `nervous` first rested on the brows alone, which Twin's
-  bangs hide, so it gained the mouth and the glance; a parted mouth
-  (MouthOpenY 0.12) was tried and dropped, barely visible on Twin and a
-  double drawing on the crossfading mouth. `relieved` was checked on Bob too.
+  `DEFAULT_FADE_SECONDS` (0.4 s). Every motion sets its own fade-in (0.05 to
+  0.25 s), because the default would still be damping the opening move; the
+  fade-out is the default, but for Flinch (0.2 s) and Wink (0.25 s). The Wave
+  fades in and out over its switch's 0.15 s ramp, and its switch curve is
+  `linear`, so the crossfade lasts exactly the ramp. No loop sets a fade, so a
+  switch into one takes the full 0.4 s, not capped by the clip. No other curve
+  sets an interpolation, so each is `smooth`.
+- **How the values were picked.** By eye. The first set (2026-10) moved the
+  brows and the mouth alone, and at the size a face has in a chat window `sad`,
+  `angry` and `nervous` could not be told apart, the more so under bangs that
+  hide the brows. The present one (2026-12) was picked on Stella, Kuro, Bob,
+  Mint, the pink twin-tailed character and a full body, each expression beside
+  the old one and beside rest: the lids, the gaze and the head carry it, the
+  brows add to it. `relieved` was tried half-lidded, where it read as sleepy,
+  and shut won. The motions were filmed old beside new on the full body; the
+  old ones moved the head alone, and the body stood still under it. `blushRest`
+  is the medium of three candidates (2026-10).
   The loops were picked in 2026-12 on the six corpus characters, judged in
   motion through Idle → Listening → Thinking → Idle → Listening → Idle. The
   first candidate was run at 0.7, 1 and 1.3 times; the three were hard to tell
@@ -2510,9 +2625,10 @@ Keys are `[t s, value]`.
   spring cannot follow the hair sway's output. A dead or pinned spring is a
   report line, not a refusal, and the report has no reading for a spring that
   has not settled (`final` is one sample of a spring that may still be
-  swinging). Nothing the default animations carry moves `ParamBodyAngleX` or
-  `ParamBodyAngleZ` (an extra expression, motion or loop may), so a spring fed
-  by one waits for a host or such an animation.
+  swinging). Of the default animations only
+  Shake and TurnAway move `ParamBodyAngleX`, and Tilt, Wink, Wave and the
+  Swaying loop `ParamBodyAngleZ`, so a spring fed by one waits for those, a host
+  or an extra animation.
 - A drawn arm (`drawnArms`) has no elbow: it turns rigidly about its shoulder
   within `DRAWN_ARM_RANGE`, and a bent arm is one drawing that does not bend.
   Two drawn arms that cross, or one that crosses the body, do not know of each
@@ -2732,7 +2848,8 @@ Keys are `[t s, value]`.
 - `laugh` shuts into the smiling lash's arch (EyeSmile), and the eye closes
   onto it, the white and the lashes bending toward the arch with the smile.
   Only the shut eye smiles: an open eye is the same at any EyeSmile, so
-  `smile` has no happy open eye (that would take a keyform of the open eye).
+  `smile` narrows the eyes and drops their outer ends a little, but its lower
+  lids do not rise (that would take a keyform of the open eye).
 - Mid-smile the shut eye shows a grey line, and a laugh's last frame before
   shut thickens (the smiling lash at (1 − open)^6). Tried and dropped: a lower
   exponent shows a lid crease drawn apart from the lash twice (bob, mint), and
@@ -2742,11 +2859,18 @@ Keys are `[t s, value]`.
   a model without a drawn set for it (`Eye sets`), which shows the shocked
   eyes the image model drew.
 - `shy`'s downward gaze barely shows on our characters: the iris travels only
-  0.1 of its width up or down at full gaze, and `shy` asks for 0.65 of that.
+  0.1 of its width up or down at full gaze, and `shy` asks for half of that. The lids and the turned head
+  carry it.
 - `sad` and `surprised` raise the brows under the bangs, which draw over
-  them: where the bangs come down to the brows, the raise goes under them.
-- A negative MouthForm only flattens a mouth drawn smiling, so on such art
-  `angry` and `sad` read as a flat mouth rather than a frown.
+  them: where the bangs come down to the brows, the raise goes under them. The
+  lids' slant shows there instead.
+- A single closed `mouth` drawn smiling only flattens under a negative
+  MouthForm, so on such art `angry` and `sad` read as a flat mouth rather than a
+  frown. A lip set frowns (`frownBend`).
+- Where a cut hands the lower corner of a lash wing to the lower lash
+  (`faceFeatures.lashCorner`, for a cleaner blink), the upper lid leaves that
+  corner behind as it comes down, and at EyeForm +1 the wing shows a blunt end
+  (the twin-tailed character's face layers).
 - A drawn eye set's eyes do not blink or look around while shown (no fold,
   smile bend or gaze on them), so a blink procedurally running under
   `squeeze` or `laugh` shows nothing of it: the old eyes are hidden. The

@@ -136,7 +136,7 @@ You own the character assets. You do not own the packages.
 - `findings` — the critics' (and the user's) typed findings (absent on round 1).
 - `round` — which iteration this is.
 - `animations` — the expressions, motions and loops the user asked for, in
-  their words (a wink, an ear flick), absent when none. Each becomes an entry
+  their words (a pout, an ear flick), absent when none. Each becomes an entry
   of `<workdir>/animations.json` by `extra-animations.md` before the first rig
   that carries it; it is not a finding, and a later dispatch passes only the
   user's new requests.

@@ -4,10 +4,10 @@
     "height": 1005
   },
   "partCount": 39,
-  "parameterCount": 29,
+  "parameterCount": 31,
   "atlasBytes": 1260990,
-  "modelBytes": 3286943,
-  "modelSha256": "8c1a156057ffd9efb572be9d100a358ce9811bdd8cc10b193866f62943133c67",
+  "modelBytes": 3333413,
+  "modelSha256": "ec30d112f8175de1900e68584f94b1f025f4f844034c9d8c9f928ba4183f2844",
   "turn": {
     "achieved": {
       "eyeShift": 0.2711,
@@ -490,7 +490,7 @@
     }
   ],
   "folds": {
-    "poses": 796,
+    "poses": 816,
     "offenders": []
   },
   "physics": [
@@ -640,26 +640,35 @@
     "Flinch",
     "Bounce",
     "Droop",
+    "Wink",
+    "Giggle",
+    "Bow",
+    "TurnAway",
     "EarFlick",
     "EarSulk"
   ],
   "loops": [
     "Listening",
-    "Thinking"
+    "Thinking",
+    "Swaying"
   ],
   "expressions": [
     "smile",
     "laugh",
+    "wink",
     "angry",
     "sad",
     "surprised",
+    "shy",
     "nervous",
     "relieved",
+    "smug",
+    "unimpressed",
     "squeeze"
   ],
   "customParts": {
     "ok": false,
-    "poses": 1015,
+    "poses": 1035,
     "parts": [
       {
         "id": "ear_R",

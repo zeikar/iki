@@ -42,6 +42,7 @@ export {
   type IkiWarpGrid,
 } from "./types";
 export { StandardParameter, type StandardParameterId } from "./parameters";
+export { partWarps2d } from "./part";
 export { physicsInputs } from "./physics";
 export { IkiFormatError } from "./validate-primitives";
 export { loadIkiModel, parseIkiGenerator, parseIkiModel } from "./validate";

@@ -631,4 +631,16 @@ describe("SetPartMesh occluder guard", () => {
     expect(JSON.stringify(doc.toIkiModel())).toBe(before);
     expect(doc.canUndo()).toBe(undoBefore);
   });
+  it("(g) warps2d alone holds the mesh as warp2d does", () => {
+    const listed = warp2dMeshModel(2, 2);
+    const part = listed.parts.find((p) => p.id === "warp2d-part")!;
+    part.warps2d = [part.warp2d!];
+    delete part.warp2d;
+    const doc = new EditorDocument(listed);
+    for (const mesh of [undefined, createGridMesh(2, 2)]) {
+      expect(() => doc.execute(new SetPartMesh("warp2d-part", mesh))).toThrow(
+        /remove its warps2d first/,
+      );
+    }
+  });
 });

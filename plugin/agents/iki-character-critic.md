@@ -138,7 +138,7 @@ artist agent applies your findings; the orchestrator arbitrates.
   pose set (rest, each parameter at its min and at its max, the angle corners
   crossed with the eyes, the mouth, the arms and the elbows), not only the
   rendered shots. From `@ikijs/mcp` 0.39.3 on, a part's own two-parameter
-  `warp2d` adds every authored stop pair of it as a pose and, when it is keyed
+  `warp2d` (and each of its `warps2d`) adds every authored stop pair of it as a pose and, when it is keyed
   on one eye's EyeOpen and EyeSmile together, that eye shut smiling (EyeOpen at
   its min, EyeSmile at its max) at every angle corner; an older server sweeps
   the set described here. A `FOLD` line names a deformer and a cell, or a part

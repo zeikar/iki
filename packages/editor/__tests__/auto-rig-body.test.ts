@@ -9,6 +9,7 @@ import {
   type IkiMesh,
   type IkiModel,
   type IkiPart,
+  type IkiWarp,
   type IkiWarpDeformer,
 } from "@ikijs/format";
 import {
@@ -1221,13 +1222,39 @@ describe("the full body", () => {
     low.grid.forEach((y, i) => expectNear(full.grid[i] - y, 800, 0.01 + 1e-9));
     const parts = (r: unknown) => (r as IkiModel).parts;
     const warps = (r: unknown) => (r as IkiModel).deformers;
+    // An eye's white tucked under the lash (open 0.9) has offsets on a tie of
+    // the 0.0001 grid in this fixture, so they too can snap either way.
+    const tucked = (w: IkiWarp) =>
+      w.parameter === P.EyeOpenLeft || w.parameter === P.EyeOpenRight
+        ? w.keyforms.filter((k) => k.value === 0.9)
+        : [];
+    const tuckOf = (r: unknown) =>
+      parts(r)
+        .filter((p) => /^eye_[LR]$/.test(p.id))
+        .flatMap((p) => p.warps!.flatMap(tucked))
+        .flatMap((k) => k.offsets);
+    const untied = (p: IkiPart): IkiPart =>
+      !/^eye_[LR]$/.test(p.id)
+        ? p
+        : {
+            ...p,
+            warps: p.warps!.map((w) => ({
+              ...w,
+              keyforms: w.keyforms.filter((k) => !tucked(w).includes(k)),
+            })),
+          };
+    expect(tuckOf(low.rest).length).toBeGreaterThan(0);
+    expect(tuckOf(full.rest)).toHaveLength(tuckOf(low.rest).length);
+    tuckOf(full.rest).forEach((v, i) =>
+      expectNear(v, tuckOf(low.rest)[i], 1e-4 + 1e-9),
+    );
     // The bust's back hair runs off its canvas's bottom edge, which holds it
     // there looking down; on the full body's canvas it ends in view. Only
     // that keyform may differ.
     const uncut = (r: unknown) =>
       parts(r).map((p) =>
         p.id !== "hair_back"
-          ? p
+          ? untied(p)
           : {
               ...p,
               warps: p.warps?.map((w) =>

@@ -1,8 +1,8 @@
 # Iki Character — expressions, motions and loops of the character's own
 
 The path of the **iki-character** skill for an expression, a motion or a loop
-the default animations do not have (ears that droop when sad, a wink, an ear
-flick, a tail's slow sway), and that must survive a re-rig. The rig writes its
+the default animations do not have (ears that droop when sad, a pout, an
+ear flick, a tail's slow sway), and that must survive a re-rig. The rig writes its
 default expressions, motions and loops; the character's own go into the rig as
 `extraExpressions`, `extraMotions` and `extraLoops`, which merge into them, and
 the written `.iki` carries the result. Every step of the route
@@ -43,10 +43,12 @@ what the file already holds, so a restart or a re-rig replays them.
       "parameters": [{ "parameter": "ParamEarPose", "value": -1 }],
     },
     {
-      "id": "wink",
-      "description": "A playful wink: teasing, a shared secret, a joke between friends.",
+      "id": "pout",
+      "description": "Pouting with the eyes aside: sulking, playfully offended, wanting to be coaxed.",
       "parameters": [
-        { "parameter": "ParamEyeLOpen", "value": 0, "blend": "multiply" },
+        { "parameter": "ParamMouthForm", "value": -0.8 },
+        { "parameter": "ParamEyeBallX", "value": 0.8 },
+        { "parameter": "ParamAngleZ", "value": -6 },
       ],
     },
   ],
@@ -96,8 +98,8 @@ curve may name, a loop's own rules); this file does not restate them.
   change: the rest of the default stays. A look the defaults lack is a new id
   with a description a host's picker can choose by: what it shows and when it
   fits, as the defaults' descriptions say (`describe_iki` lists them). A
-  default the rig left out for this character (`angry` without brows) is a new
-  one here and needs its description.
+  default the rig left out for this character (`shy` without a blush or a gaze)
+  is a new one here and needs its description.
 - **A motion group is replaced whole.** An entry named `Nod` replaces every
   clip of the default `Nod`; a motion of the character's own takes a name of
   its own unless the default itself is wrong for this character.
@@ -110,8 +112,7 @@ curve may name, a loop's own rules); this file does not restate them.
   over the format's default, capped at half the clip, and a peak inside that
   time plays scaled down: an ear flick keyed to 1 at 0.12 s of a 0.6 s clip
   reached about 0.45 on a cat-eared import. Give a clip that peaks early a
-  short `fadeIn` and `fadeOut`, as the default `Shake`, `Flinch` and `Bounce`
-  do.
+  short `fadeIn` and `fadeOut`, as every default motion has its own `fadeIn`.
 - **Rest at the ends.** A one-shot starts and ends on the parameter's rest
   value, so it leaves nothing behind. A loop starts and ends on one value at a
   turning point, where the motion slows, so its seam does not show.

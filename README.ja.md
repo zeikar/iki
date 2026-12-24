@@ -201,7 +201,7 @@ requestAnimationFrame(tick);
 player.start();
 ```
 
-組み込みに必要なのは、このモジュールスクリプトだけです。エンジンはアプリについて何も知りません。アプリがパラメータ（口の開きや顔の角度など、名前の付いたスライダー）を設定し、エンジンはそれを描くだけです。自動リギングしたモデルは同じ[標準パラメータ ID](./packages/format/src/parameters.ts) を共有するので、モデルごとに対応付ける必要はありません。表情、モーション、ループ（`Listening`、`Thinking`）、視線ターゲットは、どれも `IkiMotion` の呼び出し 1 つで済みます（[使い方](./packages/engine#motion-drivers)）。
+組み込みに必要なのは、このモジュールスクリプトだけです。エンジンはアプリについて何も知りません。アプリがパラメータ（口の開きや顔の角度など、名前の付いたスライダー）を設定し、エンジンはそれを描くだけです。自動リギングしたモデルは同じ[標準パラメータ ID](./packages/format/src/parameters.ts) を共有するので、モデルごとに対応付ける必要はありません。表情、モーション、ループ（`Listening`、`Thinking`、`Swaying`）、視線ターゲットは、どれも `IkiMotion` の呼び出し 1 つで済みます（[使い方](./packages/engine#motion-drivers)）。
 
 WebGL2 が動く環境ならどこでも動きます。ブラウザ、Electron のウィンドウ、OBS のブラウザソースなどです。ネイティブ版や Unity 版のランタイムはありません。話すキャラクターを作るなら、このループを自分で書く必要はありません。[`@charivo/render-iki`](https://www.npmjs.com/package/@charivo/render-iki) が Charivo のアプリで `.iki` モデルを描画し、Charivo のチャット・音声・リップシンク・表情がモデルを動かします。
 

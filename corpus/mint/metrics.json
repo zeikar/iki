@@ -4,10 +4,10 @@
     "height": 3692
   },
   "partCount": 34,
-  "parameterCount": 32,
+  "parameterCount": 34,
   "atlasBytes": 1467740,
-  "modelBytes": 2357117,
-  "modelSha256": "f9e976731ead0fe05a1e0cf5c45cc423c2ccf606e5a1735b06f237fe5f57194b",
+  "modelBytes": 2405802,
+  "modelSha256": "31195e92323b7aa5044ca3c596fd57d8778400678567da33d79f9a7fe4c72ab2",
   "turn": {
     "achieved": {
       "eyeShift": 0.2265,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2338,
+    "poses": 2362,
     "offenders": []
   },
   "physics": [
@@ -109,20 +109,28 @@
     "Flinch",
     "Bounce",
     "Droop",
+    "Wink",
+    "Giggle",
+    "Bow",
+    "TurnAway",
     "Wave"
   ],
   "loops": [
     "Listening",
-    "Thinking"
+    "Thinking",
+    "Swaying"
   ],
   "expressions": [
     "smile",
     "laugh",
+    "wink",
     "angry",
     "sad",
     "surprised",
     "shy",
     "nervous",
-    "relieved"
+    "relieved",
+    "smug",
+    "unimpressed"
   ]
 }

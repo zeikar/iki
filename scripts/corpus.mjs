@@ -32,8 +32,7 @@
  * entry may hold its own `picture.png` and name itself as the `picture` to
  * supply its own landmarks. An entry's
  * `animations.json` passes its `extraExpressions`, `extraMotions` and
- * `extraLoops` to the rig as those inputs, and its `expressions` and `motions`
- * replace expressions (by id) and motion groups (by name) of the rigged model.
+ * `extraLoops` to the rig as those inputs.
  * A custom-part gate line that fails fails the run unless
  * the character's `accept-gate.json` names it, with the reason. Update mode
  * writes the model to
@@ -286,16 +285,13 @@ async function rig(name, outputPath) {
     // Wave keeps the curve but the drawn corner ink doubles the lip tips.
     ...(cut?.closedMouth && { closedMouth: { line: cut.closedMouth.line } }),
     ...(closedMouth === undefined ? {} : { closedMouth }),
-    ...animations?.extra,
+    ...animations,
   });
   if (!result.ok) {
     console.error(`${name}: ${result.error}`);
     process.exit(1);
   }
 
-  if (animations !== undefined) {
-    await replaceAnimations(name, animations, result.path);
-  }
   let modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
   let folds = result.folds;
@@ -387,80 +383,31 @@ async function rig(name, outputPath) {
 }
 
 /**
- * The entry's `animations.json`, or undefined without one. Its
- * `extraExpressions`, `extraMotions` and `extraLoops` are the rig's inputs of
- * those names, passed as they are (the rig checks them); its `expressions` and
- * `motions` are hand-tuned values no rig input carried when they were tuned,
- * written over the rigged model's own by `replaceAnimations`.
+ * The entry's `animations.json`, or undefined without one: the rig's
+ * `extraExpressions`, `extraMotions` and `extraLoops`, passed as they are (the
+ * rig checks them).
  */
 async function readAnimations(name, characterDir) {
   const file = await readIfExists(path.join(characterDir, "animations.json"));
   if (file === null) {
     return undefined;
   }
-  const {
-    expressions = [],
-    motions = {},
-    extraExpressions,
-    extraMotions,
-    extraLoops,
-    ...unknown
-  } = JSON.parse(file.toString());
-  const extra = { extraExpressions, extraMotions, extraLoops };
-  // A misspelt key would replace nothing and quietly re-baseline on the
-  // default animations.
+  const animations = JSON.parse(file.toString());
+  const { extraExpressions, extraMotions, extraLoops, ...unknown } = animations;
+  // A misspelt key would add nothing and quietly re-baseline on the default
+  // animations.
   if (
     Object.keys(unknown).length > 0 ||
-    !Array.isArray(expressions) ||
-    motions === null ||
-    typeof motions !== "object" ||
-    Array.isArray(motions) ||
-    expressions.length +
-      Object.keys(motions).length +
-      (extraExpressions?.length ?? 0) +
+    (extraExpressions?.length ?? 0) +
       Object.keys(extraMotions ?? {}).length +
       Object.keys(extraLoops ?? {}).length ===
       0
   ) {
     throw new Error(
-      `corpus/${name}/animations.json: expected { "expressions"?: [...], "motions"?: { "<group>": [...] }, "extraExpressions"?: [...], "extraMotions"?: {...}, "extraLoops"?: {...} }, at least one given`,
+      `corpus/${name}/animations.json: expected { "extraExpressions"?: [...], "extraMotions"?: {...}, "extraLoops"?: {...} }, at least one given`,
     );
   }
-  return { expressions, motions, extra };
-}
-
-/**
- * Writes the entry's `animations.json` `expressions` and `motions` over the
- * rigged model's own animations: hand-tuned values no rig input carries. One
- * that names an expression or a motion group the rig no longer makes stops the
- * run, so it cannot go stale unseen.
- */
-async function replaceAnimations(name, { expressions, motions }, modelPath) {
-  if (expressions.length + Object.keys(motions).length === 0) {
-    return;
-  }
-  const model = JSON.parse(await readFile(modelPath, "utf8"));
-  for (const expression of expressions) {
-    const at = (model.expressions ?? []).findIndex(
-      (made) => made.id === expression.id,
-    );
-    if (at === -1) {
-      throw new Error(
-        `corpus/${name}/animations.json: the rig makes no expression ${JSON.stringify(expression.id)}`,
-      );
-    }
-    model.expressions[at] = expression;
-  }
-  for (const [group, clips] of Object.entries(motions)) {
-    if (!Object.hasOwn(model.motions ?? {}, group)) {
-      throw new Error(
-        `corpus/${name}/animations.json: the rig makes no motion ${JSON.stringify(group)}`,
-      );
-    }
-    model.motions[group] = clips;
-  }
-  parseIkiModel(model);
-  await writeFile(modelPath, JSON.stringify(model));
+  return animations;
 }
 
 /**

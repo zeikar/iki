@@ -17,7 +17,12 @@ import {
   meshPoints,
   unionBoxes,
 } from "../src/auto-rig/layout";
-import { mouthForm, mouthFrameOf, mouthWiden } from "../src/auto-rig/drivers";
+import {
+  FROWN_DROP,
+  mouthForm,
+  mouthFrameOf,
+  mouthWiden,
+} from "../src/auto-rig/drivers";
 import {
   CLOSED_MOUTH_EASE,
   CLOSED_SAG_MAX,
@@ -30,6 +35,7 @@ import {
   UPPER_SHARE,
   UPPER_THIN,
   buildMouthRig,
+  frownDepth,
   closedMouthShift,
   columnOfKnot,
   mouthAnchor,
@@ -1768,7 +1774,90 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     }
   });
 
-  it("changes only the five lip parts' MouthOpen warps on the bust, and the mouth grid as far as they reach, and reports the shift", () => {
+  it("frowns a shut mouth to one depth, whatever line it shuts on, and leaves every other mouth alone", () => {
+    const { layers, options } = character({ lips: "inside" });
+    const { frame } = buildMouthRig(mapOf(layers));
+    const mid = (op.x0 + op.x1) / 2;
+    // Canvas px, down: the corners `up` over the middle.
+    const arc = (up: number) =>
+      lineOf(() => 0).map(([x], _i, all): [number, number] => {
+        const u = (x - 0.5 - mid) / ((op.x1 - op.x0) / 2);
+        return [x, all[all.length >> 1][1] - up * u * u];
+      });
+    for (const up of [6, 0, -4]) {
+      const m = generateIkiFromLayerSet(layers, CANVAS, {
+        ...options,
+        closedMouth: { line: arc(up) },
+      });
+      const inner = m.parts.find((p) => p.id === "mouth_inner")!;
+      const pts = meshPoints(
+        inner.mesh!,
+        boxOfLayer(mapOf(layers).get("mouth_inner")!),
+      );
+      /** How far the shut line's ends lie under its middle, of the width a
+       *  full frown is measured over. */
+      const drop = (params: oracle.ParamValues) => {
+        const v = oracle.landVertices(m, "mouth_inner", params);
+        const xs = pts.map(([x]) => x);
+        const at = (x: number) => {
+          const i = xs.reduce(
+            (b, q, k) => (Math.abs(q - x) < Math.abs(xs[b] - x) ? k : b),
+            0,
+          );
+          return [xs[i], v[2 * i + 1]];
+        };
+        const [left, right] = [at(Math.min(...xs)), at(Math.max(...xs))];
+        const u = (right[0] - left[0]) / 2 / frame.half;
+        const middle = at((left[0] + right[0]) / 2)[1];
+        return (middle - (left[1] + right[1]) / 2) / (2 * frame.half) / (u * u);
+      };
+      // Within the lift of a drooping tip and the frown's own narrowing.
+      expect(Math.abs(drop({ [P.MouthForm]: -1 }) - FROWN_DROP)).toBeLessThan(
+        0.03,
+      );
+      // The bend is on that one corner of the lattice: open, at rest and in a
+      // smile the part's own warps are all there is.
+      const bare = structuredClone(m);
+      for (const p of bare.parts)
+        if (/^(mouth|lip)_/.test(p.id)) delete p.warp2d;
+      for (const params of [
+        {},
+        { [P.MouthForm]: 1 },
+        { [P.MouthOpen]: 1, [P.MouthForm]: -1 },
+      ]) {
+        for (const role of ROLES) {
+          expect(oracle.landVertices(m, role, params)).toEqual(
+            oracle.landVertices(bare, role, params),
+          );
+        }
+      }
+    }
+  });
+
+  it("does not let a narrow opening's smile run a frown away", () => {
+    const { layers } = character({ lips: "inside" });
+    const mouth = buildMouthRig(mapOf(layers));
+    const { opening, frame } = mouth;
+    const depthOf = (width: number) => {
+      const mid = (opening.x0 + opening.x1) / 2;
+      return frownDepth({
+        ...mouth,
+        opening: Object.assign(Object.create(opening), {
+          x0: mid - width / 2,
+          x1: mid + width / 2 - 1,
+          centre: mid,
+          // The ends stand 5 px over the middle, however wide.
+          closedCentre: (x: number) => (Math.abs(x - mid) > width / 4 ? 5 : 0),
+        }),
+      });
+    };
+    const full = 2 * frame.half;
+    expect(depthOf(full) - depthOf(full * 0.3)).toBeLessThan(0);
+    expect(depthOf(full * 0.3)).toBeCloseTo(depthOf(full * 0.85), 9);
+    expect(depthOf(full * 0.3) - depthOf(full)).toBeLessThan(2);
+  });
+
+  it("changes only the five lip parts' MouthOpen warps and frown on the bust, and the mouth grid as far as they reach, and reports the shift", () => {
     const { layers, options } = character({ lips: "inside" });
     const reports: ClosedMouthReport[] = [];
     const rig = (line?: [number, number][]) =>
@@ -1790,7 +1879,12 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
       ...m,
       parts: m.parts.map((p) =>
         (ROLES as readonly string[]).includes(p.id)
-          ? { ...p, warps: p.warps!.filter((w) => w.parameter !== P.MouthOpen) }
+          ? {
+              ...p,
+              warps: p.warps!.filter((w) => w.parameter !== P.MouthOpen),
+              // The frown is sized to the shut line it bends.
+              warp2d: undefined,
+            }
           : p,
       ),
       deformers: grid
