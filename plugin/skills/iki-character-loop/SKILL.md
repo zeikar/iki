@@ -224,7 +224,8 @@ corrects it (`full-body.md` Step 2); after that the artist edits its
 no name for) is opt-in, as a full body is. The user supplies
 `<workdir>/custom/` (the canvas-sized PNGs) and `<workdir>/custom-parts.json`
 (the `{ "customParts": [ … ] }` list the artist passes to the rig, as the
-**iki-character** skill's `parts.md` Step 3 says) before the run, or they come from the
+**iki-character** skill's `parts.md` Step 3 says; a full body's `armsBehind` sits
+beside it, with or without a part) before the run, or they come from the
 **iki-character** run that made the character. The loop never draws, places or
 seeds a custom part: the seed lines above create neither, so a character
 without custom parts never has them, and on a restart both are kept as they
@@ -300,7 +301,7 @@ changing any of them mid-loop or on a restart invalidates every prior score.
    Step 2.
 
    **Check the custom gate before anything else this round**, when
-   `custom-parts.json` is non-empty and the artist returned a model: before
+   `custom-parts.json` lists a part and the artist returned a model: before
    item 2's reading, any gate (item 3) and any render. The artist's `CUSTOM:`
    block (the promoted model's; the measuring rig's reading under `BAKES:` is
    not judged) must end `CUSTOM GATE pass`. A missing block is a fail, and so

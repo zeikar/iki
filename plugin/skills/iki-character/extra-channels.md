@@ -137,10 +137,11 @@ line reads; this file does not restate them.
   wings a little. A second, softer spring on the tips alone makes them trail.
   Feed them `ParamBodyAngleX` and `ParamBodyAngleZ` with a share of
   `ParamAngleX`, in lag mode, since the default motions turn the head alone.
-  The gate counts the shirt the bow bares as it swings: tails swinging 12 px on
-  a 400 px face passed and 20 px failed `EXPOSED`. Past that, look at the shirt
-  under it at both ends of the swing; drawn whole, it is the art you want, so
-  say so in the report instead of cutting the swing.
+  The gate counts the shirt the bow bares as it swings (`EXPOSED`): about 10 px
+  at the tails passes on a 400 px face, less for wide ones. For a character of
+  parts a fail blocks the model, so keep the swing inside it. A picture's import
+  accepts that fail (`custom-parts.md` there): look at the shirt under the bow at
+  both ends of the swing, and report it.
 - **A custom part tied to a part the channel moves** (a hairpin on the
   fringe) comes off it. Either keep the channel's field at zero over the tied
   part's whole footprint on the anchor, or name the custom part in a target on
