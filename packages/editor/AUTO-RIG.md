@@ -1161,7 +1161,9 @@ under its own elbow cap, whose round would show. The arm layer is drawn on
 under the body's edge, its shoulder round whole, and the pivot is read off it
 as ever. Cover is the body's alpha of 0.5 and up, so the soft half of its edge
 blends with what lies behind the arm, not with the arm: a contrasting back
-hair shows there as a hairline, which is the art's to darken. `checkArmsBehind` refuses with `DrawnArmError` at the field's path
+hair shows there as a hairline, which is the art's to darken. The elbow has
+to hang clear of the body: the cap is not hidden, and where the body covers
+the joint its round lies on the jacket. `checkArmsBehind` refuses with `DrawnArmError` at the field's path
 (`armsBehind[0]`): not an array, an entry but `"L"` / `"R"`, a side twice, a
 side without its arm layer, and a side in `drawnArms`, which is one piece with
 no forearm to pass in front. A custom part's `occlusion` cannot name such an
@@ -1809,15 +1811,15 @@ refusal rigs nothing.
   two parameters gets two warps.
 - **Two chains** — the chain above the part has to be solvable in closed
   form: `headDeformer`, bare or under the body warp (the hair and a custom
-  part), or the root body warp itself (`body`). On the head's chain the solve
+  part), or the root body warp itself (`body`, and a custom part on it). On the head's chain the solve
   above holds. On the body warp the world is the identity at rest and at the
   stop (the warp's own motion on a declared parameter is zero and its lattice
   maps a point inside it to itself), so the offset is the written
   displacement. The lattice ends `BODY_GRID_PAD` (6 px) past the body's box
-  and the pivots, and the engine pins what leaves it, so the body has a room:
-  for each body vertex and each axis, the lowest and the highest displacement
+  and the pivots, and the engine pins what leaves it, so what hangs there
+  has a room: for each vertex and each axis, the lowest and the highest displacement
   over one parameter's stops and end keys (rest counts as zero), summed over
-  every declared parameter that moves `body`, must leave the rest position
+  every declared parameter that moves the part, must leave the rest position
   inside the lattice or on its edge (an epsilon of 1e-9 px for floating-point
   arithmetic alone). The check is on the channels' sum, once every target is
   solved, so two channels that each fit and leave together are refused; the

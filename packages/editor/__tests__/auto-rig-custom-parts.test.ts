@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BakeError,
   EditorDocument,
   generateIkiFromLayerSet,
   type CustomPart,
@@ -692,6 +693,36 @@ describe("customParts in the generated rig", () => {
       expect(() => rig({ bakes: target("ParamBodyAngleX", 10) })).toThrow(
         /^bakes\.targets\[0\]\.parts\[0\]: "bow" hangs on bodyWarp/,
       );
+    });
+
+    it("refuses a bake that takes it off the warp's lattice", () => {
+      const box = { ...bow.layer.bbox, x: body.x };
+      const edge = {
+        ...bow,
+        layer: { ...bow.layer, bbox: box },
+        tie: [box.x + 4, tie[1]],
+      } as CustomPart;
+      const pull = (dx: number) =>
+        rig({
+          customParts: [edge],
+          extraParameters: [sway],
+          bakes: {
+            targets: [
+              {
+                param: sway.id,
+                parts: ["bow"],
+                grid: { cols: 1, rows: 1 },
+                stops: { 1: Array.from({ length: 4 }, () => [dx, 0]) },
+              },
+            ],
+          },
+        });
+      const warp = model.deformers!.find((d) => d.id === "bodyWarp")!;
+      if (warp.kind !== "warp") throw new Error("bodyWarp is not a warp");
+      const room = box.x - (warp.grid.points[0] + fb.canvas.width / 2);
+      expect(room).toBeGreaterThanOrEqual(6);
+      expect(() => pull(-room)).not.toThrow();
+      expect(() => pull(-room - 1)).toThrow(BakeError);
     });
   });
 

@@ -280,6 +280,9 @@ previews (`preview.png`, `preview-pose.png`).
   Draw the arm on under the body, below the shoulder too, or a lifted arm bares
   its cut end. Back hair in a bright colour behind that seam reads as a dotted
   line along the body's edge: darken it there, where both cover it at rest.
+  The elbow has to hang clear of the body, since its round cap is drawn in
+  front. In the loop, `armsBehind` goes into `custom-parts.json` beside
+  `customParts`, where the artist finds it.
 - An atlas page can reach 4096 px on a side. A device whose WebGL limit is
   2048 then loads the model with those parts untextured; a limit of 4096 or
   more is near universal.

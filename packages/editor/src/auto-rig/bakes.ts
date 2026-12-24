@@ -351,7 +351,7 @@ function checkTarget(
     if (custom !== undefined) {
       if (custom.deformer === BODY_WARP_ID && !declared.has(info.id)) {
         throw new BakeError(
-          `${pat}: "${custom.id}" hangs on ${BODY_WARP_ID}, and its motion on ${info.id} is the body's own; a bake moves it only on a parameter extraParameters declares`,
+          `${pat}: "${custom.id}" hangs on ${BODY_WARP_ID}, where a bake moves it only on a parameter extraParameters declares, not on ${info.id}`,
         );
       }
       boxes.push(custom.layer.bbox);

@@ -71,7 +71,7 @@ You own the character assets. You do not own the packages.
   `after` and `occlusion`. `<workdir>/custom/` holds the custom layers as
   supplied: you do not draw or redraw them, and art that is wrong goes back to
   the user under `BLOCKED`. A custom PNG never goes in `layers/` or the parts
-  dir. The bake files below live in `<workdir>/custom/` too, and are yours.
+  dir. The file may also hold `armsBehind` (`full-body.md` Step 3). The bake files below live in `<workdir>/custom/` too, and are yours.
 - `<workdir>/bakes.json` — `{ "bakes": { … } }`, what moves the custom parts
   when a parameter does (`parts.md` Step 3's `bakes`). You
   derive it with the procedure under Rig, and edit it by that procedure only.
@@ -362,7 +362,8 @@ and how a new character's round-1 compose corrects the provisional
 
    Read `<workdir>/custom-parts.json` and, when its list is not empty, pass it
    as `customParts` on every rig of the round (a candidate pair's too), with
-   each `path` under `<workdir>/custom/`. The result's one `CUSTOM <id>: …` line
+   each `path` under `<workdir>/custom/`. Its `armsBehind`, when it has one, goes
+   on every rig as it is, the list empty or not. The result's one `CUSTOM <id>: …` line
    per part (or its `customParts.parts` entries) comes after the `HAIRSIDE`
    lines, then the `BAKE` lines and the gate's (below); quote them under
    `CUSTOM:` in your report. A part with an `occlusion` has its line end
@@ -415,7 +416,10 @@ and how a new character's round-1 compose corrects the provisional
 
    **Baking the custom parts.** An unbaked custom part stays where it was
    placed while the head turns, rolls and nods, so a character with custom
-   parts gets a `<workdir>/bakes.json`, made in this order:
+   parts gets a `<workdir>/bakes.json`, made in this order (a part whose
+   `deformer` is `bodyWarp` rides the torso and is left out of it: a bake on the
+   rig's own parameters is refused; with no other part there is no
+   `bakes.json`):
    1. Rig the bare model: the round's layers, `rigPlan`, `patches` and
       `customParts`, and no `bakes`, straight to `<workdir>/custom/bare.iki`.
       It is a measuring model: no later step renders, scores or keeps it, and

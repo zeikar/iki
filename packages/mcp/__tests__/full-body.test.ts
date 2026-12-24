@@ -959,6 +959,50 @@ describe("drawnArms", () => {
     expect(fs.existsSync(refusedPath)).toBe(false);
   }, 120_000);
 
+  it("hangs a custom part on the body, and its gate passes", async () => {
+    const { width, height } = await sharp(layers[0].path).metadata();
+    const box = { left: Math.round(width / 2) - 40, width: 80, height: 40 };
+    const top = shoulderOf("arm_L")[1] + 40;
+    const png = path.join(out, "bow.png");
+    await sharp({
+      create: { width, height, channels: 4, background: "#0000" },
+    })
+      .composite([
+        {
+          input: await sharp({
+            create: { ...box, channels: 4, background: "#c02040" },
+          })
+            .png()
+            .toBuffer(),
+          left: box.left,
+          top,
+        },
+      ])
+      .png()
+      .toFile(png);
+    const outPath = path.join(out, "bow.iki");
+    const rigged = await autoRigFromLayers({
+      layers,
+      outputPath: outPath,
+      customParts: [
+        {
+          id: "bow",
+          path: png,
+          anchor: "body",
+          tie: [box.left + 40, top + 10],
+          after: "body",
+          deformer: "bodyWarp",
+        },
+      ],
+    });
+    if (!rigged.ok) throw new Error(`rig failed: ${rigged.error}`);
+    expect(rigged.customParts!.gate).toMatchObject({ ok: true, failed: [] });
+    const { parts } = parseIkiModel(
+      JSON.parse(fs.readFileSync(outPath, "utf8")),
+    );
+    expect(parts.find((p) => p.id === "bow")!.deformer).toBe("bodyWarp");
+  }, 120_000);
+
   it("prints the DRAWNARMS line right after the RIGPLAN line, and none without the input", async () => {
     const server = createIkiMcpServer();
     const client = new Client({ name: "t", version: "0" });

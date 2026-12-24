@@ -609,39 +609,52 @@ describe("the other drivers", () => {
     expect(minV).toBeCloseTo((12 - 2) / lash.bbox.h, 2);
   });
 
-  it("leaves the flicks out of the lash's body, however wide the picture draws them, and keeps its sloping ends", () => {
-    // A body 16 px thick, falling 1 px a column over its outer 40 columns,
-    // with a flick 11 columns wide standing on it and a wing 13 wide under it.
-    const [w, h, x0, y0] = [150, 90, 600, 400];
+  describe("the lash's body", () => {
+    // 16 px thick and 150 columns long, falling 1 px a column over its outer
+    // 40, with whatever else `also` paints.
     const top = (c: number) => 24 + Math.max(0, 40 - c, c - 109);
-    const inBody = (c: number, r: number) => r >= top(c) && r < top(c) + 16;
-    const flick = (c: number, r: number) =>
-      Math.abs(c - 90) <= 5 && r >= 2 && r < 30;
-    const wing = (c: number, r: number) =>
-      Math.abs(c - 60) <= 6 && r >= 30 && r < 80;
-    const rowRuns = Array.from({ length: h }, (_, r) => {
-      const runs: number[] = [];
-      for (let c = 0; c <= w; c++) {
-        const on = (k: number) =>
-          k >= 0 && k < w && (inBody(k, r) || flick(k, r) || wing(k, r));
-        if (on(c) !== on(c - 1)) runs.push(x0 + c);
+    const inBody = (c: number, r: number) =>
+      c < 150 && r >= top(c) && r < top(c) + 16;
+    /** How far the read body's edges lie from the drawn ones, at worst. */
+    const worst = (w: number, also: (c: number, r: number) => boolean) => {
+      const [h, x0, y0] = [90, 600, 400];
+      const rowRuns = Array.from({ length: h }, (_, r) => {
+        const on = (c: number) =>
+          c >= 0 && c < w && (inBody(c, r) || also(c, r));
+        const runs: number[] = [];
+        for (let c = 0; c <= w; c++) if (on(c) !== on(c - 1)) runs.push(x0 + c);
+        return runs;
+      });
+      const layer = {
+        ...character().layers.find((l) => l.role === "lash_L")!,
+        bbox: { x: x0, y: y0, w, h },
+        rowRuns,
+      };
+      const b = boxOfLayer(layer);
+      const { body } = lashShape(layer, b);
+      let most = 0;
+      for (let c = 0; c < 150; c++) {
+        const [up, down] = body(b.x0 + c + 0.5)!;
+        const [du, dd] = [b.y1 - up - top(c), b.y1 - down - (top(c) + 16)];
+        most = Math.max(most, Math.abs(du), Math.abs(dd));
       }
-      return runs;
-    });
-    const layer = {
-      ...character().layers.find((l) => l.role === "lash_L")!,
-      bbox: { x: x0, y: y0, w, h },
-      rowRuns,
+      return most;
     };
-    const b = boxOfLayer(layer);
-    const shape = lashShape(layer, b);
-    // The bend beside the wing comes out up to 3 px softer; left in, the flick
-    // would be 22 px off and the wing 40.
-    for (let c = 0; c < w; c++) {
-      const [up, down] = shape.body(b.x0 + c + 0.5)!;
-      expect(Math.abs(b.y1 - up - top(c))).toBeLessThanOrEqual(3);
-      expect(Math.abs(b.y1 - down - (top(c) + 16))).toBeLessThanOrEqual(3);
-    }
+
+    it("leaves the flicks out, however wide the picture draws them, and keeps its sloping ends", () => {
+      const flick = (c: number, r: number) =>
+        Math.abs(c - 90) <= 5 && r >= 2 && r < 30;
+      const wing = (c: number, r: number) =>
+        Math.abs(c - 60) <= 6 && r >= 30 && r < 80;
+      // The bend beside the wing comes out up to 3 px softer; left in, the
+      // flick would be 22 px off and the wing 40.
+      expect(worst(150, (c, r) => flick(c, r) || wing(c, r))).toBeLessThan(4);
+    });
+
+    it("keeps its sloping end when a speck lies past a gap beside it", () => {
+      const speck = (c: number, r: number) => c >= 172 && r >= 40 && r < 43;
+      expect(worst(175, speck)).toBeLessThan(2);
+    });
   });
 
   describe("the lower lash", () => {
