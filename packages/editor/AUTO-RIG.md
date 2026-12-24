@@ -723,13 +723,14 @@ With `turn.angle` 28 the six corpus characters whose heads turn as a rotation ri
 without a fold at 18, 25 and 30. The least cell keeps 0.23 at 18 and 0.17 at 25
 (silver-hood's bangs), and 0.12 at 30 (mint-locks' side lock). Stella's `tune.mjs`
 narrows the jaw's turn after the rig, and her jaw then keeps less: 0.19 at 18, 0.13 at
-25, and 0.08 at 30, which the fold report names. Bangs that only just cover the top of the plate, or leave a temple bare, have the
-least room: read the report, and lower the angle where it names `hair_front`.
+25, and 0.08 at 30, which the fold report names. Bangs that only just cover the top of
+the plate, or leave a temple bare, have the least room: read the report, and lower the
+angle where it names `hair_front`.
 
 A fix measured against the profile's nod does not carry over: the parts Stella and
 kuro bake to the head (the star; the pout and the cat ears) slip on the nod until their
-`bakes.json` is read again, and Stella's `tune.mjs` was sized for the old one. No
-corpus character raises the field yet. A hard ornament painted on the side of the
+`bakes.json` is read again, and Stella's `tune.mjs` was sized for the old one. So bob,
+mint, mint-locks and silver-hood nod at 18, and those two do not yet. A hard ornament painted on the side of the
 bangs shears with them (kuro's hairpin): make it a `rigid` custom part.
 
 ## The plate, the neck and the ears
