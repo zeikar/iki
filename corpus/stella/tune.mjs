@@ -3,11 +3,8 @@ const Y = "ParamAngleY";
 
 export function tuneStella(model) {
   const part = (id) => model.parts.find((p) => p.id === id);
-  const face = part("face");
-  const angles = model.deformers.find((d) => d.id === "eyeWarp_L").warp2d
-    .valuesX;
-  tuneFace(face, angles);
-  tuneHair(part, angles);
+  tuneFace(part("face"));
+  tuneHair(part);
   turnNeck(part("body"));
 }
 
@@ -35,12 +32,13 @@ function shape(part, parameter, travel) {
   }
 }
 
-function tuneFace(face, angles) {
+function tuneFace(face) {
   // The nose's glint was painted onto the face, 17 px above the nose.
-  // Carry the paint with the nose, tapering to zero before the outline.
+  // The skin keeps up with the nose but for 17 px on a full turn and 23 px
+  // on a full nod. Add those, tapering to zero before the outline.
   const bridge = (x, y) =>
     Math.min(1, Math.max(0, (121 - Math.hypot(x - 5, y - 141)) / 104));
-  shape(face, X, (x, y, d) => d + 46 * bridge(x, y));
+  shape(face, X, (x, y, d) => d + 17 * bridge(x, y));
   shape(face, Y, (x, y, d, v) => {
     // On a high diagonal the near jaw bends inward. Let the two sides
     // rise a little less while the tip of the chin keeps its path.
@@ -49,25 +47,25 @@ function tuneFace(face, angles) {
     return d + 23 * bridge(x, y) - jaw;
   });
 
-  // Only the far ear moves less than 10 px at full turn on Stella's
-  // cut (the cheek moves 23 px). Let the lobe disappear behind the
-  // cheek gradually, sampling the same angles as the eyes.
-  const turn = face.warps.find((w) => w.parameter === X);
-  const [left, rest, right] = turn.keyforms;
-  turn.keyforms = angles.map((value) => {
-    if (!value) return rest;
-    const t = value / 30;
-    const key = value < 0 ? left : right;
-    return {
-      value,
-      offsets: key.offsets.map((d, i) => {
-        const farEar = i % 2 === 0 && Math.abs(d) * face.width < 10;
-        const tuck = farEar ? (36 * t) / face.width : 0;
-        return Number((Math.abs(t) * (d - tuck)).toFixed(6));
-      }),
-    };
-  });
+  smoothChin(face);
   roundChin(face);
+}
+
+// The chin leads the turn, which bends the far jaw line where one mesh cell
+// meets the next. Spread that lead over the whole tip.
+function smoothChin(face) {
+  const { keys, at, smooth } = turnField(face);
+  keys.forEach(({ value, offsets }, k) => {
+    if (!value) return;
+    at.forEach(([x, y], i) => {
+      const calm = ease(75, 35, y) * ease(125, 80, Math.abs(x));
+      if (!calm) return;
+      const [dx] = smooth(k, x, y);
+      offsets[2 * i] = Number(
+        mix(offsets[2 * i], dx / face.width, calm).toFixed(5),
+      );
+    });
+  });
 }
 
 function roundChin({ mesh, width, height, transform, texture }) {
@@ -95,88 +93,132 @@ function mix(a, b, t) {
   return a + (b - a) * t;
 }
 
-// The two layers share the same outline above Stella's ears. Fit an
-// ellipse to that ink in model pixels, with its top at y = 550.
+// The ink both hair layers share above her ears, in model pixels.
 const crown = { y: 294, rx: 248, ry: 256 };
-
-// The rim barely travels. The parting rolls around it and the bangs
-// lead the turn. Both layers sample this surface at the same angles.
-function hairTurn(id, x, y, t) {
-  const u = Math.abs(x);
-  const side = Math.sign(x);
+// 0 on her axis, 1 on that ink.
+function rimAt(x, y) {
   const h = Math.max(0, y - crown.y);
-  const top = ease(250, 550, y);
-  const angle = (Math.PI / 18) * t * top;
-  const radius = crown.rx + 45 * ease(482, 225, y);
-  const depth = 1 - (Math.min(u, 266) / radius) ** 2 - (h / crown.ry) ** 2;
-  const lead = 73 - 13 * ease(400, 230, y);
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  let dx =
-    x * (cos - 1) + h * sin + t * lead * depth - 0.04 * t * t * x * (1 - top);
-  let dy = h * (cos - 1) - x * sin;
-
-  if (id === "hair_back") {
-    // The wave behind the near ear comes into view. The outer curls
-    // turn away from the nose, progressively less past the shoulders.
-    const loose = ease(385, 173, y);
-    const shoulder = ease(130, -245, y);
-    const outer = ease(160, 330, u - 130 * shoulder);
-    const drape = ease(20, -415, y);
-    const inner = 25 * (1 - shoulder) - 0.035 * t * x;
-    const rear = -45 + 23 * drape + 0.048 * t * x * (1 - drape);
-    const lift = (20 - 14 * drape) * ease(120, 270, u);
-    // Keep the second copy of the crown outline under the first.
-    const inset = 0.025 * t * t * ease(320, 442, y);
-    return [
-      mix(dx, t * mix(inner, rear, outer), loose) - inset * x,
-      mix(dy, t * side * lift, loose) - inset * h,
-    ];
-  }
-
-  const far = (1 + t * side) / 2;
-  if (id === "hair_front") {
-    // Locally undo the shear where the star is painted into the bangs.
-    const pin = Math.exp(-((x - 167) ** 2 + (y - 331) ** 2) / (2 * 42 ** 2));
-    dx += 0.29 * (x - 167) * pin * t;
-    dy = mix(dy, -5 * t, pin);
-  } else {
-    const hanging = ease(190, -242, y);
-    dx = mix(dx, t * (33 - 22 * far), hanging);
-    dy += 20 * side * t * hanging;
-  }
-
-  // Keep the dark roots over the temples. The far lock curves inward
-  // below the eye. Both corrections reach across the fringe/lock join.
-  const temple = ease(109, 205, u) * ease(317, 230, y) * ease(133, 209, y);
-  const cheek = ease(190, 98, y) * ease(-182, 71, y);
-  dx -= t * (18 * (1 - far) * temple + 12 * far * cheek);
-  return [dx, dy];
+  return (x / crown.rx) ** 2 + (h / crown.ry) ** 2;
 }
 
-function turnHair(hair, angles) {
-  const { id, transform, width, height, mesh, warps } = hair;
-  const turn = warps.find((w) => w.parameter === X);
-  turn.keyforms = angles.map((value) => {
-    const offsets = [];
-    for (let i = 0; i < mesh.vertices.length; i += 2) {
-      const x = transform.x + mesh.vertices[i] * width;
-      const y = transform.y + mesh.vertices[i + 1] * height;
-      const [dx, dy] = hairTurn(id, x, y, value / 30);
-      offsets.push(
-        Number((dx / width).toFixed(5)),
-        Number((dy / height).toFixed(5)),
-      );
-    }
-    return { value, offsets };
+// A part's turn in model pixels, and an average of it over about a cell of
+// the mesh, for places where the cells show in a projected line.
+function turnField({ transform, mesh, width, height, warps }) {
+  const keys = warps.find((w) => w.parameter === X).keyforms;
+  const reach = 34;
+  const at = [];
+  for (let i = 0; i < mesh.vertices.length; i += 2) {
+    at.push([
+      transform.x + mesh.vertices[i] * width,
+      transform.y + mesh.vertices[i + 1] * height,
+    ]);
+  }
+  const moves = keys.map(({ offsets }) =>
+    at.map((_, i) => [offsets[2 * i] * width, offsets[2 * i + 1] * height]),
+  );
+  // A local straight-line fit, so the average holds up at the mesh's edge.
+  const smooth = (k, x, y) => {
+    const m = [0, 0, 0, 0, 0, 0];
+    const r = [
+      [0, 0, 0],
+      [0, 0, 0],
+    ];
+    at.forEach(([px, py], i) => {
+      const u = (px - x) / reach;
+      const v = (py - y) / reach;
+      const w = Math.exp(-(u * u + v * v) / 2);
+      if (w < 1e-4) return;
+      [1, u, v, u * u, u * v, v * v].forEach((q, n) => (m[n] += w * q));
+      for (const j of [0, 1])
+        [1, u, v].forEach((q, n) => (r[j][n] += w * q * moves[k][i][j]));
+    });
+    const [a, b, c, d, e, f] = m;
+    const det = a * (d * f - e * e) - b * (b * f - e * c) + c * (b * e - d * c);
+    return r.map(
+      ([p, q, s]) =>
+        (p * (d * f - e * e) - b * (q * f - e * s) + c * (q * e - d * s)) / det,
+    );
+  };
+  return { keys, at, smooth };
+}
+
+// Both layers draw the outline of her crown. Near it, turn the bangs as the
+// back hair behind them turns, so the two lines stay one. The projection is
+// steepest at the edge, where the mesh would draw it as a wave: take both
+// turns from their averages there.
+function shareRim(front, back) {
+  const [bangs, behind] = [turnField(front), turnField(back)];
+  bangs.keys.forEach(({ value, offsets }, k) => {
+    if (!value) return;
+    bangs.at.forEach(([x, y], i) => {
+      const r = rimAt(x, y);
+      const low = ease(190, 300, y);
+      const calm = ease(0.2, 0.5, r) * low;
+      if (!calm) return;
+      const own = bangs.smooth(k, x, y);
+      const rear = behind.smooth(k, x, y);
+      const share = ease(0.4, 1, r) * low;
+      [front.width, front.height].forEach((size, j) => {
+        const eased = mix(own[j], rear[j], share) / size;
+        offsets[2 * i + j] = Number(
+          mix(offsets[2 * i + j], eased, calm).toFixed(5),
+        );
+      });
+    });
   });
 }
 
-function tuneHair(part, angles) {
+// The projected turn squeezes the star with the bangs it is painted on.
+// Hold most of its shape; a flat pin still foreshortens a little.
+const star = { x: 167, y: 331 };
+function holdStar(hair) {
+  const { width, height, transform, mesh, warps } = hair;
+  const place = (i) => [
+    transform.x + mesh.vertices[i] * width,
+    transform.y + mesh.vertices[i + 1] * height,
+  ];
+  const at = (i) => {
+    const [x, y] = place(i);
+    return Math.hypot(x - star.x, y - star.y);
+  };
+  for (const { value, offsets } of warps.find((w) => w.parameter === X)
+    .keyforms) {
+    if (!value) continue;
+    let sum = 0;
+    const mid = [0, 0];
+    for (let i = 0; i < offsets.length; i += 2) {
+      const w = Math.exp(-(at(i) ** 2) / (2 * 14 ** 2));
+      sum += w;
+      mid[0] += w * offsets[i];
+      mid[1] += w * offsets[i + 1];
+    }
+    for (let i = 0; i < offsets.length; i += 2) {
+      // Let go before the rim, which stays with the back hair.
+      const hold =
+        0.9 * ease(130, 36, at(i)) * ease(0.92, 0.6, rimAt(...place(i)));
+      for (const j of [0, 1])
+        offsets[i + j] = Number(
+          mix(offsets[i + j], mid[j] / sum, hold).toFixed(5),
+        );
+    }
+  }
+}
+
+function tuneHair(part) {
   const front = part("hair_front");
   const back = part("hair_back");
   const locks = [part("hair_side_L"), part("hair_side_R")];
-  for (const hair of [front, back, ...locks]) turnHair(hair, angles);
+  shareRim(front, back);
+  holdStar(front);
+  // The turn opens skin between the near ear and the lock in front of it.
+  // Let the lock, and the bangs over its root, stay back by the gap.
+  for (const hair of [front, ...locks]) {
+    shape(hair, X, (x, y, d, v) => {
+      if (x * v > 0) return d;
+      const temple = ease(100, 150, Math.abs(x)) * ease(330, 235, y);
+      return d - 17 * temple * ease(40, 150, y);
+    });
+  }
 
   // On the way down the rig rolls the parting on both layers.
   shape(back, Y, (x, y, d, v) => {

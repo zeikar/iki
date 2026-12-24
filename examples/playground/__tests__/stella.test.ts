@@ -81,7 +81,7 @@ describe("playground's starting model", () => {
     }
   });
 
-  it("opens up the near side of the hair even with the springs at rest", () => {
+  it("turns the bangs over the back hair and keeps the crown one outline", () => {
     const model = parseIkiModel(raw);
     const hair = ["hair_front", "hair_back"];
     const rest = landParts(model, {}, hair);
@@ -92,10 +92,24 @@ describe("playground's starting model", () => {
         const i = nearest(points, x, y);
         return sign * (turn.get(id)![i] - points[i]);
       };
-      // The parting follows the nose. The wave behind the near ear
-      // should move the other way, even when the head has stopped.
-      expect(travel("hair_front", 0, 505)).toBeGreaterThan(0);
-      expect(travel("hair_back", -sign * 276, 183)).toBeLessThan(0);
+      // The parting follows the nose and leaves the wave behind the near ear
+      // in place, which opens up that side.
+      const parting = travel("hair_front", 0, 505);
+      expect(parting).toBeGreaterThan(30);
+      expect(travel("hair_back", -sign * 276, 183)).toBeLessThan(0.3 * parting);
+      // Both layers draw the crown's outline: apart, it shows twice. The star
+      // sits right beside it on her left.
+      for (const side of [-1, 1]) {
+        for (const [x, y] of [
+          [234, 334],
+          [208, 417],
+          [154, 495],
+        ]) {
+          const front = travel("hair_front", side * x, y);
+          const back = travel("hair_back", side * x, y);
+          expect(Math.abs(front - back)).toBeLessThan(9);
+        }
+      }
     }
   });
 

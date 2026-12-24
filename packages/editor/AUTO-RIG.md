@@ -205,7 +205,8 @@ pairs across a turn-nod sweep the near eye looked less stretched at 1.05
 of its rest width. A `turn.eyeForeshorten` ladder on that candidate favoured
 1 over 1.25 on all three, preserving a rounder far iris. We kept the far
 eye's earlier travel to leave space by the side locks. The three pictures
-also read better with `hair.follow` 1.65 in their own rig plans. The
+also read better with `hair.follow` 1.65 in their own rig plans (Stella's has
+since moved to `turn.angle`). The
 stronger follow could pull other hair past its backing, so the shared
 default stays at 1.
 
@@ -505,7 +506,7 @@ re-derived, as after any plan change).
 
 Read on 2026-12-19 on five corpus characters' role layers (Stella without her
 tuning step, twin-tails without its tails), each plan as the corpus rigged it
-then (bob and silver-hood have since moved to `turn.angle`, under which the field
+then (all but twin-tails have since moved to `turn.angle`, under which the field
 has no effect), through `render_rig_plan_ladder` at 0.5, 0.75 and 1 with the
 sweep. At every
 value the field was in effect (`clamped` null), `turn.achieved` equalled the
@@ -526,14 +527,7 @@ three quarters of these). In the ±30 crops and the sweep sheets the parting and
 the crown's paint travel along the outline at 1, where at 0 the face slides
 under still hair, and nothing new shows: no forehead bared at the far temple,
 no kink at the start row, no shearing between the two hair layers at the top,
-no side lock parting from the bangs at its root. The recommended top stays at 1. Stella's own
-`hairTurn` (`corpus/stella/tune.mjs`) moves more than the rig does at 1: over the vertices
-above the eye row her `ParamAngleX` ±30 offsets differ from the rig's at 1 by
-up to 72 px on `hair_front` (median 20), 98 px on `hair_back` (median 30) and
-33–41 px on the side locks (medians 12–25), and no vertex of `hair_front` or
-`hair_back` is within 2 px at ±30. At ±15 the gaps are about half of those at
-±30, the rig's ±15 being interpolated between its 0 and ±30 stops. Her script
-keeps its own turn.
+no side lock parting from the bangs at its root. The recommended top stays at 1.
 
 ### The projected turn
 
@@ -560,7 +554,7 @@ turn is the angle.
 - **The bangs** lie at 1.06 R, their rows smaller circles up the dome, their
   outline held; `hair.follow` is their angle over the head's, cut at 1.2 (and
   at 45° in all) and reported `clamped`: past it the forehead under them shears
-  off the eyes' rows, so a `follow` tuned for the parallax (Stella's 1.65) does
+  off the eyes' rows, so a `follow` tuned for the parallax (Wave's 1.65) does
   not carry over.
 - **The skin.** A row of the face stands forward of the head's axis, so turned
   it is as wide as before and both its outlines go by R·sin times how far
