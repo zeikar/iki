@@ -5,9 +5,9 @@
   },
   "partCount": 39,
   "parameterCount": 29,
-  "atlasBytes": 1274978,
-  "modelBytes": 3265928,
-  "modelSha256": "4109ac34949396178f636855bf70f35a83b3b5652a7a3c980cf4818beaf86b00",
+  "atlasBytes": 1260990,
+  "modelBytes": 3286943,
+  "modelSha256": "8c1a156057ffd9efb572be9d100a358ce9811bdd8cc10b193866f62943133c67",
   "turn": {
     "achieved": {
       "eyeShift": 0.2711,
@@ -685,7 +685,7 @@
               9.81,
               6.643
             ],
-            "travel": 15.527
+            "travel": 14.613
           },
           {
             "param": "ParamAngleY",
@@ -745,7 +745,7 @@
               6.483,
               9.494
             ],
-            "travel": 15.961
+            "travel": 14.755
           },
           {
             "param": "ParamAngleY",
@@ -809,7 +809,7 @@
               111.85,
               111.106
             ],
-            "travel": 235.826
+            "travel": 231.676
           },
           {
             "param": "ParamAngleY",

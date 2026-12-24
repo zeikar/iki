@@ -6,8 +6,8 @@
   "partCount": 29,
   "parameterCount": 25,
   "atlasBytes": 654966,
-  "modelBytes": 1590612,
-  "modelSha256": "cba58007e8312e85a244053b0fc36aff922042384343a70a1e4b97424367c879",
+  "modelBytes": 1631648,
+  "modelSha256": "86c5187898fe0ed432510bfb3bd18b52b352951e2073b07b7f4004f4379c4749",
   "turn": {
     "achieved": {
       "eyeShift": 0.1453,
@@ -164,9 +164,9 @@
           "ratio": 0.87,
           "pose": "ParamAngleZ=30 ParamHairBackSway=-20"
         },
-        "tiePx": 0.116,
+        "tiePx": 0.249,
         "slide": {
-          "px": 19.649,
+          "px": 19.804,
           "onAnchorPx": 4.622
         },
         "exposed": {
@@ -182,10 +182,10 @@
           {
             "param": "ParamAngleX",
             "fromBare": [
-              15.495,
-              26.071
+              15.496,
+              26.07
             ],
-            "travel": 21.405
+            "travel": 17.914
           },
           {
             "param": "ParamAngleY",
@@ -198,16 +198,16 @@
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              102.225,
-              102
+              102.19,
+              101.982
             ],
-            "travel": 136.545
+            "travel": 136.546
           },
           {
             "param": "ParamBodyAngleZ",
             "fromBare": [
-              29.219,
-              29.184
+              29.163,
+              29.071
             ],
             "travel": 80.472
           },
@@ -228,10 +228,10 @@
           "ratio": 0.876,
           "pose": "ParamAngleZ=30 ParamBodyAngleZ=10"
         },
-        "tiePx": 0.114,
+        "tiePx": 0.248,
         "slide": {
-          "px": 18.643,
-          "onAnchorPx": 3.433
+          "px": 18.692,
+          "onAnchorPx": 3.55
         },
         "exposed": {
           "hiddenPx": 260,
@@ -249,7 +249,7 @@
               25.064,
               18.349
             ],
-            "travel": 17.546
+            "travel": 14.055
           },
           {
             "param": "ParamAngleY",
@@ -262,16 +262,16 @@
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              102.01,
-              102.211
+              101.979,
+              102.191
             ],
-            "travel": 136.763
+            "travel": 136.764
           },
           {
             "param": "ParamBodyAngleZ",
             "fromBare": [
-              29.202,
-              29.2
+              29.149,
+              29.084
             ],
             "travel": 80.561
           },
@@ -290,12 +290,12 @@
         "ok": true,
         "folds": {
           "ratio": 1,
-          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
         },
         "tiePx": 1.1,
         "slide": {
-          "px": 0.772,
-          "onAnchorPx": 0.836
+          "px": 0.773,
+          "onAnchorPx": 0.835
         },
         "exposed": {
           "hiddenPx": 1177,
@@ -307,10 +307,10 @@
           {
             "param": "ParamAngleX",
             "fromBare": [
-              15.161,
+              15.162,
               15.162
             ],
-            "travel": 41.153
+            "travel": 37.664
           },
           {
             "param": "ParamAngleY",

@@ -1023,7 +1023,9 @@ buttons as one sheet; here what stands forward travels furthest.
   deep.
 - **The depth down the body**: 0.15 of that mean down to 0.2 hh under the chin,
   then the rest over 1.6 hh, by s^1.5·(2.5 − 1.5 s), and whole from there on. A
-  neck stands close to the spine, so the head hardly moves.
+  neck stands close to the spine, so the head hardly moves: at AngleX 30 about 2 px
+  less than under the slide on our characters, so a part baked to the head is read
+  again.
 - **The evidence.** Nine drawings of three characters turned (Stella, bob and a
   girl in a cropped jacket) were laid over their fronts, 27 to 43° by
   the fit. One depth curve and one shape across serve all three. Only depth
