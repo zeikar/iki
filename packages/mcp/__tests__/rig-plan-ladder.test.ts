@@ -140,6 +140,23 @@ describe("ladderPoses", () => {
     { id: "ParamHairBackSway", default: 0 },
   ]);
 
+  it("puts the torso on both parameters that turn it", () => {
+    const body = model([
+      { id: "ParamAngleX", default: 0 },
+      { id: "ParamBodyAngleX", default: 0 },
+    ]);
+    expect(ladderPoses(field("body.angle"), body).map((p) => p.values)).toEqual(
+      [
+        { ParamBodyAngleX: -10 },
+        { ParamBodyAngleX: -5 },
+        { ParamBodyAngleX: 5 },
+        { ParamBodyAngleX: 10 },
+        { ParamAngleX: 15 },
+        { ParamAngleX: 30 },
+      ],
+    );
+  });
+
   it("puts the nod on ParamAngleY alone", () => {
     expect(ladderPoses(field("nod.angle"), head).map((p) => p.values)).toEqual([
       { ParamAngleY: -30 },
@@ -698,6 +715,7 @@ describe("overviewLabel", () => {
     const declared = model([
       { id: "ParamAngleX", default: 0 },
       { id: "ParamAngleY", default: 0 },
+      { id: "ParamBodyAngleX", default: 0 },
       { id: "ParamEyeLOpen", default: 1 },
       { id: "ParamEyeROpen", default: 1 },
       { id: "ParamHairSwayX", default: 0 },

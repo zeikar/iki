@@ -813,7 +813,14 @@ the near one, both ears showing) is a `retune` of `rigPlan.turn.angle`, only whe
 `plan-catalog` lists it, its effective value is 0 and `hair_back` is lit hair from
 its outline in past the temples: its first value is 28, not a step from 0. Once
 it is raised a turn too weak or too strong is a step of it, not of `turn.amount`,
-and `hair.outlineFollow`, `hair.crown` and `hair.surface` do nothing. Name at most ONE plan field of any kind per round (a gated
+and `hair.outlineFollow`, `hair.crown` and `hair.surface` do nothing. On a full body, a torso that
+slides sideways as one flat sheet at `ParamBodyAngleX` ±10 (its bow and buttons no
+further than its outline) is a `retune` of `rigPlan.body.angle`, only when
+`plan-catalog` lists it, its effective value is 0 and no hand is drawn on the
+chest: its first value is 10, not a step from 0; once raised, a turn too weak or
+too strong there is a step of it. Under it the far half of the chest narrows and
+its middle goes further than the shoulders, by design; a drawstring or a strap that
+slides under the far sleeve is a step of it down. Name at most ONE plan field of any kind per round (a gated
 one is judged alone, never on top of another plan change), never a field the
 `rig-plan-report` lists as `overriddenBy`, never an increase of one it lists as
 `clamped` past its clamp (a reduction inside the recommended span is allowed),
@@ -856,8 +863,8 @@ it and `turn.angle`'s effective value is over 0: a whole head that slides instea
 of tipping is then a `retune` of it, its first value 18, not a step from 0; once
 raised, a nod too weak or too strong is a step of it. The others,
 `rigPlan.turn.amount`, `turn.angle`, `turn.featureLead`, `turn.eyeForeshorten`, `turn.noseLead`, `turn.farEar`, `hair.follow`,
-`hair.outlineFollow`, `hair.crown` and `hair.surface` (the turn's) and `eyes.blink` and `hair.sway` (their own
-parameters) all leave the nod as measured. A nod defect local to one feature (one
+`hair.outlineFollow`, `hair.crown` and `hair.surface` (the turn's), `eyes.blink` and `hair.sway` (their own
+parameters) and `body.angle` (the body's turn, half of it with the head's) all leave the nod as measured. A nod defect local to one feature (one
 feature sliding against its neighbour, say) is therefore a `patch` at the
 `ParamAngleY` stop past the 15° render, which shows it at half strength —
 except a second crown on the bottom row, which is the art (`turn`, above); a

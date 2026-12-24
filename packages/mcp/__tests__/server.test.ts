@@ -1359,6 +1359,7 @@ describe("MCP server integration", () => {
       "hair.surface",
       "hair.sway",
       "eyes.blink",
+      "body.angle",
     ]);
   });
 
@@ -1398,13 +1399,19 @@ describe("MCP server integration", () => {
       ?.inputSchema as {
       properties: {
         rigPlan: {
-          properties: { hair: { properties: Record<string, unknown> } };
+          properties: Record<
+            "hair" | "body",
+            { properties: Record<string, unknown> }
+          >;
         };
       };
     };
     expect(
       Object.keys(schema.properties.rigPlan.properties.hair.properties),
     ).toContain("surface");
+    expect(
+      Object.keys(schema.properties.rigPlan.properties.body.properties),
+    ).toEqual(["angle"]);
 
     const surfaced = await pair.client.callTool({
       name: "auto_rig_from_layers",

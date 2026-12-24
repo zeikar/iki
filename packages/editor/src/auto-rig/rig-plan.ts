@@ -42,6 +42,13 @@ export interface RigPlan {
      *  off: the profile's nod. */
     angle?: number;
   };
+  body?: {
+    /** Degrees the torso turns to at ParamBodyAngleX 10 (half of it follows
+     *  the head at ParamAngleX 30), as a projected rotation of a chest
+     *  measured off the layers; it needs a `body` layer. 0 is off: the
+     *  profile's slide. */
+    angle?: number;
+  };
   hair?: {
     /** The front hair's share of the face's turn, from just above the eyes
      *  down; above that its ride over the back hair's turn eases to `crown`
@@ -128,6 +135,12 @@ const NOD_POSES = [
   { ParamAngleY: -30 },
   { ParamAngleY: 30 },
   { ParamAngleY: -15 },
+];
+
+const BODY_POSES: Record<string, number>[] = [
+  { ParamBodyAngleX: -10 },
+  { ParamBodyAngleX: 10 },
+  { ParamAngleX: 30 },
 ];
 
 export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
@@ -352,6 +365,23 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     migratedFrom: "blink",
     what: "how far the upper lid comes down at the eye's ends, over the eye's height (its middle lands lower, along the lower lid)",
   },
+  {
+    path: "body.angle",
+    group: "body",
+    key: "angle",
+    kind: "absolute",
+    unit: "degrees at ParamBodyAngleX 10",
+    default: 0,
+    range: [0, 15],
+    recommended: [8, 12],
+    step: 2,
+    poses: BODY_POSES,
+    cue: null,
+    fitBy: null,
+    provisional: false,
+    migratedFrom: null,
+    what: "the angle the torso turns to at ParamBodyAngleX 10, half of which follows the head at ParamAngleX 30, as a rotation of the chest projected onto the picture instead of the profile's slide: what lies down the middle of the chest (a bow, the buttons) travels further than the outline, its far half narrows and its near half opens, the shoulders only draw in, and the turn eases out toward the hips (0: off, the profile's slide). It needs a body layer (reported clamped at 0 without one), and it is held where the far side of a chest narrow for its depth would fold. An arm drawn over the body stays in front, so on the far side the chest slides under it: a hand on the chest, a drawstring beside the sleeve (armsBehind lets the chest cover the arm instead)",
+  },
 ];
 
 export interface ResolvedRigPlan {
@@ -364,6 +394,7 @@ export interface ResolvedRigPlan {
     farEar: number;
   };
   nod: { angle: number };
+  body: { angle: number };
   hair: {
     follow: number;
     outlineFollow: number;
@@ -464,6 +495,8 @@ export function rigPlanReport(
   plan: ResolvedRigPlan,
   targets: ResolvedTargets,
   fit: TurnFit,
+  /** The torso's angle as rigged: 0 on a set without a body. */
+  bodyAngle: number,
 ): RigPlanReport {
   const effective: Record<string, number> = {};
   for (const f of RIG_PLAN_FIELDS) {
@@ -515,6 +548,11 @@ export function rigPlanReport(
   if (projection === undefined && plan.nod.angle > 0) {
     effective["nod.angle"] = 0;
     clamped.push({ field: "nod.angle", bound: 0 });
+  }
+  // No body to turn, or a chest too deep for its width to turn as far.
+  if (bodyAngle < plan.body.angle) {
+    effective["body.angle"] = bodyAngle;
+    clamped.push({ field: "body.angle", bound: bodyAngle });
   }
   // A field with no dome to draw, or no row above the start row, does nothing.
   if (

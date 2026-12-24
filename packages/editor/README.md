@@ -110,9 +110,9 @@ whether the silhouette holds) — are **fitted** each by the one knob it reads:
 the turn's amount, the eyes' foreshortening, the hair's width, a feature's own
 shift. With none given the profile itself renders (`DEFAULT_TURN_TARGETS`
 expresses it in the cues' units). `options.rigPlan` tunes a character from the
-profile in four groups (`turn`, `nod`, `hair`, `eyes`: the whole turn, the
-features' lead, the far ear's follow, the projected nod, the front hair's follow, its outline's and its top's share, the blink and the
-hair sway), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
+profile in five groups (`turn`, `nod`, `hair`, `eyes`, `body`: the whole turn, the
+features' lead, the far ear's follow, the projected nod, the front hair's follow, its outline's and its top's share, the blink, the
+hair sway and the projected torso), validated against `RIG_PLAN_FIELDS`. `options.patches` adds displacements to a generated rig's keyform
 stops (`RigPatch`), replayed on every rig and reported through
 `options.onPatchesApplied`. A feature-grid patch still takes −30, 0 or 30
 on each axis. Its correction interpolates linearly through the intermediate

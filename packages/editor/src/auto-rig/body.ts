@@ -23,7 +23,9 @@
  * that line, so the cell holding a pivot has its four corners in band A. The
  * cell then moves by one affine map, and a matrix child rides it rigidly: the
  * head and the shoulders turn with the upper body and are never sheared by
- * the ramp.
+ * the ramp. A projected turn (the plan's `body.angle`) curves inside band A,
+ * so there each pivot has a block of its own that moves as one
+ * (`torsoLattice`).
  *
  * Every line and pivot is on the 0.01 grid, as the written model is, so the
  * bands need the lowest pivot only 0.02 above the hips, room for `yFull`
@@ -42,6 +44,8 @@ import {
   boxOfLayer,
   bw,
   cellsFor,
+  clamp,
+  columnMesh,
   cx,
   cy,
   DEG,
@@ -52,6 +56,7 @@ import {
 import { Z_STOPS } from "./drivers";
 import { X_STOPS } from "./grid";
 import { AMPLITUDE, BODY, ROLL_DEG } from "./profile";
+import { TORSO_FOLLOW, torsoShare, type TorsoTurn } from "./torso";
 import { LayerGeometryError, type LayerInput } from "./types";
 
 type Point = { x: number; y: number };
@@ -81,9 +86,23 @@ const KNEE_REACH = 0.05;
 export const HIP_FRACTION = 0.5;
 /** The body mesh's rows are at most this tall, px. Our own value. */
 export const BODY_MESH_PX = 48;
+/** A cell of a projected turn's lattice is at most this wide and tall, px: the
+ *  chest's curve strays by about half a px inside one. Our own value. */
+const TORSO_CELL_PX = 48;
+/** A projected turn's rows keep this far from a pivot's block, px. Our own
+ *  value. */
+const BLOCK_GAP_PX = 12;
+/** A projected turn keeps each lattice cell at least this share of its width
+ *  at rest, held to an angle that does, by steps of HOLD_STEP degrees. Our own
+ *  values. */
+const LEAST_WIDTH = 0.2;
+const HOLD_STEP = 0.5;
 /** BodyAngleX/Y/Z stops: each motion is linear either side of rest, so the
- *  extremes and rest carry it exactly. */
+ *  extremes and rest carry it exactly. A projected turn's middle strays by
+ *  under a px between them, its outer edges by up to 4 at 15°. */
 const BODY_STOPS = [-10, 0, 10];
+/** The parameters the upper body turns by. */
+const TURNS: string[] = [P.BodyAngleX, P.AngleX];
 /** At any pose, each body warp cell's corner triangle keeps at least this
  *  share of its rest area. Our own value. */
 const FOLD_MARGIN = 0.01;
@@ -144,19 +163,14 @@ function opensDown(
 }
 
 /**
- * The hips' line a, model y: the body warp's weight-0 line, which nothing
- * under moves. The first rule that applies:
- * 1. the leg split: the top edge of the first crop row in `HIP_BAND` holding
- *    two or more runs (`rowRuns`) each at least `LEG_MIN` of the crop's
- *    width, with a gap between two neighbouring ones that is a split
- *    (`opensDown`): it opens downward, with the feet together and the
- *    touching knees allowed for; a hole or a notch open upward, as beside a
- *    hoodie's drawstrings, is no split between legs;
- * 2. the cut: a crop reaching the canvas's last row (a waist-cut bust) is
- *    planted at its bottom edge;
- * 3. `HIP_FRACTION` of the body's height under its top.
+ * The leg split, model y: the top edge of the first crop row in `HIP_BAND`
+ * holding two or more runs (`rowRuns`) each at least `LEG_MIN` of the crop's
+ * width, with a gap between two neighbouring ones that is a split
+ * (`opensDown`): it opens downward, with the feet together and the touching
+ * knees allowed for; a hole or a notch open upward, as beside a hoodie's
+ * drawstrings, is no split between legs. `undefined` without one.
  */
-export function hipLine(layer: LayerInput): number {
+export function legSplit(layer: LayerInput): number | undefined {
   const { bbox, canvasH, rowRuns } = layer;
   // Model y of the crop's top edge; crop row k's top edge is `top − k`.
   const top = canvasH / 2 - bbox.y;
@@ -178,6 +192,22 @@ export function hipLine(layer: LayerInput): number {
       }
     }
   }
+  return undefined;
+}
+
+/**
+ * The hips' line a, model y: the body warp's weight-0 line, which nothing
+ * under moves. The first rule that applies:
+ * 1. the leg split (`legSplit`);
+ * 2. the cut: a crop reaching the canvas's last row (a waist-cut bust) is
+ *    planted at its bottom edge;
+ * 3. `HIP_FRACTION` of the body's height under its top.
+ */
+export function hipLine(layer: LayerInput): number {
+  const split = legSplit(layer);
+  if (split !== undefined) return split;
+  const { bbox, canvasH } = layer;
+  const top = canvasH / 2 - bbox.y;
   if (bbox.y + bbox.h === canvasH) return roundTo(top - bbox.h, 0.01);
   return roundTo(top - HIP_FRACTION * bbox.h, 0.01);
 }
@@ -267,6 +297,90 @@ export function bodyLattice(
   return { xs, ys, weights, yFull: full / 100, neckBase: base / 100 };
 }
 
+/** A block of the lattice that holds one or more pivots and moves as one. */
+interface PivotCell {
+  x: [number, number];
+  y: [number, number];
+}
+
+const within = ([a, b]: [number, number], v: number) => v >= a && v <= b;
+
+/** The spans `BODY_GRID_PAD` either side of each of `at`, those closer than
+ *  BLOCK_GAP_PX joined, ascending. */
+function blockSpans(at: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const v of at.map((v) => roundTo(v, 0.01)).sort((p, q) => p - q)) {
+    const [a, b] = [v - BODY_GRID_PAD, v + BODY_GRID_PAD];
+    const last = out[out.length - 1];
+    if (last !== undefined && a - last[1] < BLOCK_GAP_PX) last[1] = b;
+    else out.push([a, b]);
+  }
+  return out.map(([a, b]) => [roundTo(a, 0.01), roundTo(b, 0.01)]);
+}
+
+/** The lines `fixed`, ascending, each gap split evenly into cells at most
+ *  TORSO_CELL_PX. */
+function linesThrough(fixed: number[]): number[] {
+  const at = [...new Set(fixed.map((v) => roundTo(v, 0.01)))];
+  at.sort((p, q) => p - q);
+  const out = [at[0]];
+  for (let i = 1; i < at.length; i++) {
+    const n = Math.ceil((at[i] - at[i - 1]) / TORSO_CELL_PX);
+    for (let k = 1; k < n; k++)
+      out.push(roundTo(at[i - 1] + ((at[i] - at[i - 1]) * k) / n, 0.01));
+    out.push(at[i]);
+  }
+  return out;
+}
+
+/**
+ * The lattice a projected turn bends on: the body's own bounds and bands, its
+ * cells finer, since the turn is curved across the chest and down it. Each
+ * pivot gets a small block of its own, whose lines all travel as its centre:
+ * the head and the arms ride their cells rigidly, and a cell the chest's curve
+ * sheared would tip them. No line but a drawn neck's rows lies closer than
+ * BLOCK_GAP_PX to a block: over a thinner cell the block and the line travel
+ * too far apart for a roll on top.
+ */
+function torsoLattice(
+  { xs, ys, yFull, neckBase }: BodyLattice,
+  anchor: number,
+  { neckY, hipsY }: TorsoTurn,
+  pivots: Point[],
+): { lattice: BodyLattice; cells: PivotCell[] } {
+  const across = blockSpans(pivots.map((q) => q.x));
+  const down = blockSpans(pivots.map((q) => q.y));
+  // A pivot's rows stay in band A, where the whole of each motion is.
+  if (down[0][0] - yFull < BLOCK_GAP_PX) down[0][0] = yFull;
+  const [top, bottom] = [ys[0], ys[ys.length - 1]];
+  const highest = down[down.length - 1];
+  if (top - highest[1] < BLOCK_GAP_PX) highest[1] = top;
+  const [left, right] = [xs[0], xs[xs.length - 1]];
+  const outer = across[across.length - 1];
+  if (across[0][0] - left < BLOCK_GAP_PX) across[0][0] = left;
+  if (right - outer[1] < BLOCK_GAP_PX) outer[1] = right;
+  const cells = across.flatMap((x) =>
+    down.flatMap((y) =>
+      pivots.some((q) => within(x, q.x) && within(y, q.y)) ? [{ x, y }] : [],
+    ),
+  );
+  // Nothing moves under both lines, so one cell does there.
+  const still = roundTo(Math.max(bottom, Math.min(anchor, hipsY)), 0.01);
+  // The rows a neck drawn on the body bends by come as they are.
+  const neck = ys.filter((y) => y > neckBase);
+  const rows = [still, anchor, yFull, top, ...down.flat(), ...neck];
+  for (const y of [neckBase, neckY])
+    if (rows.every((r) => Math.abs(r - y) >= BLOCK_GAP_PX)) rows.push(y);
+  const lattice = {
+    xs: linesThrough([left, ...across.flat(), right]),
+    ys: [...linesThrough(rows).reverse(), ...(still > bottom ? [bottom] : [])],
+    yFull,
+    neckBase,
+  };
+  const weights = lattice.ys.map((y) => smoothstep(anchor, yFull, y));
+  return { lattice: { ...lattice, weights }, cells };
+}
+
 /**
  * The body part's mesh, in its ±0.5 space, row 0 on top. The engine moves
  * mesh vertices and a triangle interpolates between them, so a triangle
@@ -274,9 +388,10 @@ export function bodyLattice(
  * lines are every lattice row line inside the box (`rows`, top to bottom;
  * the hips' line and `yFull` among them) plus the box's top and bottom, each
  * gap split evenly into rows at most BODY_MESH_PX tall. Every field is linear
- * in x, so the columns are even.
+ * in x, so the columns are even; a projected turn is not, and its lattice's
+ * columns (`lattice`, left to right) are the mesh's.
  */
-export function bodyMesh(b: Box, rows: number[]): IkiMesh {
+export function bodyMesh(b: Box, rows: number[], lattice?: number[]): IkiMesh {
   const lines = [b.y1, ...rows.filter((y) => y > b.y0 && y < b.y1), b.y0];
   const ys = [lines[0]];
   for (let i = 1; i < lines.length; i++) {
@@ -284,6 +399,10 @@ export function bodyMesh(b: Box, rows: number[]): IkiMesh {
     const n = Math.ceil((from - to) / BODY_MESH_PX);
     for (let k = 1; k < n; k++) ys.push(from - ((from - to) * k) / n);
     ys.push(to);
+  }
+  if (lattice !== undefined) {
+    const inside = lattice.filter((x) => x > b.x0 && x < b.x1);
+    return columnMesh(b, { xs: [b.x0, ...inside, b.x1], ys });
   }
   const cols = cellsFor(bw(b), BODY_MESH_PX, 2, 16);
   const vertices: number[] = [];
@@ -325,24 +444,24 @@ export function bodyMesh(b: Box, rows: number[]): IkiMesh {
  * CCW-positive, hence the minus. Rest keyforms are zero, and offsets are
  * rounded to 0.01 px, which keeps the roll the engine reads back off a cell
  * within 0.02° of its design value.
+ *
+ * With `torso` (the plan's `body.angle`) the first and the fourth are its
+ * turn instead (`torso.ts`), on a finer lattice: by its angle on BodyAngleX,
+ * by `TORSO_FOLLOW` of it on AngleX; `angle` is the one built, held where the
+ * lattice would lose too much of a cell's width (LEAST_WIDTH) or fold. Held to
+ * nothing, it is the slide. The angle, not the travel, fades toward
+ * the hips, by a share of its own (`torsoShare`): the turn moves nothing up or
+ * down, so a body the picture cuts need not be planted at the cut.
  */
-export function buildBodyWarp({
-  body,
-  chin,
-  hh,
-  pivots,
-  neckSlide,
-}: {
-  body: LayerInput;
-  chin: Point;
-  hh: number;
-  pivots: Point[];
-  /** Solved plate slide in px when the neck is drawn on the torso. */
-  neckSlide?: number;
-}): { deformer: IkiWarpDeformer; mesh: IkiMesh } {
+export function buildBodyWarp(set: BodySet & { torso?: TorsoTurn }): {
+  deformer: IkiWarpDeformer;
+  mesh: IkiMesh;
+  angle: number;
+} {
+  const { body, chin, hh, pivots, neckSlide, torso } = set;
   const b = boxOfLayer(body);
   const anchor = hipLine(body);
-  const { xs, ys, weights, neckBase } = bodyLattice(
+  const lattice = bodyLattice(
     body,
     chin,
     hh,
@@ -350,6 +469,44 @@ export function buildBodyWarp({
     anchor,
     neckSlide !== undefined,
   );
+  if (torso !== undefined) {
+    const fine = torsoLattice(lattice, anchor, torso, [chin, ...pivots]);
+    const { xs, ys } = fine.lattice;
+    for (
+      let { angle } = torso;
+      angle > 0;
+      angle = roundTo(angle - HOLD_STEP, 0.01)
+    ) {
+      const turn = { torso, angle, cells: fine.cells };
+      const deformer = bodyDeformer(set, anchor, fine.lattice, turn);
+      if (keepsWidth(deformer) && foldIn(deformer) === undefined)
+        return { deformer, mesh: bodyMesh(b, ys, xs), angle };
+    }
+  }
+  const deformer = bodyDeformer(set, anchor, lattice);
+  refuseFold(body, deformer, anchor, [chin, ...pivots]);
+  return { deformer, mesh: bodyMesh(b, lattice.ys), angle: 0 };
+}
+
+/** What the body warp is built on. */
+interface BodySet {
+  body: LayerInput;
+  chin: Point;
+  hh: number;
+  pivots: Point[];
+  /** Solved plate slide in px when the neck is drawn on the torso. */
+  neckSlide?: number;
+}
+
+/** The body warp on `lattice` (`buildBodyWarp`), its turn the profile's slide,
+ *  or `projected`: the torso's by `angle`, each of `cells` moving as one. */
+function bodyDeformer(
+  { body, hh, pivots, neckSlide }: BodySet,
+  anchor: number,
+  { xs, ys, weights, yFull, neckBase }: BodyLattice,
+  projected?: { torso: TorsoTurn; angle: number; cells: PivotCell[] },
+): IkiWarpDeformer {
+  const b = boxOfLayer(body);
   // The far corner can peek out on a turn with the chin raised. Bend
   // toward the plate's slide and the head's own roll, easing in from
   // zero slope at the join. A whole row moves together to keep its width.
@@ -372,6 +529,7 @@ export function buildBodyWarp({
     parameter: string,
     values: number[],
     field: (x: number, y: number, t: number) => [number, number],
+    shares = weights,
   ): IkiGridWarp => {
     const extreme = Math.max(...values.map(Math.abs));
     return {
@@ -382,15 +540,62 @@ export function buildBodyWarp({
           xs.flatMap((x) => {
             const [dx, dy] = field(x, y, value / extreme);
             return [
-              roundTo(weights[r] * dx, 0.01),
-              roundTo(weights[r] * dy, 0.01),
+              roundTo(shares[r] * dx, 0.01),
+              roundTo(shares[r] * dy, 0.01),
             ];
           }),
         ),
       })),
     };
   };
-  const deformer: IkiWarpDeformer = {
+  const neckBend = (y: number, t: number) =>
+    t * bend(y) * ((neckSlide ?? 0) / hh);
+  const slides = () => [
+    warp(P.BodyAngleX, BODY_STOPS, (x, _y, t) => [turn(x, t), 0]),
+    warp(P.AngleX, X_STOPS, (x, y, t) => [
+      BODY.followX * turn(x, t) + neckBend(y, t),
+      0,
+    ]),
+  ];
+  const turns = ({ torso, angle, cells }: NonNullable<typeof projected>) => {
+    const mid = ([a, b]: [number, number]) => (a + b) / 2;
+    // Past a shoulder the body goes with it, or the arm's edge parts from the
+    // body's under it.
+    const sides = pivots.map((p) => p.x - torso.axisX);
+    const [left, right] = [
+      Math.max(-Infinity, ...sides.filter((x) => x < 0)),
+      Math.min(Infinity, ...sides.filter((x) => x > 0)),
+    ];
+    const travel = (x: number, y: number, deg: number) => {
+      const on = cells.find((c) => within(c.x, x) && within(c.y, y));
+      const [px, py] = on ? [mid(on.x), mid(on.y)] : [x, y];
+      return torso.travel(
+        clamp(px - torso.axisX, left, right),
+        py,
+        on ? deg : deg * torsoShare(torso, yFull, y),
+      );
+    };
+    const whole = ys.map(() => 1);
+    return [
+      warp(
+        P.BodyAngleX,
+        BODY_STOPS,
+        (x, y, t) => [travel(x, y, t * angle), 0],
+        whole,
+      ),
+      warp(
+        P.AngleX,
+        X_STOPS,
+        (x, y, t) => [
+          travel(x, y, t * TORSO_FOLLOW * angle) + neckBend(y, t),
+          0,
+        ],
+        whole,
+      ),
+    ];
+  };
+  const [bodyTurn, follow] = projected ? turns(projected) : slides();
+  return {
     kind: "warp",
     id: BODY_WARP_ID,
     grid: {
@@ -399,15 +604,12 @@ export function buildBodyWarp({
       points: ys.flatMap((y) => xs.flatMap((x) => [x, y])),
     },
     warps: [
-      warp(P.BodyAngleX, BODY_STOPS, (x, _y, t) => [turn(x, t), 0]),
+      bodyTurn,
       warp(P.BodyAngleY, BODY_STOPS, (_x, _y, t) => [0, t * BODY.bow * hh]),
       warp(P.BodyAngleZ, BODY_STOPS, (x, y, t) =>
         roll(x, y, -t * BODY.rollDeg),
       ),
-      warp(P.AngleX, X_STOPS, (x, y, t) => [
-        BODY.followX * turn(x, t) + t * bend(y) * ((neckSlide ?? 0) / hh),
-        0,
-      ]),
+      follow,
       warp(P.AngleZ, Z_STOPS, (x, y, t) => {
         const [dx, dy] = roll(x, y, -t * BODY.followRoll);
         return [dx + bend(y) * Math.sin(t * headOwnRoll(true) * DEG), dy];
@@ -415,18 +617,55 @@ export function buildBodyWarp({
       warp(P.Breath, [0, 1], (_x, _y, t) => [0, t * AMPLITUDE.breathBody * hh]),
     ],
   };
-  refuseFold(body, deformer, anchor, [chin, ...pivots]);
-  return { deformer, mesh: bodyMesh(b, ys) };
+}
+
+/** Whether every lattice cell keeps LEAST_WIDTH of its width with the body's
+ *  turn and its follow of the head's both whole, either way. */
+function keepsWidth({ grid, warps = [] }: IkiWarpDeformer): boolean {
+  const { cols, points } = grid;
+  const turns = warps.filter((w) => TURNS.includes(w.parameter));
+  return [0, 2].every((k) =>
+    points.every((x, i) => {
+      // The y's, and each row's first point.
+      if (i % 2 === 1 || (i / 2) % (cols + 1) === 0) return true;
+      const rest = x - points[i - 2];
+      const by = turns.map(({ keyforms }) => {
+        const { offsets } = keyforms[k];
+        return offsets[i] - offsets[i - 2];
+      });
+      return by.reduce((sum, d) => sum + d, rest) >= LEAST_WIDTH * rest;
+    }),
+  );
+}
+
+/** Refuses a body its own motion would fold (`LayerGeometryError`). */
+function refuseFold(
+  body: LayerInput,
+  d: IkiWarpDeformer,
+  anchor: number,
+  pivots: Point[],
+): void {
+  const fold = foldIn(d);
+  if (fold === undefined) return;
+  const lowest = roundTo(Math.min(...pivots.map((v) => v.y)), 0.01);
+  const pose = (d.warps ?? [])
+    .map((w, i) => `${w.parameter} ${w.keyforms[fold.stops[i]].value}`)
+    .join(", ");
+  const { x, y } = fold;
+  throw new LayerGeometryError(
+    `auto-rig: layer "${body.fileName}": the body is too short between its hips (y ${anchor}) and the lowest of the head's and shoulders' pivots (y ${lowest}) for its motion: its body warp's cell from x ${x[0]} to ${x[1]}, y ${y[0]} to ${y[1]}, would fold at or near ${pose}`,
+  );
 }
 
 /**
- * Refuses a body its own motion would fold (`LayerGeometryError`). At every
- * pose each lattice cell must stay a convex quad turned as at rest: the
+ * The first lattice cell that folds at some pose, with each warp's stop index
+ * there; `undefined` when none does. At every pose each cell must stay a convex quad turned as at rest: the
  * triangle at each of its corners, that corner and its two neighbours, keeps
  * FOLD_MARGIN of its rest area. The cell's bilinear map then folds nowhere,
  * and no body mesh triangle turns over, even one across a column line: every
  * field is affine in x along a row line (up to the 0.01 rounding), so the
- * band between two row lines is one bilinear map.
+ * band between two row lines is one bilinear map. A projected turn's is not,
+ * so there the mesh has the lattice's columns and no triangle crosses one.
  *
  * The warps sum, so each combination of the six warps' stops is a pose to
  * check, 3⁵ · 2 of them. Between stops each warp moves linearly, which makes
@@ -435,12 +674,9 @@ export function buildBodyWarp({
  * that span's moves of the triangle's two edges. Each warp's largest C / 4
  * comes off the least area at the stops.
  */
-function refuseFold(
-  body: LayerInput,
+function foldIn(
   d: IkiWarpDeformer,
-  anchor: number,
-  pivots: Point[],
-): void {
+): { x: number[]; y: number[]; stops: number[] } | undefined {
   const { cols, rows, points } = d.grid;
   const warps = d.warps ?? [];
   const stride = cols + 1;
@@ -458,21 +694,20 @@ function refuseFold(
       for (const [p, q, s] of corners) {
         const fold = leastArea(points, warps, p, q, s);
         if (fold.least >= FOLD_MARGIN * fold.rest) continue;
-        const lowest = roundTo(Math.min(...pivots.map((v) => v.y)), 0.01);
-        const pose = warps
-          .map((w, i) => `${w.parameter} ${w.keyforms[fold.stops[i]].value}`)
-          .join(", ");
-        throw new LayerGeometryError(
-          `auto-rig: layer "${body.fileName}": the body is too short between its hips (y ${anchor}) and the lowest of the head's and shoulders' pivots (y ${lowest}) for its motion: its body warp's cell from x ${points[tl * 2]} to ${points[tr * 2]}, y ${points[tl * 2 + 1]} to ${points[bl * 2 + 1]}, would fold at or near ${pose}`,
-        );
+        return {
+          x: [points[tl * 2], points[tr * 2]],
+          y: [points[tl * 2 + 1], points[bl * 2 + 1]],
+          stops: fold.stops,
+        };
       }
     }
   }
+  return undefined;
 }
 
 /**
  * The doubled signed area of the triangle on lattice points p, q, s at rest,
- * the least it comes to at any pose (`refuseFold`), and each warp's stop
+ * the least it comes to at any pose (`foldIn`), and each warp's stop
  * index at the combination of stops it is least at.
  */
 function leastArea(

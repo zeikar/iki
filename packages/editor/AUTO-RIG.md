@@ -14,6 +14,7 @@ each constant is what it is.
 | `head.ts`             | the head's frame read off the layers: axis, eye row, chin, head unit, neck, jaw cut; the crown's ellipse                                                       |
 | `face-mesh.ts`        | the face plate's mesh: a head island and, under the jaw, a neck island                                                                                         |
 | `body.ts`             | the body warp: the hips, a weight field planted under them, its six 1D grid warps                                                                              |
+| `torso.ts`            | the torso's turn as a projected rotation (`body.angle`): the chest's depth and width off the layers, its travel, the angle held short of a fold                |
 | `arms.ts`             | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
 | `forearm-pose.ts`     | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
 | `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
@@ -910,7 +911,8 @@ less than 0.02 px under the lowest pivot leave no line between them; a ramp
 too short for the motion folds. At every combination of the six warps' stops,
 and between them, each lattice cell must stay a convex quad turned as at rest
 (each corner's triangle keeps a hundredth of its rest area), which keeps every
-body mesh triangle from turning over. The rig refuses either layer with
+body mesh triangle from turning over. `body.angle` replaces the two turns and
+the lattice's cells (The projected torso). The rig refuses either layer with
 `LayerGeometryError`, which `@ikijs/mcp` reports as `{ ok: false }`. The
 body's mesh is cut on every lattice row line inside its box, the hips' line
 and `yFull` among them, each gap split into rows at most 48 px tall, so no
@@ -999,6 +1001,60 @@ yet compared:
 | `bodyFollowX` | AngleX ±30: the body follows the head's turn at this share of BodyAngleX ±10 | 0.3         |
 | `bodyFollowZ` | AngleZ ±30: the body follows the head's tilt at this share of `bodyRoll`     | 0.3         |
 
+### The projected torso
+
+`body.angle` (degrees, default 0: the profile's slide, byte for byte) turns the
+torso as a rotation projected onto the picture (`torso.ts`): by the angle at
+BodyAngleX ±10, and by half of it (`TORSO.follow`) at AngleX ±30, where the
+profile's 0.3 is too little to see. The slide moves the chest, its bow and its
+buttons as one sheet; here what stands forward travels furthest.
+
+- **A point** at x from the axis goes by x·(cos − 1) + z·sin, z how far forward
+  it stands: the chest's depth on that row times 1 − (x / a)², a the shoulders'
+  half-width. So the middle travels further than the outline, the far half
+  narrows and the near half opens, and the shoulders, level with the spine, only
+  draw in. A point past the shoulders has no depth.
+- **Under an arm.** From an arm's pivot outward the body goes as at the pivot,
+  or its edge parts from the sleeve's and the shoulder seam shows twice.
+- **The size** comes off the layers. a is 0.91 of the half-width of the whole
+  outline, body and hanging arms, 0.9 hh under the chin (a drawn arm gives its
+  own shoulder); an arm's pivot lies 10 to 30 % inside it. The chest is as deep
+  as 0.95 of the mean of a and 1.5 hh: off a alone, wide sleeves make it too
+  deep.
+- **The depth down the body**: 0.15 of that mean down to 0.2 hh under the chin,
+  then the rest over 1.6 hh, by s^1.5·(2.5 − 1.5 s), and whole from there on. A
+  neck stands close to the spine, so the head hardly moves.
+- **The evidence.** Nine drawings of three characters turned (Stella, bob and a
+  girl in a cropped jacket) were laid over their fronts, 27 to 43° by
+  the fit. One depth curve and one shape across serve all three. Only depth
+  times angle is firm: a chest from 0.65 to 1.05 of the mean fits nearly as
+  well with the angles moved to match, and small turns were not drawn. The
+  neck's depth, the follow and the hips are our own values.
+- **The hips.** The angle, not the travel, eases out from `yFull` to the leg
+  split; a body drawn without legs has its hips 6 hh under the chin, under the
+  picture's edge on a bust. The turn moves nothing up or down, so it need not
+  be planted at a cut as the other motions are.
+- **The lattice** is finer, cells of at most 48 px, and the body's mesh has its
+  columns. The chin and the shoulders each have a small block of cells that
+  travels as its centre: the head and the arms ride those cells rigidly, and one
+  the curve sheared would tip them. No other line but a drawn
+  neck's rows lies within 12 px of a block, where a roll would turn the thin cells
+  between over.
+- **The hold.** BodyAngleX and the follow add. Each cell keeps a fifth of its
+  width with both whole, and none folds at any combination of the warps' stops.
+  A chest narrow for its depth is held at the largest angle that keeps both, by
+  half degrees, and the echo reports it `clamped`; held to 0 it slides.
+- **What an arm hides.** An arm drawn over the body stays in front, so on the far
+  side the chest comes in under it: a hand on the chest, or a drawstring beside
+  the sleeve (Mint's), slides beneath. `armsBehind` lets the chest cover the far
+  arm, as a real turn does, but changes the shoulder at rest; else take a smaller
+  angle. Where an arm cut from a picture meets the body, the line can show twice
+  by a few px (Wave).
+- Start at 10; on our characters 8 to 12 read as a turn. At 15 the lines down
+  the chest lean by up to 15 to 19° at BodyAngleX 10, and up to 27° with the
+  head's full turn on top. Fine lines on the far half break up at small sizes,
+  as the engine shrinks textures without mipmaps.
+
 ## The arms
 
 With an `arm_L` or `arm_R` layer — one drawing of the whole arm, hanging,
@@ -1027,7 +1083,8 @@ with `LayerGeometryError` (`{ ok: false }` from `@ikijs/mcp`). Each shoulder
 is one of the body warp's pivots, so its cell is all weight 1 (see The body):
 the arm rides the upper body rigidly — it lifts with the shoulders' breath,
 rolls with BodyAngleZ and the follow of AngleZ, and slides on BodyAngleX
-without being narrowed.
+without being narrowed. Under `body.angle` the chest slides beneath a hand drawn on
+it (The projected torso).
 
 **The meshes.** All three parts are cut from the one crop: they share its
 box, transform and texture rect (`partIdsOfRole` names them for the host), and
@@ -1178,7 +1235,7 @@ nothing there.
 
 ## The rig plan and the fit
 
-`options.rigPlan` tunes a character from the profile. It has four groups,
+`options.rigPlan` tunes a character from the profile. It has five groups,
 each field named `group.key`; a field not set is the profile's:
 
 | Path                  | Was `style.`    | What it tunes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -1196,6 +1253,7 @@ each field named `group.key`; a field not set is the profile's:
 | `hair.surface`        | —               | the share of the crown surface's turn above the eyes (absolute; no cue; 0: off, the rig of before): the front hair's ride over the back hair's turn follows the dome `fitCrown` reads off its outline instead of `hair.crown`'s grade, and both hair layers roll about it, carried by the back hair's turn (see the crown surface). It needs the front hair's measured rows to draw a dome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `hair.sway`           | `sway`          | the hair sway amplitude                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `eyes.blink`          | `blink`         | how far the upper lid comes down at the eye's ends, over the eye's height (its middle lands lower, along the lower lid)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `body.angle`          | —               | the degrees the torso turns to at ParamBodyAngleX 10, and half of them with the head at ParamAngleX 30, as a projected rotation in place of the profile's slide (absolute, at most 15; 0: off, the rig of before; 10 a natural full turn): see the projected torso. Needs a `body`; without one the echo reports it `clamped` at 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 Defaults, hard ranges, recommended spans (the span our candidates rendered
 without a defect on our own characters; at the top end `turn.amount` and
@@ -1230,7 +1288,8 @@ the nose's lead the fit built, over the profile's, or the requested value where
 `turn.amount` or `turn.featureLead` is 0 and there is no lead to measure it
 against), `clamped` (`{ field, bound }` for a plan-owned field the art's room
 cut, `hair.follow` past what a raised `turn.angle` takes, `nod.angle` at bound 0
-without `turn.angle`, and `hair.surface` at bound 0 where the front hair draws no dome or has no
+without `turn.angle`, `body.angle` at bound 0 without a `body` or at the angle a
+chest narrow for its depth is held at, and `hair.surface` at bound 0 where the front hair draws no dome or has no
 vertex row above the start row) and `overriddenBy` (path to the `turnTargets`
 cue that fitted it instead, or to `rigPlan.turn.angle`, under which
 `hair.outlineFollow`, `hair.crown` and `hair.surface` have no effect).
@@ -1247,7 +1306,7 @@ owns the plan field it fits — the plan's value for that field has no say
 | `farEyeRatio` | `turn.eyeForeshorten`                                                      |
 | `noseShift`   | `turn.noseLead`                                                            |
 
-`turn.featureLead`, `nod.angle`, `hair.*` and `eyes.blink` are never fitted.
+`turn.featureLead`, `nod.angle`, `hair.*`, `eyes.blink` and `body.angle` are never fitted.
 
 - `eyeShift` (the eye pair's slide against the head's silhouette, over its
   half-width) by the turn's amount, up to 3× the profile's (under a raised
@@ -1833,7 +1892,8 @@ refusal rigs nothing.
   part in `meshes` is refused: `hair_front`'s mesh aims at 32 px cells
   (capped at 24 a side, so a tall fringe is coarser) with columns at its
   bends, and the body's has rows at most 48 px tall on the lattice's lines and
-  2 to 16 even columns. That is enough for a graded lag and a knee bend; a
+  2 to 16 even columns (under `body.angle`, its lattice's: at most 48 px apart,
+  uneven). That is enough for a graded lag and a knee bend; a
   field finer than the part's mesh is read at the mesh's vertices only.
 - **`rigid`** — `CustomPart.rigid` marks art that does not bend. A stop that
   bends such a part by more than 0.0025 face widths (the `face` layer's crop

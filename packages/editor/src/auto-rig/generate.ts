@@ -71,6 +71,7 @@ import {
 import {
   BODY_WARP_ID,
   buildBodyWarp,
+  legSplit,
   headOwnBreath,
   headOwnRoll,
 } from "./body";
@@ -168,6 +169,7 @@ import {
   type ResolvedTargets,
   type TurnFit,
 } from "./solve";
+import { projectTorso } from "./torso";
 import {
   blinkFold,
   closedLash,
@@ -519,8 +521,27 @@ export function generateIkiFromLayerSet(
       arms.set(spec.role, armGeometry(layer, cx(box("body"))));
     }
   }
+  const bodyLayer = byRole.get("body");
+  const shoulderOf = (role: ArmRole) => drawnArms.get(role)?.shoulder.x;
+  const hanging = (role: ArmRole) =>
+    arms.has(role) ? byRole.get(role) : undefined;
+  const torso =
+    bodyLayer !== undefined && plan.body.angle > 0
+      ? projectTorso({
+          angle: plan.body.angle,
+          body: bodyLayer,
+          // The character's left arm is on the viewer's right.
+          arms: { left: hanging("arm_R"), right: hanging("arm_L") },
+          shoulders: { left: shoulderOf("arm_R"), right: shoulderOf("arm_L") },
+          axisX: frame.axisX,
+          chinY: frame.chinY,
+          hh: frame.hh,
+          legsY: legSplit(bodyLayer),
+        })
+      : undefined;
   const bodyWarp = has("body")
     ? buildBodyWarp({
+        torso,
         body: byRole.get("body")!,
         chin: { x: frame.axisX, y: frame.chinY },
         hh: frame.hh,
@@ -821,7 +842,13 @@ export function generateIkiFromLayerSet(
   if (lips?.shift !== undefined)
     options.onClosedMouthApplied?.(lips.shift.report);
   options.onRigPlanResolved?.(
-    rigPlanReport(options.rigPlan ?? {}, plan, targets, fit),
+    rigPlanReport(
+      options.rigPlan ?? {},
+      plan,
+      targets,
+      fit,
+      bodyWarp?.angle ?? 0,
+    ),
   );
   if (hasNose && options.onTurnSolved) {
     options.onTurnSolved(

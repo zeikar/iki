@@ -36,7 +36,8 @@ Every call of the search is one `render_rig_plan_ladder` call with:
 - `field`, and `values`: the one candidate C (the tool adds K as the current
   value, so the call is a two-cell A/B);
 - `sweep: true` on a field that shows on the turn (on `nod.angle` it renders the
-  `turn-nod` sweep);
+  `turn-nod` sweep; `body.angle` shows half of itself there, the body following
+  the head);
 - its own `outDir`: `<workdir>/renders/ladder/c1` for the first call, then `c2`
   to `c4`, so the pictures of the whole path remain.
 

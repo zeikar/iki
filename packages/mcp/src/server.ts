@@ -214,11 +214,12 @@ const GENERATOR_INPUTS = {
         .passthrough()
         .optional(),
       eyes: z.object({ blink: z.number().optional() }).passthrough().optional(),
+      body: z.object({ angle: z.number().optional() }).passthrough().optional(),
     })
     .passthrough()
     .optional()
     .describe(
-      "Per-character tuning from the profile the rig defaults to, in four groups: `turn` (`amount`; `angle`: over 0, the head turns to that many degrees as a projected rotation instead of the profile's parallax; `featureLead`, `eyeForeshorten`, `noseLead`: the last two turn only, the nod untouched, and fitted by `turnTargets.farEyeRatio` / `turnTargets.noseShift` when those are given, which the `RIGPLAN:` line then reports as overridden; `farEar`: how far the far ear's outer edge follows the face on the turn), `nod` (`angle`: over 0, and only with `turn.angle` over 0, the head nods that many degrees as the same head's rotation instead of the profile's slide), `hair` (`follow`, `outlineFollow`, `crown`, `surface`, `sway`) and `eyes` (`blink`). `describe_rig_plan` lists every field's default, range, recommended span, step and poses. A value out of range, or a group or key not named there, comes back as `INVALID: rigPlan.<path> …`; an object left out or `{}` is the profile. The result reports what the rig built with as `rigPlan` and a `RIGPLAN:` line.",
+      "Per-character tuning from the profile the rig defaults to, in five groups: `turn` (`amount`; `angle`: over 0, the head turns to that many degrees as a projected rotation instead of the profile's parallax; `featureLead`, `eyeForeshorten`, `noseLead`: the last two turn only, the nod untouched, and fitted by `turnTargets.farEyeRatio` / `turnTargets.noseShift` when those are given, which the `RIGPLAN:` line then reports as overridden; `farEar`: how far the far ear's outer edge follows the face on the turn), `nod` (`angle`: over 0, and only with `turn.angle` over 0, the head nods that many degrees as the same head's rotation instead of the profile's slide), `hair` (`follow`, `outlineFollow`, `crown`, `surface`, `sway`), `eyes` (`blink`) and `body` (`angle`: over 0, the torso turns that many degrees at ParamBodyAngleX 10, half of it with the head's turn, as a projected rotation of the chest instead of the profile's slide). `describe_rig_plan` lists every field's default, range, recommended span, step and poses. A value out of range, or a group or key not named there, comes back as `INVALID: rigPlan.<path> …`; an object left out or `{}` is the profile. The result reports what the rig built with as `rigPlan` and a `RIGPLAN:` line.",
     ),
   customParts: z
     .array(

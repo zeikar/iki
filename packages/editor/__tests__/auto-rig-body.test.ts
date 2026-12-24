@@ -1278,6 +1278,14 @@ describe("the body's mesh at the warps' extremes", () => {
     ["the bust", rigged(bust.layers, bust.options, CANVAS).model],
     ["the full body", rigged(full.layers, full.options, full.canvas).model],
     ["with arms", rigged(armed.layers, armed.options, armed.canvas).model],
+    [
+      "with arms, its torso turning by body.angle's most",
+      rigged(
+        armed.layers,
+        { ...armed.options, rigPlan: { body: { angle: 15 } } },
+        armed.canvas,
+      ).model,
+    ],
     ["SLIM", minimalModel(SLIM, slim, [{ x: 0, y: 100 }])],
   ];
 
