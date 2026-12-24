@@ -671,6 +671,82 @@
         "dy": 0.0049435
       },
       "falloff": 0.02259887
+    },
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.6971, 0.7105],
+        "y": [0.21, 0.3836]
+      },
+      "by": {
+        "dx": 0,
+        "dy": -0.0064
+      },
+      "why": "The hairpin is painted on the bangs, whose side goes less on a nod than their middle: these five take back half of the tilt that gives it (8 degrees over its slant at rest instead of 16), one column of the mesh each, the first a blend into the bangs."
+    },
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.7116, 0.7249],
+        "y": [0.21, 0.3836]
+      },
+      "by": {
+        "dx": 0,
+        "dy": -0.0124
+      }
+    },
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.7439, 0.7572],
+        "y": [0.21, 0.3836]
+      },
+      "by": {
+        "dx": 0,
+        "dy": -0.0046
+      }
+    },
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.7751, 0.7884],
+        "y": [0.21, 0.3836]
+      },
+      "by": {
+        "dx": 0,
+        "dy": 0.0064
+      }
+    },
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.8062, 0.8196],
+        "y": [0.21, 0.3836]
+      },
+      "by": {
+        "dx": 0,
+        "dy": 0.0196
+      }
     }
   ]
 }

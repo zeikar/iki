@@ -721,17 +721,18 @@ jaw, and so must strands in the back hair: a flat fill there shows as a dark pat
 
 With `turn.angle` 28 the six corpus characters whose heads turn as a rotation rig
 without a fold at 18, 25 and 30. The least cell keeps 0.23 at 18 and 0.17 at 25
-(silver-hood's bangs), and 0.12 at 30 (mint-locks' side lock). Stella's `tune.mjs`
-narrows the jaw's turn after the rig, and her jaw then keeps less: 0.19 at 18, 0.13 at
-25, and 0.08 at 30, which the fold report names. Bangs that only just cover the top of
-the plate, or leave a temple bare, have the least room: read the report, and lower the
-angle where it names `hair_front`.
+(silver-hood's bangs), and 0.12 at 30 (mint-locks' side lock). Bangs that only just
+cover the top of the plate, or leave a temple bare, have the least room: read the
+report, and lower the angle where it names `hair_front`.
 
-A fix measured against the profile's nod does not carry over: the parts Stella and
-kuro bake to the head (the star; the pout and the cat ears) slip on the nod until their
-`bakes.json` is read again, and Stella's `tune.mjs` was sized for the old one. So bob,
-mint, mint-locks and silver-hood nod at 18, and those two do not yet. A hard ornament painted on the side of the
-bangs shears with them (kuro's hairpin): make it a `rigid` custom part.
+All six nod at 18. A fix measured against the profile's nod does not carry over: the
+parts Stella and kuro bake to the head (the star; the pout and the cat ears) slipped on
+the nod until their `bakes.json` was read again on it, and Stella's `tune.mjs` lost its
+own nod of the hair, sized for the old one. A hard ornament painted on the side of the
+bangs shears with them: make it a `rigid` custom part, or take some of the tilt back
+with `hair_front` patches at ParamAngleY −30, one per column of the mesh it crosses
+(kuro's hairpin: 8° over its slant at rest instead of 16). One wide patch with a
+`falloff` bends it.
 
 ## The plate, the neck and the ears
 

@@ -6,8 +6,8 @@
   "partCount": 41,
   "parameterCount": 26,
   "atlasBytes": 1045278,
-  "modelBytes": 1912730,
-  "modelSha256": "22b6ae8078ed82d87c0b261af1bc9e24a851b4d9898de1a1a3c9a6f73597b610",
+  "modelBytes": 2501858,
+  "modelSha256": "f36f0dde6fbe6125f548273154e286c5304200693e6867f8e10ba55c52b9ef48",
   "turn": {
     "achieved": {
       "eyeShift": 0.2429,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 765,
+    "poses": 790,
     "offenders": []
   },
   "physics": [
@@ -164,24 +164,24 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 803,
+    "poses": 820,
     "parts": [
       {
         "id": "star",
         "ok": false,
         "folds": {
           "ratio": 1,
-          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
         },
-        "tiePx": 1.597,
+        "tiePx": 1.842,
         "slide": {
-          "px": 3.021,
+          "px": 3.17,
           "onAnchorPx": 2.617
         },
         "exposed": {
           "hiddenPx": 1978,
-          "noTurnPx2": 364,
-          "turningPx2": 721
+          "noTurnPx2": 478,
+          "turningPx2": 780
         },
         "rigidPx": 0,
         "tip": [
@@ -196,10 +196,10 @@
           {
             "param": "ParamAngleY",
             "fromBare": [
-              37.581,
-              19.352
+              31.954,
+              18.125
             ],
-            "travel": 56.933
+            "travel": 50.079
           },
           {
             "param": "ParamHairSwayX",

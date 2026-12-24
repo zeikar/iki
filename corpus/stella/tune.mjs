@@ -38,7 +38,7 @@ function shape(part, parameter, travel) {
 
 function tuneFace(face) {
   // The nose's glint was painted onto the face, 17 px above the nose.
-  // The skin keeps up with the nose but for 17 px on a full turn and 23 px
+  // The skin keeps up with the nose but for 17 px on a full turn and 7 px
   // on a full nod. Add those, tapering to zero before the outline.
   const bridge = (x, y) =>
     Math.min(1, Math.max(0, (121 - Math.hypot(x - 5, y - 141)) / 104));
@@ -48,7 +48,7 @@ function tuneFace(face) {
     // rise a little less while the tip of the chin keeps its path.
     const jaw =
       v > 0 ? 4 * ease(44, 0, Math.hypot(Math.abs(x) - 55, y - 21)) : 0;
-    return d + 23 * bridge(x, y) - jaw;
+    return d + 7 * bridge(x, y) - jaw;
   });
 
   smoothChin(face);
@@ -187,35 +187,9 @@ function tuneHair(part) {
     });
   }
 
-  // On the way down the rig rolls the parting on both layers.
-  shape(back, Y, (x, y, d, v) => {
-    const top = ease(446, 550, y);
-    const curls =
-      ease(423, 121, y) * ease(-331, 61, y) * ease(150, 270, Math.abs(x));
-    return d - (v > 0 ? 5 * top : 0) + 8 * curls;
-  });
-  shape(front, Y, (x, y, d, v) => {
-    const u = Math.abs(x);
-    const ear = ease(114, 182, u) * ease(312, 184, y) * ease(83, 165, y);
-    if (v < 0) return d - 9 * ear;
-    const bangs = ease(188, 70, u) * ease(150, 244, y);
-    const forehead = 11 * bangs + 4 * ease(230, 378, y);
-    const rim = (x / crown.rx) ** 2 + ((y - crown.y) / crown.ry) ** 2;
-    const arch = ease(1.1, 0.42, rim);
-    const lower = d - 16 * ear + forehead;
-    return mix(lower, 4 + 26 * arch, ease(298, 482, y));
-  });
-
-  for (const lock of locks) {
-    shape(lock, Y, (_, y, d, v) => {
-      const hang = ease(191, -93, y);
-      const dy = v > 0 ? 10 + 14 * hang : 29 - 7 * hang;
-      return mix(d, dy, ease(308, 181, y));
-    });
-  }
   // The quick Shake reaches 12.3 on X, the Tilt under 2 on Z. Let the
   // roots give less beyond those motions so two full swings together
-  // don't carry the fringe over the iris. Keep full travel at the tips.
+  // don't carry the fringe over the iris. Keep full travel at the locks' tips.
   for (const hair of [front, ...locks]) {
     limitSway(hair, "ParamHairSwayX", 13);
     limitSway(hair, "ParamHairSwayZ", 4);
