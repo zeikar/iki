@@ -742,21 +742,144 @@ describe("the other drivers", () => {
       }
     });
 
-    it("comes down and fades with its own lid, and is as drawn on an open eye", () => {
-      const eyeH = layers.find((l) => l.role === "eye_L")!.bbox.h;
-      const { bindings } = part(model, "crease_L");
-      expect(bindings).toHaveLength(2);
-      expect(bindings).toContainEqual({
-        parameter: P.EyeOpenLeft,
-        channel: "opacity",
-        from: 0,
-        to: 1,
-      });
-      const drop = bindings!.find((b) => b.channel === "translateY")!;
-      expect(drop).toMatchObject({ parameter: P.EyeOpenLeft, to: 0 });
-      expect(drop.from).toBeCloseTo((-2 / 3) * eyeH, 0);
-      expect(part(model, "crease_R").bindings!.map((b) => b.parameter)).toEqual(
-        [P.EyeOpenRight, P.EyeOpenRight],
+    it("fades to a half with its own lid", () => {
+      for (const [side, open] of [
+        ["L", P.EyeOpenLeft],
+        ["R", P.EyeOpenRight],
+      ] as const) {
+        expect(part(model, `crease_${side}`).bindings).toEqual([
+          { parameter: open, channel: "opacity", from: 0.5, to: 1 },
+        ]);
+      }
+    });
+
+    /** A crease 3 px thick on an arch 20 px deep, its outer 12 columns each
+     *  side too soft to have runs. */
+    const arched = (side: "L" | "R"): LayerInput => {
+      const eye = layers.find((l) => l.role === `eye_${side}`)!;
+      const { x, y, w } = eye.bbox;
+      const h = 23;
+      const top = (c: number) =>
+        Math.round(20 * (((c + 0.5) / w) * 2 - 1) ** 2);
+      return {
+        ...eye,
+        role: `crease_${side}`,
+        fileName: `crease_${side}.png`,
+        bbox: { x, y: y - 34, w, h },
+        cropH: h,
+        rowRuns: Array.from({ length: h }, (_, r) => {
+          const on = (c: number) =>
+            c >= 12 && c < w - 12 && r >= top(c) && r < top(c) + 3;
+          const runs: number[] = [];
+          for (let c = 0; c <= w; c++)
+            if (on(c) !== on(c - 1)) runs.push(x + c);
+          return runs;
+        }),
+      };
+    };
+    const bent = generateIkiFromLayerSet(
+      [...layers, arched("L"), arched("R")],
+      CANVAS,
+      options,
+    );
+    const SIDES = [
+      ["L", P.EyeOpenLeft, P.EyeSmileLeft, P.EyeFormLeft],
+      ["R", P.EyeOpenRight, P.EyeSmileRight, P.EyeFormRight],
+    ] as const;
+
+    it.each(SIDES)(
+      "lies %s's drawn arch along the shut line, soft ends too, and on its arch in a smile",
+      (side, open, smile) => {
+        const id = `crease_${side}`;
+        const box = part(bent, id);
+        const rest = landVertices(bent, id, {});
+        /** The crease's middle over `under`, at the columns of its mesh. */
+        const over = (at: Float32Array, under: (x: number) => number) =>
+          Array.from({ length: rest.length / 2 }, (_, i) => {
+            const u = ((rest[2 * i] - box.transform.x) / box.width) * 2;
+            const drawn = box.transform.y + box.height / 2 - 1.5 - 20 * u * u;
+            return (
+              at[2 * i + 1] - (rest[2 * i + 1] - drawn) - under(rest[2 * i])
+            );
+          });
+        const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+        const line = closedLineOf(bent, side);
+        const shut = over(landVertices(bent, id, { [open]: 0 }), line);
+        expect(spread(shut)).toBeLessThan(2);
+        // As far over the line as over the lash, whose box is its body here,
+        // at the median of its columns with runs.
+        const lash = part(bent, `lash_${side}`).transform.y;
+        const top = box.transform.y + box.height / 2 - 1.5;
+        const w = box.width;
+        const gaps = Array.from({ length: w - 24 }, (_, k) => {
+          const u = ((k + 12.5) / w) * 2 - 1;
+          return top - 20 * u * u - lash;
+        }).sort((a, b) => a - b);
+        const mean = shut.reduce((a, b) => a + b, 0) / shut.length;
+        expect(Math.abs(mean - gaps[gaps.length >> 1])).toBeLessThan(1.5);
+        // As drawn it arches the other way.
+        expect(spread(over(rest, line))).toBeGreaterThan(20);
+        const smiling = over(
+          landVertices(bent, id, { [open]: 0, [smile]: 1 }),
+          smileLineOf(bent, side),
+        );
+        expect(spread(smiling)).toBeLessThan(2);
+        expect(Math.min(...smiling)).toBeCloseTo(Math.min(...shut), 0);
+      },
+    );
+
+    it.each(SIDES)(
+      "slants %s with the lash, and comes to one shut line at any slant",
+      (side, open, _smile, form) => {
+        const id = `crease_${side}`;
+        const at = (pose: Record<string, number>, of = id) =>
+          landVertices(bent, of, pose);
+        /** Each vertex's rest x and how far it drops at `value`. */
+        const drops = (of: string, value: number) => {
+          const [rest, bentAt] = [at({}, of), at({ [form]: value }, of)];
+          return Array.from({ length: rest.length / 2 }, (_, i) => ({
+            x: rest[2 * i],
+            drop: rest[2 * i + 1] - bentAt[2 * i + 1],
+          }));
+        };
+        for (const value of [-1, 1]) {
+          // The lash's drop is straight in x between its columns.
+          const lash = drops(`lash_${side}`, value).sort((a, b) => a.x - b.x);
+          for (const { x, drop } of drops(id, value)) {
+            const k = lash.findIndex((v) => v.x >= x);
+            const [a, b] = [lash[Math.max(0, k - 1)], lash[k]];
+            const t = b.x > a.x ? (x - a.x) / (b.x - a.x) : 0;
+            expect(
+              Math.abs(drop - (a.drop + t * (b.drop - a.drop))),
+            ).toBeLessThan(0.5);
+          }
+          expect(Math.max(...lash.map((v) => v.drop))).toBeGreaterThan(5);
+          expect(at({ [open]: 0, [form]: value })).toEqual(at({ [open]: 0 }));
+        }
+      },
+    );
+
+    it("moves no column past its own crop when a few steep runs make a wild curve", () => {
+      const crease = arched("L");
+      const { x, w, h } = crease.bbox;
+      const at = x + Math.round(w / 2);
+      const steep = {
+        ...crease,
+        rowRuns: Array.from({ length: h }, (_, r) =>
+          r < 2 ? [at - 7, at] : r >= h - 2 ? [at, at + 7] : [],
+        ),
+      };
+      const m = generateIkiFromLayerSet([...layers, steep], CANVAS, options);
+      const [rest, shut] = [{}, { [P.EyeOpenLeft]: 0 }].map((pose) =>
+        landVertices(m, "crease_L", pose),
+      );
+      const line = closedLineOf(m, "L");
+      const down = Array.from(
+        { length: rest.length / 2 },
+        (_, i) => rest[2 * i + 1] - shut[2 * i + 1] + line(rest[2 * i]),
+      );
+      expect(Math.max(...down) - Math.min(...down)).toBeLessThanOrEqual(
+        h + 0.1,
       );
     });
 

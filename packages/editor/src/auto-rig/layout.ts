@@ -184,3 +184,44 @@ export function columnRuns(layer: LayerInput): Map<number, number[][]> {
   });
   return cols;
 }
+
+/** v = a t² + b t + c with t = u - mean. */
+export interface Quadratic {
+  mean: number;
+  a: number;
+  b: number;
+  c: number;
+}
+
+/** The quadratic through `points`, [u, v], by least squares; `undefined` where
+ *  they do not settle one (fewer than three different u). */
+export function fitQuadratic(
+  points: [number, number][],
+): Quadratic | undefined {
+  // About the mean of u, for conditioning.
+  const mean = points.reduce((s, [u]) => s + u, 0) / points.length;
+  const s = [0, 0, 0, 0, 0];
+  const r = [0, 0, 0];
+  for (const [u, v] of points) {
+    const t = u - mean;
+    for (let k = 0; k <= 4; k++) s[k] += t ** k;
+    for (let k = 0; k <= 2; k++) r[k] += t ** k * v;
+  }
+  // The normal equations, by Cramer's rule.
+  const det3 = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const m = [
+    [s[4], s[3], s[2]],
+    [s[3], s[2], s[1]],
+    [s[2], s[1], s[0]],
+  ];
+  const rhs = [r[2], r[1], r[0]];
+  const d = det3(m);
+  const [a, b, c] = [0, 1, 2].map(
+    (j) =>
+      det3(m.map((row, i) => row.map((v, k) => (k === j ? rhs[i] : v)))) / d,
+  );
+  return [a, b, c].every(Number.isFinite) ? { mean, a, b, c } : undefined;
+}

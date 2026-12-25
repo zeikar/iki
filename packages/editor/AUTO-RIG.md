@@ -2150,8 +2150,14 @@ old eye is closing as it fades.
   line and lashes, drawn over the iris — folds onto the same line with the
   white, so it never parts from the white's lower edge and closes into the
   seam. A lid crease on a layer of its own (`crease_*`) lies under the eye,
-  rides its lattice, and comes down 2/3 of the eye's height as it fades
-  (`creaseBindings`), the fold opening out as the lid shuts; painted on the
+  rides its lattice, and comes down with the upper lash (`creaseFold`):
+  straightened along a quadratic through its own line (its `rowRuns`, counted
+  from half its strongest alpha; the
+  quadratic reads on into the soft ends that have none), it lies shut along
+  the closed line, as far over it as it lay over the lash at the median of its
+  columns, and bends with the smile as the lashes do. It fades to a half
+  (`CREASE_SHUT`), the fold opening out as the lid shuts. Come down whole and
+  unbent, it stood arched over a lash that curved the other way. Painted on the
   face it stays with the plate, which the eye leads on a turn. The upper
   lash's layer is three parts. The drawn lash (`lash_*`) is
   straightened along its own middle (its body's, read off `rowRuns`, a median
@@ -2219,12 +2225,11 @@ old eye is closing as it fades.
   two-parameter lattice (`slantBend`) on (EyeOpen, EyeForm) with stops [0, 1] ×
   [−1, 0, 1], non-zero at open 1 alone, so a shut eye is the same at any slant
   and a blink closes from the slanted lid. A part's `warp2d` is the smile's, so
-  this one is in its `warps2d`. The three lashes move whole; the white and the
+  this one is in its `warps2d`. The three lashes, and a lid crease on its own
+  layer, move whole; the white and the
   lower lash by their rows, all of the drop at the lash's middle and none at the
   closed line and under it, at most 0.85 of a column's height
-  (`SLANT_ROWS`), or the rows would turn over at the eye's corner. A crease on
-  its own layer takes 0.6 of it (`creaseSlant`), by a plain warp, since it has
-  faded out on a shut eye. An engine without `warps2d` draws the lids unslanted.
+  (`SLANT_ROWS`), or the rows would turn over at the eye's corner. An engine without `warps2d` draws the lids unslanted.
 - **Gaze** — iris, pupil (and half as far, a highlight) translate 0.2 of the
   iris's width sideways and 0.1 up or down, clipped to the white; they sit
   under the eye grid, so the turn carries them.

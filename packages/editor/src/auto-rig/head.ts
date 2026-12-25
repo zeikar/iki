@@ -5,7 +5,7 @@
  * separates the two, and the silhouette the measured head draws.
  */
 
-import { boxOfLayer, clamp, cx, cy, type Box } from "./layout";
+import { boxOfLayer, clamp, cx, cy, fitQuadratic, type Box } from "./layout";
 import { mouthAnchor } from "./mouth";
 import type { HeadEdges, LayerInput } from "./types";
 
@@ -641,32 +641,9 @@ export function fitCrown(frame: HeadFrame, frontBox: Box): Crown | undefined {
   }
   if (end < 3) return undefined;
   const span = rows.slice(0, end);
-  // w² = a t² + b t + c, t the row about the span's mean (for conditioning).
-  const mean = span.reduce((s, r) => s + r.y, 0) / span.length;
-  const s = [0, 0, 0, 0, 0];
-  const r = [0, 0, 0];
-  for (const { y, w } of span) {
-    const t = y - mean;
-    for (let k = 0; k <= 4; k++) s[k] += t ** k;
-    for (let k = 0; k <= 2; k++) r[k] += t ** k * w * w;
-  }
-  // The normal equations, by Cramer's rule.
-  const det3 = (m: number[][]) =>
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
-    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-  const m = [
-    [s[4], s[3], s[2]],
-    [s[3], s[2], s[1]],
-    [s[2], s[1], s[0]],
-  ];
-  const rhs = [r[2], r[1], r[0]];
-  const d = det3(m);
-  const [a, b, c] = [0, 1, 2].map(
-    (j) =>
-      det3(m.map((row, i) => row.map((v, k) => (k === j ? rhs[i] : v)))) / d,
-  );
-  if (![a, b, c].every(Number.isFinite) || !(a < 0)) return undefined;
+  const fit = fitQuadratic(span.map(({ y, w }) => [y, w * w]));
+  if (fit === undefined || !(fit.a < 0)) return undefined;
+  const { mean, a, b, c } = fit;
   // Rounding each edge to a pixel moves w by up to a pixel and w² by up to
   // the widest w's two; a curve whose bend over the span's half does not
   // exceed that is a straight outline the rounding drew, not a dome.

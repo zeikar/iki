@@ -221,14 +221,24 @@ describe.each([
     }
   });
 
-  it("paints the crease on the face over skin, and leaves the nose and the mouth", async () => {
+  it("writes each crease as a layer over the face's skin, and leaves the nose and the mouth", async () => {
     const face = await pixelsOf(layer(used, "face").path);
     for (const [side, { cx }] of Object.entries(SIDES)) {
       const y = EYE.creaseOuter.cy - EYE.creaseOuter.ry + 2;
-      expect(off(face.at(cx, y), CREASE_COLOUR), side).toBeLessThan(NEAR);
-      // Between the crease and the lash's top: the face's skin.
+      const crease = (await pixelsOf(layer(used, `crease_${side}`).path)).at(
+        cx,
+        y,
+      );
+      expect(crease[3], side).toBeGreaterThan(200);
+      expect(off(crease, CREASE_COLOUR), side).toBeLessThan(NEAR);
+      // The face under it, and between it and the lash's top: skin.
+      expect(off(face.at(cx, y), colours.skin), side).toBeLessThan(NEAR);
       expect(off(face.at(cx, y + 8), colours.skin), side).toBeLessThan(NEAR);
     }
+    // Under the eye, in the rig's order.
+    const order = used.layers.map((l) => l.role);
+    expect(order.indexOf("crease_L")).toBeGreaterThan(order.indexOf("face"));
+    expect(order.indexOf("crease_R")).toBeLessThan(order.indexOf("eye_L"));
     for (const role of ["nose", "mouth", "hair_back", "body"]) {
       expect(
         (await rawOf(used, role)).equals(await rawOf(without, role)),
@@ -456,24 +466,26 @@ describe("the other answers that are used", () => {
     expect(check(r, "faceFeatures.creases").hint).toMatch(/none was drawn/);
     const face = await pixelsOf(layer(r, "face").path);
     const plain = await pixelsOf(layer(without, "face").path);
+    expect(r.layers.some((l) => /^crease_/.test(l.role))).toBe(false);
     for (const { cx } of Object.values(SIDES)) {
       expect(face.at(cx, creaseY)).toEqual(plain.at(cx, creaseY));
       expect(off(face.at(cx, creaseY), colours.ink)).toBeLessThan(NEAR);
     }
   });
 
-  it("paints a crease laid 6 px low there, and leaves skin where the picture's was", async () => {
+  it("writes a crease laid 6 px low there, and leaves skin where the picture's was", async () => {
     const ff = await writeFaceFeatures(tmpDir(), colours, { creasesDy: 6 });
     const r = await cutOk(file, ff.input);
     expect(r.faceFeatures!.used).toBe(true);
     const face = await pixelsOf(layer(r, "face").path);
-    for (const { cx } of Object.values(SIDES)) {
+    for (const [side, { cx }] of Object.entries(SIDES)) {
+      const crease = await pixelsOf(layer(r, `crease_${side}`).path);
       expect(
         off(face.at(cx, creaseY), colours.skin),
         "the picture's",
       ).toBeLessThan(NEAR);
       expect(
-        off(face.at(cx, creaseY + 6), CREASE_COLOUR),
+        off(crease.at(cx, creaseY + 6), CREASE_COLOUR),
         "the layer's",
       ).toBeLessThan(NEAR);
     }

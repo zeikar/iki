@@ -12,7 +12,7 @@
  * between the hosts.
  */
 
-import { detectAlphaBbox } from "./alpha-bbox";
+import { ALPHA_BBOX_THRESHOLD, detectAlphaBbox } from "./alpha-bbox";
 import type { IrisStrand, LayerInput } from "./auto-rig";
 
 /** Half-height of the row band the head span is taken over, in px. Fixed at
@@ -242,8 +242,8 @@ export interface LayerSetMeasurer {
    * the `LayerInput` it returns outlive the call, so the host may drop `rgba`
    * as soon as it returns. Returns the layer's `LayerInput` — its crop
    * box, the face's `rowHalfWidths`, the face's, hair layers', body's, arms',
-   * pose forearms', lip set's, teeth's, brows' and upper lashes' `rowRuns`, the nose's
-   * `denseCore` unless that is a speck of its crop (`isSpeckCore`) — or
+   * pose forearms', lip set's, teeth's, brows', upper lashes' and lid creases'
+   * `rowRuns`, the nose's `denseCore` unless that is a speck of its crop (`isSpeckCore`) — or
    * `null` for an empty layer, one with no pixel at or above
    * `ALPHA_BBOX_THRESHOLD`, which it records nothing for: the host reports
    * that with its own error. Throws, naming the file, when
@@ -385,7 +385,13 @@ const ROW_RUN_ROLES: ReadonlySet<string> = new Set([
   "brow_R",
   "lash_L",
   "lash_R",
+  "crease_L",
+  "crease_R",
 ]);
+
+/** A lid crease is drawn soft, some at no alpha of 128: its runs are its paint
+ *  over half its own strongest, and none under the crop's own floor. */
+const SOFT_RUN_ROLES: ReadonlySet<string> = new Set(["crease_L", "crease_R"]);
 
 /** The roles that stay out of the head's measured silhouette: a pose
  *  forearm's switch rests at 0 (`forearm-pose.ts`), and an arm is not the
@@ -468,6 +474,12 @@ export function createLayerSetMeasurer(canvas: {
     const rowRuns: number[][] | undefined = ROW_RUN_ROLES.has(role)
       ? []
       : undefined;
+    let runAlpha = ALPHA_OPAQUE;
+    if (SOFT_RUN_ROLES.has(role)) {
+      let peak = 0;
+      for (let p = 3; p < rgba.length; p += 4) peak = Math.max(peak, rgba[p]);
+      runAlpha = Math.max(ALPHA_BBOX_THRESHOLD, peak / 2);
+    }
     for (let y = 0; y < canvasH; y++) {
       // Every opaque pixel lies inside the crop, so only its rows hold runs.
       let runs: number[] | undefined;
@@ -478,12 +490,12 @@ export function createLayerSetMeasurer(canvas: {
       let inRun = false;
       for (let x = 0; x < canvasW; x++) {
         const p = y * canvasW + x;
-        const on = rgba[p * 4 + 3] >= ALPHA_OPAQUE;
-        if (runs !== undefined && on !== inRun) {
+        const alpha = rgba[p * 4 + 3];
+        if (runs !== undefined && alpha >= runAlpha !== inRun) {
           runs.push(x);
-          inRun = on;
+          inRun = !inRun;
         }
-        if (!on || offHead) continue;
+        if (alpha < ALPHA_OPAQUE || offHead) continue;
         opaque[p] = 1;
         if (x < rowLeft[y]) rowLeft[y] = x;
         if (x > rowRight[y]) rowRight[y] = x;

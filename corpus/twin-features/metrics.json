@@ -3,11 +3,11 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 30,
+  "partCount": 32,
   "parameterCount": 26,
-  "atlasBytes": 977886,
-  "modelBytes": 2213677,
-  "modelSha256": "7ff2b422f24f84ffc9fad3b1935a6b83efef6258c39dd476e7954353500f286c",
+  "atlasBytes": 991094,
+  "modelBytes": 2239268,
+  "modelSha256": "a70e78ca9fc680c7e76ef68e90122b326123e316f1f821e65f5ab121d2ea9c01",
   "turn": {
     "achieved": {
       "eyeShift": 0.2033,
@@ -436,7 +436,7 @@
       "faceFeatures.stack": {
         "level": "warn",
         "pass": true,
-        "value": 0.1749
+        "value": 0.1751
       }
     },
     "decomposition": {

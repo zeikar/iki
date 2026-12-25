@@ -17,6 +17,7 @@ import {
   clearUnderPaintFloor,
   decideFaceFeatures,
   faceFeatureRoles,
+  holdCreasesToFace,
   shiftWhites,
   faceFeaturesRegistrationCheck,
   readFaceFeatureParts,
@@ -1690,14 +1691,13 @@ describe("the whites' shift", () => {
 });
 
 describe("the roles of a used set", () => {
-  it("writes eye, iris, lash, lash_lower and brow per side from the paint", () => {
+  it("writes crease, eye, iris, lash, lash_lower and brow per side from the paint", () => {
     const roles = faceFeatureRoles(read().layers);
     expect([...roles.keys()].sort()).toEqual(
       [
-        ...["eye", "iris", "lash", "lash_lower", "brow"].flatMap((r) => [
-          `${r}_L`,
-          `${r}_R`,
-        ]),
+        ...["crease", "eye", "iris", "lash", "lash_lower", "brow"].flatMap(
+          (r) => [`${r}_L`, `${r}_R`],
+        ),
       ].sort(),
     );
     const eyeR = roles.get("eye_R")!;
@@ -1718,6 +1718,25 @@ describe("the roles of a used set", () => {
     );
     expect(roles.has("brow_R")).toBe(true);
     expect(roles.has("brow_L")).toBe(false);
+  });
+});
+
+describe("the creases held to the face", () => {
+  const paint = (alpha: number[]) => ({
+    rgb: new Float32Array(alpha.length * 3).fill(9),
+    alpha: Float32Array.from(alpha),
+  });
+
+  it("drops a crease's paint past the face, and a crease with none left", () => {
+    const roles = new Map([
+      ["crease_L", paint([1, 0.5, 1, 0])],
+      ["crease_R", paint([0, 0, 1, 1])],
+      ["eye_L", paint([1, 1, 1, 1])],
+    ]);
+    holdCreasesToFace(roles, paint([1, 0.2, 0, 0]));
+    expect([...roles.keys()]).toEqual(["crease_L", "eye_L"]);
+    expect([...roles.get("crease_L")!.alpha]).toEqual([1, 0.5, 0, 0]);
+    expect([...roles.get("eye_L")!.alpha]).toEqual([1, 1, 1, 1]);
   });
 });
 
@@ -1896,20 +1915,23 @@ describe("applying a used set to the feature cut", () => {
     // Row 41 is clear of every other part's paint and its edge.
     expect(none.decision.used).toBe(true);
     expect(r.features.holes[at3(60, 41)]).toBe(0);
-    expect(r.crease!.alpha.every((a) => a === 0)).toBe(true);
+    expect(r.features.roles.has("crease_R")).toBe(false);
+    expect(r.features.roles.has("crease_L")).toBe(false);
     expect(r.report.paint.creases).toEqual({ R: 0, L: 0 });
   });
 
-  it("returns the crease layer, the zone and the report", () => {
+  it("returns the crease layers, the zone and the report", () => {
     const features = cutOf();
     const r = applyFaceFeatures(
       applyArgs({ features, lashCorner: CORNER }) as never,
     );
-    expect(r.crease!.alpha[at3(60, 44)]).toBe(1);
+    const crease = r.features.roles.get("crease_R")!;
+    expect(crease.alpha[at3(60, 44)]).toBe(1);
     expect([
-      ...r.crease!.rgb.subarray(at3(60, 44) * 3, at3(60, 44) * 3 + 3),
+      ...crease.rgb.subarray(at3(60, 44) * 3, at3(60, 44) * 3 + 3),
     ]).toEqual(COLOUR.creases);
-    expect(r.crease!.alpha[at3(60, 60)]).toBe(0);
+    expect(crease.alpha[at3(60, 60)]).toBe(0);
+    expect(r.features.roles.get("crease_L")!.alpha[at3(60, 44)]).toBe(0);
     // The zone is the paint and the pixels added to the holes.
     expect(r.zone![at3(60, 44)]).toBe(1);
     expect(r.zone![at3(60, 79)]).toBe(1);
@@ -1945,7 +1967,6 @@ describe("applying a used set to the feature cut", () => {
       applyArgs({ features, ...bad, lashCorner: CORNER }) as never,
     );
     expect(r.features).toBe(features);
-    expect(r.crease).toBeNull();
     expect(r.zone).toBeNull();
     expect(r.report).toMatchObject({
       used: false,

@@ -16,10 +16,12 @@ import {
 import {
   bh,
   bw,
+  clamp,
   columnRuns,
   cx,
   cy,
   DEG,
+  fitQuadratic,
   meshPoints,
   roundTo,
   smoothstep,
@@ -460,8 +462,6 @@ const LID_DROOP = 0.6;
 const LID_END = 0.85;
 /** The most a slant takes of a column's height over the closed line. */
 const SLANT_ROWS = 0.85;
-/** What a lid crease moves of the lash's slant. */
-const CREASE_SLANT = 0.6;
 
 /** The upper lash's drop at model x under a full slant, model units, at most
  *  0: straight from none at the end that stays to the most at the end that
@@ -535,33 +535,43 @@ export function slantBend(
   };
 }
 
-/** A lid crease's own slant: it rides the lid part of the way. It has faded
- *  out by the time the eye is shut, so it needs no eye-open axis. */
-export const creaseSlant = (
-  eyeForm: string,
+/** What shows of a lid crease on a shut eye: the fold opens out as the lid
+ *  comes down, and a drawn shut eye keeps a faint line of it. */
+export const CREASE_SHUT = 0.5;
+
+/** A lid crease comes down with the upper lash and turns from the open lid's
+ *  arch to the shut lid's curve with it. Straightened as the lash is
+ *  (`lashFold`), it lies shut as far over the closed line all along as it lay
+ *  over the lash at the median of its columns: each column keeping its own
+ *  distance left the inner end standing off the shut lash, since a drawn
+ *  crease ends above the lash's tip. What is straightened is a quadratic
+ *  through its line, which reads on into the soft ends a crease fades out in:
+ *  those have no runs, and held level they came out as hooks. */
+export function creaseFold(
+  param: string,
   mesh: IkiMesh,
+  crease: LayerInput,
   box: Box,
-  slant: (x: number, form: 1 | -1) => number,
-): IkiWarp =>
-  localWarp(eyeForm, mesh, box, [-1, 0, 1], ([x], v) =>
-    v === 0 ? [0, 0] : [0, CREASE_SLANT * slant(x, v as 1 | -1)],
+  eye: Box,
+  travel: number,
+  lashMid: (x: number) => number,
+): IkiWarp {
+  const line = closedLine(eye, travel);
+  const own = lashShape(crease, box);
+  const drawn: [number, number][] = [];
+  for (let x = own.x0 + 0.5; x < own.x1; x++) drawn.push([x, own.mid(x)]);
+  const fit = fitQuadratic(drawn);
+  const arch = (x: number) => {
+    if (fit === undefined) return cy(box);
+    const t = x - fit.mean;
+    return clamp(fit.a * t * t + fit.b * t + fit.c, box.y0, box.y1);
+  };
+  const gaps = drawn.map(([x, y]) => y - lashMid(x)).sort((p, q) => p - q);
+  const over = gaps[gaps.length >> 1];
+  return localWarp(param, mesh, box, [0, 1], ([x], v) =>
+    v === 1 ? [0, 0] : [0, line(x) + over - arch(x)],
   );
-
-/** How far a lid crease comes down with the shutting lid, over the eye's
- *  height. */
-const CREASE_DROP = 2 / 3;
-
-/** A lid crease as the eye shuts: the fold opens out, so it comes down with
- *  the lid and fades. */
-export const creaseBindings = (eyeOpen: string, eye: Box): IkiBinding[] => [
-  { parameter: eyeOpen, channel: "opacity", from: 0, to: 1 },
-  {
-    parameter: eyeOpen,
-    channel: "translateY",
-    from: -round1(CREASE_DROP * bh(eye)),
-    to: 0,
-  },
-];
+}
 
 /**
  * A shut lash's opacity bindings: SHUT_LASH_FADE on the eye-open parameter,

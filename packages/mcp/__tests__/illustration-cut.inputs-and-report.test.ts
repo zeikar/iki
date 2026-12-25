@@ -216,12 +216,15 @@ describe("cutLayersFromIllustration with a lip set", () => {
     const dir = outDir();
     const lm = characterLandmarks();
     lm.mouth = WIDE_MOUTH;
+    // What a cut with faceFeatures left there.
+    fs.writeFileSync(path.join(dir, "crease_L.png"), "earlier");
     const first = await cutLayersFromIllustration({
       imagePath: pink,
       landmarks: lm,
       outputDir: dir,
     });
     expect(first.ok && fs.existsSync(path.join(dir, "mouth.png"))).toBe(true);
+    expect(fs.existsSync(path.join(dir, "crease_L.png"))).toBe(false);
     await cutWithLips(lm, dir);
     expect(fs.existsSync(path.join(dir, "mouth.png"))).toBe(false);
     expect(fs.existsSync(path.join(dir, "lip_upper.png"))).toBe(true);

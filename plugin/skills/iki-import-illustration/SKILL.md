@@ -233,7 +233,7 @@ Ask on its own, after Step 1b's answer, in plain words: "I can also have the eye
 and brows drawn as layers, which a cut from the picture alone does not do as
 cleanly: it leaves dotted bits of the lid crease and flecks of lash on the skin
 when an eye shuts, a jagged lash half shut, and brows broken where the bangs
-cross them. With the layers the crease is one line that stays on the face. That
+cross them. With the layers the crease is one line that follows the lid. That
 sends the face of your picture to Google's Gemini API, a second service besides
 the image tool, with your own key: one more request, which costs about US$0.40
 (as measured 2026-12-17) and takes 2 to 3 minutes. If the answer is faulty I use

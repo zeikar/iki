@@ -268,10 +268,11 @@ registration's shift), and the nearest such colour where the picture shows none.
 
 ## The renders (Step 9) and the rig
 
-The layers are rigged as any cut's: pass `eye_<side>`, `iris_<side>`, `lash_<side>`,
-`lash_lower_<side>` and `brow_<side>` as the cut listed them (`SKILL.md`'s Step 8);
-the crease is on the face and is no layer. Step 11's expression eyes are lifted
-from these layers as from any cut.
+The layers are rigged as any cut's: pass `crease_<side>`, `eye_<side>`,
+`iris_<side>`, `lash_<side>`, `lash_lower_<side>` and `brow_<side>` as the cut listed
+them (`SKILL.md`'s Step 8). No `crease_<side>` is listed when none was drawn on that
+side, or on a server older than 0.60.0, which painted the creases on the face.
+Step 11's expression eyes are lifted from these layers as from any cut.
 
 Render a crop round the eyes (the `faceFeatures.crop` serves) at rest, shut, half
 shut, laughing and with the brows raised:
@@ -294,8 +295,9 @@ shut, laughing and with the brows raised:
 
 (`mkdir -p iki-char/renders/face` first.) Seen on two pictures, against the landmark
 cut alone: no dotted crease remnants and no lash flecks on the skin with the eyes
-shut or half shut; the crease one thin lid line at rest, half shut and shut (it
-stays on the face as a line: that is the intended look); the brows whole under
+shut or half shut; the crease one thin lid line at rest that comes down with the
+upper lash and lies along it, paler, on a shut eye (from 0.60.0; a crease painted
+on the face stays where it is); the brows whole under
 the bangs; no doubled nose highlight; no seam where the filled skin meets the
 face. Look for each, and report what shows. The fold report's `lash_smile_<side>`
 line is a finding to report, as `FOLD` lines are.

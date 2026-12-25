@@ -236,7 +236,9 @@ clipped to the face, so its end does not show past the face's edge on a turn;
 a brow drawn past the face's paint, or without runs, is left whole. And for
 `lash_L` and `lash_R`: the thickest run of each column is the lash's body, so a
 lid crease drawn apart above it in the same layer is not; without runs the
-lash's whole box is its body.
+lash's whole box is its body. And for a crease on a layer of its own, `crease_L`
+and `crease_R`, counted from half its strongest alpha since it is drawn soft: the
+line that comes down along the lash as the eye shuts.
 
 Each upper lash becomes three parts on its one crop: `lash_L`, the lash as
 drawn; over it `lash_closed_L`, its body mirrored about its own middle; and

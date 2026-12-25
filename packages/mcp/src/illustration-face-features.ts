@@ -1357,9 +1357,9 @@ export function shiftWhites(
   return { layers: out, shift };
 }
 
-/** The role each part is written as. The creases are painted on the face and
- *  are no role. */
-const ROLE_OF: Partial<Record<FaceFeaturePart, string>> = {
+/** The role each part is written as. */
+const ROLE_OF: Record<FaceFeaturePart, string> = {
+  creases: "crease",
   whites: "eye",
   irises: "iris",
   lashes_lower: "lash_lower",
@@ -1380,22 +1380,39 @@ const paintOfSide = (layer: SplitLayer, side: Side): LayerPaint => {
   return { rgb, alpha };
 };
 
-/** The roles of a used set: `eye_`, `iris_`, `lash_`, `lash_lower_` and
- *  `brow_` per side, each only where the side has paint. */
+/** The roles of a used set: `crease_`, `eye_`, `iris_`, `lash_`, `lash_lower_`
+ *  and `brow_` per side, each only where the side has paint. */
 export function faceFeatureRoles(
   layers: SplitLayer[],
 ): Map<string, LayerPaint> {
   const roles = new Map<string, LayerPaint>();
   for (const layer of layers) {
-    const role = ROLE_OF[layer.part];
-    if (!role) continue;
     for (const side of SIDES) {
       if (layer.sides[side].pixels > 0) {
-        roles.set(`${role}_${side}`, paintOfSide(layer, side));
+        roles.set(`${ROLE_OF[layer.part]}_${side}`, paintOfSide(layer, side));
       }
     }
   }
   return roles;
+}
+
+/** The creases of `roles` held to the face, whose skin they lie on: none of
+ *  one past the face's paint, and no role where none is left, since the rig
+ *  refuses an empty layer. */
+export function holdCreasesToFace(
+  roles: Map<string, LayerPaint>,
+  face: LayerPaint,
+): void {
+  for (const side of SIDES) {
+    const crease = roles.get(`crease_${side}`);
+    if (!crease) continue;
+    const alpha = crease.alpha.map((a, i) => (face.alpha[i] > 0 ? a : 0));
+    if (alpha.some((a) => a > 0)) {
+      roles.set(`crease_${side}`, { ...crease, alpha });
+    } else {
+      roles.delete(`crease_${side}`);
+    }
+  }
 }
 
 /** What the cut tells of the layers: whether they were used and, per part and
@@ -1420,8 +1437,8 @@ export interface FaceFeaturesReport {
  * Decision 21's last step. For a used set: the lash corner, the whites' tone,
  * the roles replacing the landmark cut's eye and brow roles, the holes grown
  * by the cutter's own edge round the paint and held to the face, the skin made
- * again, the crease to paint on the face and the zone `stack` counts apart.
- * For a set not used: the `FeatureCut` as given, no crease, no zone.
+ * again and the zone `stack` counts apart. For a set not used: the
+ * `FeatureCut` as given, no zone.
  */
 export function applyFaceFeatures(args: {
   ctx: Pick<CutContext, "pic" | "labels">;
@@ -1433,7 +1450,6 @@ export function applyFaceFeatures(args: {
   registration: FaceFeaturesRegistration | null;
 }): {
   features: FeatureCut;
-  crease: LayerPaint | null;
   zone: Mask | null;
   report: FaceFeaturesReport;
 } {
@@ -1456,7 +1472,7 @@ export function applyFaceFeatures(args: {
     lashCorner: {},
     zone: 0,
   };
-  if (!decision.used) return { features, crease: null, zone: null, report };
+  if (!decision.used) return { features, zone: null, report };
 
   const n = pic.width * pic.height;
   const cornered = applyLashCorner(reading.layers, args.lashCorner, pic);
@@ -1501,19 +1517,6 @@ export function applyFaceFeatures(args: {
   const zone = or(painted, added);
   report.zone = count(zone);
 
-  const crease: LayerPaint = {
-    rgb: new Float32Array(n * 3),
-    alpha: new Float32Array(n),
-  };
-  const creases = layers.find((l) => l.part === "creases")!;
-  for (const side of SIDES) {
-    const p = paintOfSide(creases, side);
-    for (let i = 0; i < n; i++) {
-      if (p.alpha[i] === 0) continue;
-      crease.alpha[i] = p.alpha[i];
-      crease.rgb.set(p.rgb.subarray(i * 3, i * 3 + 3), i * 3);
-    }
-  }
   return {
     features: {
       ...features,
@@ -1522,7 +1525,6 @@ export function applyFaceFeatures(args: {
       skin: fillFrom(pic, sources),
       skinSources: sources,
     },
-    crease,
     zone,
     report,
   };

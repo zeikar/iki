@@ -257,10 +257,12 @@ describe("face-feature layers the cut does not use", () => {
         "faceFeatures.creases",
       ]);
       expect(r.faceFeatures!.notNeeded).toEqual([]);
-      const face = await pixelsOf(layer(r, "face").path);
       const y = EYE.creaseOuter.cy - EYE.creaseOuter.ry + 2 + 20;
-      for (const { cx } of [EYE.R, EYE.L]) {
-        expect(off(face.at(cx, y), CREASE_COLOUR), `${cx}`).toBeLessThan(NEAR);
+      for (const side of ["L", "R"] as const) {
+        const crease = await pixelsOf(layer(r, `crease_${side}`).path);
+        const px = crease.at(EYE[side].cx, y);
+        expect(px[3], side).toBeGreaterThan(200);
+        expect(off(px, CREASE_COLOUR), side).toBeLessThan(NEAR);
       }
     });
 

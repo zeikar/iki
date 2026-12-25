@@ -107,7 +107,7 @@ describe("createLayerSetMeasurer", () => {
     expect(measurer.finish().layers).toEqual(inputs);
   });
 
-  it("measures the face's, each hair layer's (the side locks' too), the body's, the arms', a lip layer's, a brow's and an upper lash's opaque runs per crop row, gaps and empty rows included", () => {
+  it("measures the face's, each hair layer's (the side locks' too), the body's, the arms', a lip layer's, a brow's, an upper lash's and a lid crease's opaque runs per crop row, gaps and empty rows included", () => {
     const measurer = createLayerSetMeasurer({ width: CANVAS, height: CANVAS });
     const inputs = [
       ...strandLayers(),
@@ -136,6 +136,11 @@ describe("createLayerSetMeasurer", () => {
       layer("lash_L", [
         { x: 60, y: 32, w: 8, h: 1 },
         { x: 59, y: 34, w: 10, h: 2 },
+      ]),
+      // A crease drawn soft: its line at alpha 100, one end at 40.
+      layer("crease_R", [
+        { x: 30, y: 30, w: 8, h: 1, alpha: 100 },
+        { x: 38, y: 30, w: 3, h: 1, alpha: 40 },
       ]),
       // A side lock on rows 30..33, columns 12..17, a gap on row 34, then
       // 13..17 on rows 35..36.
@@ -211,6 +216,8 @@ describe("createLayerSetMeasurer", () => {
       ...Array(2).fill([59, 69]),
       [],
     ]);
+    // A crease's, over half its own strongest alpha, in a crop from row 29.
+    expect(byRole.get("crease_R")!.rowRuns).toEqual([[], [30, 38], []]);
     // A side lock's, its gap row empty, in a crop from row 29.
     expect(byRole.get("hair_side_L")!.rowRuns).toEqual([
       [],
@@ -236,11 +243,24 @@ describe("createLayerSetMeasurer", () => {
           "mouth_teeth",
           "brow_L",
           "lash_L",
+          "crease_R",
         ].includes(l.role)
       ) {
         expect(l.rowRuns).toBeUndefined();
       }
     }
+  });
+
+  it("keeps a hardly visible crease's runs inside its crop", () => {
+    const measurer = createLayerSetMeasurer({ width: CANVAS, height: CANVAS });
+    const crease = measurer.add(
+      layer("crease_L", [
+        { x: 30, y: 30, w: 8, h: 1, alpha: 12 },
+        { x: 38, y: 30, w: 6, h: 1, alpha: 6 },
+      ]),
+    )!;
+    expect(crease.bbox).toEqual({ x: 29, y: 29, w: 10, h: 3 });
+    expect(crease.rowRuns).toEqual([[], [30, 38], []]);
   });
 
   it("applies the head the bangs draw at the eye row, with every layer's own edges there", () => {

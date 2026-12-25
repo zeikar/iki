@@ -99,6 +99,7 @@ import {
 } from "./illustration-decomposition";
 import {
   applyFaceFeatures,
+  holdCreasesToFace,
   decideFaceFeatures,
   readFaceFeatureParts,
   readFaceFeatures,
@@ -137,6 +138,12 @@ import { formatLipFacts, measureDir } from "./measure";
 import { VISIBLE_MIN_PX } from "./measure-hair-side";
 import type { LipFacts } from "./measure-lips";
 import { luma } from "./trim";
+
+/** Draw order of the roles a cut writes: the composer's, and under the eyes
+ *  the lid creases, which the composer writes none of. */
+const CUT_ORDER = ORDER.flatMap((role) =>
+  role === "eye_L" ? ["crease_L", "crease_R", role] : [role],
+);
 
 export interface CutLayersFromIllustrationInput {
   /** The finished picture (PNG, JPEG or WebP), resolved against cwd. */
@@ -796,7 +803,7 @@ function buildLayers(
     features = applied.features;
   }
   const face = faceLayer(ctx, opaque, fills, features);
-  if (applied?.crease) paintCrease(pic, face, applied.crease);
+  holdCreasesToFace(features.roles, face);
   const { hairBack, parts } = hairLayers(ctx, opaque, fills);
   const body = bodyLayer(ctx, opaque, fills);
   return {
@@ -822,19 +829,6 @@ function buildLayers(
         },
       }),
   };
-}
-
-/** The generated crease laid over the face where the face holds paint. */
-function paintCrease(pic: Illustration, face: LayerPaint, crease: LayerPaint) {
-  if (face.rgb === pic.rgb) face.rgb = new Float32Array(pic.rgb);
-  for (let i = 0; i < face.alpha.length; i++) {
-    const a = crease.alpha[i];
-    if (a === 0 || face.alpha[i] === 0) continue;
-    for (let c = 0; c < 3; c++) {
-      face.rgb[i * 3 + c] =
-        crease.rgb[i * 3 + c] * a + face.rgb[i * 3 + c] * (1 - a);
-    }
-  }
 }
 
 // ---- the lip set ----
@@ -1216,11 +1210,11 @@ function mouthLineCheck(m: CutMouthLine): CutCheck {
 
 // ---- checks ----
 
-/** Each written layer in draw order: the roles by ORDER, each custom part
+/** Each written layer in draw order: the roles by CUT_ORDER, each custom part
  *  right after its `after` role. */
 function stackOrder(built: BuiltLayers): Buffer[] {
   const out: Buffer[] = [];
-  for (const role of ORDER) {
+  for (const role of CUT_ORDER) {
     const layer = built.roles.get(role);
     if (layer) out.push(encodeLayer(layer));
     for (const p of built.parts) {
@@ -2513,7 +2507,7 @@ export async function cutLayersFromIllustration(
         .png()
         .toBuffer();
     const roleFiles: { role: string; layer: LayerPaint; data: Buffer }[] = [];
-    for (const role of ORDER) {
+    for (const role of CUT_ORDER) {
       const layer = built.roles.get(role) ?? lipLayers.get(role);
       if (layer) roleFiles.push({ role, layer, data: await png(layer) });
     }
@@ -2612,7 +2606,7 @@ export async function cutLayersFromIllustration(
     // file of this cut is written, so a failed write removes nothing (the
     // dir is then a mix, which the message says). Only the fixed role names,
     // under the confined outDir, are ever removed.
-    for (const role of ORDER) {
+    for (const role of CUT_ORDER) {
       if (roleFiles.some((f) => f.role === role)) continue;
       fs.rmSync(path.join(outDir, `${role}.png`), { force: true });
     }

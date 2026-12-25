@@ -539,8 +539,9 @@ iris spilling past the lids at extreme gaze, the eye vanishing entirely at
 blink, brows hidden under hair. A shut eye is the rig's own drawing
 (`@ikijs/mcp` 0.39.2 on): the upper lash's body mirrored onto a line that
 curves down at its middle, so a shut lash that hangs down and reads thicker
-than the open one is no finding; a lid crease or a stray stroke left above or
-below that line is. With `ParamEyeLSmile` / `ParamEyeRSmile` at 1, as the
+than the open one is no finding, nor is a `crease_*` part's faint line along
+the top of the lash; a lid crease left on the face where the open eye had it, or a
+stray stroke above or below that line, is. With `ParamEyeLSmile` / `ParamEyeRSmile` at 1, as the
 `laugh` expression sets them, the shut eye is instead the drawn lash on an
 upward arch; an open eye is the same at any smile. Read the laughing eye off
 `laugh`: the arch on `laugh-shut`, the eye on its way there on

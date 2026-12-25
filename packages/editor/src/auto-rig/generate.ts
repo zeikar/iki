@@ -176,7 +176,8 @@ import { projectTorso } from "./torso";
 import {
   blinkFold,
   closedLash,
-  creaseBindings,
+  creaseFold,
+  CREASE_SHUT,
   browBindings,
   browReach,
   gazeBindings,
@@ -193,7 +194,6 @@ import {
   smileBend,
   slantBend,
   lidSlant,
-  creaseSlant,
   closedLine,
   frownBend,
   smileLashFold,
@@ -1123,12 +1123,8 @@ function buildPart(
     const eye = box(`eye_${side}`);
     const slant = lidSlant(eye, plan.eyes.blink, shape, side === "L" ? -1 : 1);
     const eyeForm = side === "L" ? P.EyeFormLeft : P.EyeFormRight;
-    if (spec.role === `crease_${side}`) {
-      warps.push(creaseSlant(eyeForm, mesh!, b, slant));
-      return;
-    }
     const rows =
-      spec.role === `lash_${side}`
+      spec.role === `lash_${side}` || spec.role === `crease_${side}`
         ? undefined
         : { line: closedLine(eye, plan.eyes.blink), lashMid: shape.mid };
     const bend = slantBend(eyeOpen, eyeForm, mesh!, b, slant, rows);
@@ -1175,7 +1171,24 @@ function buildPart(
       break;
     case "crease_L":
     case "crease_R":
-      bindings.push(...creaseBindings(eyeOpen, box(`eye_${side}`)));
+      warps.push(
+        creaseFold(
+          eyeOpen,
+          mesh!,
+          byRole.get(spec.role)!,
+          b,
+          box(`eye_${side}`),
+          plan.eyes.blink,
+          upperLash()?.mid ?? (() => box(`eye_${side}`).y1),
+        ),
+      );
+      bindings.push({
+        parameter: eyeOpen,
+        channel: "opacity",
+        from: CREASE_SHUT,
+        to: 1,
+      });
+      bendWithSmile();
       slantWithForm();
       break;
     case "lash_lower_L":
