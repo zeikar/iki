@@ -167,8 +167,9 @@ put it on a command line. Run `decompose-layers.mjs --check` first; it names the
 variable when it is missing.
 
 **Billed, and slow**: about US$0.40 and 2 to 3 minutes per request, as measured
-2026-12-12. The picture leaves the machine for the second service, so confirm
-with the user before the first request. Run it as a background Bash job with a
+2026-12-12. The picture leaves the machine for the second service, so make
+the first request only on the user's yes (the import skill says when their own
+request is one). Run it as a background Bash job with a
 timeout of 600 s or more (the script waits up to 600 s).
 
 A key the user keeps in an env file they name goes in like this (a key already in

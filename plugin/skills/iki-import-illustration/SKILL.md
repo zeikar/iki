@@ -41,6 +41,16 @@ What an image model draws is always asked for first: the layers (Step 1b), the
 eyes and brows as layers (Step 1c), a custom mouth (Step 5), the hidden hair and
 clothes (Step 10), the expression eyes (Step 11).
 
+Steps 1b and 1c alone are not asked again where the user's own request names both
+the drawing and the way: "use my `GEMINI_API_KEY`: have Nano Banana 3 draw its
+layers, and the eyes and brows as layers too" is the yes to both, by the API; one
+that names the layers alone is the yes to Step 1b only, and 1c is still asked. The
+way is their key, the API or the web app, in their words. A key that is merely set,
+or the model's name alone, is no yes: ask. Say in a sentence what each request
+costs and that the picture goes to Google, and go on. What either step checks
+before it offers still holds: where a check fails, make no request and say why.
+A second request for the same layers is always asked for.
+
 ## When to use
 
 - The user has ONE finished, front-facing picture of a character and wants it
@@ -181,8 +191,10 @@ exists, and that the plugin's server needs updating when that is why), or when
 the survey shows hair lying over the clothes that you will cut as a part of its
 own (Step 10's table): the layers cover parts behind the body only.
 
-With both open, name both and recommend the web app, unless the picture has
-custom parts or its arms are to move. Arms can be asked for when the survey
+With both open, name both and recommend the API request: one request in place of
+four prompts pasted and downloaded by hand, and it alone draws the arms or the
+custom parts apart. To a user who would rather not pay Google, recommend the web
+app. Arms can be asked for when the survey
 shows both, apart from each other, neither behind the body, no hand over the
 face or the hair, and no custom part is declared.
 

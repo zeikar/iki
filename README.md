@@ -104,12 +104,27 @@ From a shell, the same is `claude plugin marketplace add zeikar/iki` then
 later and Chrome, Edge or Chromium
 ([prerequisites](./plugin#prerequisites)).
 
-| What                                                                   | Done by                                                                                                                                               | Needed?                                                                                                                                              |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runs the steps, reads the checks and the renders                       | Claude Code or Codex                                                                                                                                  | Yes                                                                                                                                                  |
-| Draws the character, an open mouth, expression eyes, hidden hair       | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                                                        | To draw. Without it, the plugin hands you the prompts                                                                                                |
-| Separates a finished picture into layers                               | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY`, and one more for the eyes and brows | Optional. Without a key, paste the plugin's prompts into the Gemini web app yourself, at no extra charge, or have the picture cut from its landmarks |
-| Rigs the parts: blink, gaze, a mouth that opens to talk, turn, physics | No AI: geometry measured from the layers                                                                                                              | —                                                                                                                                                    |
+> [!TIP]
+> **Strongly recommended: one finished picture → Nano Banana 3 → Claude Opus 5.6**
+>
+> 1. **One finished picture**: a front-facing bust on a plain background, both eyes open with their lower lashes or lid line drawn. Yours, or one the plugin [has drawn for you](#describe-a-character).
+> 2. **Nano Banana 3 draws the layers**: one request for the whole picture and one for the eyes and brows, about US$0.80 together. Set a [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) with billing turned on in your environment before you start Claude Code. The picture goes to Google.
+> 3. **Claude Code on Claude Opus 5.6** runs the cut and the auto-rigger and checks the renders. Ember, above, was made with it too, by a longer way.
+>
+> Ask for it like this:
+>
+> ```text
+> Rig my-character.png with Iki. Use my GEMINI_API_KEY: have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
+> ```
+>
+> No key? Ask for the Gemini web app instead: the plugin gives you four prompts to paste there with your picture, at no extra charge. The eyes and brows are then cut from the picture; drawing them in the web app is untried so far.
+
+| What                                                                   | Done by                                                                                                                                               | Needed?                                                                                            |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Runs the steps, reads the checks and the renders                       | Claude Code or Codex                                                                                                                                  | Yes                                                                                                |
+| Draws the character, an open mouth, expression eyes, hidden hair       | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                                                        | To draw. Without it, the plugin hands you the prompts                                              |
+| Separates a finished picture into layers                               | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY`, and one more for the eyes and brows | Optional. Without a key, use the Gemini web app (above) or have the picture cut from its landmarks |
+| Rigs the parts: blink, gaze, a mouth that opens to talk, turn, physics | No AI: geometry measured from the layers                                                                                                              | —                                                                                                  |
 
 ### Describe a character
 
@@ -136,8 +151,9 @@ when it can be measured and open over teeth and a tongue. This works locally
 without generating images. Ask to keep the original mouth if you want its
 exact appearance. That option stretches the drawing when the character talks.
 
-Four optional extras draw what the picture never did, and the plugin asks
-before each:
+Four optional extras draw what the picture never did. The plugin asks before
+each, unless your request already says to draw it with your Gemini key or in the
+web app, as the recommended one above does:
 
 - **The hair and body that other parts hide**: Gemini's Nano Banana 3 separates the picture into layers in one request (the picture is sent to Google), or the Codex image tool draws them part
   by part. Either is used only where another layer covers it.
