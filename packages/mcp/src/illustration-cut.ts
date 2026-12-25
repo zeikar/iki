@@ -2434,6 +2434,9 @@ export async function cutLayersFromIllustration(
     const markCleared = (decomposed ?? [])
       .filter((l) => l.markCleared)
       .map(({ entry: e }) => ("role" in e ? e.role : e.parts.join("+")));
+    const faceMarks = (faceRead ?? [])
+      .filter((l) => l.markCleared)
+      .map((l) => l.part);
     const registered =
       decomposed && registerDecomposition(decomposed, source, labels.fg);
     const composed =
@@ -2655,7 +2658,10 @@ export async function cutLayersFromIllustration(
           },
         }),
       ...(landmarkCut.faceFeatures && {
-        faceFeatures: landmarkCut.faceFeatures.report,
+        faceFeatures: {
+          ...landmarkCut.faceFeatures.report,
+          ...(faceMarks.length > 0 && { markCleared: faceMarks }),
+        },
       }),
       checks,
       measure,
@@ -2679,6 +2685,8 @@ function coverage(
   return { box: maskBox(size, on), pixels: count(on) };
 }
 
+const MARK_NOTE = "(the image tool's star, bottom right)";
+
 /** How the stack lay on the picture, then what each layer took. */
 function decompositionLines(d: DecompositionReport): string[] {
   const { scale, dx, dy, correlation } = d.registration;
@@ -2689,9 +2697,7 @@ function decompositionLines(d: DecompositionReport): string[] {
         `DECOMPOSITION ${l.id}: picture ${l.picture} px, generated ${l.generated} px, cut fill ${l.fill} px, colour offset (${l.offset.join(", ")})`,
     ),
     ...(d.markCleared
-      ? [
-          `DECOMPOSITION mark cleared: ${d.markCleared.join(", ")} (the image tool's star, bottom right)`,
-        ]
+      ? [`DECOMPOSITION mark cleared: ${d.markCleared.join(", ")} ${MARK_NOTE}`]
       : []),
   ];
 }
@@ -2743,6 +2749,11 @@ function faceFeaturesLines(f: FaceFeaturesReport): string[] {
           .join("; ")}`,
       );
     }
+  }
+  if (f.markCleared) {
+    lines.push(
+      `FACEFEATURES mark cleared: ${f.markCleared.join(", ")} ${MARK_NOTE}`,
+    );
   }
   return lines;
 }

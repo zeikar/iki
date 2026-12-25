@@ -98,13 +98,17 @@ const UNDER_ARM_ALPHA = 240 / 255;
 export const LAYER_OPAQUE = 128;
 
 /** The visible mark the Gemini web app stamps on every image: a four-pointed
- *  star in a square, as shares of the image's short side. Measured on four
- *  2048 px layers of one picture: side 96 px, 64 px off the right and the
- *  bottom edge, the star over 37 % of its square. The ranges leave room for a
- *  resize and for an image that is not square. */
+ *  star in a square, as shares of the image's short side. Measured on the
+ *  layers of two pictures: on a 2048 px one side 96 px, 64 px off the right and
+ *  the bottom edge; on a 1024 px one (what its download of several at once
+ *  holds) side 48 px, 96 px off them; the star over 37 % of its square. The
+ *  ranges leave room for a resize and for an image that is not square. */
 const MARK = {
   side: [0.035, 0.075],
-  gapPerSide: [0.5, 0.85],
+  gapsPerSide: [
+    [0.5, 0.85],
+    [1.75, 2.25],
+  ],
   fill: [0.2, 0.55],
 } as const;
 
@@ -252,17 +256,22 @@ export interface DecompositionLayer {
  * was there: a piece of paint of its own (nothing else of the layer touches
  * it) with the mark's size, place and fill. Left in, it stretches the layer's
  * box to the canvas's corner, and the rig's face with it. A mark that touches
- * the layer's paint stays: it cannot be told from it, and where the layer is
- * the visible one the picture's own pixels are used.
+ * the layer's paint stays: it cannot be told from it. In a decomposition the
+ * picture's own pixels are used where the layer is the visible one; in a
+ * face-feature layer the mark counts as the part's paint, which its check
+ * reads.
  */
-function clearMark(rgba: Buffer, { width, height }: CanvasSize): boolean {
+export function clearMark(
+  rgba: Buffer,
+  { width, height }: CanvasSize,
+): boolean {
   const short = Math.min(width, height);
   const within = (v: number, [lo, hi]: readonly [number, number]) =>
     v >= lo && v <= hi;
   // Under this a pixel joins nothing: a faint haze is no paint of the layer's.
   const on = (i: number) => rgba[i * 4 + 3] >= 16;
   // The farthest from the corner the mark's square may reach.
-  const reach = Math.ceil(short * MARK.side[1] * (1 + MARK.gapPerSide[1]));
+  const reach = Math.ceil(short * MARK.side[1] * (1 + MARK.gapsPerSide[1][1]));
   const left = width - reach;
   const top = height - reach;
   const seen = new Set<number>();
@@ -302,8 +311,11 @@ function clearMark(rgba: Buffer, { width, height }: CanvasSize): boolean {
       !leaves &&
       Math.abs(w - h) <= 0.1 * side &&
       within(side / short, MARK.side) &&
-      within((width - 1 - x1) / side, MARK.gapPerSide) &&
-      within((height - 1 - y1) / side, MARK.gapPerSide) &&
+      MARK.gapsPerSide.some(
+        (gap) =>
+          within((width - 1 - x1) / side, gap) &&
+          within((height - 1 - y1) / side, gap),
+      ) &&
       within(piece.length / (w * h), MARK.fill)
     ) {
       for (const i of piece) rgba.fill(0, i * 4, i * 4 + 4);

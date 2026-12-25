@@ -489,6 +489,7 @@ describe("readDecomposition", () => {
 
   describe("the web app's mark", () => {
     // Its measured place on a 2048 px layer: a 96 px star, 64 px off the edges.
+    // On a 1024 px one a 48 px star is 96 px off them.
     async function starred(
       name: string,
       {
@@ -505,7 +506,7 @@ describe("readDecomposition", () => {
         for (let x = 0; x < size; x++) {
           const dx = Math.abs(x + 0.5 - centre) / half;
           const dy = Math.abs(y + 0.5 - centre) / half;
-          const star = dx < 1 && dy < 1 && dx ** 0.6 + dy ** 0.6 < 1;
+          const star = dx < 1 && dy < 1 && dx ** 0.8 + dy ** 0.8 < 1;
           const on = x >= x0 && x < x1 && y >= y0 && y < y1;
           if (star) raw.writeUInt32LE(0xb0ffffff, (y * size + x) * 4);
           else if (on) raw.writeUInt32LE(0xff3080c0, (y * size + x) * 4);
@@ -533,6 +534,17 @@ describe("readDecomposition", () => {
       expect(layer.rgba[(300 * W + 300) * 4 + 3]).toBe(255);
     });
 
+    it("clears it off a 1024 px layer, where it stands farther in", async () => {
+      const { layer, atStar } = await starred("s.png", {
+        size: 1024,
+        centre: 904,
+        half: 24,
+        paint: [150, 150, 450, 450],
+      });
+      expect(layer.markCleared).toBe(true);
+      expect(atStar).toBe(0);
+    });
+
     it("clears it through a faint haze over the layer", async () => {
       const { layer, atStar } = await starred("h.png", { haze: 3 });
       expect(layer.markCleared).toBe(true);
@@ -554,7 +566,8 @@ describe("readDecomposition", () => {
     });
 
     it.each([
-      ["elsewhere", { centre: 1800 }],
+      ["elsewhere", { centre: 1700 }],
+      ["between the two places", { centre: 1880 }],
       ["larger", { half: 90 }],
     ])("leaves a star that is %s", async (_, at) => {
       const { layer, atStar } = await starred("c.png", at);

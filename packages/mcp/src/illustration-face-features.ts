@@ -31,6 +31,7 @@ import {
 import {
   LAYER_OPAQUE,
   REGISTRATION_MIN,
+  clearMark,
   registrationCheck,
   registrationEdges,
   type PixelBudget,
@@ -254,6 +255,8 @@ export interface FaceFeatureLayer {
   part: FaceFeaturePart;
   rgba: Buffer;
   file: CanvasSize;
+  /** The read cleared the web app's mark off this layer ({@link clearMark}). */
+  markCleared?: true;
 }
 
 /**
@@ -264,7 +267,7 @@ export interface FaceFeatureLayer {
  * pixel (the request's layer 0 or a flattened export). A layer with no paint
  * is read: its check says so. The files' native pixels count against
  * `budget`, which the cut shares with the decomposition's layers, and are
- * all counted before any is decoded.
+ * all counted before any is decoded. The web app's mark is cleared off each.
  */
 export async function readFaceFeatures(
   input: FaceFeaturesInput,
@@ -309,6 +312,7 @@ export async function readFaceFeatures(
     const read = await named(k, () =>
       readLayerOnCanvas(file, { width: crop.w, height: crop.h }),
     );
+    const markCleared = clearMark(read, { width: crop.w, height: crop.h });
     let clear = false;
     for (let i = 3; i < read.length && !clear; i += 4) clear = read[i] === 0;
     if (!clear) {
@@ -330,6 +334,7 @@ export async function readFaceFeatures(
       part: input.layers[k].part,
       rgba,
       file: { width, height },
+      ...(markCleared && { markCleared }),
     });
   }
   const order = (l: FaceFeatureLayer) => FACE_FEATURE_PARTS.indexOf(l.part);
@@ -591,6 +596,18 @@ const BROW_SHARE = 0.2;
 /** The landmark cut's brow away from the brow layer, px; share. */
 const BROW_REF_PX = 4;
 const BROW_REF_SHARE = 0.2;
+
+/** The holes reach this many px past a crease, the generated one and the
+ *  cutter's own. The layer is the line alone, where a picture often shades the
+ *  lid along it: at EYE_EDGE that shading's rim stayed on the face as a dotted
+ *  arc over the shut eye on three of five pictures, at 4 on none. */
+export const CREASE_EDGE = 4;
+
+/** What a part's paint is grown by for the holes, where not EYE_EDGE. */
+const EDGE: Partial<Record<FaceFeaturePart, number>> = {
+  brows: BROW_EDGE,
+  creases: CREASE_EDGE,
+};
 
 /** The first-column limit each part's check carries. */
 const PART_LIMIT: Record<FaceFeaturePart, number> = {
@@ -1429,6 +1446,9 @@ export interface FaceFeaturesReport {
   /** Per side the whites' shift, or null: not used, or no sample pixel. */
   whitesShift: Record<Side, [number, number, number] | null>;
   lashCorner: Partial<Record<Side, LashCornerReport>>;
+  /** The parts whose layer the web app's mark was cleared off; absent when
+   *  none. */
+  markCleared?: FaceFeaturePart[];
   /** The zone's pixel count: 0 when not used. */
   zone: number;
 }
@@ -1436,9 +1456,9 @@ export interface FaceFeaturesReport {
 /**
  * Decision 21's last step. For a used set: the lash corner, the whites' tone,
  * the roles replacing the landmark cut's eye and brow roles, the holes grown
- * by the cutter's own edge round the paint and held to the face, the skin made
- * again and the zone `stack` counts apart. For a set not used: the
- * `FeatureCut` as given, no zone.
+ * by the cutter's own edge round the paint (CREASE_EDGE round a crease) and
+ * held to the face, the skin made again and the zone `stack` counts apart. For
+ * a set not used: the `FeatureCut` as given, no zone.
  */
 export function applyFaceFeatures(args: {
   ctx: Pick<CutContext, "pic" | "labels">;
@@ -1503,12 +1523,12 @@ export function applyFaceFeatures(args: {
   for (const part of FACE_FEATURE_PARTS) {
     const m = all(part);
     painted = or(painted, m);
-    grown = or(grown, dilate(pic, m, part === "brows" ? BROW_EDGE : EYE_EDGE));
+    grown = or(grown, dilate(pic, m, EDGE[part] ?? EYE_EDGE));
   }
   // Where a generated crease replaces it, the cutter's own detached crease.
   for (const side of SIDES) {
     if (layers.find((l) => l.part === "creases")!.sides[side].pixels > 0) {
-      grown = or(grown, dilate(pic, features.creases[side], EYE_EDGE));
+      grown = or(grown, dilate(pic, features.creases[side], CREASE_EDGE));
     }
   }
   const added = andNot(and(grown, labels.face), features.holes);

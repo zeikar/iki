@@ -11,6 +11,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { ALPHA_BBOX_THRESHOLD } from "@ikijs/editor";
 import {
+  CREASE_EDGE,
   FACE_FEATURE_PARTS,
   applyFaceFeatures,
   applyLashCorner,
@@ -364,6 +365,46 @@ describe("readFaceFeatures", () => {
     input.layers.reverse();
     const layers = await readFaceFeatures(input, CANVAS);
     expect(layers.map((l) => l.part)).toEqual([...FACE_FEATURE_PARTS]);
+  });
+
+  it("clears the web app's mark off a layer, the paint kept, and says so", async () => {
+    // A star of 96 px, 64 px off the corner of a 2048 px layer.
+    const size = 2048;
+    const raw = Buffer.alloc(size * size * 4);
+    for (let y = 400; y < 800; y++) {
+      for (let x = 400; x < 800; x++) {
+        raw.writeUInt32LE(0xff3080c0, (y * size + x) * 4);
+      }
+    }
+    for (let y = 1888; y < 1984; y++) {
+      for (let x = 1888; x < 1984; x++) {
+        const [dx, dy] = [x, y].map((v) => Math.abs(v + 0.5 - 1936) / 48);
+        if (dx ** 0.8 + dy ** 0.8 < 1) {
+          raw.writeUInt32LE(0x80ffffff, (y * size + x) * 4);
+        }
+      }
+    }
+    const file = path.join(tmpDir(), "web.png");
+    await sharp(raw, { raw: { width: size, height: size, channels: 4 } })
+      .png()
+      .toFile(file);
+    const crop = { x: 50, y: 40, w: 300, h: 300 };
+    const layers = await readFaceFeatures(
+      { ...(await swap(2, file)), crop },
+      { width: 400, height: 400 },
+    );
+    const irises = layers.find((l) => l.part === "irises")!;
+    expect(irises.markCleared).toBe(true);
+    const alpha = (x: number, y: number) =>
+      irises.rgba[((crop.y + y) * 400 + crop.x + x) * 4 + 3];
+    expect(alpha(90, 90)).toBe(255);
+    for (let y = 250; y < crop.h; y++) {
+      for (let x = 250; x < crop.w; x++) {
+        // Under the paint floor: a ripple of the resize, cleared later.
+        expect(alpha(x, y)).toBeLessThan(8);
+      }
+    }
+    expect(layers.filter((l) => l.markCleared)).toHaveLength(1);
   });
 
   it("accepts a layer with no paint at all", async () => {
@@ -1883,24 +1924,24 @@ describe("applying a used set to the feature cut", () => {
 
   it("clears the cutter's detached crease where a generated crease replaces it", () => {
     const creases = {
-      R: maskRect([36, 41, 84, 41]),
-      L: maskRect([156, 41, 204, 41]),
+      R: maskRect([36, 43, 84, 43]),
+      L: maskRect([156, 43, 204, 43]),
     };
     const r = applyFaceFeatures(
       applyArgs({ features: cutOf({ creases }) }) as never,
     );
-    expect(r.features.holes[at3(60, 41)]).toBe(1);
-    expect(r.features.holes[at3(180, 41)]).toBe(1);
-    expect(r.features.holes[at3(60, 41 - EYE_EDGE)]).toBe(1);
-    expect(r.features.holes[at3(60, 41 - EYE_EDGE - 1)]).toBe(0);
+    expect(r.features.holes[at3(60, 43)]).toBe(1);
+    expect(r.features.holes[at3(180, 43)]).toBe(1);
+    expect(r.features.holes[at3(60, 43 - CREASE_EDGE)]).toBe(1);
+    expect(r.features.holes[at3(60, 43 - CREASE_EDGE - 1)]).toBe(0);
   });
 
-  it("takes the generated crease's paint, grown by the cutter's edge, into the holes", () => {
+  it("takes the generated crease's paint, grown past the lid's shading along it, into the holes", () => {
     const r = applyFaceFeatures(applyArgs() as never);
-    // The crease is rows 44 and 45; nothing else's paint or edge reaches row 42.
+    // The crease is rows 44 and 45; nothing else's paint or edge reaches row 40.
     expect(r.features.holes[at3(60, 44)]).toBe(1);
-    expect(r.features.holes[at3(60, 44 - EYE_EDGE)]).toBe(1);
-    expect(r.features.holes[at3(60, 44 - EYE_EDGE - 1)]).toBe(0);
+    expect(r.features.holes[at3(60, 44 - CREASE_EDGE)]).toBe(1);
+    expect(r.features.holes[at3(60, 44 - CREASE_EDGE - 1)]).toBe(0);
   });
 
   it("leaves the cutter's crease on the face when no crease was drawn", () => {

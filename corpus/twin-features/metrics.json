@@ -5,9 +5,9 @@
   },
   "partCount": 32,
   "parameterCount": 26,
-  "atlasBytes": 991094,
-  "modelBytes": 2239268,
-  "modelSha256": "a70e78ca9fc680c7e76ef68e90122b326123e316f1f821e65f5ab121d2ea9c01",
+  "atlasBytes": 982638,
+  "modelBytes": 2230812,
+  "modelSha256": "c7199ea4ade51d6d1fba335484a13909723e2789e2053af87fb60e57ffdf9888",
   "turn": {
     "achieved": {
       "eyeShift": 0.2033,
@@ -316,7 +316,7 @@
       "fills.face.features": {
         "level": "warn",
         "pass": true,
-        "value": 0.028
+        "value": 0.032
       },
       "fills.face.forehead": {
         "level": "warn",
@@ -436,7 +436,7 @@
       "faceFeatures.stack": {
         "level": "warn",
         "pass": true,
-        "value": 0.1751
+        "value": 0.1697
       }
     },
     "decomposition": {
@@ -494,13 +494,13 @@
         },
         {
           "id": "face",
-          "picture": 111000,
+          "picture": 110000,
           "generated": 73250,
-          "fill": 29400,
+          "fill": 30430,
           "offset": [
-            -1.41,
-            -2.06,
-            -1.69
+            -1.4,
+            -2.05,
+            -1.68
           ]
         },
         {
@@ -596,7 +596,7 @@
           "left": 2518
         }
       },
-      "zone": 24850
+      "zone": 25890
     }
   },
   "eyeSets": {

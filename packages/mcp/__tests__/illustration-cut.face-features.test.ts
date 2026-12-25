@@ -319,8 +319,39 @@ describe("the lash corner", () => {
     file = await picture(colours);
     ff = await writeFaceFeatures(tmpDir(), colours);
     plain = await cutOk(file, ff.input);
-    corner = await cutOk(file, { ...ff.input, lashCorner: ff.lashCorner });
+    // Its creases as the web app returns them, starred at the bottom right: the
+    // tests below find the same pixels as without it.
+    corner = await cutOk(file, {
+      ...ff.input,
+      layers: await Promise.all(
+        ff.input.layers.map(async (l) =>
+          l.part === "creases" ? { ...l, path: await starred(l.path) } : l,
+        ),
+      ),
+      lashCorner: ff.lashCorner,
+    });
   }, 2 * CUT_HOOK_TIMEOUT);
+
+  /** A copy with the app's mark: 96 px, 64 px off the corner, at 2048 px. */
+  async function starred(from: string) {
+    const { width: w, height: h } = await sharp(from).metadata();
+    const rgba = await raw(from);
+    const at = (v: number) => (v * Math.min(w!, h!)) / 2048;
+    for (let y = 0; y < h!; y++) {
+      for (let x = 0; x < w!; x++) {
+        const dx = Math.abs(x + 0.5 - (w! - at(112))) / at(48);
+        const dy = Math.abs(y + 0.5 - (h! - at(112))) / at(48);
+        if (dx ** 0.8 + dy ** 0.8 < 1) {
+          rgba.writeUInt32LE(0x80ffffff, (y * w! + x) * 4);
+        }
+      }
+    }
+    const to = path.join(tmpDir(), "starred.png");
+    await sharp(rgba, { raw: { width: w!, height: h!, channels: 4 } })
+      .png()
+      .toFile(to);
+    return to;
+  }
 
   const inBox = (box: number[], i: number) => {
     const x = i % W;
@@ -421,6 +452,7 @@ describe("the lash corner", () => {
         /^FACEFEATURES white shift L \(-?[\d.]+, -?[\d.]+, -?[\d.]+\) R \(-?[\d.]+, -?[\d.]+, -?[\d.]+\)$/,
       ),
       `FACEFEATURES lash corner L ${report.lashCorner.L!.moved} px to the lower lash, ${report.lashCorner.L!.left} px left; R ${report.lashCorner.R!.moved} px to the lower lash, ${report.lashCorner.R!.left} px left`,
+      "FACEFEATURES mark cleared: creases (the image tool's star, bottom right)",
     ]);
     expect(lines.indexOf(ff[0])).toBeGreaterThan(
       lines.findIndex((l) => l.startsWith("CHECK ")),
@@ -428,6 +460,8 @@ describe("the lash corner", () => {
     expect(lines.at(-1)).toBe("CUT pass");
     expect(lines.at(-2)).toBe(ff.at(-1));
     expect(formatCutReport(plain)).not.toMatch(/lash corner/);
+    expect(report.markCleared).toEqual(["creases"]);
+    expect(plain.faceFeatures!.markCleared).toBeUndefined();
     expect(formatCutReport(await cutOk(file, undefined as never))).not.toMatch(
       /FACEFEATURES/,
     );
