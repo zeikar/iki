@@ -65,7 +65,8 @@ five layers with the background, six with a custom-parts layer.
 **With the arms** (`@ikijs/mcp` 0.45.0: the listed `landmarks` schema has an
 `arms` key; on an older server ask for today's layers and tell the user the arms
 stay on the body), the request also draws the arms apart from the body, so that
-each arm turns about its shoulder as one piece (no elbow; `drawnArms`, below).
+each arm turns about its shoulder as one piece (no elbow; `drawnArms`, below; a
+full figure's hanging arms bend: `full-figure.md`).
 Ask for them only when the survey shows the two arms apart from each other
 (neither crossing the other, nor lying behind the body, nor a hand over the face
 or the hair; a picture with one arm to separate takes today's layers), and no
@@ -161,7 +162,9 @@ node <plugin>/skills/iki-create-image/decompose-layers.mjs iki-char/picture.png 
 **Check the attempt** before the cut is given it. Its last line and
 `decomposition.json` say how it ended (`returned`, `refused`, `unknown`,
 `incomplete`; the **iki-create-image** skill's "The layer decomposition"). Only
-`returned` goes on: the number of `layer_*.png` is the number asked for, and
+`returned` goes on: the number of `layer_*.png` is the number asked for (first
+drop a file that is the same, byte for byte, as another: one request returned its
+last layer twice, and that is no fault), and
 each file, viewed, shows the role or the parts it was asked for rather than the
 one its position suggests (a layer holding the face with its features, or two of
 the asked layers drawn as one, is a fault). With the arms layer: the arms layer
@@ -397,7 +400,8 @@ layer kept (where its layer drew nothing), which the samples, seeds and a part's
   },
 ```
 
-`drawnArms`: pass it exactly when the cut wrote arm layers, copied from the
+`drawnArms`: pass it exactly when the cut wrote arm layers (not for the hanging
+arms of a full figure: `full-figure.md`), copied from the
 cut's `DRAWNARMS {…}` line. Each side given rigs its `arm_<side>` as ONE rigid
 part turning about the shoulder on `ParamArmL` / `ParamArmR` over -12 to 12 (a
 degree a unit, positive turning the arm the way a hanging arm is raised (away
@@ -409,8 +413,8 @@ fault for it.
 
 **No `DRAWNARMS:` line after a cut with arm layers** means `drawnArms` was left
 out (or `{}`): the arm layers were read as hanging arms, with an elbow and the
-shoulder misplaced, and nothing refuses that. Rig again with the cut's
-`DRAWNARMS` JSON.
+shoulder misplaced, and nothing refuses that. Unless it is a full figure, rig
+again with the cut's `DRAWNARMS` JSON.
 
 ## The renders of the arms (Step 9)
 

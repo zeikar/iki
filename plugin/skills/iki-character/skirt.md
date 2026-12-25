@@ -1,6 +1,7 @@
 # Iki Character — a skirt that swings
 
-A path of `full-body.md` Step 3, read when the user wants the skirt to move on
+A path of `full-body.md` Step 3 and of the **iki-import-illustration** skill's
+`full-figure.md`, read when the user wants the skirt to move on
 its own. A skirt drawn on `body.png` goes with the hips under
 `rigPlan.legs.sway` and needs none of this; it is only stiff. The same steps
 serve a coat's hem or a long jacket.
@@ -38,9 +39,9 @@ higher. Arms are drawn over it when they are over the body.
 
 Room: a skirt swings wide of the figure. When the crown, the hands or the hem
 come within about 6 % of the canvas's edge, pad every layer by the same offset
-first (no side may pass 4096 px, nor all layers together 134,217,728 px), and
-move every canvas-px input with them: `tie`, a target's `box`, `meshes` rows,
-`closedMouth` and its ink PNG, `drawnArms`.
+before the rig (no side may pass 4096 px, nor all layers together 134,217,728
+px), and move every canvas-px input with them: `tie`, a target's `box`, `meshes`
+rows, `closedMouth` and its ink PNG, `drawnArms`, the `crop` of every render.
 
 ## The channels
 

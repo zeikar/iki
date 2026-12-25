@@ -1,16 +1,19 @@
-# Iki Character — the full body
+# Iki Character — a full body made of parts
 
-The full-body path of the **iki-character** skill: a body drawn from the neck
+The full-body path of the parts route (`parts.md`): a body drawn from the neck
 to the shoes, one arm drawn for both sides, and a canvas grown downward to hold
 them. Every step of `parts.md` still runs; this file says what a full body adds
 to Steps 0–3.
 
 ## When
 
-Only when the user asks for a full body. It is opt-in per character: a full
-body is a `canvasHeight` over 1100 plus an `arm.png`. A full body also draws a
-pose forearm (`forearm_pose.png`, the raised arm that makes the Wave) unless the
-user says no wave. A bust never reads this file, and its flow is unchanged.
+When `SKILL.md`'s "Which route" sends a full body here: the user wants a hand
+that waves, has no Gemini key, or wants the whole figure of a character the
+import skill's `full-figure.md` cannot take. Any other full body is split from
+one picture, which looks better. A full body made of parts is a `canvasHeight`
+over 1100 plus an `arm.png`. A full body also draws a pose forearm
+(`forearm_pose.png`, the raised arm that makes the Wave) unless the user says no
+wave. A bust never reads this file, and its flow is unchanged.
 
 The head keeps the bust's size and place. The canvas grows downward from its
 top-left corner, so the face and hair parts, their prompts and their layout
@@ -19,8 +22,11 @@ are the bust's, drawn against `reference.png` as `parts.md` says.
 ## Step 0 — The full-body reference and the canvas height
 
 Draw `iki-char/reference.png` as `parts.md` Step 0 says: it stays the master.
-Once it is final, write `iki-char/outfit.txt`: one sentence for what the bust
-cannot show (the bottoms, socks, shoes), from the user's concept and the bust.
+Once it is final, a full-body picture of the user's own, both arms hanging and
+the hands empty, that passes the **iki-create-image** skill's redraw list is
+copied to `iki-char/reference-full.png` as a PNG, and nothing is drawn.
+Otherwise write `iki-char/outfit.txt`: one sentence for what the bust cannot
+show (the bottoms, socks, shoes), from the user's concept and the bust.
 Street's: "Denim shorts, white socks and high-top sneakers." A restart or a
 redraw reuses the file. Then run the **iki-create-image** skill's
 `gen-full-reference.sh iki-char/reference.png iki-char "$(cat iki-char/outfit.txt)"`.

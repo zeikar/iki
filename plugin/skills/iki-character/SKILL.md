@@ -1,6 +1,6 @@
 ---
 name: iki-character
-description: Make a new, rigged, animated Iki character (`.iki`) from a description — draw it as ONE finished front-facing picture with the iki-create-image skill, show it to the user, then split that picture into layers and rig them with the iki-import-illustration skill, so the model looks like the picture and blinks, gazes, talks, turns, nods and tilts its head with hair that sways, and shows expressions, motions and loops a host picks by name. Use whenever the user asks to "make/generate/create an Iki character" from scratch (no existing art). Also holds the older route that draws every part on its own (`parts.md`), for a full body from head to toe, arms that bend at the elbow, a waving hand, or a mouth style that cannot fold. For one finished picture the user already has, use iki-import-illustration instead.
+description: Make a new, rigged, animated Iki character (`.iki`) from a description, a bust or a full body from head to toe — draw it as ONE finished front-facing picture with the iki-create-image skill, show it to the user, then split that picture into layers and rig them with the iki-import-illustration skill, so the model looks like the picture and blinks, gazes, talks, turns, nods and tilts its head with hair that sways, and shows expressions, motions and loops a host picks by name. Use whenever the user asks to "make/generate/create an Iki character" from scratch (no existing art). Also holds the older route that draws every part on its own (`parts.md`), for a waving hand, a mouth style that cannot fold, or a full body without a Gemini key. For one finished picture the user already has, use iki-import-illustration instead.
 ---
 
 # Iki Character (one picture → layers → rig)
@@ -19,15 +19,16 @@ and round the face.
 
 ## Which route
 
-| the user wants                                                                                                 | route                                     |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| a character, and says nothing that needs a row below                                                           | this file                                 |
-| a full body, arms that bend at the elbow, a waving hand                                                        | `parts.md` with `full-body.md`            |
-| a mouth that cannot fold (a dot, a `:3`, fangs), or a part drawn anew without touching the rest of the picture | `parts.md`                                |
-| a character made by `parts.md` brought closer to its reference, round after round                              | the **iki-character-loop** skill          |
-| a picture they already have rigged                                                                             | the **iki-import-illustration** skill     |
-| art already split into layers, or a PSD                                                                        | the editor's "Import layer set", no skill |
-| an existing `.iki` posed or tried out                                                                          | the playground, no skill                  |
+| the user wants                                                                                                       | route                                     |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| a character, and says nothing that needs a row below                                                                 | this file                                 |
+| a full body, arms that bend at the elbow                                                                             | this file, with "A full body" below       |
+| a hand that waves; a full body without a Gemini key, or one "A full body" below cannot take, once that has been said | `parts.md` with `full-body.md`            |
+| a mouth that cannot fold (a dot, a `:3`, fangs), or a part drawn anew without touching the rest of the picture       | `parts.md`                                |
+| a character made by `parts.md` brought closer to its reference, round after round                                    | the **iki-character-loop** skill          |
+| a picture they already have rigged                                                                                   | the **iki-import-illustration** skill     |
+| art already split into layers, or a PSD                                                                              | the editor's "Import layer set", no skill |
+| an existing `.iki` posed or tried out                                                                                | the playground, no skill                  |
 
 `parts.md` is beside this file, like `full-body.md`, `skirt.md`, `extra-animations.md`,
 `extra-channels.md` and `rig-plan-ladder.md` (resolve them from the loaded skill
@@ -35,6 +36,16 @@ directory). On this route read one of them only for its own subject
 (`extra-animations.md`: an expression, a motion or a loop of the character's own;
 `extra-channels.md`: a part that moves by itself, such as animal ears) or where
 another skill's file sends you to it.
+
+**A full body** is one tall picture split into layers, by the
+**iki-import-illustration** skill's `full-figure.md`: read it before Step 0. The
+figure stands, moves its hips and knees and bends its arms, and stays one
+drawing. The way needs a Gemini key, was made on one character, and may end in a
+bust: say so when you ask (Step 0). Without a key, or for a character its "When"
+cannot take (tied hair, a cape, something held), offer a bust from one picture
+first, before anything is drawn. Take the parts route for a user who wants the
+whole figure all the same, or a hand that waves, and tell them that parts drawn
+one by one never look as much like one drawing.
 
 ## Step 0 — Ask once
 
@@ -57,11 +68,13 @@ again for what was answered:
   one more image draws the hair behind the bangs, two at most. It can leave small
   flecks where the bangs cross the skin on a turn.
 
-With a key, recommend the split by API: two requests in place of ten downloads by
-hand. **Without one, or to a user who would rather not pay Google, recommend the
-web app.** To one who wants no picture sent to Google, or neither the charge nor
-the handwork, recommend the cut without a split; the image tool makes its one
-drawing.
+With a key, recommend the split by API: two requests in place of ten downloads
+by hand. **Without one, or to a user who would rather not pay Google, recommend
+the web app.** To one who wants no picture sent to Google, or neither the charge
+nor the handwork, recommend the cut without a split; the image tool makes its
+one drawing. **For a full body** the picture's layers come by the API alone, the
+eyes and brows by either way; ask in the same message for what
+`full-figure.md`'s "Needs" adds, and say what its opening tells you to.
 
 A further request or image past these is asked for again. Work in `iki-char/`, or
 a folder of your choice under the project, git-ignored.
@@ -69,9 +82,11 @@ a folder of your choice under the project, git-ignored.
 ## Step 1 — Draw the picture
 
 Follow the **iki-create-image** skill, "The front reference", with the user's
-character filled in: two or three variants, no `--ref`. The picture IS the
-model, so check each at full size against that section's list. Repair a good one
-whose crown or side is cut, as it says, rather than draw another character.
+character filled in (for a full body, changed as `full-figure.md`'s "A picture
+still to be drawn" says): two or three variants, no `--ref`. The picture IS the
+model, so check each at full size against that section's list, and a full body
+against `full-figure.md`'s "When" as well. Repair a good one whose crown or side
+is cut, as it says, rather than draw another character.
 
 **Show the picks to the user and wait for their choice**, unless they told you to
 go on by yourself: a change costs one image now and the whole split later. Copy
@@ -80,8 +95,8 @@ the chosen one to `iki-char/picture.png`.
 ## Step 2 — Split it and rig it
 
 Follow the **iki-import-illustration** skill from its Prerequisites to its last
-step, with `iki-char/picture.png` as the picture. What differs for a picture you
-drew yourself:
+step, with `iki-char/picture.png` as the picture, and for a full body its
+`full-figure.md` beside it. What differs for a picture you drew yourself:
 
 - **Steps 1b and 1c are answered** (Step 0): go the way the user chose, where
   that step's own conditions hold (hair cut as a part of its own over the clothes

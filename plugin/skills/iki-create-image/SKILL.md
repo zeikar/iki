@@ -1,6 +1,6 @@
 ---
 name: iki-create-image
-description: Draw the images an Iki character is built from — the front reference, the role-separated part PNGs drawn against it, the 30° turned reference, and for a full-body character the full-body reference drawn from the front one and the waving reference drawn from that, and for a picture the user already has, the eye redraw of a face crop for an expression — with the Codex CLI's image tool on a model the plugin pins, or hand the user the prompts to run in another image tool when Codex is not set up; and, through Google's Gemini API instead of Codex, the layer decomposition of a picture the user already has. Used by the iki-character, iki-character-loop and iki-import-illustration skills; not for general image requests.
+description: Draw the images an Iki character is built from — the front reference, the role-separated part PNGs drawn against it, the 30° turned reference, and for a full body made of parts the full-body reference drawn from the front one and the waving reference drawn from that, and for a picture the user already has, the eye redraw of a face crop for an expression — with the Codex CLI's image tool on a model the plugin pins, or hand the user the prompts to run in another image tool when Codex is not set up; and, through Google's Gemini API instead of Codex, the layer decomposition of a picture the user already has. Used by the iki-character, iki-character-loop and iki-import-illustration skills; not for general image requests.
 user-invocable: false
 ---
 
@@ -22,7 +22,7 @@ skill's directory; Claude Code also exposes that directory as
 | `gen-images.sh --check`                                                   | nothing — runs the preflight alone and prints the model the jobs would use                                                                                                                                                                           |
 | `gen-images.sh [--ref <png>] <work_dir> "<prompt>::<out.png>" ...`        | a batch, up to five jobs at once. Without `--ref`, from the prompt alone: the front reference. With it, every job sees it: the parts, or the face crop an expression's eyes are redrawn on                                                           |
 | `gen-turn-reference.sh <reference.png> <work_dir>`                        | `<work_dir>/reference-30.png`: the same character with the head turned 30° (the **iki-character-loop**'s style check)                                                                                                                                |
-| `gen-full-reference.sh <reference.png> <work_dir> [outfit]`               | `<work_dir>/reference-full.png`: the same character drawn full body, head to toe, from the bust — only for a full-body character; `[outfit]` names the bottoms, socks and shoes the bust cannot show                                                 |
+| `gen-full-reference.sh <reference.png> <work_dir> [outfit]`               | `<work_dir>/reference-full.png`: the same character drawn full body, head to toe, from the bust — only for a full body made of parts; `[outfit]` names the bottoms, socks and shoes the bust cannot show                                             |
 | `gen-wave-reference.sh <reference-full.png> <work_dir>`                   | `<work_dir>/reference-wave.png`: the full-body reference with the right hand raised in a wave — only for a full body that gets a pose forearm; what `forearm_pose.png` is drawn against                                                              |
 | `decompose-layers.mjs --check`                                            | nothing — reports that `GEMINI_API_KEY` is set and prints the model the request would use                                                                                                                                                            |
 | `decompose-layers.mjs <picture> <out_dir> <prompt_file> [--aspect <w:h>]` | `<out_dir>/layer_0.png`, `layer_1.png`, …: the picture (or, for the eyes and brows, a crop of its face) split into full-canvas layers by one Gemini request, and the attempt's record `<out_dir>/decomposition.json` (see "The layer decomposition") |
@@ -94,24 +94,26 @@ string alone drift: a photoreal iris on a flat cel-shaded face). Draw it
 
 Name a background colour the character does not wear. A hairstyle that must lie
 in front of the shoulders, or is tied (tails, a ponytail), is drawn as the user
-wants it: change that sentence.
+wants it: change that sentence. A full body to be split from this one picture:
+change the framing, the pose and the background as the import skill's
+`full-figure.md` says.
 
-Draw it again if the head came out turned or tilted, the bangs cover an eye or
-a brow, a lower lid has no line, or the neck is hidden: everything after inherits
+Draw it again if the head came out turned or tilted, the bangs cover an eye or a
+brow, a lower lid has no line, or the neck is hidden: everything after inherits
 it. A good picture whose crown or side the frame cuts off is repaired, not
 replaced: a script pastes it at about 0.86 of its size at the bottom of a square
-of its background colour, and one `--ref` job on that image completes it ("the
-character is cut off along a straight line near the top; keep everything EXACTLY
-as drawn, same position and size, and only paint the rounded top of the hair and
-the strands the inner frame cut, on one flat background with no inner frame").
-Asked in words alone to step back, the model shrank the face to a quarter of the
-width. A reference the user
-supplies replaces the draw. Never use a licensed model's art as one (the
-**iki-character** pitfalls).
+of its background colour (a full body: of a canvas of its own tall shape,
+background left under the soles too), and one `--ref` job on that image
+completes it ("the character is cut off along a straight line near the top; keep
+everything EXACTLY as drawn, same position and size, and only paint the rounded
+top of the hair and the strands the inner frame cut, on one flat background with
+no inner frame"). Asked in words alone to step back, the model shrank the face
+to a quarter of the width. A reference the user supplies replaces the draw.
+Never use a licensed model's art as one (the **iki-character** pitfalls).
 
 ## The full-body reference
 
-Only for a full-body character (the **iki-character** skill's `full-body.md`),
+Only for a full body made of parts (the **iki-character** skill's `full-body.md`),
 and drawn FROM the front reference once that one is final:
 `gen-full-reference.sh <workdir>/reference.png <workdir>` writes
 `<workdir>/reference-full.png`, the same character head to toe on a 1:3
@@ -249,10 +251,11 @@ rather use another tool, write `<workdir>/prompts.md` and stop:
   background (a part on plain white still composes, since the composer keys
   near-white to alpha, but a white highlight can be keyed out with it);
 - for a character drawn as one picture (**iki-character**'s default), only that
-  picture: the front reference's prompt with no reference attached, its flat
-  background as written, saved at `<workdir>/picture.png`; and where the import
-  skill needs a drawing of hidden hair, that drawing's prompt with `picture.png`
-  attached, at the path that skill names. The rest of this list is for parts;
+  picture: the front reference's prompt (for a full body, as `full-figure.md`
+  changes it) with no reference attached, its flat background as written, saved
+  at `<workdir>/picture.png`; and where the import skill needs a drawing of
+  hidden hair, that drawing's prompt with `picture.png` attached, at the path
+  that skill names. The rest of this list is for parts;
 - one entry per image: the exact path to save it at (the composer reads parts
   by filename), which reference to attach — none for the front reference,
   `reference.png` for the turned and full-body references and the face and hair

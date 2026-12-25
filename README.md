@@ -45,7 +45,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   </tr>
 </table>
 
-<p align="center"><sub>Ember, a full-body character, came from one finished picture too, but by a longer way than the plugin's own: Nano Banana 3 split it into layers, an image model painted the shirt behind the ribbon, and Claude wrote scripts for her that tidied the layers, cut the skirt out as a layer of its own, painted the tops of the legs under it and shaped how the ribbon and the skirt swing. The auto-rigger did the rest: her feet stay planted while the hips and knees move, and her hair sways on springs. For a full body, the plugin itself <a href="#describe-a-character">draws the parts one by one</a>.</sub></p>
+<p align="center"><sub>Ember, a full-body character, came from one finished picture too, by a longer way: Nano Banana 3 split it into layers, an image model painted the shirt behind the ribbon, and Claude wrote scripts for her that tidied the layers, cut the skirt out as a layer of its own, painted the tops of the legs under it and shaped how the ribbon and the skirt swing. The auto-rigger did the rest: her feet stay planted while the hips and knees move, and her hair sways on springs. The plugin now <a href="#describe-a-character">makes a full body this way</a>; Ember is the only one so far.</sub></p>
 
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free
@@ -60,10 +60,10 @@ character, and helps cut a picture into its parts.
 
 Start from whichever you have:
 
-| A sentence                                                                                                                              | One finished picture                                                                                                  | Layers you already have                                                                                                                           |
-| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ask for a character and an image model [draws it as one picture](#describe-a-character); the plugin cuts that into parts and rigs them. | The plugin [cuts a front-facing bust into parts](#cut-a-picture-you-already-have) and paints in what each part hides. | One PNG per part, or a simple PSD of the same layers, is [rigged in the editor](#auto-rig-layers-you-already-have): no AI, no install, no upload. |
-| _Needs:_ Claude Code or Codex (AI coding assistants) with the [plugin](#make-a-character-with-ai)                                       | _Needs:_ Claude Code or Codex with the plugin                                                                         | _Needs:_ only a browser                                                                                                                           |
+| A sentence                                                                                                                              | One finished picture                                                                                                     | Layers you already have                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ask for a character and an image model [draws it as one picture](#describe-a-character); the plugin cuts that into parts and rigs them. | The plugin [cuts a front-facing picture into parts](#cut-a-picture-you-already-have) and paints in what each part hides. | One PNG per part, or a simple PSD of the same layers, is [rigged in the editor](#auto-rig-layers-you-already-have): no AI, no install, no upload. |
+| _Needs:_ Claude Code or Codex (AI coding assistants) with the [plugin](#make-a-character-with-ai)                                       | _Needs:_ Claude Code or Codex with the plugin                                                                            | _Needs:_ only a browser                                                                                                                           |
 
 Whichever way, you get one `.iki` file: plain JSON you own, textures included
 ([the format](./packages/format#the-model)). The WebGL runtime
@@ -119,12 +119,12 @@ later and Chrome, Edge or Chromium
 >
 > No key? Ask for the Gemini web app instead, at no extra charge. You paste the plugin's prompts there yourself and download what comes back: first four prompts, one at a time, with your picture; then six in one message, with a close-up of the face, for the eyes and brows.
 
-| What                                                                   | Done by                                                                                                                                               | Needed?                                                                                            |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Runs the steps, reads the checks and the renders                       | Claude Code or Codex                                                                                                                                  | Yes                                                                                                |
-| Draws the character, an open mouth, expression eyes, hidden hair       | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                                                        | To draw. Without it, the plugin hands you the prompts                                              |
-| Separates a finished picture into layers                               | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY`, and one more for the eyes and brows | Optional. Without a key, use the Gemini web app (above) or have the picture cut from its landmarks |
-| Rigs the parts: blink, gaze, a mouth that opens to talk, turn, physics | No AI: geometry measured from the layers                                                                                                              | —                                                                                                  |
+| What                                                                   | Done by                                                                                                                                               | Needed?                                                                                                                    |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Runs the steps, reads the checks and the renders                       | Claude Code or Codex                                                                                                                                  | Yes                                                                                                                        |
+| Draws the character, an open mouth, expression eyes, hidden hair       | The Codex CLI's image tool (`codex login` on a ChatGPT plan; billed per image)                                                                        | To draw. Without it, the plugin hands you the prompts                                                                      |
+| Separates a finished picture into layers                               | Google Gemini's Nano Banana 3: your picture goes to Google, about US$0.40 a request on your own `GEMINI_API_KEY`, and one more for the eyes and brows | Optional, except for a full body. Without a key, use the Gemini web app (above) or have the picture cut from its landmarks |
+| Rigs the parts: blink, gaze, a mouth that opens to talk, turn, physics | No AI: geometry measured from the layers                                                                                                              | —                                                                                                                          |
 
 ### Describe a character
 
@@ -136,10 +136,16 @@ five images, a few minutes each, and with a Gemini key two requests. The model
 is `iki-char/character.iki` in the folder you ran it from
 ([open it](#see-your-model-move)).
 
-A full body from head to toe, or an arm that bends at the elbow, is drawn part by
-part instead: fifteen to twenty images, for a first draft to refine with the
-plugin's `iki-character-loop`. Twin, in the playground, is a bust
-that was drawn part by part too.
+A full body is made the same way, from one tall picture: the feet stay planted
+while the hips and knees move, the elbows bend, and a skirt or a ribbon can swing.
+It needs a Gemini key and takes longer, since the agent writes scripts for each
+character. Ember, at the top of this page, is the only one made like this so far,
+so yours may come out as a bust instead.
+
+A hand that waves, or a full body without a key, is drawn part by part instead:
+fifteen to twenty images, for a first draft to refine with the plugin's
+`iki-character-loop`. It never looks as much like one drawing. Twin, in the
+playground, is a bust that was drawn part by part.
 
 ### Cut a picture you already have
 
@@ -156,7 +162,7 @@ each, unless your request already says to draw it with your Gemini key or in the
 web app, as the recommended one above does:
 
 - **The hair and body that other parts hide**: Gemini's Nano Banana 3 separates the picture into layers in one request (the picture is sent to Google), or the Codex image tool draws them part
-  by part. Either is used only where another layer covers it.
+  by part. Either is used only where another layer covers it, except on a full body: there Gemini's layers can replace what shows too, close to your picture but not its pixels.
   On a picture that allows it (below), the Gemini request also separates the
   arms, so they move.
 - **A custom lip set** drawn to match your character's style.
@@ -166,7 +172,8 @@ web app, as the recommended one above does:
 
 Stella and Kuro, at the top of this page, were both made this way, with their layers drawn by Nano Banana 3.
 
-It needs a front-facing bust on a plain background, with both eyes showing.
+It needs a front-facing picture on a plain background, with both eyes showing: a
+bust, or a whole figure with its arms clear of the body and a gap between its legs.
 
 <details>
 <summary>What pictures work</summary>
@@ -177,10 +184,15 @@ hand or a prop over the face, or a busy background is turned away. Arms stay
 painted on the body unless the Gemini request separates them, which it does
 only when they are drawn apart (not touching or crossing, not behind the body,
 no hand over the hair) and the picture has no tails or ponytails; each arm then
-turns at the shoulder as one piece, with no elbow. A full-body picture still
-leaves the face too small, so crop it to a bust first, keeping a
-little more below the chin than there is from the eyes to the chin: a crop that
-ends just under the chin is turned away too.
+turns at the shoulder as one piece, with no elbow.
+
+A full-body picture can be rigged whole, with elbows that bend, when both arms
+hang clear of the body with empty hands, there is a gap between the legs, the hair
+falls loose behind the shoulders, both eyes have a lower lash or lid line, and you
+have a Gemini key. This has worked once so far, for Ember, so yours may come down
+to a bust. Crop any other to a bust first, and keep a little more below the chin
+than there is from the eyes to the chin: a crop that ends just under the chin is
+turned away too.
 
 </details>
 

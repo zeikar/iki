@@ -1,6 +1,6 @@
 ---
 name: iki-import-illustration
-description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing) into an animated Iki character (`.iki`) with a bundled lip set for talking — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key), and, after asking, the eyes and brows as layers from a crop of the face, the same two ways. Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
+description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing; a bust, or a whole figure from head to toe) into an animated Iki character (`.iki`) with a bundled lip set for talking — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key), and, after asking, the eyes and brows as layers from a crop of the face, the same two ways. Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
 ---
 
 # Iki Import Illustration (one finished picture → rigged `.iki`)
@@ -24,22 +24,24 @@ finds every part from **landmarks you read off the picture**, and it reports
 numeric checks that name the landmark to move. The work is reading coordinates
 carefully; most of this file is how.
 
-This file is the whole path on landmarks alone. Six files beside it (resolve
+This file is the whole path on landmarks alone. Seven files beside it (resolve
 them from the loaded skill directory) hold what only some pictures need. **Read
 one when its row comes true, and not before:**
 
-| file                 | what it adds                                                                                                  | read it when                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `custom-parts.md`    | tails, a ponytail, a long braid cut and rigged as parts of their own                                          | the survey (Step 1) shows one, or `hidden-paint.md` sends you there |
-| `layers.md`          | the picture's layers drawn by an image model, and its arms as parts that move                                 | the user said yes to Step 1b                                        |
-| `face-features.md`   | the eyes and brows as layers drawn from a crop of the face, and what they change                              | the user said yes to Step 1c                                        |
-| `custom-mouth.md`    | a new lip set drawn to match this picture                                                                     | the user requests a custom mouth                                    |
-| `hidden-paint.md`    | the fixes for what a tilt or a swing uncovers, an image model's drawing of hidden hair and clothes among them | Step 10 finds something, or the user wants the head to turn further |
-| `expression-eyes.md` | eyes drawn for `squeeze`, `laugh` and `surprised`                                                             | the user said yes to Step 11                                        |
+| file                 | what it adds                                                                                                  | read it when                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `custom-parts.md`    | tails, a ponytail, a long braid cut and rigged as parts of their own                                          | the survey (Step 1) shows one, or `hidden-paint.md` sends you there  |
+| `layers.md`          | the picture's layers drawn by an image model, and its arms as parts that move                                 | the user said yes to Step 1b                                         |
+| `face-features.md`   | the eyes and brows as layers drawn from a crop of the face, and what they change                              | the user said yes to Step 1c                                         |
+| `full-figure.md`     | the whole figure rigged: hips and knees over planted feet, arms that bend, a skirt or a ribbon that swings    | the picture shows the whole figure, unless the user asked for a bust |
+| `custom-mouth.md`    | a new lip set drawn to match this picture                                                                     | the user requests a custom mouth                                     |
+| `hidden-paint.md`    | the fixes for what a tilt or a swing uncovers, an image model's drawing of hidden hair and clothes among them | Step 10 finds something, or the user wants the head to turn further  |
+| `expression-eyes.md` | eyes drawn for `squeeze`, `laugh` and `surprised`                                                             | the user said yes to Step 11                                         |
 
 What an image model draws is always asked for first: the layers (Step 1b), the
 eyes and brows as layers (Step 1c), a custom mouth (Step 5), the hidden hair and
-clothes (Step 10), the expression eyes (Step 11).
+clothes (Step 10), the expression eyes (Step 11), the cloth behind a ribbon
+(`full-figure.md`).
 
 Steps 1b and 1c alone are not asked again where the user's own request names both
 the drawing and the way: "use my `GEMINI_API_KEY`: have Nano Banana 3 draw its
@@ -79,14 +81,16 @@ picture would work, before reading a single landmark:
   (`… backdrop is not one flat colour …`). The user can give the same picture
   with a transparent background.
 - **Arms and a full body**: the cut writes a bust (head, hair, neck and torso as
-  one `body`). Without Step 1b's arms layer the arms stay painted on the torso and never move, raised or in front of
-  the body as they are. With it (`@ikijs/mcp` 0.45.0) each
-  arm turns about its shoulder as one piece, with no elbow. Arms that touch or
-  cross each other, an arm behind the body and a hand over the face or the hair
-  (the face and the front hair are drawn over the arms) are not cut apart: that
-  picture takes the layers without an arms layer, its arms stay on the body, and the user is told
-  so. A full-body picture leaves the face small (next point), arms or none; a
-  bust crop of the picture is what works.
+  one `body`). Without Step 1b's arms layer the arms stay painted on the torso
+  and never move, raised or in front of the body as they are. With it
+  (`@ikijs/mcp` 0.45.0) each arm turns about its shoulder as one piece, with no
+  elbow (a full figure's hanging arms bend: `full-figure.md`). Arms that touch
+  or cross each other, an arm behind the body and a hand over the face or the
+  hair (the face and the front hair are drawn over the arms) are not cut apart:
+  that picture takes the layers without an arms layer, its arms stay on the
+  body, and the user is told so. A full-body picture, unless the user asked for
+  a bust: `full-figure.md` says which can be rigged whole. Any other is cropped
+  to a bust, since the whole figure leaves the face small (next point).
 - **A small face**: the picture is scaled to a canvas 1100 px wide. A face under
   about 250 px wide on that canvas gives each eye only a few pixels to cut, and
   the blink and the gaze come out as smudges.
@@ -251,22 +255,23 @@ Step 2.
 With both ways open recommend the API, and the web app to a user who chose it in
 Step 1b or would rather not pay Google.
 
-Ask on its own, after Step 1b's answer, in plain words: "I can also have the
-eyes and brows drawn as layers, which a cut from the picture alone does not do
-as cleanly: it leaves dotted bits of the lid crease and flecks of lash on the
-skin when an eye shuts, a jagged lash half shut, and brows broken where the
-bangs cross them. With the layers the crease is one line that follows the lid."
-Then for the API: "That sends the face of your picture to Google's Gemini API, a
-second service besides the image tool, with your own key: one more request,
-which costs about US$0.40 (as measured 2026-12-17) and takes 2 to 3 minutes. If
-the answer is faulty I use my own cut of the eyes and brows instead and tell
-you, at no further charge. I ask again before any further request, two more at
-most. Shall I make the request?" For the web app: "I give you a close-up of the
-face and six prompts to paste into Gemini as one message, and you download the
-six pictures one by one; I find them in your Downloads folder and sort them. It
-costs nothing more within your account's limits, and the close-up goes to Google
-under your own account. If they do not line up with your picture I use my own
-cut of the eyes and brows. Shall I prepare it?"
+Ask on its own, after Step 1b's answer (a full figure: in one message with it,
+`full-figure.md`), in plain words: "I can also have the eyes and brows drawn as
+layers, which a cut from the picture alone does not do as cleanly: it leaves
+dotted bits of the lid crease and flecks of lash on the skin when an eye shuts,
+a jagged lash half shut, and brows broken where the bangs cross them. With the
+layers the crease is one line that follows the lid." Then for the API: "That
+sends the face of your picture to Google's Gemini API, a second service besides
+the image tool, with your own key: one more request, which costs about US$0.40
+(as measured 2026-12-17) and takes 2 to 3 minutes. If the answer is faulty I use
+my own cut of the eyes and brows instead and tell you, at no further charge. I
+ask again before any further request, two more at most. Shall I make the
+request?" For the web app: "I give you a close-up of the face and six prompts to
+paste into Gemini as one message, and you download the six pictures one by one;
+I find them in your Downloads folder and sort them. It costs nothing more within
+your account's limits, and the close-up goes to Google under your own account.
+If they do not line up with your picture I use my own cut of the eyes and brows.
+Shall I prepare it?"
 
 **On a yes, read `face-features.md`** and follow it: it has the crop (the
 request waits for the eyes' and brows' landmarks from Steps 2 and 3), the
@@ -603,7 +608,8 @@ in Step 12 which hint you left and why.
 
 **At most three fix rounds after the first cut.** Then stop fixing, keep the
 best cut that ends `CUT pass`, and report what still warns or fails rather than
-looping. A cut that still ends `CUT FAIL` after three rounds is not rigged:
+looping. A cut that still ends `CUT FAIL` after three rounds is not rigged
+(a full figure has one other way: `full-figure.md`, section 3):
 report the failing lines and the preview to the user.
 
 `CUT pass` with `WARN` lines is normal (The checks, below).
@@ -676,13 +682,13 @@ the original corner ink. For a custom set see `custom-mouth.md`. Without
 
 Pass exactly the role layers the latest cut listed, the side locks
 (`hair_side_L`, `hair_side_R`) among them: a feature that was not found writes
-no layer, and passing a stale file is refused or wrong. Leave
-`turnTargets` and `patches` out, and `rigPlan` too unless `hair_back.png` is lit
-hair right in to the middle, from Step 1b's layers or `hidden-paint.md`'s SIDES
-drawing: then pass `"rigPlan": { "turn": { "angle": 28 } }` (`@ikijs/mcp`
-0.54.0), which turns the head as a rotation. Look at the layer first: a dark
-inside shows beside the bangs. `customParts` with their `bakes`
-(`custom-parts.md`), `drawnArms` (`layers.md`) and `eyeSets`
+no layer, and passing a stale file is refused or wrong. Leave `turnTargets` and
+`patches` out, and `rigPlan` too unless `hair_back.png` is lit hair right in to
+the middle, from Step 1b's layers or `hidden-paint.md`'s SIDES drawing: then
+pass `"rigPlan": { "turn": { "angle": 28 } }` (`@ikijs/mcp` 0.54.0), which turns
+the head as a rotation (a full figure's plan: `full-figure.md`). Look at the
+layer first: a dark inside shows beside the bangs. `customParts` with their
+`bakes` (`custom-parts.md`), `drawnArms` (`layers.md`) and `eyeSets`
 (`expression-eyes.md`) are left out too unless that file says to pass them.
 **Without custom parts there is no bake**: one rig call is this step.
 
