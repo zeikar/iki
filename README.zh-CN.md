@@ -41,9 +41,9 @@
     <th colspan="3">Ember</th>
   </tr>
   <tr>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-picture.png" width="177" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
     <td>→</td>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间，冲你眨了眨一只眼，大笑，跳舞时裙摆飘动，吃了一惊，双手叉腰赌气扭过头去，最后笑着消了气。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间，冲你眨了眨一只眼，大笑，跳舞时裙摆飘动，吃了一惊，双手叉腰赌气扭过头去，最后笑着消了气。" /></a></td>
   </tr>
 </table>
 
@@ -272,15 +272,15 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 
 ## 软件包
 
-| 包                                               | 说明                                                                                          |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| [`@ikijs/engine`](./packages/engine)             | 播放 `.iki` 模型的 WebGL2 运行时                                                              |
-| [`@ikijs/format`](./packages/format)             | `.iki` 格式：类型、加载器和校验器                                                             |
-| [`@ikijs/editor`](./packages/editor)             | 自动绑定器，以及一个不带界面的编辑核心（命令、撤销和重做），用于构建工具                      |
-| [`@ikijs/mcp`](./packages/mcp)                   | AI 助手调用的工具服务器（MCP）：合成并检查部件、切分图片、绑定、渲染姿势                      |
-| [`plugin/`](./plugin)                            | Claude Code / Codex 插件：角色技能和工具服务器一次装好                                        |
-| [Playground](https://zeikar.dev/iki/playground/) | 十二个示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
-| [编辑器](https://zeikar.dev/iki/editor/)         | 自动绑定图层，编辑部件、变形器和物理，导出 `.iki`（[源码](./examples/editor)）                |
+| 包                                               | 说明                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [`@ikijs/engine`](./packages/engine)             | 播放 `.iki` 模型的 WebGL2 运行时                                                        |
+| [`@ikijs/format`](./packages/format)             | `.iki` 格式：类型、加载器和校验器                                                       |
+| [`@ikijs/editor`](./packages/editor)             | 自动绑定器，以及一个不带界面的编辑核心（命令、撤销和重做），用于构建工具                |
+| [`@ikijs/mcp`](./packages/mcp)                   | AI 助手调用的工具服务器（MCP）：合成并检查部件、切分图片、绑定、渲染姿势                |
+| [`plugin/`](./plugin)                            | Claude Code / Codex 插件：角色技能和工具服务器一次装好                                  |
+| [Playground](https://zeikar.dev/iki/playground/) | 示例模型，用滑块摆姿势；也可以载入你自己的 `.iki` 文件（[源码](./examples/playground)） |
+| [编辑器](https://zeikar.dev/iki/editor/)         | 自动绑定图层，编辑部件、变形器和物理，导出 `.iki`（[源码](./examples/editor)）          |
 
 想在本仓库上开发：准备好 Node 22.13 或更高版本和 pnpm 11，然后运行 `pnpm install`、`pnpm build` 和 `pnpm playground`。另见 [CONTRIBUTING.md](./CONTRIBUTING.md)、[路线图](./ROADMAP.md)和[发布记录](https://github.com/zeikar/iki/releases)。
 

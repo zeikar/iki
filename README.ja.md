@@ -41,9 +41,9 @@
     <th colspan="3">Ember</th>
   </tr>
   <tr>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
     <td>→</td>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
   </tr>
 </table>
 
@@ -272,15 +272,15 @@ Live2D Cubism は業界標準で、Iki よりはるかに成熟しています�
 
 ## パッケージ
 
-| パッケージ                                       | 内容                                                                                                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [`@ikijs/engine`](./packages/engine)             | `.iki` モデルを再生する WebGL2 ランタイム                                                                                          |
-| [`@ikijs/format`](./packages/format)             | `.iki` 形式：型、ローダー、バリデーター                                                                                            |
-| [`@ikijs/editor`](./packages/editor)             | 自動リガーと、画面を持たない編集コア（コマンド、元に戻す・やり直し）。ツール開発向け                                               |
-| [`@ikijs/mcp`](./packages/mcp)                   | AI アシスタントが呼び出すツールサーバー（MCP）：パーツの合成とチェック、1 枚絵の切り分け、リギング、ポーズのレンダリング           |
-| [`plugin/`](./plugin)                            | Claude Code / Codex のプラグイン：キャラクター用スキルとツールサーバーを一度にインストール                                         |
-| [Playground](https://zeikar.dev/iki/playground/) | 12 体のサンプルモデルにスライダーでポーズを付けられるほか、自分の `.iki` ファイルも読み込めます（[ソース](./examples/playground)） |
-| [Editor](https://zeikar.dev/iki/editor/)         | レイヤーの自動リギング、パーツ・デフォーマ・物理演算の編集、`.iki` の書き出し（[ソース](./examples/editor)）                       |
+| パッケージ                                       | 内容                                                                                                                        |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| [`@ikijs/engine`](./packages/engine)             | `.iki` モデルを再生する WebGL2 ランタイム                                                                                   |
+| [`@ikijs/format`](./packages/format)             | `.iki` 形式：型、ローダー、バリデーター                                                                                     |
+| [`@ikijs/editor`](./packages/editor)             | 自動リガーと、画面を持たない編集コア（コマンド、元に戻す・やり直し）。ツール開発向け                                        |
+| [`@ikijs/mcp`](./packages/mcp)                   | AI アシスタントが呼び出すツールサーバー（MCP）：パーツの合成とチェック、1 枚絵の切り分け、リギング、ポーズのレンダリング    |
+| [`plugin/`](./plugin)                            | Claude Code / Codex のプラグイン：キャラクター用スキルとツールサーバーを一度にインストール                                  |
+| [Playground](https://zeikar.dev/iki/playground/) | サンプルモデルにスライダーでポーズを付けられるほか、自分の `.iki` ファイルも読み込めます（[ソース](./examples/playground)） |
+| [Editor](https://zeikar.dev/iki/editor/)         | レイヤーの自動リギング、パーツ・デフォーマ・物理演算の編集、`.iki` の書き出し（[ソース](./examples/editor)）                |
 
 このリポジトリで開発するには、Node 22.13 以降と pnpm 11 を用意し、`pnpm install`、`pnpm build`、`pnpm playground` を実行します。[CONTRIBUTING.md](./CONTRIBUTING.md)、[ロードマップ](./ROADMAP.md)、[リリース](https://github.com/zeikar/iki/releases)も参照してください。
 
