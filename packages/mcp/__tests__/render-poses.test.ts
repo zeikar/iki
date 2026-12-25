@@ -932,7 +932,7 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
     expect(line).toMatch(/^FOLD flip part face .* pose \[ParamAngleX=-15\] /);
     // The model's own rigs, which the poses do not add to: it has none.
     expect(formatPhysicsReport(r.physics)).toEqual(["PHYSICS: no rigs"]);
-  }, 60_000);
+  }, 120_000);
   it("paints a background colour under a pose, and leaves it transparent without one", async () => {
     const dir = tmpDir();
     const modelPath = path.join(dir, "m.iki");
@@ -964,7 +964,7 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
         0x10, 0x10, 0x14, 255,
       ]);
     }
-  }, 60_000);
+  }, 120_000);
 
   describe("the turn sweep", () => {
     const SWEEP = { name: "turn", preset: "turn" } as const;

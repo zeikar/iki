@@ -115,5 +115,5 @@ describe("auto_rig_from_layers when the custom gate throws", () => {
     )[0].text.split("\n");
     expect(lines[0]).toBe(out);
     expect(lines.at(-1)).toBe("CUSTOM GATE FAIL: gate error: boom");
-  }, 60_000);
+  }, 120_000);
 });

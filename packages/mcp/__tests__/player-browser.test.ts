@@ -21,7 +21,7 @@ const MINT = path.resolve(
   "../../../examples/playground/public/mint.iki",
 );
 
-const STARTUP_MS = 60_000;
+const STARTUP_MS = 120_000;
 const EVAL_MS = 30_000;
 
 type Scan = { minX: number; minY: number; maxX: number; maxY: number };

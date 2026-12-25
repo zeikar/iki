@@ -402,7 +402,7 @@ describe("readFaceFeatures", () => {
     expect(await refused(await swap(5, file))).toMatch(
       /^faceFeatures\.layers\[5\]\.path: layer is \d+x\d+ = \d+ px, over the/,
     );
-  }, 30_000);
+  }, 120_000);
 
   it("refuses an aspect off the crop's", async () => {
     const wide = await layerFile(tmpDir(), "wide.png", 120, 100);

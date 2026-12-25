@@ -408,7 +408,7 @@ describe("MCP server integration", () => {
     expect(hairSide.length).toBeGreaterThan(0);
     expect(hairSide[0]).toMatch(/^HAIRSIDE cover hair_side_R: /);
     expect(hairSide.some((line) => / hair_side_L: /.test(line))).toBe(true);
-  }, 60_000);
+  }, 120_000);
 
   it("auto_rig_from_layers lists customParts in its schema and prints the CUSTOM lines after the HAIRSIDE lines, the CUSTOM GATE line last", async () => {
     pair = await createPair();
@@ -530,7 +530,7 @@ describe("MCP server integration", () => {
     const gate = (sc as unknown as { customParts: { gate: { ok: boolean } } })
       .customParts.gate;
     expect(lines.at(-1) === "CUSTOM GATE pass").toBe(gate.ok);
-  }, 60_000);
+  }, 120_000);
 
   it("auto_rig_from_layers lists bakes in its schema and prints the BAKE lines after the CUSTOM lines, before the gate's", async () => {
     pair = await createPair();
@@ -636,7 +636,7 @@ describe("MCP server integration", () => {
     expect(lines.some((l) => /^CUSTOM tail TIP ParamAngleX: /.test(l))).toBe(
       true,
     );
-  }, 60_000);
+  }, 120_000);
 
   it("lists extraParameters in both generator tools' schemas, refuses a bad entry as INVALID and prints a role part's BAKE line", async () => {
     pair = await createPair();
@@ -705,7 +705,7 @@ describe("MCP server integration", () => {
         ),
       ),
     ).toBe(true);
-  }, 60_000);
+  }, 120_000);
 
   it("lists extraPhysics in both generator tools' schemas, refuses a bad entry as INVALID, hands an unknown nested key to the rig and prints an accepted spring's PHYSICS line", async () => {
     pair = await createPair();
@@ -762,7 +762,7 @@ describe("MCP server integration", () => {
       /^PHYSICS (ok|frozen) liftLag ParamAngleX -> ParamLift:/,
     );
     expect(lines.length).toBeGreaterThan(1);
-  }, 60_000);
+  }, 120_000);
 
   it("lists extraExpressions, extraMotions and extraLoops in both generator tools' schemas, refuses a bad entry as INVALID, hands an unknown clip key to the rig and writes what describe_iki lists", async () => {
     pair = await createPair();
@@ -863,7 +863,7 @@ describe("MCP server integration", () => {
     expect(summary.expressions.map((e) => e.id)).toContain("wink");
     expect(summary.motions.Glance).toEqual(["Glances aside and back."]);
     expect(summary.loops.Sway.parameters).toEqual(["ParamAngleX"]);
-  }, 60_000);
+  }, 120_000);
 
   it("auto_rig_from_layers keeps an extraMotions group named __proto__ as an own key of the written model's motions", async () => {
     pair = await createPair();
@@ -888,7 +888,7 @@ describe("MCP server integration", () => {
     );
     const model = JSON.parse(fs.readFileSync(out, "utf8")) as IkiModel;
     expect(Object.hasOwn(model.motions!, "__proto__")).toBe(true);
-  }, 60_000);
+  }, 120_000);
 
   it("auto_rig_from_layers hands an unknown customParts key to the rig, which refuses it as INVALID: customParts[0]… naming the keys", async () => {
     pair = await createPair();
@@ -1710,7 +1710,7 @@ describe("MCP server integration", () => {
       expect(msg.text).toMatch(message);
     }
     // The one full cut in the coverage run: v8's block coverage slows its
-    // pixel loops past the config's 30 s on a CI runner.
+    // pixel loops to over a minute on a CI runner.
   }, 180_000);
 
   it("cut_layers_from_illustration lists a decomposition input, and refuses a bad entry as INVALID: decomposition.layers[0] before writing anything", async () => {
@@ -1915,7 +1915,7 @@ describe("MCP server integration", () => {
       const [msg] = refused.content as { type: string; text: string }[];
       expect(msg.text).toMatch(what);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("merge_generated_layer is registered, merges over synthetic layers and prints the path and both MERGE lines, and refuses a bad target as INVALID: target", async () => {
     pair = await createPair();

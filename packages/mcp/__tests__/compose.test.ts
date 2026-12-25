@@ -251,7 +251,7 @@ describe("composeLayersFromParts", () => {
     partsBefore = digest(parts);
     out = outDir();
     full = await composeOk({ partsDir: parts, outDir: out });
-  }, 30_000);
+  }, 120_000);
 
   it("writes each role at canvas size, in draw order, plus the preview", async () => {
     expect(full.layers.map((l) => l.role)).toEqual(ROLES);

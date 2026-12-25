@@ -833,5 +833,5 @@ describe("the pixel budget shared with the decomposition", () => {
       error: `faceFeatures: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
     });
     expect(fs.readdirSync(out)).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 });

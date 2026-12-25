@@ -58,7 +58,7 @@ async function readRaw(file: string) {
 let fixture: Fixture;
 beforeAll(async () => {
   fixture = await makeFixture(tmpDir());
-}, 60_000);
+}, 120_000);
 
 function input(
   redrawPath: string,
@@ -403,7 +403,7 @@ describe("liftEyeSet", () => {
     const cx = EYE_X.L;
     expect(cover.at(cx + 35, EYE_Y - 4)[3]).toBe(255);
     expect(cover.at(cx, EYE_Y - 26)[3]).toBe(255);
-  }, 60_000);
+  }, 120_000);
 
   it("refuses the picture's own crop passed back, naming the side, and writes nothing", async () => {
     const dir = tmpDir();
@@ -540,7 +540,7 @@ describe("liftEyeSet", () => {
         }
       }
     }
-  }, 60_000);
+  }, 120_000);
 
   it("writes four canvas-sized layers into a new directory, the same bytes on a second run", async () => {
     const redraw = await redrawOf(LINE, { scale: 1.005, dx: 2, dy: 1 });
@@ -574,7 +574,7 @@ describe("liftEyeSet", () => {
         R: path.join(a.dir, "cover_R.png"),
       },
     });
-  }, 60_000);
+  }, 120_000);
 });
 
 /** Whether the redraw draws something besides skin within 4 px of a pixel. */
@@ -655,7 +655,7 @@ describe("liftEyeSet on shaded skin", () => {
         expect(sum / checked).toBeLessThan(2);
       }
     },
-    60_000,
+    120_000,
   );
 });
 
@@ -705,7 +705,7 @@ describe("liftEyeSet under a light fringe", () => {
       expect(wrong).toBeLessThan(0.02 * checked);
       expect(sum / checked).toBeLessThan(1);
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe("liftEyeSet's cover and eye layer against the face round them", () => {
@@ -749,7 +749,7 @@ describe("liftEyeSet's cover and eye layer against the face round them", () => {
       // The uncorrected cover is 5 to 12 levels off here (the swell's size).
       expect(sum / n).toBeLessThan(2);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("leaves a strand of hair the redraw moved out of the eye layer", async () => {
     const withStrand = await makeFixture(tmpDir(), { strand: 0 });
@@ -776,5 +776,5 @@ describe("liftEyeSet's cover and eye layer against the face round them", () => {
       expect(moved.sides[side].dropped).toBeLessThan(moved.sides[side].region);
     }
     expect(STRAND[2]).toBeGreaterThan(200);
-  }, 60_000);
+  }, 120_000);
 });

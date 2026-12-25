@@ -373,7 +373,7 @@ describe("measureLadder", () => {
     expect(Date.now() - started).toBeLessThan(3000);
     expect(move.samples).toBe(201 * 201);
     expect(move.largestPx).toBeCloseTo(20, 4);
-  }, 30_000);
+  }, 120_000);
 
   it("lands a vertex through the first triangle that holds it, as probe_rig does, where the mesh overlaps itself", () => {
     // Vertices 4 to 6 sit inside the quad and form a triangle of their own:
@@ -932,7 +932,7 @@ describe.skipIf(findBrowser() === undefined)(
         1,
       );
       expect(r.report).not.toContain("NO REGION");
-    }, 60_000);
+    }, 120_000);
 
     // The two sweeps take 32 to 60 s under CI's coverage run.
     it("returns each value's turn sweep sheet with sweep: true", async () => {
@@ -997,7 +997,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(out.values[1].folds.added).toEqual(["part only_at_asked_pose"]);
       expect(out.values[1].folds.count).toBe(out.values[0].folds.count + 1);
       expect(out.report).toContain("(new part only_at_asked_pose)");
-    }, 60_000);
+    }, 120_000);
 
     it("stamps the models with the generator it is given", async () => {
       const { layers } = await parts();
@@ -1017,7 +1017,7 @@ describe.skipIf(findBrowser() === undefined)(
           generator,
         );
       }
-    }, 60_000);
+    }, 120_000);
 
     it("refuses a field a turnTargets cue fitted, rendering nothing", async () => {
       const { layers } = await parts();
@@ -1045,7 +1045,7 @@ describe.skipIf(findBrowser() === undefined)(
         .map(String)
         .filter((f) => f.endsWith(".png"));
       expect(pngs).toEqual([]);
-    }, 60_000);
+    }, 120_000);
 
     it("refuses a field a projected turn leaves nothing to do, and the angle a cue fitted", async () => {
       const { layers } = await parts();
@@ -1071,7 +1071,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(
         await refused({ values: [28], turnTargets: { eyeShift: 0.15 } }),
       ).toMatch(/^turn\.angle is fitted by turnTargets\.eyeShift/);
-    }, 60_000);
+    }, 120_000);
 
     it("ladders normally on a set with no nose, which ignores turnTargets", async () => {
       const { layers } = await parts(["nose.png"]);
@@ -1085,7 +1085,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(r.values[0].effective).not.toBe(r.values[1].effective);
       for (const v of r.values) expect(v.turn).toBeUndefined();
       expect(r.report).toContain("turn none");
-    }, 60_000);
+    }, 120_000);
 
     it("reports no region when the values rig one model, listing and removing no crop", async () => {
       const { layers } = await parts();
@@ -1105,7 +1105,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(r.report).toContain("NO REGION");
       expect(fs.existsSync(r.sheet)).toBe(true);
       expect(fs.readFileSync(planted, "utf8")).toBe("earlier call");
-    }, 60_000);
+    }, 120_000);
 
     describe("stops", () => {
       it("stops on a render that could not load a texture, writing no sheet", async () => {
@@ -1132,7 +1132,7 @@ describe.skipIf(findBrowser() === undefined)(
           "LADDER STOPPED: turn.amount 1: the render could not load texture 2, 5",
         );
         expect(fs.existsSync(path.join(outDir, "sheet.png"))).toBe(false);
-      }, 60_000);
+      }, 120_000);
 
       it("stops on a rig whose custom gate threw, before any render", async () => {
         const { layers } = await parts();
@@ -1171,7 +1171,7 @@ describe.skipIf(findBrowser() === undefined)(
           "LADDER STOPPED: turn.amount 1: custom gate error: boom",
         );
         expect(vi.mocked(renderPoses)).not.toHaveBeenCalled();
-      }, 60_000);
+      }, 120_000);
     });
   },
 );

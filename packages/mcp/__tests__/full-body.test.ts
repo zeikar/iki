@@ -86,7 +86,7 @@ describe("compose on a tall canvas", () => {
       outDir: outDir(),
       canvasHeight: TALL,
     });
-  }, 30_000);
+  }, 120_000);
 
   const layerOf = (result: ComposeOk, role: string) =>
     result.layers.find((l) => l.role === role)!;
@@ -256,7 +256,7 @@ describe("arms", () => {
       canvasHeight: TALL,
       layout: { body },
     });
-  }, 30_000);
+  }, 120_000);
 
   const layerOf = (result: ComposeOk, role: string) =>
     result.layers.find((l) => l.role === role)!;
@@ -500,7 +500,7 @@ describe("arms", () => {
         canvasHeight: TALL,
         layout,
       });
-    }, 30_000);
+    }, 120_000);
 
     /** A composed layer as the rig measures it. */
     async function measuredLayer(result: ComposeOk, role: string) {

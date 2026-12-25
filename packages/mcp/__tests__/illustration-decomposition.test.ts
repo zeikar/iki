@@ -593,7 +593,7 @@ describe("readDecomposition", () => {
     expect(await refused({ layers }, { width: W, height: W })).toBe(
       `decomposition: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
     );
-  }, 60_000);
+  }, 120_000);
 
   it("adds to a total handed in, and refuses at the first layer once it is spent", async () => {
     const dir = tmpDir();
