@@ -297,9 +297,8 @@ idleCheckbox.addEventListener("change", () => {
 
 // Model picker for the models in public/: the three current ones first, then
 // the older ones, marked Legacy as they fall well short of those; the vector
-// sample, and a local .iki file. All but Ember are the regression corpus's
-// (corpus/README.md says what each one guards); scripts of her own prepared
-// her layers, so `pnpm corpus` does not rewrite her.
+// sample, and a local .iki file. They are the regression corpus's
+// (corpus/README.md says what each one guards).
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [

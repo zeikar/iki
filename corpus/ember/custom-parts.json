@@ -1,0 +1,21 @@
+{
+  "customParts": [
+    {
+      "id": "skirt",
+      "file": "skirt.png",
+      "anchor": "body",
+      "tie": [698, 1250],
+      "after": "body",
+      "deformer": "bodyWarp"
+    },
+    {
+      "id": "ribbon",
+      "file": "ribbon.png",
+      "anchor": "body",
+      "tie": [700, 790],
+      "after": "body",
+      "deformer": "bodyWarp"
+    }
+  ],
+  "armsBehind": ["L", "R"]
+}

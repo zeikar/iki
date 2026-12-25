@@ -1,0 +1,500 @@
+{
+  "canvas": {
+    "width": 1400,
+    "height": 3420
+  },
+  "partCount": 36,
+  "parameterCount": 37,
+  "atlasBytes": 1852606,
+  "modelBytes": 3563694,
+  "modelSha256": "2498dd6164fa17b52a6828e4bd59a9466aec10fa921346df1691d6e1c5578838",
+  "turn": {
+    "achieved": {
+      "eyeShift": 0.281,
+      "farEyeRatio": 0.6962,
+      "silhouetteRatio": 1
+    },
+    "clamped": [],
+    "strandOverlap": null,
+    "hairSide": {
+      "right": {
+        "role": "hair_side_L",
+        "cover": {
+          "deg": 15,
+          "px": 6.761,
+          "y": 1300.5,
+          "rest": 4.455
+        },
+        "tail": {
+          "deg": 15,
+          "eyeToLock": 4.558,
+          "lashToLock": -31.762,
+          "eyeToPlate": 3.372
+        }
+      },
+      "left": {
+        "role": "hair_side_R",
+        "cover": {
+          "deg": -15,
+          "px": 9.197,
+          "y": 1300.5,
+          "rest": 7.455
+        },
+        "tail": {
+          "deg": -15,
+          "eyeToLock": 6.883,
+          "lashToLock": -30.313,
+          "eyeToPlate": 6.518
+        }
+      }
+    }
+  },
+  "patches": null,
+  "folds": {
+    "poses": 2368,
+    "offenders": []
+  },
+  "physics": [
+    {
+      "id": "hairSway",
+      "input": [
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairSwayX",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_side_L",
+        "hair_side_R",
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -13.701,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 30.664
+      },
+      "idle": {
+        "peak": 3.697,
+        "displacementPx": 8.275
+      }
+    },
+    {
+      "id": "hairTilt",
+      "input": [
+        "ParamAngleZ"
+      ],
+      "output": "ParamHairSwayZ",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_side_L",
+        "hair_side_R",
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleZ": 30
+        },
+        "peak": -8.807,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 19.713
+      },
+      "idle": {
+        "peak": 0.015,
+        "displacementPx": 0.034
+      }
+    },
+    {
+      "id": "hairBack",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -12.002,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 26.869
+      },
+      "idle": {
+        "peak": 4.026,
+        "displacementPx": 9.012
+      }
+    },
+    {
+      "id": "ribbonSway",
+      "input": [
+        "ParamAngleX",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamRibbonSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "ribbon"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleX": 10
+        },
+        "peak": -0.747,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.517
+      },
+      "idle": {
+        "peak": 0.172,
+        "displacementPx": 4.266
+      }
+    },
+    {
+      "id": "ribbonTip",
+      "input": [
+        "ParamAngleX",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamRibbonTip",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "ribbon"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleX": 10
+        },
+        "peak": -0.755,
+        "at": 0.017,
+        "final": -0.001,
+        "displacementPx": 11.327
+      },
+      "idle": {
+        "peak": 0.112,
+        "displacementPx": 1.685
+      }
+    },
+    {
+      "id": "ribbonLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY",
+        "ParamBreath"
+      ],
+      "output": "ParamRibbonLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "ribbon"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleY": 10
+        },
+        "peak": -0.742,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 9.333
+      },
+      "idle": {
+        "peak": 0.106,
+        "displacementPx": 1.33
+      }
+    },
+    {
+      "id": "skirtSway",
+      "input": [
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamSkirtSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "skirt"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleZ": 10
+        },
+        "peak": 0.798,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 59.106
+      },
+      "idle": {
+        "peak": 0.133,
+        "displacementPx": 9.875
+      }
+    },
+    {
+      "id": "skirtLift",
+      "input": [
+        "ParamBodyAngleY",
+        "ParamBreath"
+      ],
+      "output": "ParamSkirtLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "skirt"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleY": 10
+        },
+        "peak": -0.934,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 19.465
+      },
+      "idle": {
+        "peak": 0.049,
+        "displacementPx": 2.35
+      }
+    },
+    {
+      "id": "skirtRippleA",
+      "input": [
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamSkirtRippleA",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "skirt"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleZ": 10
+        },
+        "peak": 0.874,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 8.843
+      },
+      "idle": {
+        "peak": 0.136,
+        "displacementPx": 1.381
+      }
+    },
+    {
+      "id": "skirtRippleB",
+      "input": [
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamSkirtRippleB",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "skirt"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleZ": 10
+        },
+        "peak": 0.538,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 5.659
+      },
+      "idle": {
+        "peak": 0.087,
+        "displacementPx": 0.916
+      }
+    },
+    {
+      "id": "skirtTurn",
+      "input": [
+        "ParamBodyAngleX",
+        "ParamAngleX"
+      ],
+      "output": "ParamSkirtTurn",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "skirt"
+      ],
+      "step": {
+        "values": {
+          "ParamBodyAngleX": 10
+        },
+        "peak": 0.755,
+        "at": 0.333,
+        "final": 0.67,
+        "displacementPx": 19.888
+      },
+      "idle": {
+        "peak": 0.13,
+        "displacementPx": 3.412
+      }
+    }
+  ],
+  "motions": [
+    "Nod",
+    "Shake",
+    "Tilt",
+    "Flinch",
+    "Bounce",
+    "Droop",
+    "Wink",
+    "Giggle",
+    "Bow",
+    "TurnAway"
+  ],
+  "loops": [
+    "Listening",
+    "Thinking",
+    "Swaying"
+  ],
+  "expressions": [
+    "smile",
+    "laugh",
+    "wink",
+    "angry",
+    "sad",
+    "surprised",
+    "shy",
+    "nervous",
+    "relieved",
+    "smug",
+    "unimpressed"
+  ],
+  "customParts": {
+    "ok": false,
+    "poses": 2420,
+    "parts": [
+      {
+        "id": "skirt",
+        "ok": true,
+        "folds": {
+          "ratio": 0.41,
+          "pose": "ParamSkirtRippleB=1 ParamSkirtTurn=-1"
+        },
+        "tiePx": 0.096,
+        "slide": {
+          "px": 0.183,
+          "onAnchorPx": 2.349
+        },
+        "exposed": {
+          "hiddenPx": 5947,
+          "noTurnPx2": 0,
+          "turningPx2": 0
+        },
+        "tip": [
+          {
+            "param": "ParamSkirtSway",
+            "fromBare": [
+              43.026,
+              44.309
+            ],
+            "travel": 87.335
+          },
+          {
+            "param": "ParamSkirtLift",
+            "fromBare": [
+              8.992,
+              26.819
+            ],
+            "travel": 35.808
+          },
+          {
+            "param": "ParamSkirtRippleA",
+            "fromBare": [
+              5.97,
+              6.038
+            ],
+            "travel": 12.006
+          },
+          {
+            "param": "ParamSkirtRippleB",
+            "fromBare": [
+              6.746,
+              6.746
+            ],
+            "travel": 13.492
+          },
+          {
+            "param": "ParamSkirtTurn",
+            "fromBare": [
+              4.374,
+              4.416
+            ],
+            "travel": 8.79
+          }
+        ]
+      },
+      {
+        "id": "ribbon",
+        "ok": false,
+        "folds": {
+          "ratio": 0.752,
+          "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 0.071,
+        "slide": {
+          "px": 0.014,
+          "onAnchorPx": 2.459
+        },
+        "exposed": {
+          "hiddenPx": 7109,
+          "noTurnPx2": 190,
+          "turningPx2": 0
+        },
+        "tip": [
+          {
+            "param": "ParamRibbonSway",
+            "fromBare": [
+              22.942,
+              22.949
+            ],
+            "travel": 45.891
+          },
+          {
+            "param": "ParamRibbonTip",
+            "fromBare": [
+              13.717,
+              13.717
+            ],
+            "travel": 27.435
+          },
+          {
+            "param": "ParamRibbonLift",
+            "fromBare": [
+              8.9,
+              8.9
+            ],
+            "travel": 17.8
+          }
+        ]
+      }
+    ]
+  }
+}

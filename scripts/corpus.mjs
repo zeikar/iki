@@ -6,7 +6,7 @@
  * rigged with the options the plugin's character artist rigs with:
  * `quantizeColors` 256, `rig-plan.json` verbatim, the whole `patches.json` list,
  * the `custom-parts.json` entries (their layers under the character's
- * `custom/`), `bakes.json`, the drawn eyes its `eye-sets.json` lists (already
+ * `custom/`) and the `armsBehind` that file may hold, `bakes.json`, the drawn eyes its `eye-sets.json` lists (already
  * lifted, one directory per expression) and no `turnTargets`. Its
  * `extra-channels.json`, the plugin's working file of that name, adds the
  * character's own channels: `extraParameters`, `extraPhysics` and `targets`,
@@ -263,6 +263,7 @@ async function rig(name, outputPath) {
     eyeSets,
     lifts,
     drawnArms,
+    armsBehind,
     closedMouth,
   } = (await isFile(picture))
     ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
@@ -282,6 +283,7 @@ async function rig(name, outputPath) {
     ...(extraPhysics === undefined ? {} : { extraPhysics }),
     ...(eyeSets === undefined ? {} : { eyeSets }),
     ...(drawnArms === undefined ? {} : { drawnArms }),
+    ...(armsBehind === undefined ? {} : { armsBehind }),
     // Wave keeps the curve but the drawn corner ink doubles the lip tips.
     ...(cut?.closedMouth && { closedMouth: { line: cut.closedMouth.line } }),
     ...(closedMouth === undefined ? {} : { closedMouth }),
@@ -504,10 +506,9 @@ async function layeredInputs(name, characterDir) {
   const customFile = await readIfExists(
     path.join(characterDir, "custom-parts.json"),
   );
-  const customEntries =
-    customFile === null
-      ? undefined
-      : JSON.parse(customFile.toString()).customParts;
+  const customInputs =
+    customFile === null ? {} : JSON.parse(customFile.toString());
+  const { customParts: customEntries, armsBehind } = customInputs;
   if (
     customFile !== null &&
     (!Array.isArray(customEntries) ||
@@ -519,7 +520,16 @@ async function layeredInputs(name, characterDir) {
       ))
   ) {
     throw new Error(
-      `corpus/${name}/custom-parts.json: expected { "customParts": [{ "file": ..., ...}] }`,
+      `corpus/${name}/custom-parts.json: expected { "customParts": [{ "file": ..., ...}], "armsBehind"?: [...] }`,
+    );
+  }
+  // A misspelt key would rig without its input and pass as the baseline.
+  const unknownCustomKey = Object.keys(customInputs).find(
+    (key) => !["customParts", "armsBehind"].includes(key),
+  );
+  if (unknownCustomKey !== undefined) {
+    throw new Error(
+      `corpus/${name}/custom-parts.json: unknown key ${JSON.stringify(unknownCustomKey)}`,
     );
   }
   const customParts = customEntries?.map(({ file, ...entry }) => ({
@@ -614,6 +624,7 @@ async function layeredInputs(name, characterDir) {
     extraParameters: channels?.extraParameters,
     extraPhysics: channels?.extraPhysics,
     eyeSets,
+    armsBehind,
     closedMouth,
   };
 }
