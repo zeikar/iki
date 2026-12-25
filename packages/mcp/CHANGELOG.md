@@ -1,5 +1,17 @@
 # @ikijs/mcp
 
+## 0.60.0
+
+### Minor Changes
+
+- 784d99a: A lid crease on its own layer (`crease_L`, `crease_R`) follows the upper lash: as the eye shuts it comes down with the lash and bends to the shut lid's curve, or to the arch of a smile, and stays as a fainter line over it. It used to come down unbent and fade out, arched over a lash that curved the other way. It also slants with the lash in full on `ParamEyeLForm` / `ParamEyeRForm`. A model rigged again gets this.
+- 784d99a: `cut_layers_from_illustration` with `faceFeatures` writes the lid creases as layers of their own, `crease_L` and `crease_R`, instead of painting them on the face, where they stayed in place above a shut eye. Pass the two files to `auto_rig_from_layers` as the cut lists them.
+
+### Patch Changes
+
+- Updated dependencies [784d99a]
+  - @ikijs/editor@0.56.0
+
 ## 0.59.0
 
 ### Minor Changes
