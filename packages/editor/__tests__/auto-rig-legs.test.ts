@@ -144,10 +144,12 @@ describe("legs.sway: the hips over the feet", () => {
     const straight = 0.036 * height * ride;
     const [l, r] = knees({ [P.BodyAngleZ]: 10 });
     expect(l).toBeCloseTo(-straight, -0.5);
-    expect(l - r).toBeGreaterThan(0.015 * height);
+    // As far as the gap between the knees lets it.
+    const letIn = 0.65 * (LEG_RUNS[2] - LEG_RUNS[1]);
+    expect(l - r).toBeCloseTo(letIn, 0);
     const [ml, mr] = knees({ [P.BodyAngleZ]: -10 });
     expect(mr).toBeCloseTo(straight, -0.5);
-    expect(ml - mr).toBeGreaterThan(0.015 * height);
+    expect(ml - mr).toBeCloseTo(letIn, 0);
     const [out, other] = knees({ [P.BodyAngleY]: -10 });
     expect(out).toBeCloseTo(-0.013 * height, 0);
     expect(other).toBeCloseTo(0.013 * height, 0);
@@ -243,6 +245,98 @@ describe("legs.sway: the hips over the feet", () => {
         expect(at(c), `${c}`).toBeCloseTo(0.013 * height, 0);
     });
 
+    it("keeps each knee as wide as drawn on a gap of 0.02 of the height", () => {
+      const half = Math.round(0.01 * height);
+      const legs = [410, 505 - half, 505 + half, 600];
+      const { model, report } = standing(legs, legs);
+      expect(report.clamped).toEqual([]);
+      for (const pose of [
+        { [P.BodyAngleY]: -10 },
+        { [P.BodyAngleZ]: 10 },
+        { [P.BodyAngleZ]: -10 },
+      ]) {
+        const at = (c: number) => travel(model, colX(c), rowY(kneeRow), pose).x;
+        for (const [outer, inner] of [
+          [legs[0] + 2, legs[1] - 1],
+          [legs[3] - 2, legs[2] + 1],
+        ])
+          expect(Math.abs(at(inner) - at(outer))).toBeLessThan(0.002 * height);
+        // The knee let in stays short of the other one.
+        expect(at(legs[2]) - at(legs[1])).toBeGreaterThan(-1.6 * half);
+      }
+    });
+
+    it("bends the legs where the knees are drawn nearest each other", () => {
+      // The knees bulge 0.67 of the way up; without one it is 0.6.
+      const drawnRow = Math.round(soles - 0.67 * (soles - CROTCH_ROW));
+      const bent = (gapAt: (row: number) => number) => {
+        const { model } = rigged(
+          drawn(full, (row) => {
+            const half = Math.round(gapAt(row) / 2);
+            return row < CROTCH_ROW
+              ? TORSO
+              : [380, 505 - half, 505 + half, 630];
+          }),
+          { legs: { sway: 1 } },
+        );
+        const at = (c: number, row: number) =>
+          travel(model, colX(c), rowY(row), { [P.BodyAngleY]: -10 }).x;
+        return { at, most: Math.abs(at(390, drawnRow)) };
+      };
+      const bulge = bent((row) => 40 + Math.min(40, Math.abs(row - drawnRow)));
+      expect(bulge.most).toBeCloseTo(0.013 * height, 0);
+      // The knee's inner edge goes with it, but for the blend's end lying on
+      // a column of the lattice a few px out.
+      for (const c of [484, 526])
+        expect(Math.abs(bulge.at(c, drawnRow))).toBeGreaterThan(
+          0.75 * bulge.most,
+        );
+      const plain = bent((row) => 20 + (row - CROTCH_ROW) / 10);
+      expect(Math.abs(plain.at(390, kneeRow))).toBeCloseTo(0.013 * height, 0);
+      expect(plain.most).toBeLessThan(bulge.most - 2);
+    });
+
+    const touchFrom = Math.round(soles - 0.69 * (soles - CROTCH_ROW));
+    const touchTo = Math.round(soles - 0.64 * (soles - CROTCH_ROW));
+    it.each([
+      ["on the axis", 0, []],
+      ["beside it", 60, []],
+      ["with a tail beside them", 0, [611, 701]],
+      ["with a speck in the gap", 0, [], 2],
+    ])(
+      "bends knees that touch where they do: legs %s",
+      (_, off, tail, speck = 0) => {
+        const gap = [495 + off, 515 + off];
+        const { model, report } = rigged(
+          drawn(full, (row) => {
+            if (row < CROTCH_ROW) return TORSO;
+            const touch = row >= touchFrom && row <= touchTo;
+            const dust =
+              speck && row === touchTo + 20 ? [gap[0] + 9, gap[0] + 11] : [];
+            const inner = touch ? [] : [gap[0], ...dust, gap[1]];
+            return [410 + off, ...inner, 600 + off, ...tail];
+          }),
+          { legs: { sway: 1 } },
+        );
+        expect(report.clamped).toEqual([]);
+        const out = 0.013 * height;
+        const at = (c: number, row: number) =>
+          travel(model, colX(c + off), rowY(row), { [P.BodyAngleY]: -10 }).x;
+        const middle = (touchFrom + touchTo) / 2;
+        for (const c of [415, 450]) expect(at(c, middle)).toBeCloseTo(-out, 0);
+        for (const c of [560, 595]) expect(at(c, middle)).toBeCloseTo(out, 0);
+      },
+    );
+
+    it("lets a knee in by its own share where the gap has room", () => {
+      const legs = [380, 465, 545, 630];
+      const { model } = standing(legs, legs);
+      const [l, r] = [400, 610].map(
+        (c) => travel(model, colX(c), rowY(kneeRow), { [P.BodyAngleZ]: 10 }).x,
+      );
+      expect(l - r).toBeCloseTo(0.019 * height, 0);
+    });
+
     it("builds the recommended sway wherever a narrow gap stands", () => {
       for (const angle of [0, 10])
         for (let off = -36; off <= 36; off += 6) {
@@ -306,7 +400,8 @@ describe("legs.sway: the hips over the feet", () => {
   });
 
   it("is held where a cell would collapse, the turn whole", () => {
-    // The helper's knees stand 21 px apart: one let further in has no room.
+    // At 1.5 the chest's own turn leaves no room in one of the four.
+    const sways: number[] = [];
     for (const body of [{ angle: 0 }, { angle: 15 }])
       for (const arms of [false, true]) {
         const { model, report } = rigged(fullBody({ arms }), {
@@ -314,6 +409,7 @@ describe("legs.sway: the hips over the feet", () => {
           legs: { sway: 1.5 },
         });
         const held = report.effective["legs.sway"];
+        sways.push(held);
         expect(held).toBeGreaterThanOrEqual(0.8);
         expect(report.clamped).toEqual(
           held < 1.5 ? [{ field: "legs.sway", bound: held }] : [],
@@ -324,6 +420,7 @@ describe("legs.sway: the hips over the feet", () => {
         );
         expect(bad).toEqual([]);
       }
+    expect(Math.min(...sways)).toBeLessThan(1.5);
   });
 
   it("is reported clamped at 0, the model as without it, where no legs are drawn apart", () => {

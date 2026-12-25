@@ -1080,16 +1080,24 @@ without it a full body turns and leans from the waist over two posts.
 - **The lean.** A hip shift alone would carry the head against the lean, so
   the chest rolls a further 3.5° over the hips on BodyAngleZ: the figure bends
   into an S and the head ends a little to the side it leans to.
-- **The lines.** The hip joints lie a little over the leg split, the knees 0.6
-  and the ankles 0.1 of the way from the soles up to the split. Between two
+- **The lines.** The hip joints lie a little over the leg split, the ankles 0.1
+  of the way from the soles up to it. The knees lie where the legs stand nearest
+  each other between 0.6 and 0.72 of that way, the bulge of drawn knees (0.67 on
+  Mint and silver-hood), and at 0.6 where the gap does not open again by a
+  twentieth at 0.72 (Ember's narrows all the way up). It is one gap that is
+  followed, the one nearest the chin's axis at 0.6 (a coat's tail beside a leg
+  leaves another); knees that touch over a stretch bend at its middle. At 0.6 on every figure,
+  Mint's and silver-hood's legs bent under the kneecap, and on a sink the knee
+  stood in the gap as a corner. Between two
   lines the motion is linear, so the lattice has those rows and no others
   below the ramp, and a shin or a thigh stays straight. From the ankles down
   nothing moves.
 - **The knees** go each by its own shift, blended over the gap between them on
-  their row (`rowRuns`: the gap nearest the chin's axis, so a coat's tail beside a leg is not taken for one, unless the knees touch), and over 0.029 of the height at least (more with a
-  sway over 1), or a knee let in would fold the gap. So a knee goes as one piece where the gap is that wide, but for up to 12 px of its
+  their row (`rowRuns`; at the axis when they touch at 0.6 already), and over 0.012 of the height at least, for knees that
+  touch. So a knee goes as one piece, but for up to 12 px of its
   inner edge where the blend ends on a column the lattice already has, and on a
-  narrower one its inner edge goes less.
+  gap narrower than that least its inner edge goes less. A knee let in takes 0.65
+  of the gap at most, or it would fold it.
   The lattice has a column at each end of the blend, on a lattice of any width.
 - **Sizes** are shares of the height from the soles to the chin, not of the head
   unit: by the head, a short body under a big one would sink a quarter of its

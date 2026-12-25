@@ -19,8 +19,13 @@ const LEGS = {
   /** The hip joints lie this far over the leg split. */
   hip: 0.036,
   /** The knees and the ankles: these shares of the way from the soles up to
-   *  the leg split. */
+   *  the leg split. Drawn knees stand nearest each other a little higher on
+   *  some figures, up to `kneeTop`: the knees are there (`kneesAt`). */
   knee: 0.6,
+  kneeTop: 0.72,
+  /** The gap at `kneeTop` over the knees' own, at least: a bulge, and not the
+   *  pixels' step on legs that draw nearer slowly (on a gap over 20 px). */
+  opens: 1.05,
   ankle: 0.1,
   turnShift: 0.026,
   /** The hips' share of the chest's angle, under `body.angle`. */
@@ -31,6 +36,9 @@ const LEGS = {
    *  hips' shift would carry the head against the lean. */
   leanRoll: 3.5,
   leanKnee: 0.019,
+  /** A knee let in takes this share of the gap at most: the cells between the
+   *  knees narrow by it, and the head's own tilt adds its part. */
+  mostIn: 0.65,
   sink: 0.029,
   sinkKnee: 0.013,
   /** BodyAngleY +10: the legs are straight already, so they hardly rise. */
@@ -38,10 +46,9 @@ const LEGS = {
   /** AngleX ±30 and AngleZ ±30 take these shares of the shifts. */
   followX: 0.35,
   followZ: 0.2,
-  /** The knees' own shifts blend over the gap between them, and over this
-   *  width at least (wider with a sway over 1): over a narrower one a knee let
-   *  in would fold it. */
-  between: 0.029,
+  /** The knees' own shifts blend over the gap between them, so a knee keeps its
+   *  drawn width, and over this width at least, for knees that touch. */
+  between: 0.012,
 };
 
 /** A knee's column with one of the lattice's own this near outside it takes that
@@ -75,21 +82,53 @@ export interface Legs {
   travel(x: number, y: number, pose: HipPose): [number, number];
 }
 
-/** The gap between the knees on the row `y`, model x: of the row's gaps the one
- *  nearest `axisX`, since a coat's tail beside a leg leaves one too; no width at
- *  the axis itself on a row without one, the knees touching. */
-function kneeGap(
+/** The gaps between the runs of the row `y`, model x, left to right. */
+function gapsOn(
   { bbox, canvasW, canvasH, rowRuns }: LayerInput,
   y: number,
-  axisX: number,
-): { middle: number; width: number } {
+): [number, number][] {
   const row = clamp(Math.floor(canvasH / 2 - y) - bbox.y, 0, bbox.h - 1);
   const edges = (rowRuns?.[row] ?? []).map((x) => x - canvasW / 2).slice(1, -1);
-  const gaps = edges.flatMap((x, i) =>
-    i % 2 ? [] : [{ middle: (x + edges[i + 1]) / 2, width: edges[i + 1] - x }],
-  );
-  const off = (g: { middle: number }) => Math.abs(g.middle - axisX);
-  return gaps.sort((p, q) => off(p) - off(q))[0] ?? { middle: axisX, width: 0 };
+  return edges.flatMap((x, i) => (i % 2 ? [] : [[x, edges[i + 1]]]));
+}
+
+/**
+ * The knees' row, model y, and the gap between them, model x: where the legs
+ * stand nearest each other from `low` up to `top`, or `low` itself on legs
+ * whose gap does not open again over that row, the thighs meeting over knees
+ * that show no bulge.
+ *
+ * The gap is the one nearest `axisX` on `low`, since a coat's tail beside a leg
+ * leaves one too, and the same one from there up: on each row what overlaps it,
+ * a speck in it taken for none of the legs'. Knees that touch leave it no width
+ * where it last stood; ones that touch at `low` are bent there, at the axis.
+ */
+function kneesAt(body: LayerInput, low: number, top: number, axisX: number) {
+  const off = ([from, to]: [number, number]) =>
+    Math.abs((from + to) / 2 - axisX);
+  const first = gapsOn(body, low).sort((p, q) => off(p) - off(q))[0];
+  if (first === undefined) return { y: low, middle: axisX, width: 0 };
+  let last = first;
+  const at = (y: number) => {
+    const same = gapsOn(body, y).filter(
+      ([from, to]) => from < last[1] && to > last[0],
+    );
+    if (same.length > 0) last = [same[0][0], same[same.length - 1][1]];
+    return {
+      y,
+      middle: (last[0] + last[1]) / 2,
+      width: same.length > 0 ? last[1] - last[0] : 0,
+    };
+  };
+  const rows = [at(low)];
+  for (let y = low + 1; y <= top; y++) rows.push(at(y));
+  const least = Math.min(...rows.map((r) => r.width));
+  if (rows[rows.length - 1].width <= LEGS.opens * least) return rows[0];
+  // The middle of the rows that stand as near: knees touch over a stretch.
+  const from = rows.findIndex((r) => r.width === least);
+  const past = rows.findIndex((r, i) => i > from && r.width > least);
+  const knees = rows[(from + past - 1) >> 1];
+  return { ...knees, y: roundTo(knees.y, 0.01) };
 }
 
 /**
@@ -119,13 +158,14 @@ export function standingLegs({
   const up = (share: number) => soles + share * (split - soles);
   const height = chin.y - soles;
   const hipY = Math.min(split + LEGS.hip * height, (split + full) / 2);
-  const kneeY = up(LEGS.knee);
   const ankleY = cut ? soles : up(LEGS.ankle);
-  const gap = kneeGap(body, kneeY, chin.x);
-  const between = Math.max(
-    gap.width,
-    LEGS.between * height * Math.max(1, sway),
+  const { y: kneeY, ...gap } = kneesAt(
+    body,
+    up(LEGS.knee),
+    up(LEGS.kneeTop),
+    chin.x,
   );
+  const between = Math.max(gap.width, LEGS.between * height);
   const [left, right] = [-1, 1].map((side) => {
     const x = gap.middle + (side * between) / 2;
     const near = xs.find(
@@ -152,7 +192,7 @@ export function standingLegs({
     }),
     lean: (t, follow) => {
       const k = t * (follow ? LEGS.followZ : 1);
-      const letIn = -k * LEGS.leanKnee * knee;
+      const letIn = -k * Math.min(LEGS.leanKnee * knee, LEGS.mostIn * between);
       return {
         x: -k * LEGS.leanShift * u,
         tilt: k * LEGS.leanTilt * sway,
