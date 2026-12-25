@@ -208,9 +208,10 @@ picture argument is the crop, `--aspect 1:1`, a new empty directory per attempt,
 and the same key, cost and outcomes apply.
 
 Without a key, or to avoid the charge, the user can draw the layers in the
-Gemini web app by hand, one prompt per layer: the import skill's `layers.md` has
-the prompts. Any other tool that returns the picture as in-place transparent layers
-serves too, its files in a directory of their own.
+Gemini web app by hand, one prompt per layer: the import skill's `layers.md`
+and, for the eyes and brows, `face-features.md` have the prompts. Any other tool
+that returns the picture as in-place transparent layers serves too, its files in
+a directory of their own.
 
 ## Failed jobs and quota
 

@@ -39,7 +39,9 @@ Output a PNG with a real transparent background.
 | `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                            |
 | `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                        |
 
-The downloads' names say nothing of the layer: copy each to
+The user leaves the downloads where the browser put them: in that folder look only
+for `Gemini_Generated_Image_*` pictures newer than the hand-over, and copy them,
+leaving the originals. Their names say nothing of the layer: copy each to
 `iki-char/decomp/web/` under its name above after looking at it, and check it as
 an attempt is checked (below). One that came back wrong (white instead of clear,
 another framing, two layers as one) is asked for again on its own; three rounds

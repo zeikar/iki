@@ -117,7 +117,7 @@ later and Chrome, Edge or Chromium
 > Rig my-character.png with Iki. Use my GEMINI_API_KEY: have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
 > ```
 >
-> No key? Ask for the Gemini web app instead: the plugin gives you four prompts to paste there with your picture, at no extra charge. The eyes and brows are then cut from the picture; drawing them in the web app is untried so far.
+> No key? Ask for the Gemini web app instead, at no extra charge. You paste the plugin's prompts there yourself and download what comes back: first four prompts, one at a time, with your picture; then six in one message, with a close-up of the face, for the eyes and brows.
 
 | What                                                                   | Done by                                                                                                                                               | Needed?                                                                                            |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -162,7 +162,7 @@ web app, as the recommended one above does:
 - **A custom lip set** drawn to match your character's style.
 - **Expression eyes** for `squeeze` (`> <`), `laugh` and `surprised`, shown
   instead of the picture's eyes while that expression plays.
-- **The eyes and brows as layers of their own**: one more Gemini request, on a close-up of the face (sent to Google, billed to your key). The lashes then leave no flecks on the skin when the eyes shut, the lid crease is one clean line, and the brows stay whole under the bangs. If the answer does not line up with the picture, the plugin keeps the eyes and brows it cut itself.
+- **The eyes and brows as layers of their own**: one more Gemini request, on a close-up of the face (sent to Google, billed to your key), or six prompts you paste in the Gemini web app. The lashes then leave no flecks on the skin when the eyes shut, the lid crease is one clean line, and the brows stay whole under the bangs. If the answer does not line up with the picture, the plugin keeps the eyes and brows it cut itself.
 
 Stella and Kuro, at the top of this page, were both made this way, with their layers drawn by Nano Banana 3.
 

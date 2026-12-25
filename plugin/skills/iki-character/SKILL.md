@@ -49,15 +49,16 @@ again for what was answered:
   with the user's own key, about US$0.40 each (measured 2026-12), one for the
   picture's layers and one for the eyes and brows. The picture goes to Google;
 - **the split by the user's own hand**, with no key or to spare the charge: they
-  paste four prompts with the picture into the Gemini web app and send the
-  downloads (**iki-import-illustration** Step 1b). The eyes and brows are then cut
-  from the picture;
+  paste four prompts with the picture into the Gemini web app, and for the eyes
+  and brows six more as one message with a close-up of the face, and download
+  what comes back; both pictures go to Google under their own account
+  (**iki-import-illustration** Steps 1b and 1c);
 - **without a split**: the picture is cut from landmarks, and
   one more image draws the hair behind the bangs, two at most. It can leave small
   flecks where the bangs cross the skin on a turn.
 
-With a key, recommend the split by API: it alone also draws the eyes and brows as
-layers. **Without one, or to a user who would rather not pay Google, recommend the
+With a key, recommend the split by API: two requests in place of ten downloads by
+hand. **Without one, or to a user who would rather not pay Google, recommend the
 web app.** To one who wants no picture sent to Google, or neither the charge nor
 the handwork, recommend the cut without a split; the image tool makes its one
 drawing.

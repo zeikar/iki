@@ -1,9 +1,10 @@
 # Iki Import Illustration — the eyes and brows as layers
 
 What Step 1c's yes adds to `SKILL.md`: the brows, eye whites, irises, upper and
-lower lashes and lid creases drawn as layers by one request to Google's Gemini
-API from an enlarged crop of the face, and used by the cut in place of the
-eyes and brows it cuts from the landmarks. Every step of `SKILL.md` still runs.
+lower lashes and lid creases drawn as layers from an enlarged crop of the face,
+by the user's own hand in the Gemini web app or by one request to Google's Gemini
+API, and used by the cut in place of the eyes and brows it cuts from the
+landmarks. Every step of `SKILL.md` still runs.
 "Step N", "The checks", "Landmark reference" and "Pitfalls" without a file name
 are `SKILL.md`'s; `layers.md`'s layers are a different request and a different
 file, and may be asked for as well.
@@ -15,8 +16,8 @@ so, at no further charge. The nose and the mouth stay the landmarks'. The full
 spec, every limit and the order the cut works in are in `@ikijs/mcp`'s README
 (`cut_layers_from_illustration`, `faceFeatures`).
 
-The web app is not a way for these layers, and no browser tool drives
-anything for them. The request is the script's, below, and nothing else.
+Both ways take the crop below. Then follow the one the user chose: "The web app,
+by hand", or "The prompt" and "The attempt" for the API.
 
 ## The crop
 
@@ -48,9 +49,70 @@ misses one cannot be repaired by the cut: its answer is a request spent. So the
 request waits for the eyes and brows: from Step 2's zoomed views read both eye
 boxes and each brow's line (Step 3's `eyes` and `brows`, in the order it fills
 them in), and check that the crop holds every one of them. Widen the crop if it
-does not. Only then make the request; the rest of Steps 2 to 4 runs while it does.
+does not. Only then make the request or hand over the prompts; the rest of Steps 2
+to 4 runs meanwhile.
+
+## The web app, by hand
+
+The user attaches the crop at https://gemini.google.com, pastes the prompts and
+downloads the pictures. **They do this themselves: never drive the site with a
+browser tool** (`layers.md`, "the web app, by hand", says why).
+
+Tried on one picture (twin's, 2026-12-25): the upper lashes' prompt alone, then
+the other five in one message, which came back as five pictures. All six had
+real alpha, lay in place (five at 2048 px square, the brows at 1024 px, out of
+the app's zip) and passed every check, and the rig blinked as cleanly as from
+the API's layers.
+
+Fill in the four marked words (listed under "The prompt") and save the six
+prompts to `iki-char/face/web-prompts.txt`, a blank line between them:
+
+```text
+Extract only <LAYER> of this character as one layer for an animation rig.
+Keep the exact canvas size, position and scale of the original picture. Do not re-center, enlarge, crop or restyle.
+<COMPLETE>
+Output a PNG with a real transparent background.
+```
+
+| part           | `<LAYER>`                  | `<COMPLETE>`                                                                                                                                                                                                                             |
+| -------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lashes_upper` | the upper eyelashes        | For each eye, the dark upper lash line as one complete shape, from its inner end to the <WING> at the outer corner, with the lashes that flick up from it. No eyelid crease, no iris, no white of the eye, no eyebrow, no skin, no hair. |
+| `whites`       | the whites of the two eyes | For each eye, the complete white with its soft grey shading, one solid almond shape with no hole, also painted where the iris and the lashes cover it. No iris, no lashes, no skin, no hair.                                             |
+| `irises`       | the two irises             | For each eye, the complete <IRIS> iris with its pupil and highlights, one whole oval shape, including the top and the bottom that the eyelids hide. No white of the eye, no lashes, no skin, no hair.                                    |
+| `lashes_lower` | the lower eyelashes        | For each eye, only the thin lower lash line and the small lower lashes. No upper lashes, no iris, no white of the eye, no skin, no hair.                                                                                                 |
+| `creases`      | the eyelid creases         | For each eye, only the <CREASE> above the upper lashes. No lashes, no eyebrow, no eye, no skin, no hair.                                                                                                                                 |
+| `brows`        | the two eyebrows           | Each <BROWS> eyebrow as one complete unbroken stroke from its inner end to its tapered outer end, including the stretches the bangs cover. No hair, no lashes, no eyelid crease, no eye, no skin.                                        |
+
+Give the user the crop's path and the six prompts as one block to copy, and tell
+them:
+
+- a new chat, the crop attached, the whole block pasted as one message. When fewer
+  than six pictures come back, paste the missing ones' prompts again;
+- download each picture by itself, opened large. The app's download of them all
+  was a zip with only one of the five in it, at half the size;
+- leave the files where the browser puts them, under the names they have, and say
+  when all six are there and in which folder, if it is not Downloads.
+
+Then do the rest yourself. In that folder look only for pictures named
+`Gemini_Generated_Image_*` that are newer than the hand-over (a `Gemini_*.zip`
+of that age, unpacked into an empty folder of its own, when they took one: what
+is in it is stamped in UTC and can look hours older), and copy them to
+`iki-char/face/web/`, leaving the originals. The names and the order say nothing
+of the part, and one may end in `.jpeg` and be a PNG: view each and name the
+copy by what it shows (`lashes_upper.png`, …). The same drawing at two sizes:
+take the larger; one found only in the zip is good enough to cut with. Two
+drawings of one part: ask which to take, or take the later and say so.
+
+Check them as "The attempt" lists for layers 1 to 6, real transparency included.
+One that came back wrong is asked for again by its own prompt, in a new chat with
+the crop attached; three rounds at most, then the cut without `faceFeatures`. The
+app's mark, a small star at the bottom right, is cleared by the cut and named on a
+`FACEFEATURES mark cleared:` line (`@ikijs/mcp` 0.61.0): do not edit it out
+yourself. In "The cut" below the paths are then `iki-char/face/web/<part>.png`.
 
 ## The prompt
+
+For the API request.
 
 Save it to `iki-char/face/prompt.txt`, as one piece of text. The wording is what
 two requests answered well (a brown-eyed and a teal-eyed character); keep it word
@@ -82,11 +144,12 @@ the cut (the six register without it).
 
 ## The attempt
 
-Each attempt takes a NEW, EMPTY directory made first; the script refuses a used
-one. Run the **iki-create-image** skill's `decompose-layers.mjs` from the project
-root, once the crop holds the eyes and brows (above), as a background Bash job
-with a timeout of 600 s or more, and carry on with the rest of Steps 2 to 4 while
-it runs. The crop is square, so `--aspect 1:1`:
+Also for the API request, down to the check. Each attempt takes a NEW, EMPTY
+directory made first; the script refuses a used one. Run the
+**iki-create-image** skill's `decompose-layers.mjs` from the project root, once
+the crop holds the eyes and brows (above), as a background Bash job with a
+timeout of 600 s or more, and carry on with the rest of Steps 2 to 4 while it
+runs. The crop is square, so `--aspect 1:1`:
 
 ```bash
 mkdir -p iki-char/face/a
@@ -108,7 +171,8 @@ picture has it:
 
 - layer 1: each brow one unbroken stroke;
 - layer 2: each white one solid shape, with no iris in it;
-- layer 3: each iris a whole oval, its top and bottom included;
+- layer 3: each iris whole up under the upper lash; a bottom that ends flat along
+  the lower lid, as the picture shows it, is fine;
 - layer 4: each lower lid line, and the lower lashes there are;
 - layer 5: the upper lashes with their wings, no crease and no lid line;
 - layer 6: each crease a thin line above the upper lash;
@@ -133,7 +197,10 @@ canvas px, `[x0, y0, x1, y1]`, `L` on the viewer's right) and lies inside the cr
 
 - its top is the row where the wing leaves the lash's lower edge at the lid's
   outer end;
-- its inner edge, toward the face's middle, is that end's column;
+- its inner edge lies toward the face's middle past the wing's innermost paint,
+  not at the lid end's column: the wing's tail can run back under the eye
+  (twin's to x 715 and 387, the boxes' edges at 700 and 400), and a box that
+  cuts it leaves a loose sliver in the upper lash;
 - it reaches outward and down past the wing's last paint. Only upper-lash paint
   inside the box moves, so room to spare there costs nothing.
 
@@ -193,7 +260,9 @@ brows stand: <checks>` (with `; accept cannot overturn <checks>` when `accept`
 - `FACEFEATURES accept not needed: <parts>` for a named part whose check passed;
 - when used, `FACEFEATURES white shift L (<r>, <g>, <b>) R (…)` (the tone the
   whites took from the picture, `none` for a side with nothing to sample) and,
-  with `lashCorner`, `FACEFEATURES lash corner …` (above).
+  with `lashCorner`, `FACEFEATURES lash corner …` (above);
+- `FACEFEATURES mark cleared: <parts>` when the Gemini web app's star was taken
+  off any layer.
 
 **The checks**, all warn level (none changes `CUT pass`; together they decide
 whether the layers are used):
@@ -222,7 +291,8 @@ or on a written layer) and an approximate locator in the layer file's own pixels
 (to find it in `layer_*.png`): where to look, not the paint's exact edge. Neither
 is worked out from the other by hand.
 
-Readings seen on two pictures (2026-12-17), in place, not limits: registration
+Readings seen on two pictures through the API (2026-12-17), in place, not limits
+(twin's from the web app were close, with a correlation of 0.988): registration
 at scale 1 and shift (0, 0), correlation 0.961 and 0.964; the six checks all
 passing, `creases` 0.093 and 0.118 (limit 0.3), `whites` 0 and 0 (0.05),
 `irises` 0 and 0 (0.05), `lashes_lower` 0 and 0 (0.1), `lashes_upper` 0.008 and
@@ -310,14 +380,15 @@ line is a finding to report, as `FOLD` lines are.
   are a drawing of them; the skin under them is the cut's own fill, never a
   generated face.
 - **`accept` is not a way past a check.** See above.
-- **The crop goes to Google.** Step 1c says so before the request; make none the
-  user has not agreed to.
+- **The crop goes to Google**, either way. Step 1c says so before the request;
+  make none the user has not agreed to.
 - **A request that comes back faulty is not repeated on your own.** Ask, count it.
 
 ## What to add to the report (Step 12)
 
-- The service (Google's Gemini API) and every attempt made, each with its
-  outcome (`returned`, `refused`, `unknown`, `incomplete`) and which the cut took.
+- The way: the Gemini web app by the user's hand, with the layers asked for
+  again; or Google's Gemini API and every attempt made, each with its outcome
+  (`returned`, `refused`, `unknown`, `incomplete`) and which the cut took.
 - Whether the layers were used or the cut fell back, and the check that decided
   it.
 - Each part used on `accept`, and what you saw that justified it.
