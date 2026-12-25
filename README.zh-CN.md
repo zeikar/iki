@@ -27,10 +27,10 @@
   <tr>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她环顾四周，身体随头一起转动，紧闭双眼摇头，大笑，边说话边左右摇摆，最后吃了一惊。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她环顾四周，边说话边左右摇摆，冲你眨了眨一只眼，大笑，吃了一惊，闭上眼赌气扭过头，又偷偷瞄过来一眼，最后笑着消了气。" /></a></td>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="一张画好的正面图：戴铃铛项圈的黑发猫耳女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她耷拉着猫耳赌气扭过头，竖起耳朵，大笑，边说话边左右摇摆，吃了一惊，然后又赌起气来。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她耷拉着猫耳生闷气，竖起耳朵，大笑，一脸得意地说话，冲你眨了眨一只眼，吃了一惊，紧闭双眼摇头，最后赌气扭过头去。" /></a></td>
   </tr>
 </table>
 
@@ -38,16 +38,16 @@
 
 <table align="center">
   <tr>
-    <th colspan="3">全身</th>
+    <th colspan="3">Ember</th>
   </tr>
   <tr>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-picture.png" width="177" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-picture.png" width="177" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
     <td>→</td>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间眨起一只眼，大笑，跳舞时裙摆飘动，最后吃了一惊。" /></a></td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间，冲你眨了眨一只眼，大笑，跳舞时裙摆飘动，吃了一惊，双手叉腰赌气扭过头去，最后笑着消了气。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>她同样来自一张画好的图，但步骤比插件自带的流程更多：Nano Banana 3 把图拆成图层，图像模型补画了蝴蝶结后面的衬衫，Claude 再用专门为她写的脚本修整图层、把裙子单独切出来、补画被裙子遮住的腿，并做出蝴蝶结和裙子的摆动。其余的绑定由自动绑定器完成：双脚站定，胯部和膝盖随动作移动，头发靠弹簧摆动。用插件制作全身角色时，<a href="#describe-a-character">各部件是逐个画出来的</a>。</sub></p>
+<p align="center"><sub>全身角色 Ember 同样来自一张画好的图，但步骤比插件自带的流程更多：Nano Banana 3 把图拆成图层，图像模型补画了蝴蝶结后面的衬衫，Claude 再用专门为 Ember 写的脚本修整图层、把裙子单独切出来、补画被裙子遮住的腿，并做出蝴蝶结和裙子的摆动。其余的绑定由自动绑定器完成：双脚站定，胯部和膝盖随动作移动，头发靠弹簧摆动。用插件制作全身角色时，<a href="#describe-a-character">各部件是逐个画出来的</a>。</sub></p>
 
 **Iki** 在网页里播放 VTuber 风格的 2D 动画角色：它们会眨眼、四处张望、说话、转头和点头，头发也会随之摆动。它免费、采用 MIT 许可，可以替代 Live2D 和 [Inochi2D](https://inochi2d.com/)，专为由 AI 驱动的角色而做：AI 虚拟主播（AITuber）、AI 伴侣、你的 Web 应用里的虚拟形象。
 
@@ -138,7 +138,7 @@ Read the README at https://github.com/zeikar/iki, install its plugin, then make 
 | 图层                                                          | 说明                                                                                                                                                                                                                               |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `face`（必需）                                                | 头部的皮肤，不画眼睛                                                                                                                                                                                                               |
-| `eye_L`、`eye_R`（必需）                                      | 两只眼睛。如果 `iris_*`、`lash_*` 和 `lash_lower_*` 各自单独成层，这一层就只画眼白：它会在睫毛下方闭合，虹膜（可附带 `pupil_*` 瞳孔和 `highlight_*` 高光）跟随视线移动。与皮肤分开绘制的双眼皮线 `crease_*` 随眼睛移动，闭眼时淡出 |
+| `eye_L`、`eye_R`（必需）                                      | 两只眼睛。如果 `iris_*`、`lash_*` 和 `lash_lower_*` 各自单独成层，这一层就只画眼白：它会在睫毛下方闭合，虹膜（可附带 `pupil_*` 瞳孔和 `highlight_*` 高光）跟随视线移动。与皮肤分开绘制的双眼皮线 `crease_*` 闭眼时会沿着上睫毛落下 |
 | `mouth`，或 `mouth_inner` + `lip_lower` + `lip_upper`（必需） | 一张闭合的嘴，可另加一张 `mouth_open`，张嘴时淡入切换过去；或者一套能折叠张开的嘴唇，可附带 `mouth_teeth` 和 `mouth_tongue`                                                                                                        |
 | `brow_L`、`brow_R`                                            | 眉毛，随表情抬起和倾斜                                                                                                                                                                                                             |
 | `nose`                                                        | 和脸分开画的鼻子，转头时位移比脸更大                                                                                                                                                                                               |

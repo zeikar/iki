@@ -25,10 +25,10 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
   <tr>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="The same picture rigged by Iki: she looks around, her body turning with her head, shakes her head with her eyes squeezed shut, laughs, sways while she talks and is startled." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="The same picture rigged by Iki: she looks around, sways while she talks, winks, laughs, is startled, turns away in a huff with her eyes shut, peeks back and gives in with a smile." /></a></td>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="A finished front-facing picture of a black-haired cat girl with a bell collar." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="The same picture rigged by Iki: she turns away in a sulk with her cat ears folded back, pricks them up, laughs, sways while she talks, is startled and sulks again." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="The same picture rigged by Iki: she sulks with her cat ears folded back, pricks them up, laughs, talks with a smug look, winks, is startled, shakes her head with her eyes squeezed shut and turns away in a huff." /></a></td>
   </tr>
 </table>
 
@@ -36,16 +36,16 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 
 <table align="center">
   <tr>
-    <th colspan="3">Full body</th>
+    <th colspan="3">Ember</th>
   </tr>
   <tr>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
     <td>→</td>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging and is startled." /></a></td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging, is startled, turns away in a huff with both hands on her hips and gives in with a smile." /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>She came from one finished picture too, but by a longer way than the plugin's own: Nano Banana 3 split it into layers, an image model painted the shirt behind the ribbon, and Claude wrote scripts for her that tidied the layers, cut the skirt out as a layer of its own, painted the tops of the legs under it and shaped how the ribbon and the skirt swing. The auto-rigger did the rest: her feet stay planted while the hips and knees move, and her hair sways on springs. For a full body, the plugin itself <a href="#describe-a-character">draws the parts one by one</a>.</sub></p>
+<p align="center"><sub>Ember, a full-body character, came from one finished picture too, but by a longer way than the plugin's own: Nano Banana 3 split it into layers, an image model painted the shirt behind the ribbon, and Claude wrote scripts for her that tidied the layers, cut the skirt out as a layer of its own, painted the tops of the legs under it and shaped how the ribbon and the skirt swing. The auto-rigger did the rest: her feet stay planted while the hips and knees move, and her hair sways on springs. For a full body, the plugin itself <a href="#describe-a-character">draws the parts one by one</a>.</sub></p>
 
 **Iki** plays animated 2D characters, the VTuber-style kind, in a web page:
 they blink, look around, talk, turn and nod, with hair that sways. It is free
@@ -189,7 +189,7 @@ character's own left and right, so `eye_L` is on the viewer's right.
 | Layer                                                            | What it is                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `face` (required)                                                | The head's skin, drawn without the eyes                                                                                                                                                                                                                                                                                  |
-| `eye_L`, `eye_R` (required)                                      | Each eye. With `iris_*`, `lash_*` and `lash_lower_*` as layers of their own, the eye white alone: it folds shut under the lash, and the iris (with optional `pupil_*` and `highlight_*`) follows the gaze. A `crease_*` layer, the eyelid's fold line drawn apart from the skin, goes with the eye and fades as it shuts |
+| `eye_L`, `eye_R` (required)                                      | Each eye. With `iris_*`, `lash_*` and `lash_lower_*` as layers of their own, the eye white alone: it folds shut under the lash, and the iris (with optional `pupil_*` and `highlight_*`) follows the gaze. A `crease_*` layer, the eyelid's fold line drawn apart from the skin, follows the upper lash as the eye shuts |
 | `mouth`, or `mouth_inner` + `lip_lower` + `lip_upper` (required) | A closed mouth, with an optional `mouth_open` to cross-fade to; or a lip set that folds open, with optional `mouth_teeth` and `mouth_tongue`                                                                                                                                                                             |
 | `brow_L`, `brow_R`                                               | Brows, raised and angled by expressions                                                                                                                                                                                                                                                                                  |
 | `nose`                                                           | A nose drawn apart from the face, so it leads the head turn                                                                                                                                                                                                                                                              |

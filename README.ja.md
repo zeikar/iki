@@ -27,10 +27,10 @@
   <tr>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="同じイラストを Iki でリギングしたもの。頭と一緒に体もひねって辺りを見回し、ぎゅっと目をつぶって首を振り、笑い、話しながら体を揺らし、最後に驚きます。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="同じイラストを Iki でリギングしたもの。辺りを見回し、話しながら体を揺らし、ウインクし、笑い、驚いて、目を閉じてぷいとそっぽを向き、ちらりとこちらを見て、最後は笑顔で機嫌を直します。" /></a></td>
     <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="黒髪で鈴付きの首輪をした猫耳の女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="同じ絵を Iki でリギングしたもの。猫耳を伏せてぷいとそっぽを向き、耳をぴんと立て、笑い、話しながら体を揺らし、驚いて、またすねます。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="同じ絵を Iki でリギングしたもの。猫耳を伏せてむくれ、耳をぴんと立て、笑い、得意げな顔で話し、ウインクし、驚いて、ぎゅっと目をつぶって首を振り、ぷいとそっぽを向きます。" /></a></td>
   </tr>
 </table>
 
@@ -38,16 +38,16 @@
 
 <table align="center">
   <tr>
-    <th colspan="3">全身</th>
+    <th colspan="3">Ember</th>
   </tr>
   <tr>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
     <td>→</td>
-    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/full-body-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、最後に驚きます。" /></a></td>
+    <td><a href="#make-a-character-with-ai"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
   </tr>
 </table>
 
-<p align="center"><sub>この子も完成した 1 枚絵から作りましたが、プラグインの標準の手順より手間をかけています。Nano Banana 3 が絵をレイヤーに分け、リボンの後ろのシャツは画像生成モデルが描きました。レイヤーの手直し、スカートの切り出し、その下に隠れていた脚の描き足し、リボンとスカートの揺れの作り込みは、Claude がこの子専用のスクリプトを書いて行いました。それ以外のリギングは自動リガーによるもので、足は地面についたまま腰と膝が動き、髪はばねで揺れます。プラグインで全身キャラクターを作るときは、<a href="#describe-a-character">パーツを 1 つずつ描きます</a>。</sub></p>
+<p align="center"><sub>全身キャラクターの Ember も完成した 1 枚絵から作りましたが、プラグインの標準の手順より手間をかけています。Nano Banana 3 が絵をレイヤーに分け、リボンの後ろのシャツは画像生成モデルが描きました。レイヤーの手直し、スカートの切り出し、その下に隠れていた脚の描き足し、リボンとスカートの揺れの作り込みは、Claude が Ember 専用のスクリプトを書いて行いました。それ以外のリギングは自動リガーによるもので、足は地面についたまま腰と膝が動き、髪はばねで揺れます。プラグインで全身キャラクターを作るときは、<a href="#describe-a-character">パーツを 1 つずつ描きます</a>。</sub></p>
 
 **Iki** は、VTuber のような動く 2D キャラクターを Web ページ上で再生します。キャラクターはまばたきし、視線を動かし、話し、顔を左右に向け、うなずき、髪も揺れます。MIT ライセンスの無料エンジンで、Live2D や [Inochi2D](https://inochi2d.com/) の代わりに使えます。AITuber（AI VTuber）や AI コンパニオン、Web アプリのアバターなど、AI が動かすキャラクターのために作られています。
 
@@ -138,7 +138,7 @@ Read the README at https://github.com/zeikar/iki, install its plugin, then make 
 | レイヤー                                                          | 内容                                                                                                                                                                                                                                                                       |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `face`（必須）                                                    | 頭の肌。目は描かずにおきます                                                                                                                                                                                                                                               |
-| `eye_L`、`eye_R`（必須）                                          | 左右の目。`iris_*`、`lash_*`、`lash_lower_*` を別レイヤーにした場合は白目だけを描きます。白目はまつ毛の下へ折りたたまれて閉じ、瞳（任意で `pupil_*` と `highlight_*`）は視線に合わせて動きます。肌と分けて描いた二重の線 `crease_*` は目と一緒に動き、目を閉じると消えます |
+| `eye_L`、`eye_R`（必須）                                          | 左右の目。`iris_*`、`lash_*`、`lash_lower_*` を別レイヤーにした場合は白目だけを描きます。白目はまつ毛の下へ折りたたまれて閉じ、瞳（任意で `pupil_*` と `highlight_*`）は視線に合わせて動きます。肌と分けて描いた二重の線 `crease_*` は目を閉じると上まつ毛に沿って動きます |
 | `mouth`、または `mouth_inner` + `lip_lower` + `lip_upper`（必須） | 閉じた口。任意で `mouth_open` を用意すると、そちらへクロスフェードします。または、上下に開閉する唇のセット。任意で `mouth_teeth` と `mouth_tongue` も使えます                                                                                                              |
 | `brow_L`、`brow_R`                                                | 眉。表情に合わせて上がったり角度が変わったりします                                                                                                                                                                                                                         |
 | `nose`                                                            | 顔とは別に描いた鼻。顔を左右に向けると、顔より大きく動きます                                                                                                                                                                                                               |

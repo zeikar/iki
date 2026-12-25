@@ -185,20 +185,20 @@
         color: var(--paper);
       }
 
-      /* ---------- picture, layers, character ---------- */
+      /* ---------- the sheets the characters are on ---------- */
 
-      /* The ground Stella was painted on, run across the page, so the three
-         stages sit on one sheet of paper with no frames round them. */
-      .made {
-        --sheet: #fdf5e4;
-        background: var(--sheet);
+      /* The ground Stella was painted on, run across the page, so the pictures
+         and clips sit on one sheet of paper with no frames round them. */
+      .sheet {
+        --muted: #4f566e;
+        --rule: #dfd3b8;
+        background: #fdf5e4;
         color: var(--ink);
         padding-block: clamp(2.5rem, 5vw, 4rem);
       }
 
-      .made .lede {
+      .sheet .lede {
         margin-bottom: 1.75rem;
-        color: #4f566e;
       }
 
       .stages {
@@ -243,22 +243,19 @@
         cursor: pointer;
       }
 
-      .made .clip-toggle:focus-visible {
+      .sheet .clip-toggle:focus-visible {
         outline-color: var(--ink);
       }
 
       /* ---------- what it can do ---------- */
 
+      /* Each column is as wide as its clip is for its height, so the two
+         clips stand equally tall. */
       .can {
         display: grid;
-        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
-        gap: clamp(1.5rem, 4vw, 3.5rem);
-        align-items: start;
-        margin-top: 1.75rem;
-      }
-
-      .can .facts > div {
-        grid-template-columns: 9rem 1fr;
+        grid-template-columns: minmax(0, 1.1667fr) minmax(0, 0.926fr);
+        gap: 1.75rem clamp(1.5rem, 5vw, 4rem);
+        margin-block: 1.75rem 2.5rem;
       }
 
       /* ---------- live values ---------- */
@@ -355,16 +352,14 @@
           grid-column: 1 / -1;
         }
 
-        .can {
-          grid-template-columns: 1fr;
-        }
-
-        .can .facts > div {
-          grid-template-columns: 1fr;
-        }
-
         .param {
           grid-template-columns: 9.5rem 1fr 3.25rem;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .can {
+          grid-template-columns: 1fr;
         }
       }
     </style>
@@ -422,7 +417,7 @@
         </div>
       </div>
 
-      <section class="made" id="made">
+      <section class="sheet" id="made">
         <div class="shell">
           <h2>One picture in, a moving character out</h2>
           <p class="lede">
@@ -460,7 +455,7 @@
                 loop
                 playsinline
                 preload="none"
-                aria-label="Stella turning her head each way, blinking and laughing."
+                aria-label="Stella looking round, talking, winking, laughing, startled, then turning away in a huff and giving in."
               ></video>
               <figcaption>
                 <span id="clip-stella">Rigged, with no hand rigging</span>
@@ -654,33 +649,59 @@ motion.playExpression("smile");</code></pre>
         </div>
       </section>
 
-      <section class="shell band" id="can" style="padding-top: 0">
-        <h2>What an Iki character can do</h2>
-        <div class="can">
-          <figure>
-            <video
-              src="showcase/kuro.mp4"
-              poster="showcase/kuro.webp"
-              width="720"
-              height="560"
-              muted
-              loop
-              playsinline
-              preload="none"
-              aria-label="Kuro, a cat-eared girl, turning her head while her ears trail, flick and droop."
-            ></video>
-            <figcaption>
-              <span id="clip-kuro">Kuro, also from one picture</span>
-              <button
-                type="button"
-                class="clip-toggle"
-                aria-describedby="clip-kuro"
-                hidden
-              >
-                Pause
-              </button>
-            </figcaption>
-          </figure>
+      <section class="sheet" id="can">
+        <div class="shell">
+          <h2>What an Iki character can do</h2>
+          <div class="can">
+            <figure>
+              <video
+                src="showcase/ember.mp4"
+                poster="showcase/ember.webp"
+                width="840"
+                height="720"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Ember, a girl in a blazer and a pleated skirt, head to toe beside a close-up: she winks with a hand at her hip, laughs, dances, is startled, turns away in a huff and gives in with a smile."
+              ></video>
+              <figcaption>
+                <span id="clip-ember">Ember, head to toe and up close</span>
+                <button
+                  type="button"
+                  class="clip-toggle"
+                  aria-describedby="clip-ember"
+                  hidden
+                >
+                  Pause
+                </button>
+              </figcaption>
+            </figure>
+            <figure>
+              <video
+                src="showcase/kuro.mp4"
+                poster="showcase/kuro.webp"
+                width="676"
+                height="730"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Kuro, a cat-eared girl: her ears fold back and perk up as she sulks, laughs, looks smug, winks, is startled, shakes her head with her eyes squeezed shut and turns away in a huff."
+              ></video>
+              <figcaption>
+                <span id="clip-kuro">Kuro, with ears of her own</span>
+                <button
+                  type="button"
+                  class="clip-toggle"
+                  aria-describedby="clip-kuro"
+                  hidden
+                >
+                  Pause
+                </button>
+              </figcaption>
+            </figure>
+          </div>
           <dl class="facts">
             <div>
               <dt>Expressions</dt>
@@ -689,8 +710,19 @@ motion.playExpression("smile");</code></pre>
             <div>
               <dt>Motions</dt>
               <dd>
-                A nod, a shake, a tilt, a giggle, a bow, and loops for
-                listening, thinking and swaying.
+                A nod, a shake, a giggle, a bow, a turn away in a huff, and
+                loops for listening, thinking and swaying.
+              </dd>
+            </div>
+            <div>
+              <dt>The whole body</dt>
+              <dd>
+                On a character drawn head to toe the hips and knees can move
+                over planted feet, and the elbows bend. The plugin
+                <a href="https://github.com/zeikar/iki#describe-a-character"
+                  >draws such a character part by part</a
+                >; Ember was split from one picture, with scripts written for
+                her.
               </dd>
             </div>
             <div>
@@ -711,7 +743,7 @@ motion.playExpression("smile");</code></pre>
         </div>
       </section>
 
-      <section class="shell band" style="padding-top: 0">
+      <section class="shell band">
         <h2>WebGL2 runtime, browser editor, open format</h2>
         <dl class="facts">
           <div>
