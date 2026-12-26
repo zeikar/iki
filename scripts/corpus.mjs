@@ -3,7 +3,7 @@
  * `pnpm corpus:check` (check).
  *
  * Each directory under `corpus/` with a `layers/` folder is one character,
- * rigged with the options the plugin's character artist rigs with:
+ * rigged with the options the plugin rigs with:
  * `quantizeColors` 256, `rig-plan.json` verbatim, the whole `patches.json` list,
  * the `custom-parts.json` entries (their layers under the character's
  * `custom/`) and the `armsBehind` that file may hold, `bakes.json`, the drawn eyes its `eye-sets.json` lists (already
@@ -115,7 +115,7 @@ for (const name of names) {
   );
   const { metrics, modelFile, gate, acceptGate } = await rig(name, outputPath);
   const metricsPath = path.join(corpusDir, name, "metrics.json");
-  // A custom part the gate refuses is a rig the loop would not accept; the
+  // A custom part the gate refuses is a rig not to be kept; the
   // files are still written (update) or compared (check) so the numbers show.
   // A line the entry's `accept-gate.json` names is reported, not failed.
   if (gate !== undefined && !gate.ok) {
@@ -571,7 +571,7 @@ async function layeredInputs(name, characterDir) {
     );
   }
   // The generator checks the entries themselves; the targets follow the
-  // bakes' own, as the plugin's artist assembles them.
+  // bakes' own, as the plugin assembles them.
   const allBakes =
     channels?.targets === undefined || channels.targets.length === 0
       ? bakes

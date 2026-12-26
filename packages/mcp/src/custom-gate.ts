@@ -1,8 +1,8 @@
 /**
- * The per-part gate for custom parts, reported by `auto_rig_from_layers` and
- * blocking the character loop's candidate: each custom part measured over a
- * pose set for whether it folds, stays tied where it hangs from its anchor,
- * keeps the art it hides hidden, and (rigid parts) does not bend.
+ * The per-part gate for custom parts, reported by `auto_rig_from_layers`: each
+ * custom part measured over a pose set for whether it folds, stays tied where
+ * it hangs from its anchor, keeps the art it hides hidden, and (rigid parts)
+ * does not bend.
  *
  * Every landing is the engine's own `landParts`, through `probe.ts`'s rest
  * triangles, so the numbers are what the player draws. Lengths are in face

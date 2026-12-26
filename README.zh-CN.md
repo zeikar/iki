@@ -172,7 +172,7 @@ _“帮我把这张图绑定好，让它动起来：`my-character.png`。”_ �
 
 _“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，绿色针织背心。”_ 插件会让图像模型把角色画成一张图给你看，等你选定满意的一张，再像[你自己的图](#cut-a-picture-you-already-have)一样切分并绑定。模型位于你运行插件的文件夹下的 `iki-char/character.iki`。画图用的是 Codex CLI 的图像工具；没有的话，插件会把提示词交给你。
 
-有 Gemini 密钥时，[全身角色](./plugin#a-full-body)也是同样的做法：
+[全身角色](./plugin#a-full-body)也是同样的做法，图层由 Gemini 来画，用你的密钥或在网页版手动操作都行：
 
 <table align="center">
   <tr>

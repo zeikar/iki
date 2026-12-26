@@ -25,8 +25,7 @@ The files are the **iki-import-illustration** skill's unless a row says otherwis
 
 - **Ask first.** Every image is billed and takes minutes, and the picture goes to
   the image service. A yes to one drawing does not cover another, or a retry.
-- **Attach the picture** (`--ref iki-char/picture.png`, or `reference.png` for a
-  character drawn part by part; the **iki-create-image** skill)
+- **Attach the picture** (`--ref iki-char/picture.png`; the **iki-create-image** skill)
   and name its style, hair and skin colours in the prompt as `<STYLE>`, the same words
   in every prompt: a part that ignores the reference is still held by them.
 - **Ask for the part alone on a transparent background**, two variants, and pick the
@@ -42,8 +41,14 @@ The files are the **iki-import-illustration** skill's unless a row says otherwis
 
 ## A new part
 
-A part the rig has no role for is a custom part: `customParts` in `rig-options.md`
-puts it in, and `bakes` there moves it with what it hangs from. Its prompt:
+A part the rig has no role for is a custom part: `customParts` in
+`rig-options.md` puts it in, and `bakes` there moves it with what it hangs from.
+How to measure and write those: "The bake" in the import skill's
+`custom-parts.md`, with the part's own anchor in place of the back hair, and the
+parameters that move that anchor (the bangs: `ParamHairSwayX`, `ParamHairSwayZ`)
+in place of `ParamHairBackSway` and its added swing (a `rigid` part, a hairpin
+say, takes one displacement for all the points of a stop, or a rotation). Its
+prompt:
 
 > A single `<what it is>` for an anime character, `<STYLE>`, drawn alone and whole on a transparent background, in the orientation it has on the character (`<for example: hanging straight down, root at the top>`): the complete shape with NO face, NO hair around it and NO other accessory. Its root end, where it attaches, extends as a plain stretch of the same colour past the attachment point, with NO outline stroke across it and NO flat filler band.
 
@@ -69,11 +74,12 @@ Needs `@ikijs/mcp` 0.62.0. Done once, for Ember (`corpus/ember` in the Iki repo)
 2. **Pick** the one with the thumb on the right, a closed round elbow end, and the
    picture's cuff. A thumb on the left is the other arm's: mirror it, if the cuff
    allows. Word it as a paper doll, never "severed" or "cut off".
-3. **Put it on the elbow.** By a small script, trim the drawing and paste it on a
-   transparent canvas of the layers' size, anywhere near the arm. `measure_layers`
-   then says what is off: the width to scale it to (`w`), and, run again, where the
-   centre of its box goes (`cx`, `cy`; the `layout.` names are the composer's, here
-   they are your script's). Two runs, then no pivot or width warning.
+3. **Put it on the elbow.** By a small script, trim the drawing and paste it on
+   a transparent canvas of the layers' size, anywhere near the arm.
+   `measure_layers` then says what is off: the width to scale it to (`w`), and,
+   run again, where the centre of its box goes (`cx`, `cy`; the `layout.` names
+   are `compose_layers_from_parts`', here they are your script's). Two runs,
+   then no pivot or width warning.
 4. **Its length.** A drawing comes out long: Ember's reached a fifth past her
    hanging hand, and waving in, it covered her cheek. When the length warning
    stands, or the fingertips pass the mouth, do not draw again: shorten a plain
@@ -101,5 +107,5 @@ import skill's Step 5): exact at rest, stretched when it talks.
 
 ## Pitfalls
 
-- **What no prompt, `layout` key or tool option fixes is a script of your own.** The tools hold what is true of every character; what is peculiar to this one (a coloured rim, stray specks) is yours to write. Run it on the layers, or on a part PNG with the original kept beside it under another name outside the parts dir (a part costs a drawing to get back), never on the written `.iki`. Keep each PNG's name, pixel size and transparency, change only the place at fault, and compare renders before and after. A compose trims a part to its paint and scales that to its `w`, so a part with a rim taken off lands slightly bigger: check its place. A compose also writes the layers anew, so keep the script in the workdir and run a layer script again after each one. Inside iki-character-loop the artist writes none: its recomposes would drop the fix, so the orchestrator runs it once the rounds are over.
+- **What no prompt or tool option fixes is a script of your own.** The tools hold what is true of every character; what is peculiar to this one (a coloured rim, stray specks) is yours to write. Run it on the layers, or on a part PNG with the original kept beside it under another name outside the parts dir (a part costs a drawing to get back), never on the written `.iki`. Keep each PNG's name, pixel size and transparency, change only the place at fault, and compare renders before and after. A cut writes the layers anew, so keep the script in the workdir and run it again after each one.
 - **Don't commit generated character art or reference models — and don't derive art from one.** The workdir sits inside the project, so `.gitignore` is the only thing keeping it out of the repo: the `iki` repo ignores `iki-char/`; in any other project, add `iki-char/` before the first run. Keep every generated PNG and `.iki` under it — written anywhere else, they land in a commit. Never feed a licensed model's _art_ to the image model, as a reference or otherwise: the generated character then carries that character's design, which such terms forbid. `.gitignore` stops distribution, not derivation. The plugin ships the **skill and its prompts** — no art.

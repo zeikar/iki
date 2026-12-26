@@ -206,7 +206,7 @@ it, it is cut and rigged like
 `iki-char/character.iki` in the folder you ran it from. The Codex CLI's image tool
 does the drawing; without it, the plugin hands you the prompts.
 
-A [full body](./plugin#a-full-body) is made the same way, with a Gemini key:
+A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Gemini, with your key or by hand in the web app:
 
 <table align="center">
   <tr>

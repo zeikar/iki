@@ -719,9 +719,8 @@ export type AutoRigResult =
        *  `customParts` was passed, `[]` included, so a caller can tell this
        *  server from one that drops the field. `box` is the layer's alpha box
        *  in canvas px; `page` is the atlas page, the last one. `gate` is the per-part gate over
-       *  the written model (`ok`, the limits, each part's measures); a failing
-       *  one blocks the character loop's candidate, the model is written
-       *  either way. Absent from a server before 0.34.0. */
+       *  the written model (`ok`, the limits, each part's measures); the model is written either way,
+       *  a failing one is not to be kept. Absent from a server before 0.34.0. */
       customParts?: {
         parts: CustomPartReport[];
         gate: CustomGateReport;

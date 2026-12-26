@@ -8,22 +8,24 @@ are `SKILL.md`'s.
 
 ## Getting the layers: the web app, by hand
 
-The user pastes one prompt per layer at https://gemini.google.com, the picture
-attached, and downloads each result. **They do this themselves: never drive the
-site with a browser tool.** Google's terms forbid automated access where a
-site's `robots.txt` disallows it, as this one's does for the app, and it is
-their account that is at risk.
+The user attaches the picture at https://gemini.google.com, pastes the prompts as
+one message and downloads the pictures. **They do this themselves: never drive the
+site with a browser tool.** Google's terms forbid automated access where a site's
+`robots.txt` disallows it, as this one's does for the app, and it is their account
+that is at risk.
 
-Tried on one picture (2026-12-13, four layers, no limit met): real alpha, every
-layer in place, 2048 px square. Four layers only: the arms stay on the body, and
-tails behind the body stay in the back hair's layer, where the cut splits them
-off by their `polygon` / `line` (untried on this route: say so). Give the four
-prompts, each complete, with the layer's two entries filled in. Have the first
-one's download back before the other three are drawn: the cut refuses a layer
-whose aspect is over 1% off the picture's, and only a square picture was tried.
-If it is off, ask once more with the picture's width and height in the prompt;
-off again, drop this route for the picture: the API request if it is open, else
-the landmark cut.
+Tried on two pictures: a square bust (2026-12-13, the four prompts one at a
+time, 2048 px square back) and a whole figure at 1:3 (2026-12-26, five prompts
+in one message, five pictures of 1152 x 3456 back; `full-figure.md` has what it
+changes in the prompts). A bust's four in one message were not tried yet. Every
+layer had real alpha and lay in place, and no limit was met. For a bust, four
+layers only: the arms stay on the body, and tails behind the body stay in the
+back hair's layer, where the cut splits them off by their `polygon` / `line`
+(untried on this route: say so).
+
+Save the four prompts, each complete with the layer's two entries filled in, to
+`iki-char/decomp/web-prompts.md`, each under a heading that names its file
+(`## 1. hair_back.png`):
 
 ```text
 Extract only <LAYER> of this character as one layer for an animation rig.
@@ -39,19 +41,32 @@ Output a PNG with a real transparent background.
 | `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                            |
 | `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                        |
 
-The user leaves the downloads where the browser put them: in that folder look only
-for `Gemini_Generated_Image_*` pictures newer than the hand-over, and copy them,
-leaving the originals. Their names say nothing of the layer: copy each to
-`iki-char/decomp/web/` under its name above after looking at it, and check it as
-an attempt is checked (below). One that came back wrong (white instead of clear,
-another framing, two layers as one) is asked for again on its own; three rounds
-at most, then the landmark cut. What the cut makes up for ("A further request",
-below: a hole in the back hair, a face that kept its features) is not asked for
-again. The four go to the cut together, each `{ "path": …, "role": … }`. The
-app's mark, a small star at the bottom right, is cleared by the cut where
-nothing of the layer touches it and named in a `DECOMPOSITION mark cleared:`
-line. Do not edit it out yourself. On the body it usually lies on the clothes,
-where the cut uses the picture's own pixels.
+Give the user the picture's path and the prompts as one block to copy, and tell
+them:
+
+- a new chat, the picture attached, the whole block pasted as one message. When
+  fewer pictures come back than there are prompts, paste the missing ones again;
+- download each picture by itself, opened large;
+- leave the files where the browser puts them, under the names they have, and say
+  when all are there and in which folder, if it is not Downloads.
+
+Then do the rest yourself. In that folder look only for
+`Gemini_Generated_Image_*` pictures newer than the hand-over, and copy them,
+leaving the originals. Neither their names nor their order says anything of the
+layer: copy each to `iki-char/decomp/web/` under its name above after looking at
+it, and check it as an attempt is checked (below). One that came back wrong
+(white instead of clear, another framing, two layers as one) is asked for again
+on its own, in a new chat with the picture attached; the cut refuses a layer
+whose aspect is over 1% off the picture's, and that one is asked for with the
+picture's width and height in the prompt; three rounds at most, then the
+landmark cut (a whole figure, which has none: a bust crop, `full-figure.md`).
+What the cut makes up for ("A further request", below: a hole in the back hair,
+a face that kept its features) is not asked for again. All of them go to the cut
+together, each `{ "path": …, "role": … }`. The app's mark, a small star at the
+bottom right, is cleared by the cut where nothing of the layer touches it and
+named in a `DECOMPOSITION mark cleared:` line. Do not edit it out yourself. On
+the body it usually lies on the clothes, where the cut uses the picture's own
+pixels.
 
 ## Getting the layers: one API request
 
@@ -194,8 +209,8 @@ further request, naming the fault, the cost and the time again, at most two more
 on its own, `face-features.md`), each into its own new directory (`b`,
 `c`). A `refused` or `unknown` attempt counts toward the three: tell the user
 how it ended, as recorded, and let them decide. The cut takes ONE attempt's
-layers, all of them, never a mix of two (layers from the web app are drawn one
-by one, so there a single one is replaced).
+layers, all of them, never a mix of two (each layer from the web app is
+a picture of its own, so there a single one can be replaced).
 
 **The way back from an arms request.** An attempt asked for with the arms goes
 to the cut with its `arms` entry or not at all: its body was drawn without arms,
@@ -244,8 +259,9 @@ arm_<side> layer`): move it onto the shoulder. A point inside the box but off
 ## The cut (Steps 5 and 6)
 
 Step 5's call takes one attempt's layers, all of them (the background,
-`layer_0`, is not passed), or the web app's four files
-(`iki-char/decomp/web/<role>.png`):
+`layer_0`, is not passed), or the web app's files
+(`iki-char/decomp/web/<role>.png`: four, or a whole figure's five, `arms.png`
+with the role `arms` and `landmarks.arms` beside it):
 
 ```jsonc
   "decomposition": {
@@ -526,10 +542,10 @@ landmark off its round can open: check it again (`arms`, above).
 - With the arms: say whether they move or stayed on the body, and why. Moving:
   the `DRAWNARMS:` line (each side's parameter and range), each
   `decomposition.arm_<side>.shoulder` or `decomposition.body.underArms` line
-  that warned, and what the arm renders showed at the range's ends. On the
-  body: no arms layer was asked for (the server is older than 0.45.0, the layers came from
-  the web app, a custom part was declared, the arms touch or cross, or the user declined) or the way back was
-  taken, with its reason.
+  that warned, and what the arm renders showed at the range's ends. On the body:
+  no arms layer was asked for (the server is older than 0.45.0, a bust's layers
+  came from the web app, a custom part was declared, the arms touch or cross, or
+  the user declined) or the way back was taken, with its reason.
 - What was generated: the regions of the layers the cut took from the
   decomposition (pixels the model generated, hidden parts of the artwork
   included).

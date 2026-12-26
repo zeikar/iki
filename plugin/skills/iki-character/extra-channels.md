@@ -1,14 +1,13 @@
 # Iki Character — a channel of the character's own
 
-The path of the **iki-character** skill for a movement the rig does not make
-(a leg shift, a chest bounce, a bangs lag) on a parameter a host or a spring of
-the character's own drives, and that must survive a re-rig. The character
-declares the parameter itself, bakes the hair or the body on it and, for a
-movement that should come by itself, gives it a spring; the written `.iki`
-carries the parameter, the warps and the spring, and a host (the playground's
-slider, an app) sets the value otherwise. Every
-step of the route taken (**iki-import-illustration**, or the **iki-character-loop** skill's
-`whole-set.md` and the artist's pipeline) still runs; this file says what the channel adds.
+The path of the **iki-character** skill for a movement the rig does not make (a
+leg shift, a chest bounce, a bangs lag) on a parameter a host or a spring of the
+character's own drives, and that must survive a re-rig. The character declares
+the parameter itself, bakes the hair or the body on it and, for a movement that
+should come by itself, gives it a spring; the written `.iki` carries the
+parameter, the warps and the spring, and a host (the playground's slider, an
+app) sets the value otherwise. Every step of the **iki-import-illustration**
+skill still runs; this file says what the channel adds.
 
 ## When
 
@@ -74,8 +73,8 @@ schema: with no `extraPhysics` field, stop and report it, rigging nothing.
 }
 ```
 
-It is kept out of `bakes.json` because the loop's artist writes that file from
-scratch with `bake.mjs`, and only for a character with custom parts.
+It is kept out of `bakes.json`, the file of the custom parts' own bakes, because a
+script writes that one from scratch, and only for a character with custom parts.
 
 ## Passing it
 
@@ -142,11 +141,10 @@ line reads; this file does not restate them.
   knot, swing the tails about it more the further down they hang, and rock the
   wings a little. A second, softer spring on the tips alone makes them trail.
   Feed them `ParamBodyAngleX` and `ParamBodyAngleZ` with a share of
-  `ParamAngleX`, in lag mode, since the idle turns the head alone.
-  The gate counts the shirt the bow bares as it swings (`EXPOSED`): about 10 px
-  at the tails passes on a 400 px face, less for wide ones. For a character of
-  parts a fail blocks the model, so keep the swing inside it. A picture's import
-  accepts that fail (`custom-parts.md` there): look at the shirt under the bow at
+  `ParamAngleX`, in lag mode, since the idle turns the head alone. The gate
+  counts the shirt the bow bares as it swings (`EXPOSED`): about 10 px at the
+  tails passes on a 400 px face, less for wide ones. The import skill accepts an
+  `EXPOSED` fail (its `custom-parts.md`): look at the shirt under the bow at
   both ends of the swing, and report it.
 - **A custom part tied to a part the channel moves** (a hairpin on the
   fringe) comes off it. Either keep the channel's field at zero over the tied
@@ -180,9 +178,9 @@ line reads; this file does not restate them.
 ## What goes stale
 
 A stop on a declared parameter copies nothing off the rig, so a `rigPlan`
-retune, a `turnTargets` change or an accepted patch batch leave it as written.
-Look at it again when the part's layer was redrawn, or moved or resized by the
-layout while the target has an explicit `box` (a target without `box` follows
+retune, a `turnTargets` change or a patch leave it as written.
+Look at it again when the part's layer was redrawn, or moved or resized
+while the target has an explicit `box` (a target without `box` follows
 the part's rest box). After any retune read the channel's `FOLD` lines again:
 the rig's own motion it adds to has changed.
 

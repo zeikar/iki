@@ -1,9 +1,8 @@
 # Iki Character — a skirt that swings
 
-A path of `full-body.md` Step 3 and of the **iki-import-illustration** skill's
-`full-figure.md`, read when the user wants the skirt to move on
-its own. A skirt drawn on `body.png` goes with the hips under
-`rigPlan.legs.sway` and needs none of this; it is only stiff. The same steps
+A path of the **iki-import-illustration** skill's `full-figure.md`, read when the
+user wants the skirt to move on its own. A skirt left on `body.png` goes with
+the hips under `rigPlan.legs.sway` and needs none of this; it is only stiff. The same steps
 serve a coat's hem or a long jacket.
 
 Needs `@ikijs/mcp` 0.58.0: an older server refuses a part on `bodyWarp` over
@@ -11,21 +10,18 @@ Needs `@ikijs/mcp` 0.58.0: an older server refuses a part on `bodyWarp` over
 
 ## The two layers
 
-The skirt becomes a custom part over the body, and the body needs what it hid.
+The skirt becomes a custom part over the body, and the body needs what it hid. A
+script of your own cuts it from the finished body.
 
-- **Drawn apart** (a character made part by part, `full-body.md`): draw `body.png` in plain dark shorts to
-  mid-thigh under its top, with the outfit's legs, and the skirt alone, waistband
-  to hem, against `reference-full.png`. Place the skirt on the body yourself, in
-  a full-canvas layer of its own, its waistband over the shorts' top.
-- **Cut from a finished body**: a script of your own. The hem is where a column's
-  paint turns to skin going up from the thigh, or ends; the waistband's top line
-  is one smooth curve. Lift what lies between, hem line included, into the skirt's
-  layer, keep only its largest connected piece, and paint the body again where it
-  was: each thigh's outlines carried up to the hip in the picture's own line
-  width, filled with the tone just under the hem, dark shorts over them down to
-  a hand's breadth above the hem, and the top carried 15 px or more down
-  under the waistband. Lay the skirt back over the new body and compare it with
-  the picture: they should differ on a few edge pixels only.
+The hem is where a column's
+paint turns to skin going up from the thigh, or ends; the waistband's top line
+is one smooth curve. Lift what lies between, hem line included, into the skirt's
+layer, keep only its largest connected piece, and paint the body again where it
+was: each thigh's outlines carried up to the hip in the picture's own line
+width, filled with the tone just under the hem, dark shorts over them down to
+a hand's breadth above the hem, and the top carried 15 px or more down
+under the waistband. Lay the skirt back over the new body and compare it with
+the picture: they should differ on a few edge pixels only.
 
 The thighs under the hem must be one flat tone with no trace of the old shadow
 line: the hem lifts by some 25 px in motion and bares it. With the skirt off, the

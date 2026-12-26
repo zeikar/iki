@@ -1,14 +1,13 @@
 # Iki Character — expressions, motions and loops of the character's own
 
 The path of the **iki-character** skill for an expression, a motion or a loop
-the default animations do not have (ears that droop when sad, a pout, an
-ear flick, a tail's slow sway), and that must survive a re-rig. The rig writes its
+the default animations do not have (ears that droop when sad, a pout, an ear
+flick, a tail's slow sway), and that must survive a re-rig. The rig writes its
 default expressions, motions and loops; the character's own go into the rig as
 `extraExpressions`, `extraMotions` and `extraLoops`, which merge into them, and
-the written `.iki` carries the result. Every step of the route
-taken (**iki-import-illustration**, or the **iki-character-loop** skill's
-`whole-set.md` and the artist's pipeline)
-still runs; this file says what the animations add.
+the written `.iki` carries the result. Every step of the
+**iki-import-illustration** skill still runs; this file says what the animations
+add.
 
 ## When
 
@@ -81,7 +80,7 @@ its keys.
 
 ## Passing it
 
-Every rig, the bare measuring rig and a candidate pair's too, takes the file's
+Every rig, the bare measuring rig too, takes the file's
 `extraExpressions`, `extraMotions` and `extraLoops` as they are, a key left
 out when the file lacks it. A refusal, `INVALID: extraExpressions[i]…`,
 `INVALID: extraMotions["<group>"][k]…` or `INVALID: extraLoops["<group>"][k]…`,

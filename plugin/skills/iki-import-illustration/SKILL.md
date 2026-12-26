@@ -185,10 +185,10 @@ An image model can split the picture into full-canvas layers and draw what each
 one hides (the hair behind the head, the clothes under the hair), where the cut
 otherwise fills it in from the paint around it. The decomposition only supplies hidden paint. Two ways, each open only when its needs are met:
 
-| way                                            | needs                                                                                                                                                                                                                         | costs                                                                                     | gives                                                                                      |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **the Gemini web app**, by the user's own hand | `cut_layers_from_illustration`'s listed `landmarks` schema has an `arms` key (`@ikijs/mcp` **0.45.0** or later)                                                                                                               | nothing more, within their account's limits; four prompts to paste                        | back hair, body, face, front hair; the arms stay on the body; tails untried                |
-| **one request to Google's Gemini API**         | its input schema has a `decomposition` property (**0.44.0** or later), and `GEMINI_API_KEY` is set (the **iki-create-image** skill's `decompose-layers.mjs --check` says so; never print the key or put it on a command line) | about US$0.40 on their own key (measured 2026-12-12), 2 to 3 minutes, beside Steps 2 to 4 | the same, plus a custom-parts layer or, from 0.45.0, the two arms apart so that each moves |
+| way                                            | needs                                                                                                                                                                                                                         | costs                                                                                                    | gives                                                                                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **the Gemini web app**, by the user's own hand | `cut_layers_from_illustration`'s listed `landmarks` schema has an `arms` key (`@ikijs/mcp` **0.45.0** or later)                                                                                                               | nothing more, within their account's limits; four prompts to paste as one message (a whole figure: five) | back hair, body, face, front hair; a bust's arms stay on the body, a whole figure's come apart (`full-figure.md`); tails untried |
+| **one request to Google's Gemini API**         | its input schema has a `decomposition` property (**0.44.0** or later), and `GEMINI_API_KEY` is set (the **iki-create-image** skill's `decompose-layers.mjs --check` says so; never print the key or put it on a command line) | about US$0.40 on their own key (measured 2026-12-12), 2 to 3 minutes, beside Steps 2 to 4                | the same, plus a custom-parts layer or, from 0.45.0, the two arms apart so that each moves                                       |
 
 Offer nothing, and go on to Step 1c, when neither way is open (say the option
 exists, and that the plugin's server needs updating when that is why), or when
@@ -196,7 +196,7 @@ the survey shows hair lying over the clothes that you will cut as a part of its
 own (Step 10's table): the layers cover parts behind the body only.
 
 With both open, name both and recommend the API request: one request in place of
-four prompts pasted and downloaded by hand, and it alone draws the arms or the
+four or five pictures downloaded by hand, and it alone draws a bust's arms or the
 custom parts apart. To a user who would rather not pay Google, recommend the web
 app. Arms can be asked for when the survey
 shows both, apart from each other, neither behind the body, no hand over the
@@ -204,17 +204,18 @@ face or the hair, and no custom part is declared.
 
 Ask in plain words. For the web app: "You can have Gemini draw what your
 picture's layers hide, at no extra charge within your account's limits: I give
-you four prompts, you paste them one by one with your picture and download each
-result; tell me after the first, before you draw the rest. I find them in your
-Downloads folder and sort them. Your picture goes to Google
-under your own account. The arms stay still, painted on the body. Or I cut it
-from the landmarks alone." For the API: "I can have an image model split your
-picture into layers, which draws what the layers hide. That sends your picture
-to Google's Gemini API, a second service besides the image tool, with your own
-key: one request costs about US$0.40 and takes 2 to 3 minutes. The extra layers only fill hidden areas. Or I cut it from the landmarks alone, which is
-free. If a request comes back faulty I will ask before each further one, three
-at most. Shall I make the request?" (With the arms, add that the same request
-draws them apart, so that each moves about its shoulder.)
+you four prompts, you paste them into Gemini as one message with your picture,
+and download the four pictures one by one; I find them in your Downloads folder
+and sort them. Your picture goes to Google under your own account. The arms stay
+still, painted on the body. Or I cut it from the landmarks alone." (For a whole
+figure, five prompts, and the arms move.) For the API: "I can have an image
+model split your picture into layers, which draws what the layers hide. That
+sends your picture to Google's Gemini API, a second service besides the image
+tool, with your own key: one request costs about US$0.40 and takes 2 to 3
+minutes. The extra layers only fill hidden areas. Or I cut it from the landmarks
+alone, which is free. If a request comes back faulty I will ask before each
+further one, three at most. Shall I make the request?" (With the arms, add that
+the same request draws them apart, so that each moves about its shoulder.)
 
 **On a yes, read `layers.md`** and follow it: it has the prompts, and what the
 layers change in every later step; then come to Step 1c. If they decline or do

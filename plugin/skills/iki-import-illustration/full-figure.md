@@ -27,16 +27,17 @@ The user did not ask for a bust, and the picture has all of this:
 | loose hair, all of it behind the shoulders and the arms; no tails, ponytail or long braid       | hair cut as a part over the clothes rules the layers out (Step 1b); a tied part takes the arms' place in the request (`layers.md`)                                    |
 
 Short of one of these, say which, and offer a bust crop through `SKILL.md`, or
-the picture drawn again if you drew it. With no Gemini key, offer the bust first
-too. For a user who wants the whole figure all the same, the **iki-character-loop** skill draws every part anew: a character like the picture, not the picture itself, and some fifteen to
-twenty billed images. Say so before offering it.
+the picture drawn again if you drew it. To a user
+who wants no picture sent to Google offer the bust too: this path cannot do without
+the layers.
 
-**Needs.** `@ikijs/mcp` 0.60.0; `GEMINI_API_KEY`, since only the API request
-draws the arms apart (the web app leaves them on the body, and was never tried
-with a tall picture); an image tool for each thing worn on the body that is to
-swing, a ribbon say (two images each; a skirt needs none). Ask for all of it at
-once: one request for the layers (about US$0.40), the eyes and brows by either
-way of Step 1c (without them there is no section 3), those images.
+**Needs.** `@ikijs/mcp` 0.60.0; the picture's layers from Gemini, by either way
+of Step 1b (`GEMINI_API_KEY`, or the user's own hand in the web app); an image
+tool for each thing worn on the body that is to swing, a ribbon say (two images
+each; a skirt needs none). Ask for all of it at once: the layers (one request,
+about US$0.40, or five pictures downloaded by hand), the eyes and brows by
+either way of Step 1c (without them there is no section 3; by hand in the web
+app they were tried on a bust only), those images.
 
 **A picture still to be drawn**: the **iki-create-image** skill's front
 reference, with these sentences in place of its framing, pose and background:
@@ -53,8 +54,8 @@ reference, with these sentences in place of its framing, pose and background:
 
 ## 1. The layers
 
-`layers.md`'s prompt with the arms, with these changes; the rest word for word,
-and no `--aspect`:
+**By the API request**: `layers.md`'s prompt with the arms, with these changes; the
+rest word for word, and no `--aspect`:
 
 - add to the first paragraph: "Every layer is the same tall canvas as the
   picture, the whole figure from the top of the hair to the soles."
@@ -67,6 +68,23 @@ and no `--aspect`:
   on it": it is lifted off later, where its edge can be seen.
 - arms: add "No hair on or beside the arms."
 - front hair: name thin locks beside the cheeks.
+
+**By the user's hand in the web app** (`layers.md`, "the web app, by hand"): the same
+pattern with five layers, all in one message. Ember's came back whole and in place,
+the front hair with less of the back hair in it than the request's. The second line
+of every prompt becomes:
+
+> Keep the exact canvas size, position and scale of the original picture: a tall `<1:3>` portrait, `<724 x 2172>`. Everything outside this layer is empty, transparent canvas. Do not re-center, enlarge, crop or restyle.
+
+and the layers are:
+
+| Save as          | `<LAYER>`                                                                                                            | `<COMPLETE>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hair_back.png`  | the back hair of this character                                                                                      | Paint the back hair complete, as one solid shape with no hole, also where the face, neck, bangs, torso and arms hide it, and no longer or wider than in the picture. Paint the `<COLOUR>` hair as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. `<Below the ears the inside of the hair is INNER COLOUR: carry the INNER COLOUR strands on across the whole width behind the neck, torso and arms, down to the tips beside the skirt.>` No face, no body, no arms, no bangs. |
+| `body.png`       | the body of this character without the two arms (neck, shoulders, clothes, legs and shoes)                           | Paint the body complete, also where the hair and the arms hide it: `<the sides of the jacket and the skirt>` behind each arm. End each shoulder in a smooth rounded edge where the sleeve was attached. `<The red ribbon stays on.>` Paint the neck as a tall column that does not stop at the jaw's line but goes on straight up to the height of the nose, both side outlines carried on, its top edge flat, with no line or notch of the jaw. No arms, no sleeves, no hands, no head, no hair.                                                  |
+| `arms.png`       | the two arms of this character, both together                                                                        | Each arm is whole with its sleeve and its hand, one piece from the shoulder joint to the fingertips, in exactly the pose and place of the picture. End the top of each arm in a rounded shoulder cap that goes on a little under the body's shoulder. Paint each arm complete, also where the hair or the body hides it. No torso, no head, no hair on or beside the arms.                                                                                                                                                                         |
+| `face.png`       | the bare face of this character with both ears                                                                       | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. The face stays small and in its place near the top of the tall canvas. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                                                                                                                                                                                                                     |
+| `hair_front.png` | the front hair of this character (the bangs`<, and the long thin locks in front of the ears and beside the cheeks>`) | Keep each strand from its root at the parting near the crown to its tip exactly as drawn. The hair stays small and in its place near the top of the tall canvas. Leave the head outline to the back hair. No face or body.                                                                                                                                                                                                                                                                                                                         |
 
 ## 2. The cut, with its three rounds
 
@@ -95,18 +113,19 @@ at `face.png` under the new eyes and brows.
 ## 3. Layers put together by a script of your own
 
 Step 6 says a cut that ends `CUT FAIL` is not rigged, and that holds: nothing of
-a failed cut is used here. The large layers come from the request, the eyes,
+a failed cut is used here. The large layers come from section 1, the eyes,
 nose and mouth from a cut of their own that passes.
 
-**The large layers from the request**, each scaled to the 1100 px wide canvas
+**The large layers from section 1**, each scaled to the 1100 px wide canvas
 first, then by the scale (about the canvas's centre) and the shift the cut
-printed (`DECOMPOSITION registration`), one canvas-size PNG per role. The
-request gives five, your script makes eight: `hair_back`, `body` and `face`; the
-arms layer parted into `arm_L` (on the viewer's right) and `arm_R`; the front
-hair trimmed to the bangs and the locks (`layers.md`, "A front hair layer that
-holds more than the bangs"), then `hair_front` for the bangs and `hair_side_L`,
-`hair_side_R` for the locks, each root running on some 30 px behind the bangs.
-Look at each alone, enlarged, on a dark and on a light ground:
+printed (`DECOMPOSITION registration`), one canvas-size PNG per role. Section 1
+gives five, your script makes eight (from the web app's, clear the star at the
+bottom right first): `hair_back`, `body` and `face`; the arms layer parted into
+`arm_L` (on the viewer's right) and `arm_R`; the front hair trimmed to the bangs
+and the locks (`layers.md`, "A front hair layer that holds more than the
+bangs"), then `hair_front` for the bangs and `hair_side_L`, `hair_side_R` for
+the locks, each root running on some 30 px behind the bangs. Look at each alone,
+enlarged, on a dark and on a light ground:
 
 | look at                             | what Ember's had                                               | what mended it                                                                       |
 | ----------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -119,10 +138,11 @@ Look at each alone, enlarged, on a dark and on a light ground:
 | under the jaw                       | a stub of neck left on the face                                | taken off: the body has the whole neck                                               |
 | the skin of the face and the neck   | faint vertical streaks                                         | blurred inside the lines, lit and shaded skin apart, less than would lose the blush  |
 | an arm's top                        | paint over the shoulder's seam, a cut end below it             | a round about the shoulder above it; under the body the arm runs on, with an outline |
+| the body's shoulder (web app)       | a short sleeve left on it, whose round end shows over the arm  | cut off along the sleeve's seam, the seam kept, with the arms behind the body        |
 
 **The eyes, brows, nose and mouth from a cut of their own.** Put together a copy
 of the picture where nothing touches a lash: on the picture's flat backdrop the
-back hair, the arms and the body, then the request's bare face, Step 1c's six
+back hair, the arms and the body, then section 1's bare face, Step 1c's six
 layers laid in place on it, the picture's own nose and mouth, no hair in front,
 and plain skin where the ears and the face's outline come near an eye. Cut that
 copy into a folder of its own (a cut overwrites and removes role files): no
@@ -172,8 +192,8 @@ section 2 and after section 3 alike.
    that line and carry it on under the part. The drawing's is never quite in the
    same place, and both would show.
 
-**A skirt that swings**: the **iki-character** skill's `skirt.md`, "Cut from a
-finished body". A script paints what it hid.
+**A skirt that swings**: the **iki-character** skill's `skirt.md`, "The two
+layers". A script paints what it hid.
 
 ## 5. Room, then the rig
 
@@ -211,7 +231,10 @@ decoded pixels exceed 134217728`. Pad what the renders need, and count before St
   without it each gets `ParamArm` and `ParamElbow`, which is what this path is
   for.
 - `armsBehind` only where the picture draws the jacket over the sleeve
-  (`full-body.md` Step 3 has what the arm's layer needs for it).
+  (`@ikijs/mcp` 0.56.0): the
+  body then hides the upper arm where it covers it. The arm's layer has to run on
+  under the body, below the shoulder too, or a lifted arm bares its cut end, and
+  the elbow has to hang clear of the body, since its round cap is drawn in front.
 - `turn.angle` and `nod.angle` only where `hair_back.png` is lit, as Step 8
   says. What each field does and when to lower it: `rigPlan` in the
   **iki-character** skill's `rig-options.md`.

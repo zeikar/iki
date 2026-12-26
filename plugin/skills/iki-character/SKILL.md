@@ -20,34 +20,33 @@ expression, is then drawn alone and put in: `parts.md`.
 
 ## Which route
 
-| the user wants                                                                                                     | route                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| a character, and says nothing that needs a row below                                                               | this file                                                                                   |
-| a full body, arms that bend at the elbow                                                                           | this file, with "A full body" below                                                         |
-| a full body with a hand that waves                                                                                 | this file, with "A full body" below, then `parts.md`                                        |
-| a full body without a Gemini key, or one "A full body" below cannot take, once that has been said                  | the **iki-character-loop** skill; for one pass without its rounds, its `whole-set.md` alone |
-| a mouth of its own style or one that cannot fold, a skirt or a ribbon that swings, a small thing the picture lacks | this file, then `parts.md`                                                                  |
-| a character made part by part brought closer to its reference, round after round                                   | the **iki-character-loop** skill                                                            |
-| a picture they already have rigged                                                                                 | the **iki-import-illustration** skill                                                       |
-| art already split into layers, or a PSD                                                                            | the editor's "Import layer set", no skill                                                   |
-| an existing `.iki` posed or tried out                                                                              | the playground, no skill                                                                    |
+| the user wants                                                                                                     | route                                                |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| a character, and says nothing that needs a row below                                                               | this file                                            |
+| a full body, arms that bend at the elbow                                                                           | this file, with "A full body" below                  |
+| a full body with a hand that waves                                                                                 | this file, with "A full body" below, then `parts.md` |
+| a mouth of its own style or one that cannot fold, a skirt or a ribbon that swings, a small thing the picture lacks | this file, then `parts.md`                           |
+| a picture they already have rigged                                                                                 | the **iki-import-illustration** skill                |
+| art already split into layers, or a PSD                                                                            | the editor's "Import layer set", no skill            |
+| an existing `.iki` posed or tried out                                                                              | the playground, no skill                             |
 
-`parts.md` is beside this file, like `full-body.md`, `skirt.md`, `extra-animations.md`,
-`extra-channels.md`, `rig-options.md` and `rig-plan-ladder.md` (resolve them from the loaded skill
-directory). On this route read one of them only for its own subject
-(`parts.md`: a part the picture lacks; `rig-options.md`: an option of the rig call;
-`extra-animations.md`: an expression, a motion or a loop of the character's own;
-`extra-channels.md`: a part that moves by itself, such as animal ears) or where
-another skill's file sends you to it.
+`parts.md` is beside this file, like `skirt.md`, `extra-animations.md`,
+`extra-channels.md`, `rig-options.md` and `rig-plan-ladder.md` (resolve them
+from the loaded skill directory). On this route read one of them only for its
+own subject (`parts.md`: a part the picture lacks; `rig-options.md`: an option
+of the rig call; `extra-animations.md`: an expression, a motion or a loop of the
+character's own; `extra-channels.md`: a part that moves by itself, such as
+animal ears) or where another skill's file sends you to it.
 
 **A full body** is one tall picture split into layers, by the
 **iki-import-illustration** skill's `full-figure.md`: read it before Step 0. The
-figure stands, moves its hips and knees and bends its arms, and stays one drawing. A hand
-that waves is one more part, drawn after it (two images): offer it, `parts.md`. The way needs a Gemini key, was made on one character, and may end in a
-bust: say so when you ask (Step 0). Without a key, or for a character its "When"
-cannot take (tied hair, a cape, something held), offer a bust from one picture
-first, before anything is drawn. Take the **iki-character-loop** skill for a user who wants the whole figure all the same, and tell them that parts drawn
-one by one never look as much like one drawing.
+figure stands, moves its hips and knees and bends its arms, and stays one
+drawing. A hand that waves is one more part, drawn after it (two images): offer
+it, `parts.md`. The way needs its layers drawn by Gemini, with the user's key or
+by their own hand in the web app, was made on one character, and may end in a
+bust: say so when you ask (Step 0). For a character its "When" cannot take (tied
+hair, a cape, something held), or a user who wants no picture sent to Google,
+offer a bust, before anything is drawn.
 
 ## Step 0 — Ask once
 
@@ -62,21 +61,21 @@ again for what was answered:
   with the user's own key, about US$0.40 each (measured 2026-12), one for the
   picture's layers and one for the eyes and brows. The picture goes to Google;
 - **the split by the user's own hand**, with no key or to spare the charge: they
-  paste four prompts with the picture into the Gemini web app, and for the eyes
-  and brows six more as one message with a close-up of the face, and download
-  what comes back; both pictures go to Google under their own account
-  (**iki-import-illustration** Steps 1b and 1c);
+  paste one message of four prompts (five for a full body) with the picture into
+  the Gemini web app, and for the eyes and brows one of six with a close-up of
+  the face, and download what comes back; both pictures go to Google under their
+  own account (**iki-import-illustration** Steps 1b and 1c);
 - **without a split**: the picture is cut from landmarks, and
   one more image draws the hair behind the bangs, two at most. It can leave small
   flecks where the bangs cross the skin on a turn.
 
-With a key, recommend the split by API: two requests in place of ten downloads
-by hand. **Without one, or to a user who would rather not pay Google, recommend
-the web app.** To one who wants no picture sent to Google, or neither the charge
-nor the handwork, recommend the cut without a split; the image tool makes its
-one drawing. **For a full body** the picture's layers come by the API alone, the
-eyes and brows by either way; ask in the same message for what
-`full-figure.md`'s "Needs" adds, and say what its opening tells you to.
+With a key, recommend the split by API: two requests in place of ten or eleven
+downloads by hand. **Without one, or to a user who would rather not pay Google,
+recommend the web app.** To one who wants no picture sent to Google, or neither
+the charge nor the handwork, recommend the cut without a split; the image tool
+makes its one drawing. **For a full body** there is no cut without a split; ask
+in the same message for what `full-figure.md`'s "Needs" adds, and say what its
+opening tells you to.
 
 A further request or image past these is asked for again. Work in `iki-char/`, or
 a folder of your choice under the project, git-ignored.

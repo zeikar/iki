@@ -1,7 +1,7 @@
 /**
  * The pose plan `render_poses` captures: the canvas framing, the crops and the
- * pose list, all decided from the model. It is the iki-character-loop's
- * render recipe, minus the page that ran it.
+ * pose list, all decided from the model. The poses are the ones a
+ * rig's faults have shown at.
  */
 
 import { readFileSync } from "node:fs";

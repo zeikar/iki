@@ -49,7 +49,7 @@ const table = (m: IkiModel) =>
 
 type Row = [string, Record<string, number>];
 
-// The iki-character-loop recipe's poses, in its order, with its values.
+// The poses in the order they are rendered, with their values.
 const SQUARE: Row[] = [
   ["rest", {}],
   ["turn-m30", { ParamAngleX: -30 }],

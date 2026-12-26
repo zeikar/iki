@@ -32,9 +32,8 @@
 # NOTE: `-i` puts the reference in front of the model, which then writes the
 # image_generation prompt. Whether that carries pixel-level style through to the
 # generated part is UNVERIFIED (codex quota ran out before it could be tested).
-# If parts come back ignoring the reference, fall back to the text style-bible
-# in ../iki-character-loop/whole-set.md and treat `-i` as a bonus rather than the
-# mechanism.
+# If a part comes back ignoring the reference, the style named in its
+# prompt is what holds it (../iki-character/parts.md).
 
 set -u -o pipefail
 

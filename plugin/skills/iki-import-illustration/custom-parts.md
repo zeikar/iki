@@ -177,9 +177,8 @@ shows at the most extreme poses (a full roll with a full swing), where the
 drawing had nothing to show. That is acceptable: report it to the user and do
 not chase it. A gate that throws (`CUSTOM GATE FAIL: gate error: …`) or an
 `INVALID: BAKE ERROR …` is a package bug: report it verbatim. The
-**iki-character** skill's `rig-options.md` and the **iki-character-artist** agent's
-"Baking the custom parts" go deeper (a far tail going behind the head, rigid
-parts).
+**iki-character** skill's `rig-options.md` goes deeper (`occlusion`: a far tail
+going behind the head; `bakes`: rigid parts).
 
 Step 9 renders custom parts with one sweep more: `"sweeps": [{ "name": "roll",
 "preset": "roll" }]`.
