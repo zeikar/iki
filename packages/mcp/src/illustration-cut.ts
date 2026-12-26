@@ -79,6 +79,7 @@ import {
   fillFrom,
   hairSources,
   paintOf,
+  hairSeam,
   shellArea,
   sideLocks,
   SOURCE_INSET,
@@ -447,7 +448,7 @@ function faceLayer(
     region: fillUnder(
       pic,
       face,
-      and(head, and(labels.hairFront, opaque)),
+      andNot(and(head, and(labels.hairFront, opaque)), hairSeam(ctx, holes)),
       skin,
     ),
     sources,

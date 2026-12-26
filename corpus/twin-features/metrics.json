@@ -5,9 +5,9 @@
   },
   "partCount": 32,
   "parameterCount": 26,
-  "atlasBytes": 982638,
-  "modelBytes": 2230812,
-  "modelSha256": "c7199ea4ade51d6d1fba335484a13909723e2789e2053af87fb60e57ffdf9888",
+  "atlasBytes": 981210,
+  "modelBytes": 2229351,
+  "modelSha256": "760c991fc9f53e7744a9239ed694ef1882eda351f14580be3b906583b1eadbe9",
   "turn": {
     "achieved": {
       "eyeShift": 0.2033,
@@ -495,8 +495,8 @@
         {
           "id": "face",
           "picture": 110000,
-          "generated": 73250,
-          "fill": 30430,
+          "generated": 72530,
+          "fill": 30410,
           "offset": [
             -1.4,
             -2.05,

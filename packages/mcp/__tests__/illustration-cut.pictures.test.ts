@@ -734,3 +734,121 @@ describe("a picture keyed from a green screen before the cut", () => {
     },
   );
 });
+
+describe("cutting where one mass of hair parts into front and back", () => {
+  /** The cap's sides pulled in to x 400-700, so the line runs through hair. */
+  const narrowed = () => {
+    const lm = characterLandmarks();
+    lm.frontHair = lm.frontHair.map(([x, y]: [number, number]) => [
+      Math.min(700, Math.max(400, x)),
+      y,
+    ]);
+    return lm;
+  };
+  type Layers = Awaited<ReturnType<typeof writeDecomposition>>;
+  const pathOf = (layers: Layers, role: string) =>
+    layers.layers.find((l) => l.role === role)!.path;
+  /** Repaints a drawn layer wherever `paint` gives an RGBA. */
+  const redraw = async (
+    file: string,
+    paint: (x: number, y: number) => readonly number[] | undefined,
+  ) => {
+    const { data, info } = await sharp(file)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const scale = W / info.width;
+    for (let i = 0; i < info.width * info.height; i++) {
+      const y = Math.floor(i / info.width);
+      const rgba = paint((i % info.width) * scale, y * scale);
+      if (rgba) data.set(rgba, i * 4);
+    }
+    await sharp(data, { raw: info }).png().toFile(file);
+  };
+  const CLEAR = [0, 0, 0, 0];
+  const read = (r: Ok) =>
+    Promise.all(
+      ["face", "hair_front", "hair_back"].map((role) =>
+        pixelsOf(layer(r, role).path),
+      ),
+    );
+
+  it.each([false, true])(
+    "ends the skin under the front hair 2 px short of the line, the back hair whole behind it (decomposition: %s)",
+    async (withLayers) => {
+      const file = await picture(PINK_ON_PEACH);
+      let layers: Layers | undefined;
+      if (withLayers) {
+        layers = await writeDecomposition(tmpDir(), PINK_ON_PEACH);
+        // The drawn front hair ends on the same line, and the drawn face holds
+        // a strip of the hair past it on one side.
+        await redraw(pathOf(layers, "hair_front"), (x) =>
+          x < 400 || x > 700 ? CLEAR : undefined,
+        );
+        await redraw(pathOf(layers, "face"), (x, y) =>
+          x > 700 && x < 712 && y > 200 && y < 400
+            ? [...PINK_ON_PEACH.hair, 255]
+            : undefined,
+        );
+      }
+      const [face, front, back] = await read(
+        await cut(file, narrowed(), layers),
+      );
+      let seam = 0;
+      let strip = 0;
+      const shown: string[] = [];
+      for (let y = 200; y < 400; y++) {
+        for (const [x, out] of [
+          [400, -1],
+          [700, 1],
+        ]) {
+          // The front hair's last px on this row, hair on both sides of it.
+          let edge = x - out * 4;
+          while (front.at(edge + out, y)[3] > 0) edge += out;
+          if (front.at(edge, y)[3] < 255 || Math.abs(edge - x) > 1) continue;
+          // The topmost paint past the line: hair, or no hair is split there.
+          const held = face.at(edge + out, y);
+          const past = held[3] > 0 ? held : back.at(edge + out, y);
+          if (past[3] < 255 || off(past, PINK_ON_PEACH.hair) > NEAR) continue;
+          if (held[3] > 0) strip++;
+          seam++;
+          for (const at of [edge, edge - out]) {
+            expect(back.at(at, y)[3], `${at},${y}`).toBe(255);
+            if (face.at(at, y)[3] > 0) shown.push(`${at},${y}`);
+          }
+        }
+      }
+      expect(seam).toBeGreaterThan(50);
+      if (withLayers) expect(strip).toBeGreaterThan(20);
+      expect(shown).toEqual([]);
+    },
+  );
+
+  it("keeps the drawn face under the front hair where the drawn back hair is clear", async () => {
+    const file = await picture(PINK_ON_PEACH);
+    const layers = await writeDecomposition(tmpDir(), PINK_ON_PEACH);
+    // The drawn front hair runs on past `frontHair`'s line to x 720, the drawn
+    // back hair stops where it starts, and the drawn face lies under both.
+    const band = (x: number, y: number) =>
+      x > 690 && x < 720 && y > 250 && y < 350;
+    await redraw(pathOf(layers, "hair_front"), (x, y) =>
+      band(x, y) ? [...PINK_ON_PEACH.hair, 255] : x > 700 ? CLEAR : undefined,
+    );
+    await redraw(pathOf(layers, "hair_back"), (x, y) =>
+      band(x, y) ? CLEAR : undefined,
+    );
+    await redraw(pathOf(layers, "face"), (x, y) =>
+      band(x, y) ? [...PINK_ON_PEACH.skin, 255] : undefined,
+    );
+    const [face, front, back] = await read(await cut(file, narrowed(), layers));
+    let clear = 0;
+    for (let y = 260; y < 340; y++) {
+      for (let x = 702; x < 720; x++) {
+        if (front.at(x, y)[3] < 255 || back.at(x, y)[3] === 255) continue;
+        clear++;
+        expect(face.at(x, y)[3], `${x},${y}`).toBe(255);
+      }
+    }
+    expect(clear).toBeGreaterThan(100);
+  });
+});

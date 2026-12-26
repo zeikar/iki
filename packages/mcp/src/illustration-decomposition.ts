@@ -26,6 +26,7 @@ import {
 } from "./illustration";
 import type { BuiltLayers } from "./illustration-cut";
 import {
+  hairSeam,
   shellArea,
   sideLocks,
   type CutCheck,
@@ -1214,8 +1215,27 @@ export function composeDecomposition(
     "face",
     "hair_front",
   ];
+  // The layers part the front hair from the rest along their own line, not
+  // `frontHair`'s, so the seam is read off who owns each pixel, and only where
+  // the composed back hair is whole: a layer can leave it clear there.
+  const faceSeam = (): Mask => {
+    const backs = composed.get("hair_back")!.paint.alpha;
+    return hairSeam(ctx, built.features.holes, {
+      face: owned.get("face")!,
+      hairFront: owned.get("hair_front")!,
+      hairBack: owned.get("hair_back")!,
+      parts: built.parts.map((p) => ({ mask: owned.get(p.id)! })),
+    }).map((v, i) => (v && backs[i] >= 1 ? 1 : 0));
+  };
   for (const id of ids) {
     const arm = armIds.includes(id);
+    const seam = id === "face" ? faceSeam() : undefined;
+    const fills = arm
+      ? noFill!
+      : union(
+          built.fills.filter((f) => f.layer === id).map((f) => f.region),
+          n,
+        );
     composed.set(
       id,
       composeLayer(pic, built.opaque, owner, {
@@ -1225,17 +1245,12 @@ export function composeDecomposition(
           ? empty!
           : (built.roles.get(id) ??
             built.parts.find((p) => p.id === id)!.paint),
-        filled: arm
-          ? noFill!
-          : union(
-              built.fills.filter((f) => f.layer === id).map((f) => f.region),
-              n,
-            ),
+        filled: seam ? andNot(fills, seam) : fills,
         keepOff:
           id === "hair_back"
             ? behindHead
-            : id === "face"
-              ? built.features.holes
+            : seam
+              ? or(built.features.holes, seam)
               : undefined,
         strand: id === "hair_front" ? strand : undefined,
         todayOff: id === "body" ? underArms : undefined,

@@ -4,6 +4,9 @@
  */
 
 import {
+  and,
+  andNot,
+  dilate,
   erode,
   or,
   polygonMask,
@@ -83,6 +86,42 @@ export function shellArea(
     ...[...shellLower].reverse(),
     [0, first[1]],
   ]);
+}
+
+/** How far, in px, the skin under the front hair stops short of the line that
+ *  parts it from the hair beyond. */
+const SEAM_GAP = 2;
+
+/** The front hair's edge where hair goes on past it: in the back hair, in a
+ *  custom part, or in a strip of hair the face layer holds (`holes`, the
+ *  features lifted off the face, are no hair: a brow is often its colour). No
+ *  skin goes under it: skin ending on that same line shows through as dots,
+ *  both edges being half covered once drawn off the pixel grid. Inside the
+ *  shell only, where the back hair is filled behind it. A side lock is left
+ *  out: the skin under it is meant to show when it swings, so where it meets
+ *  the front hair side by side the line can still show. */
+export function hairSeam(
+  { pic, lm, labels }: Pick<CutContext, "pic" | "lm" | "labels">,
+  holes: Mask,
+  owned: Pick<IllustrationLabels, "face" | "hairFront" | "hairBack"> & {
+    parts: readonly { mask: Mask }[];
+  } = labels,
+): Mask {
+  // A strand's soft edge on the skin reads as hair too, and the skin runs on
+  // under that one: hair right beside skin that shows is left out.
+  const shows = owned.face.map((v, i) =>
+    v && labels.classes[i] === SKIN ? 1 : 0,
+  );
+  const strip = owned.face.map((v, i) =>
+    v && !holes[i] && labels.classes[i] === HAIR ? 1 : 0,
+  );
+  const inFace = andNot(strip, dilate(pic, shows, SEAM_GAP + 1));
+  const hair = owned.parts.reduce(
+    (all, p) => or(all, p.mask),
+    or(owned.hairBack, inFace),
+  );
+  const beyond = dilate(pic, hair, SEAM_GAP);
+  return and(and(owned.hairFront, beyond), shellArea(pic, lm));
 }
 
 /** Every side lock's hair, or null with no `sideHair` polygon. */
