@@ -1092,7 +1092,8 @@ Hair hanging in front of an ear is a side lock (`sideHair`);
 hair beside and behind the head is back hair (`customParts` says what that
 means for long hair). A small clip or pin lying on the hair goes with the hair
 round it (paint no flood claims takes its nearest label): keep it inside
-`frontHair` if it sits on the bangs; it is not worth a custom part. Off:
+`frontHair` if it sits on the bangs. It stretches with the hair on a turn: a big
+hard one is worth a part of its own (`full-figure.md`, section 4). Off:
 `frontHairWidth` warns and the turn is clamped (The checks say what it
 compares): move a side edge in to the next strand's edge. Narrower than the
 bangs leaves their edge in the back hair.

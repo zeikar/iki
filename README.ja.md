@@ -185,7 +185,7 @@ _「iki のキャラクターを作って。ウェーブのかかった長いハ
   </tr>
 </table>
 
-<p align="center"><sub>Ember。1 枚絵と、エージェントが Ember 専用に書いたスクリプトから作りました。この方法で作れた全身キャラクターはまだ Ember だけなので、バストアップになることもあります。</sub></p>
+<p align="center"><sub>Ember。1 枚絵と、エージェントが Ember 専用に書いたスクリプトから作りました。この方法で作れた全身キャラクターはまだ 2 体だけなので、バストアップになることもあります。</sub></p>
 
 <a id="auto-rig-layers-you-already-have"></a>
 

@@ -219,7 +219,7 @@ A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Ge
   </tr>
 </table>
 
-<p align="center"><sub>Ember, from one picture and scripts the agent wrote for her. She is the only full body made this way so far, so yours may come out as a bust.</sub></p>
+<p align="center"><sub>Ember, from one picture and scripts the agent wrote for her. Only two full bodies have been made this way so far, so yours may come out as a bust.</sub></p>
 
 ## Auto-rig layers you already have
 

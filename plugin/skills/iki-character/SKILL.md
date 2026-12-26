@@ -43,7 +43,7 @@ animal ears) or where another skill's file sends you to it.
 figure stands, moves its hips and knees and bends its arms, and stays one
 drawing. A hand that waves is one more part, drawn after it (two images): offer
 it, `parts.md`. The way needs its layers drawn by Gemini, with the user's key or
-by their own hand in the web app, was made on one character, and may end in a
+by their own hand in the web app, was made on two characters, and may end in a
 bust: say so when you ask (Step 0). For a character its "When" cannot take (tied
 hair, a cape, something held), or a user who wants no picture sent to Google,
 offer a bust, before anything is drawn.

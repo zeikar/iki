@@ -185,7 +185,7 @@ _“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，�
   </tr>
 </table>
 
-<p align="center"><sub>Ember，来自一张图，加上智能体专门为她写的脚本。目前用这种方式做出来的全身角色只有她一个，所以你得到的也可能是半身像。</sub></p>
+<p align="center"><sub>Ember，来自一张图，加上智能体专门为她写的脚本。目前用这种方式做出来的全身角色只有两个，所以你得到的也可能是半身像。</sub></p>
 
 <a id="auto-rig-layers-you-already-have"></a>
 

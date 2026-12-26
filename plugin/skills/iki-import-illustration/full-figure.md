@@ -5,13 +5,15 @@ hips and knees move, its arms bend at the elbow, and a skirt or a ribbon swings
 on its own. `SKILL.md` stays the path for the face; this file says what the rest
 of the figure adds. "Step N" without a file name is `SKILL.md`'s.
 
-**Made once, for one character (Ember, 2026-12-24)**, with the tools and with
-scripts written for that one picture. The order and the reasons below hold for
-any picture; the numbers are Ember's, on a canvas 1100 px wide, for scale and
-not as limits. Tell the user before starting that this path is new, asks for
-more than a bust and may end in one, and that an image model's redrawing may
-stand in for the whole visible figure (section 3), where Step 1b's question says
-the layers only fill hidden areas.
+**Made for two characters**, with the tools and with scripts written for each
+picture: Ember (2026-12-24; long hair, a skirt, a ribbon) and a second one by
+this file (2026-12-26; shoulder-length hair, a track jacket, shorts, both
+requests by the API). The order and the reasons below hold for any picture; the
+numbers are Ember's unless they say otherwise, on a canvas 1100 px wide, for
+scale and not as limits. Tell the user before starting that this path is new,
+asks for more than a bust and may end in one, and that an image model's
+redrawing may stand in for the whole visible figure (section 3), where Step 1b's
+question says the layers only fill hidden areas.
 
 ## When
 
@@ -66,7 +68,9 @@ rest word for word, and no `--aspect`:
 - body: "everything from the neck down to the shoes", the clothes behind each
   arm named (the jacket's side, the skirt's), and a worn part (a ribbon) "stays
   on it": it is lifted off later, where its edge can be seen.
-- arms: add "No hair on or beside the arms."
+- arms: add "No hair on or beside the arms." Where the sleeve and the shoulder
+  are one cloth or its panels run on to the collar, name the drawn line the arm
+  is to start at, in the same words here and in the body's layer.
 - front hair: name thin locks beside the cheeks.
 
 **By the user's hand in the web app** (`layers.md`, "the web app, by hand"): the same
@@ -89,8 +93,10 @@ and the layers are:
 ## 2. The cut, with its three rounds
 
 Steps 2 to 6 with these layers and Step 1c's. Where it ends `CUT pass` and its
-layers look right, use them, skip section 3 and go to 4. Nobody has got there on
-a full body yet, so look hard.
+layers look right, use them, skip section 3 and go to 4. No full body has got
+there yet, so look hard, on a dark ground too: the second figure's second cut
+passed, and its large layers still had the backdrop's yellow along every edge, a
+forehead in two skin tones, and the cut's own lines across the back hair.
 
 Two fails to expect, both with an ordinary fix. `seeds`: a body seed on hair
 that shows between the clothes and an arm (move it), or on clothes as dark as
@@ -98,23 +104,33 @@ the hair (a `bodyOnly` polygon over them, which counts for `seeds` with these
 layers too). `opening`: grow the eye's box as the hint says.
 
 Go to section 3 when the three rounds are spent, or when the cut passes and its
-layers still look wrong. Ember's was given up after its first cut, which had
-failed on both of the above, for how its layers looked: patches of another red
-in the back hair, a piece of the lapel on each arm's top, the legs' outline left
-in the back hair. One thing no landmark parts is a side lock as dark as the lash
-that runs through the eye's box under the lash's wing: the cut takes it for lash
-and turns Step 1c's layers down (`faceFeatures.lashes_upper`). For that alone,
-take from section 3 the eyes, lashes, creases and brows, and the piece of each
-side lock that lay in the eye's box: the cut lifted that piece with the lash, so
-with other eyes the lock has a hole there (Ember's: 100 px, from the bangs' edge
-down to the box's). `accept` for `lashes_upper` leaves the same hole. Then look
-at `face.png` under the new eyes and brows.
+layers still look wrong.
+
+A cut that passes may still save half of section 3. Where it passes with
+`FACEFEATURES not used`, look at the layers its checks name beside the crop, and
+if they are right name them in `accept` and cut again, as one of the rounds (the
+second figure's whites). Where it passes with `FACEFEATURES used`, look at the
+eyes, brows, nose and mouth by themselves: if they are right, only the large
+layers come from section 3, and not its cut of a copy.
+
+Ember's was given up after its first cut, which had failed on `seeds` and
+`opening`, for how its layers looked: patches of another red in the back hair, a
+piece of the lapel on each arm's top, the legs' outline left in the back hair.
+One thing no landmark parts is a side lock as dark as the lash that runs through
+the eye's box under the lash's wing: the cut takes it for lash and turns Step
+1c's layers down (`faceFeatures.lashes_upper`). For that alone, take from
+section 3 the eyes, lashes, creases and brows, and the piece of each side lock
+that lay in the eye's box: the cut lifted that piece with the lash, so with
+other eyes the lock has a hole there (Ember's: 100 px, from the bangs' edge down
+to the box's). `accept` for `lashes_upper` leaves the same hole. Then look at
+`face.png` under the new eyes and brows.
 
 ## 3. Layers put together by a script of your own
 
 Step 6 says a cut that ends `CUT FAIL` is not rigged, and that holds: nothing of
 a failed cut is used here. The large layers come from section 1, the eyes,
-nose and mouth from a cut of their own that passes.
+nose and mouth from section 2's cut if it passed and they are right in it, else
+from a cut of their own that passes.
 
 **The large layers from section 1**, each scaled to the 1100 px wide canvas
 first, then by the scale (about the canvas's centre) and the shift the cut
@@ -127,27 +143,32 @@ bangs"), then `hair_front` for the bangs and `hair_side_L`, `hair_side_R` for
 the locks, each root running on some 30 px behind the bangs. Look at each alone,
 enlarged, on a dark and on a light ground:
 
-| look at                             | what Ember's had                                               | what mended it                                                                       |
-| ----------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| the back hair behind the neck       | black, where the picture shows the inner colour                | the colour under it stretched up, smoothly, and none at the outer strands            |
-| the back hair under the armpits     | two soft dark blots, bared when an arm lifts                   | the strands beside them copied over                                                  |
-| the back hair along a sleeve        | bright hair read as a dotted line through the body's soft edge | darkened there, only where the body and the arm both hide it at rest                 |
-| the front hair outside the bangs    | the back hair's outer strands a second time                    | taken out: they would move with the bangs                                            |
-| the locks beside the cheeks         | drawn on down to the chest, longer than the picture's          | cut to a tip of their own, its new edge inked in the picture's line width            |
-| the face under the eyes, nose, lips | nothing; a line left there shows beside the new one            | plain skin over it                                                                   |
-| under the jaw                       | a stub of neck left on the face                                | taken off: the body has the whole neck                                               |
-| the skin of the face and the neck   | faint vertical streaks                                         | blurred inside the lines, lit and shaded skin apart, less than would lose the blush  |
-| an arm's top                        | paint over the shoulder's seam, a cut end below it             | a round about the shoulder above it; under the body the arm runs on, with an outline |
-| the body's shoulder (web app)       | a short sleeve left on it, whose round end shows over the arm  | cut off along the sleeve's seam, the seam kept, with the arms behind the body        |
+| look at                                            | what the two had                                                                                               | what mended it                                                                                                                                                          |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the back hair behind the neck                      | black, where the picture shows the inner colour                                                                | the colour under it stretched up, smoothly, and none at the outer strands                                                                                               |
+| the back hair under the armpits                    | two soft dark blots, bared when an arm lifts                                                                   | the strands beside them copied over                                                                                                                                     |
+| the back hair along a sleeve                       | bright hair read as a dotted line through the body's soft edge                                                 | darkened there, only where the body and the arm both hide it at rest                                                                                                    |
+| the front hair outside the bangs                   | the back hair's outer strands a second time                                                                    | taken out: they would move with the bangs                                                                                                                               |
+| the locks beside the cheeks                        | drawn on down to the chest, longer than the picture's                                                          | cut to a tip of their own, its new edge inked in the picture's line width                                                                                               |
+| the face under the eyes, nose, lips                | nothing; a line left there shows beside the new one                                                            | plain skin over it                                                                                                                                                      |
+| under the jaw                                      | a stub of neck left on the face                                                                                | taken off: the body has the whole neck                                                                                                                                  |
+| the skin of the face and the neck                  | faint vertical streaks                                                                                         | blurred inside the lines, lit and shaded skin apart, less than would lose the blush                                                                                     |
+| an arm's top                                       | paint over the shoulder's seam, a cut end below it                                                             | a round about the shoulder above it; under the body the arm runs on, with an outline                                                                                    |
+| the body's shoulder (web app)                      | a short sleeve left on it, whose round end shows over the arm                                                  | cut off along the sleeve's seam, the seam kept, with the arms behind the body                                                                                           |
+| the back hair where a second colour falls in front | none of it: the drawing had the blue strands on the front hair only                                            | the picture's own strands laid over it, where they show                                                                                                                 |
+| the seam between the bangs and a lock              | cut straight across the hair: a step in every strand and line of light on a turn                               | the seam led along a drawn strand line, and crossing the hair only where the lock is narrow or a clip hides it; what runs on behind the bangs in the hair's flat colour |
+| an arm beside the chest                            | ended at the chest's edge: a hairline of backdrop at rest                                                      | with `armsBehind`, run on under the body, painted only where the body covers it at rest, or it shows past the shoulder                                                  |
+| the face's tone                                    | paler than the picture's                                                                                       | multiplied to it, channel by channel, read on flat skin                                                                                                                 |
+| a hard ornament on the hair (a hair clip)          | in the front hair, so the turn swelled it to 1.5 times its area on one side and shrank it to 0.65 on the other | a part of its own (section 4)                                                                                                                                           |
 
-**The eyes, brows, nose and mouth from a cut of their own.** Put together a copy
-of the picture where nothing touches a lash: on the picture's flat backdrop the
-back hair, the arms and the body, then section 1's bare face, Step 1c's six
-layers laid in place on it, the picture's own nose and mouth, no hair in front,
-and plain skin where the ears and the face's outline come near an eye. Cut that
-copy into a folder of its own (a cut overwrites and removes role files): no
-`decomposition`, the same `faceFeatures` and mouth options. Read its landmarks
-again on the copy:
+**The eyes, brows, nose and mouth from a cut of their own**, only where section
+2's did not pass or they are not right in it. Put together a copy of the picture
+where nothing touches a lash: on the picture's flat backdrop the back hair, the
+arms and the body, then section 1's bare face, Step 1c's six layers laid in
+place on it, the picture's own nose and mouth, no hair in front, and plain skin
+where the ears and the face's outline come near an eye. Cut that copy into a
+folder of its own (a cut overwrites and removes role files): no `decomposition`,
+the same `faceFeatures` and mouth options. Read its landmarks again on the copy:
 
 - no `sideHair`, no `arms`; `frontHair`, which is required, on the hair at the
   crown, clear of the forehead and the brows;
@@ -167,12 +188,14 @@ lashes, nose, the lip set and the `CLOSEDMOUTH` line, and nothing else.
 what your script builds, so your look stands in for `stack`: list the places
 over 24 levels off the picture and view each at full size, the face enlarged. A
 misplaced edge or a missing piece is a fault whatever the share. Ember's stack
-was that far off on 3 % of the figure's pixels, well over what `stack` allows,
-nearly all of it redrawn line and shade. One piece was missing: the lash's
-wings, which the picture draws over the side locks, ended behind them, as the
-rig draws a side lock over the eye. Tell the user when theirs does the same.
+was that far off on 3 % of the figure's pixels and the second figure's on 14 %,
+well over what `stack` allows, nearly all of it redrawn line and shade (a
+drawing sharper than the picture differs along every line). One piece of Ember's
+was missing: the lash's wings, which the picture draws over the side locks,
+ended behind them, as the rig draws a side lock over the eye. Tell the user when
+theirs does the same.
 
-## 4. Parts that swing by themselves
+## 4. Parts of their own
 
 The cut lifts neither a ribbon nor a skirt off the body, so this comes after
 section 2 and after section 3 alike.
@@ -191,6 +214,23 @@ section 2 and after section 3 alike.
 4. Where the picture shows a line of its own there (a collar, a placket), keep
    that line and carry it on under the part. The drawing's is never quite in the
    same place, and both would show.
+
+**A hard ornament on the hair** (a hair clip): cut it out along its outline, and
+paint hair where it was (the second figure's from section 1's back hair, which
+had the crown without it; with no such layer, from the image tool's drawing
+without the clip, as for a ribbon). It is a `customParts` entry with `rigid:
+true`, `anchor` and `after` the hair it sits on (the field: the
+**iki-character** skill's `rig-options.md`). Bake it by the steps of
+`custom-parts.md`, "The bake", with other numbers: probe that hair at the `tie`
+and round it, on the turn, the nod, the roll and that hair's own sway (the
+bangs: `ParamHairSwayX`, `ParamHairSwayZ`), and give each stop the tie's own
+displacement and the hair's tilt there as a rotation about the tie. Where the
+hair shears more than it turns, hold the tilt back: the second figure's was held
+to 8° on the turn and left out on the sway. On the far side of the turn check
+that no tip passes the head's outline; its shift there was cut to 0.78. Every
+line of the gate must pass but `EXPOSED`, which counts the hair painted under
+the clip and failed on the second figure with nothing wrong to see: look, and
+report it, as `custom-parts.md` says for a part cut from a picture.
 
 **A skirt that swings**: the **iki-character** skill's `skirt.md`, "The two
 layers". A script paints what it hid.
@@ -269,7 +309,7 @@ in the written `.iki`.
 
 Besides Step 12:
 
-- that this path was made for one character before theirs;
+- that this path was made for two characters before theirs;
 - what is in the model and not in their picture, and who drew it. With section
   3's layers an image model redrew everything but the nose, which is the
   picture's, and the mouth, which is the set chosen in Step 5: close to the
