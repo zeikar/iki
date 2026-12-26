@@ -215,7 +215,7 @@ export function Inspector() {
         <p style={{ margin: 0, fontSize: 11, color: "#9a9aa5" }}>
           Named PNG layers: face, eye_L, eye_R, mouth, … or a single .psd (
           <a
-            href="https://github.com/zeikar/iki#auto-rig-layers-you-already-have"
+            href="https://github.com/zeikar/iki/tree/main/examples/editor#layer-names"
             target="_blank"
             rel="noreferrer"
             style={{ color: "inherit" }}
