@@ -1,5 +1,12 @@
 # @ikijs/mcp
 
+## 0.62.1
+
+### Patch Changes
+
+- c028fd4: `cut_layers_from_illustration` no longer leaves a dotted, skin-coloured line in the hair beside the cheeks where `frontHair` splits one mass of hair: the skin it fills under the front hair now stops 2 px short of that line, with and without a `decomposition`.
+- 9439b38: The description of `render_poses` no longer names the plugin's character loop, which is gone; the tool does the same as before.
+
 ## 0.62.0
 
 ### Minor Changes
