@@ -256,8 +256,12 @@ render its checks:
 **3. Ask for the rig:**
 
 ```text
-The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, rig them into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
+The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, swap mouth.png for a mouth that opens: the five mouth_* and lip_* PNGs in https://github.com/zeikar/iki/tree/main/corpus/stella/layers, all scaled by one factor and moved together so their corners land on the drawn mouth's. Then rig the layers, without mouth.png, into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
 ```
+
+The mouth is swapped because a closed one drawn alone only stretches as it talks,
+and with a `mouth_open` beside it both show at once half open. The five PNGs are
+Stella's, MIT like the rest, and open to show teeth and a tongue.
 
 Gemini redraws what it extracts and stamps a small star on every image, hence the
 clean-up and the comparison. The plugin does more of this for you, and keeps your

@@ -213,8 +213,10 @@ Paint in what the other parts hide. Output a PNG with a real transparent backgro
 **3. 让它绑定：**
 
 ```text
-The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, rig them into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
+The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, swap mouth.png for a mouth that opens: the five mouth_* and lip_* PNGs in https://github.com/zeikar/iki/tree/main/corpus/stella/layers, all scaled by one factor and moved together so their corners land on the drawn mouth's. Then rig the layers, without mouth.png, into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
 ```
+
+之所以要换掉嘴，是因为只有一张闭着的嘴时，说话只会把它拉长；再加一张 `mouth_open`，半张开时两张嘴又会叠在一起。这五张 PNG 来自 Stella（和其他素材一样是 MIT 许可），张开时会露出牙齿和舌头。
 
 Gemini 会重画它取出的部件，还会在每张图上盖一个小星标，所以才要先清掉星标、再和原图对比。插件会替你做更多：凡是看得见的地方，除了嘴，都保留原图自己的像素（全身角色可能大部分是重画的）。手边没有智能体？擦掉星标后，[编辑器](#auto-rig-layers-you-already-have)也能绑定同一批 PNG。
 

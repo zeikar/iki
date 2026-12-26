@@ -213,8 +213,10 @@ Paint in what the other parts hide. Output a PNG with a real transparent backgro
 **3. リギングを頼む。**
 
 ```text
-The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, rig them into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
+The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, swap mouth.png for a mouth that opens: the five mouth_* and lip_* PNGs in https://github.com/zeikar/iki/tree/main/corpus/stella/layers, all scaled by one factor and moved together so their corners land on the drawn mouth's. Then rig the layers, without mouth.png, into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
 ```
+
+口を差し替えるのは、閉じた口の絵だけだと話すときに引き伸ばされ、`mouth_open` を足しても、半開きのときに 2 つの口が重なって見えるからです。5 枚の PNG は Stella のもので（ほかと同じく MIT ライセンス）、開くと歯と舌が見えます。
 
 Gemini は取り出したパーツを描き直し、どの画像にも小さな星のマークを入れます。マークの消去と元の絵との比較を頼むのはそのためです。プラグインなら、この作業の多くを任せられます。見えている部分には、口を除いて元の絵のピクセルをそのまま使います（全身の場合は、大部分が描き直されることもあります）。エージェントが手元になければ、星を消した同じ PNG を[エディタ](#auto-rig-layers-you-already-have)でリギングできます。
 
