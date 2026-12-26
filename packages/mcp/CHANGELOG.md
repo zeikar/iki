@@ -1,5 +1,11 @@
 # @ikijs/mcp
 
+## 0.62.1
+
+### Patch Changes
+
+- 9439b38: The description of `render_poses` no longer names the plugin's character loop, which is gone; the tool does the same as before.
+
 ## 0.62.0
 
 ### Minor Changes
