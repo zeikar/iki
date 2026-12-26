@@ -16,6 +16,7 @@ import { GRID_X, Y_STOPS } from "../src/auto-rig/grid";
 import { boxOfLayer, roundTo, type Box } from "../src/auto-rig/layout";
 import { applyPatches } from "../src/auto-rig/patches";
 import { CANVAS, character } from "./helpers/character";
+import { fullBody } from "./helpers/full-body";
 
 const { layers, options } = character();
 const layerOf = (role: string) => layers.find((l) => l.role === role)!;
@@ -408,6 +409,27 @@ describe("rig patches: refusals", () => {
     // Shut, the drawn lash has no height: the shut lashes are what show.
     expect(refusal(at("lash_L", 0))).toContain("shuts lash_L on purpose");
     expect(rig([at("lash_L", 0.25)]).patches![0].moved).toBeGreaterThan(0);
+  });
+
+  it("refuses a pose forearm off the end of the raise where it is as drawn", () => {
+    const pose = fullBody({ arms: true, poses: true });
+    const role = "forearm_pose_R";
+    const patches: RigPatch[] = [
+      {
+        target: role,
+        at: { [P.ArmPoseRight]: 0.5 },
+        region: { role, ...WHOLE },
+        by: { dx: 0, dy: 0.01 },
+      },
+    ];
+    expect(() =>
+      generateIkiFromLayerSet(pose.layers, pose.canvas, {
+        ...pose.options,
+        patches,
+      }),
+    ).toThrow(
+      "ParamArmPoseR=0.5 is where the rig shuts forearm_pose_R on purpose",
+    );
   });
 
   it("refuses a part's roll stop, which would turn the displacement off the screen axes", () => {

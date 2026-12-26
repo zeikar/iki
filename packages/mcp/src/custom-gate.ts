@@ -11,7 +11,7 @@
  * origin top-left, x right, y down.
  */
 
-import { partIdsOfRole, rigidResidual } from "@ikijs/editor";
+import { RAISED_BY, partIdsOfRole, rigidResidual } from "@ikijs/editor";
 import {
   checkFolds,
   foldPoses,
@@ -19,7 +19,7 @@ import {
   occlusionAmount,
   type FoldPose,
 } from "@ikijs/engine";
-import { StandardParameter, type IkiModel } from "@ikijs/format";
+import { StandardParameter, type IkiModel, type IkiPart } from "@ikijs/format";
 import { foldPose } from "./fold-report";
 import {
   landLocated,
@@ -434,6 +434,17 @@ function freeEnd(
   return [(widest[0] + widest[1]) / 2, y > tie[1] ? y - inset : y + inset];
 }
 
+/** Whether a part is drawn whole at full alpha in every pose: no fade, and not
+ *  a forearm a raise takes away (`RAISED_BY`). */
+export function coversSteadily(o: IkiPart): boolean {
+  return (
+    o.color[3] === 1 &&
+    (o.transform.opacity ?? 1) >= 1 &&
+    !(o.bindings ?? []).some((b) => b.channel === "opacity") &&
+    !(o.warps ?? []).some((w) => w.parameter === RAISED_BY.get(o.id)?.parameter)
+  );
+}
+
 /**
  * Measure every custom part of `model`. `paints` holds the opaque runs of each
  * anchor role's layer and of each custom layer, by id. Throws `Error` on an
@@ -620,7 +631,8 @@ export function checkCustomGate(
 
     // Cover: the occluders the player draws at full alpha in every pose, with
     // the paint they were drawn from. A fading one gives none, whatever the
-    // player does with it (`mouth_open`, a blush and a pose forearm fade).
+    // player does with it (`mouth_open` and a blush fade), nor does a forearm
+    // a raise takes away (`RAISED_BY`).
     const occlusion = ownPart.occlusion;
     const coverParts: { id: string; mesh: RestMesh; paint: PaintRuns }[] = [];
     if (occlusion !== undefined) {
@@ -628,11 +640,7 @@ export function checkCustomGate(
         for (const id of partIdsOfRole(role)) {
           const o = model.parts.find((p) => p.id === id);
           if (o === undefined || !occlusion.by.includes(id)) continue;
-          const steady =
-            o.color[3] === 1 &&
-            (o.transform.opacity ?? 1) >= 1 &&
-            !(o.bindings ?? []).some((b) => b.channel === "opacity");
-          if (!steady) continue;
+          if (!coversSteadily(o)) continue;
           const paint = paints.get(role);
           if (paint === undefined) {
             throw new Error(`custom gate: no paint for "${role}"`);

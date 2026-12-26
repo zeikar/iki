@@ -86,9 +86,9 @@ export const StandardParameter = {
   ElbowLeft: "ParamElbowL",
   /** Right elbow, degrees. Positive bends the forearm toward the body (the flexion of a hanging arm), negative a little outward (mirrored on the left). */
   ElbowRight: "ParamElbowR",
-  /** Left pose-forearm switch (0 .. 1): 0 the hanging forearm, 1 the drawn pose forearm, between them a crossfade of the two. Declared by auto-rigged models with a pose forearm. */
+  /** Left pose-forearm switch (0 .. 1): 0 the hanging forearm, 1 the drawn pose forearm, between them the arm swinging up: the hanging one shortens to the elbow over the first half, the drawn one grows from it over the second. Declared by auto-rigged models with a pose forearm. */
   ArmPoseLeft: "ParamArmPoseL",
-  /** Right pose-forearm switch (0 .. 1): 0 the hanging forearm, 1 the drawn pose forearm, between them a crossfade of the two. Declared by auto-rigged models with a pose forearm. */
+  /** Right pose-forearm switch (0 .. 1): 0 the hanging forearm, 1 the drawn pose forearm, between them the arm swinging up: the hanging one shortens to the elbow over the first half, the drawn one grows from it over the second. Declared by auto-rigged models with a pose forearm. */
   ArmPoseRight: "ParamArmPoseR",
   /** Left pose forearm's own small rotation about the elbow, degrees. Positive tips the raised hand outward, away from the body (mirrored on the right). */
   ArmPoseAngleLeft: "ParamArmPoseAngleL",

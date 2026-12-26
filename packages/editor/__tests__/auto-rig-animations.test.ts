@@ -327,29 +327,36 @@ describe("the Wave motion", () => {
     }
   });
 
-  it("keys its curves back to rest, within range, fading as the switch ramps", () => {
+  it("keys its curves back to rest, within range, each one smooth", () => {
     const [clip] = posed.motions!.Wave;
     expect(clip.curves.map((c) => c.parameter)).toEqual([
       P.ArmPoseRight,
       P.ArmRight,
       P.ArmPoseAngleRight,
+      P.AngleY,
       P.AngleZ,
       P.BodyAngleZ,
     ]);
-    const [sw, ...others] = clip.curves;
-    expect(sw.interpolation).toBe("linear");
-    for (const c of others) expect(c.interpolation).toBeUndefined();
     for (const c of clip.curves) {
+      expect(c.interpolation).toBeUndefined();
       const param = posed.parameters.find((p) => p.id === c.parameter)!;
-      expect(c.keys[0][1]).toBe(0);
-      expect(c.keys.at(-1)![1]).toBe(0);
+      expect(c.keys[0]).toEqual([0, 0]);
+      expect(c.keys.at(-1)).toEqual([clip.duration, 0]);
       for (const [, v] of c.keys) {
         expect(v).toBeGreaterThanOrEqual(param.min);
         expect(v).toBeLessThanOrEqual(param.max);
       }
     }
-    expect(clip.fadeIn).toBe(sw.keys[1][0]);
-    expect(clip.fadeOut).toBe(sw.keys[1][0]);
+  });
+
+  it("rocks the hand only while it is up", () => {
+    const [clip] = posed.motions!.Wave;
+    const [raise, , rock] = clip.curves;
+    const [up, down] = raise.keys.filter(([, v]) => v === 1).map(([t]) => t);
+    const peaks = rock.keys.filter(([, v]) => Math.abs(v) > 5).map(([t]) => t);
+    expect(peaks.length).toBeGreaterThan(3);
+    expect(Math.min(...peaks)).toBeGreaterThan(up);
+    expect(Math.max(...peaks)).toBeLessThan(down);
   });
 });
 

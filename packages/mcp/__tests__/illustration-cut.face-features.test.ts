@@ -8,7 +8,15 @@
  * shapes, each drawn alone on a crop twice the crop's size, are the layers.
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -20,7 +28,6 @@ import {
 } from "../src/illustration-cut";
 import { warpDrawing } from "../src/merge-generated";
 import { ALPHA_BBOX_THRESHOLD } from "@ikijs/editor";
-import { MAX_TOTAL_PIXELS } from "../src/limits";
 import {
   characterLandmarks,
   CREASE_COLOUR,
@@ -807,7 +814,21 @@ describe("a malformed faceFeatures", () => {
 describe("the pixel budget shared with the decomposition", () => {
   it("refuses layers that cross the total only together, writing nothing", async () => {
     const dir = tmpDir();
-    const side = 4096;
+    const side = 1024;
+    // Eleven layers of the real budget's size no longer pass it: the same crossing,
+    // on a budget of 8 of these.
+    const total = 8 * side * side;
+    vi.resetModules();
+    vi.doMock("../src/limits", async (original) => ({
+      ...(await original<typeof import("../src/limits")>()),
+      MAX_TOTAL_PIXELS: total,
+    }));
+    onTestFinished(() => {
+      vi.doUnmock("../src/limits");
+      vi.resetModules();
+    });
+    const { cutLayersFromIllustration } =
+      await import("../src/illustration-cut");
     const big = async (name: string) => {
       const file = path.join(dir, `${name}.png`);
       await sharp({
@@ -862,9 +883,7 @@ describe("the pixel budget shared with the decomposition", () => {
         ).map(async (part) => ({ path: await big(`face_${part}`), part })),
       ),
     };
-    // 5 + 6 layers of 4096 px: each input is under the total, the two over it.
-    expect(11 * side * side).toBeGreaterThan(MAX_TOTAL_PIXELS);
-    expect(6 * side * side).toBeLessThan(MAX_TOTAL_PIXELS);
+    // 5 + 6 layers: each input is under the total, the two over it.
     const file = await picture(colours);
     const out = outDir();
     const r = await cutLayersFromIllustration({
@@ -876,7 +895,7 @@ describe("the pixel budget shared with the decomposition", () => {
     });
     expect(r).toEqual({
       ok: false,
-      error: `faceFeatures: total decoded pixels exceed ${MAX_TOTAL_PIXELS}`,
+      error: `faceFeatures: total decoded pixels exceed ${total}`,
     });
     expect(fs.readdirSync(out)).toEqual([]);
   }, 120_000);

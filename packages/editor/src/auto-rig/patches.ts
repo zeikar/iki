@@ -18,7 +18,7 @@ import {
 } from "@ikijs/format";
 import { GRID_X, X_STOPS, Y_STOPS, type Lattice } from "./grid";
 import { bh, bw, meshPoints, roundTo, smoothstep, type Box } from "./layout";
-import { roleOfPart, SHUT_BY } from "./roles";
+import { RAISED_BY, roleOfPart, SHUT_BY } from "./roles";
 import { checkedKeys, checkedNumber } from "./solve";
 import {
   PatchError,
@@ -286,8 +286,10 @@ function partStop(
   }
   const isRest = (p: string, v: number) =>
     v === ctx.parameters.find((q) => q.id === p)?.default;
+  const raise = RAISED_BY.get(part.id);
   const isShut = (p: string, v: number) =>
-    SHUT_BY.get(part.id) === p && v === 0;
+    (SHUT_BY.get(part.id) === p && v === 0) ||
+    (raise?.parameter === p && v !== raise.drawnAt);
   if (!isRest(param, value) && !isShut(param, value)) return keyform.offsets;
 
   // Where to patch instead: the part's other stops, and the feature grid it
@@ -304,7 +306,7 @@ function partStop(
   throw new PatchError(
     isRest(param, value)
       ? `${name}.at ${param}=${value} is that parameter's default, ${part.id}'s rest stop: ${REST_IS_ART}${hint}`
-      : `${name}.at ${param}=0 is where the rig shuts ${part.id} on purpose, a closure the fold check exempts, so a fold a patch made there would never be reported${hint}`,
+      : `${name}.at ${param}=${value} is where the rig shuts ${part.id} on purpose, a closure the fold check exempts, so a fold a patch made there would never be reported${hint}`,
   );
 }
 

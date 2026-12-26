@@ -20,16 +20,17 @@ expression, is then drawn alone and put in: `parts.md`.
 
 ## Which route
 
-| the user wants                                                                                                       | route                                                                                       |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| a character, and says nothing that needs a row below                                                                 | this file                                                                                   |
-| a full body, arms that bend at the elbow                                                                             | this file, with "A full body" below                                                         |
-| a hand that waves; a full body without a Gemini key, or one "A full body" below cannot take, once that has been said | the **iki-character-loop** skill; for one pass without its rounds, its `whole-set.md` alone |
-| a mouth of its own style or one that cannot fold, a skirt or a ribbon that swings, a small thing the picture lacks   | this file, then `parts.md`                                                                  |
-| a character made part by part brought closer to its reference, round after round                                     | the **iki-character-loop** skill                                                            |
-| a picture they already have rigged                                                                                   | the **iki-import-illustration** skill                                                       |
-| art already split into layers, or a PSD                                                                              | the editor's "Import layer set", no skill                                                   |
-| an existing `.iki` posed or tried out                                                                                | the playground, no skill                                                                    |
+| the user wants                                                                                                     | route                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| a character, and says nothing that needs a row below                                                               | this file                                                                                   |
+| a full body, arms that bend at the elbow                                                                           | this file, with "A full body" below                                                         |
+| a full body with a hand that waves                                                                                 | this file, with "A full body" below, then `parts.md`                                        |
+| a full body without a Gemini key, or one "A full body" below cannot take, once that has been said                  | the **iki-character-loop** skill; for one pass without its rounds, its `whole-set.md` alone |
+| a mouth of its own style or one that cannot fold, a skirt or a ribbon that swings, a small thing the picture lacks | this file, then `parts.md`                                                                  |
+| a character made part by part brought closer to its reference, round after round                                   | the **iki-character-loop** skill                                                            |
+| a picture they already have rigged                                                                                 | the **iki-import-illustration** skill                                                       |
+| art already split into layers, or a PSD                                                                            | the editor's "Import layer set", no skill                                                   |
+| an existing `.iki` posed or tried out                                                                              | the playground, no skill                                                                    |
 
 `parts.md` is beside this file, like `full-body.md`, `skirt.md`, `extra-animations.md`,
 `extra-channels.md`, `rig-options.md` and `rig-plan-ladder.md` (resolve them from the loaded skill
@@ -41,12 +42,11 @@ another skill's file sends you to it.
 
 **A full body** is one tall picture split into layers, by the
 **iki-import-illustration** skill's `full-figure.md`: read it before Step 0. The
-figure stands, moves its hips and knees and bends its arms, and stays one
-drawing. The way needs a Gemini key, was made on one character, and may end in a
+figure stands, moves its hips and knees and bends its arms, and stays one drawing. A hand
+that waves is one more part, drawn after it (two images): offer it, `parts.md`. The way needs a Gemini key, was made on one character, and may end in a
 bust: say so when you ask (Step 0). Without a key, or for a character its "When"
 cannot take (tied hair, a cape, something held), offer a bust from one picture
-first, before anything is drawn. Take the **iki-character-loop** skill for a user who wants the
-whole figure all the same, or a hand that waves, and tell them that parts drawn
+first, before anything is drawn. Take the **iki-character-loop** skill for a user who wants the whole figure all the same, and tell them that parts drawn
 one by one never look as much like one drawing.
 
 ## Step 0 — Ask once

@@ -28,7 +28,7 @@ The user did not ask for a bust, and the picture has all of this:
 
 Short of one of these, say which, and offer a bust crop through `SKILL.md`, or
 the picture drawn again if you drew it. With no Gemini key, offer the bust first
-too. For a hand that waves, or a user who wants the whole figure all the same, the **iki-character-loop** skill draws every part anew: a character like the picture, not the picture itself, and some fifteen to
+too. For a user who wants the whole figure all the same, the **iki-character-loop** skill draws every part anew: a character like the picture, not the picture itself, and some fifteen to
 twenty billed images. Say so before offering it.
 
 **Needs.** `@ikijs/mcp` 0.60.0; `GEMINI_API_KEY`, since only the API request
@@ -187,10 +187,10 @@ the eyes and covers it writes: `eyeSets` then names the padded files, not the
 paths the lift printed. Of `skirt.md`'s limits, the one on all layers together
 is met first: the padded canvas's pixels times the number of layers, custom
 parts and Step 11's drawn eyes counted (up to four an expression). Ember's 1400
-x 3420 holds her 28 and not one more. Pad what the renders need. Before Step
-11's question count how many expressions still fit, with less padding if need
-be, and offer no more: with none at all 1100 x 3300 holds 36 layers, which
-beside 28 is two expressions.
+x 3420 holds 56 (her 28, a raised forearm, and every expression's eyes); before
+`@ikijs/mcp` 0.62.0 it held 28 and not one more, and an older server says `total
+decoded pixels exceed 134217728`. Pad what the renders need, and count before Step
+11's question: offer no more expressions than still fit.
 
 <!-- prettier-ignore -->
 ```jsonc
@@ -254,4 +254,5 @@ Besides Step 12:
   a ribbon (the image tool), what the skirt hid (your script);
 - each script and what it is for, and the places where the stack differs from
   the picture;
-- what the figure does not do: a raised hand that waves, legs that walk.
+- what the figure does not do: legs that walk; a hand that waves, unless the raised
+  forearm was drawn (offer it: the **iki-character** skill's `parts.md`).

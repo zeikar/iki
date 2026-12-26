@@ -686,9 +686,10 @@ waist, with no kink at the hip line. With a pose forearm, at
 `full-pose-l` and `full-pose-r` no hanging forearm or elbow cap shows and the
 pose forearm's elbow end covers the seam at the arm's elbow; the hand draws
 over the hair and the face where it passes; the joint stays closed at
-`full-pose-r-angle-m15` and `-p15`; at `full-pose-r-half` both forearms show at
-half strength sharing the elbow, which is the crossfade's midpoint and
-expected, but two elbow ends apart are a `retune` of `layout.forearm_pose_*` by
+`full-pose-r-angle-m15` and `-p15`; `full-pose-r-half` is the middle of
+the raise, the forearm pointing at the viewer: a short stub with the hand on it is
+expected (before `@ikijs/editor` 0.57.0, both forearms at half strength), but a raised
+forearm whose elbow end is off the arm's elbow at `full-pose-r` is a `retune` of `layout.forearm_pose_*` by
 the measure's px. A cap or
 seam fault while the measure's arm checks pass sits on the rig's own pivots:
 an `escalate` on `packages/editor/src/auto-rig/`. An arm painted on the body

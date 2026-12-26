@@ -46,6 +46,7 @@ import {
   withEyeSets,
 } from "../animations";
 import {
+  ARM_IDS,
   ARM_RANGE,
   ELBOW_RANGE,
   DRAWN_ARM_RANGE,
@@ -63,11 +64,14 @@ import {
   type ArmRole,
 } from "./arms";
 import {
+  ARM_OF_POSE,
   POSE_ANGLE_RANGE,
   POSE_OF_ARM,
   POSE_PARAMS,
   forearmPoseDeformer,
   forearmPosePart,
+  hangingAxis,
+  raiseWarp,
   type ForearmPoseRole,
 } from "./forearm-pose";
 import {
@@ -591,7 +595,7 @@ export function generateIkiFromLayerSet(
     }
     if (isArm(spec)) {
       // Three parts cut from the one crop, on the arm's two deformers; with a
-      // pose forearm, the forearm and the cap swap out for it.
+      // pose forearm, the forearm and the cap make way for it.
       const pose = POSE_OF_ARM[spec.role];
       const arm = armParts(
         spec.role,
@@ -600,6 +604,20 @@ export function generateIkiFromLayerSet(
         parts.length,
         has(pose) ? POSE_PARAMS[pose].pose : undefined,
       );
+      if (has(pose)) {
+        const forearm = arm.find((p) => p.id === ARM_IDS[spec.role].forearm)!;
+        const { elbow } = arms.get(spec.role)!;
+        forearm.warps = [
+          raiseWarp(
+            forearm.mesh!,
+            boxOfLayer(layer),
+            elbow,
+            hangingAxis(layer, elbow),
+            POSE_PARAMS[pose].pose,
+            "hanging",
+          ),
+        ];
+      }
       if (armsBehind.has(spec.role)) {
         arm.find((p) => p.id === spec.role)!.occlusion = behindBody(spec.role);
       }
@@ -607,7 +625,8 @@ export function generateIkiFromLayerSet(
       continue;
     }
     if (isPose(spec)) {
-      parts.push(forearmPosePart(spec.role, layer, parts.length));
+      const arm = arms.get(ARM_OF_POSE[spec.role])!;
+      parts.push(forearmPosePart(spec.role, layer, arm, parts.length));
       continue;
     }
     const built = buildPart(

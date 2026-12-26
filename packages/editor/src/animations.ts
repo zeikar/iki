@@ -12,8 +12,7 @@
  * still be damping, so each sets its own fade in; the expressions play with the
  * format's `DEFAULT_FADE_SECONDS`, and a loop's absent fade is the full
  * `DEFAULT_FADE_SECONDS`.
- * Only the Wave's switch sets an interpolation (linear), so every other curve
- * is smooth, and the Wave's fades equal that switch's ramp.
+ * No curve sets an interpolation, so every one is smooth.
  */
 
 import {
@@ -730,58 +729,73 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
 };
 
 /**
- * The Wave: the right hand raised, rocked three times, lowered. Declared only
+ * The Wave: the right hand raised, waved to and fro, lowered. Declared only
  * with the pose forearm's three parameters, because the validator rejects a
- * curve on an undeclared parameter and a bust has none of them (`defaultMotions`).
- * The switch is `linear` and ramps over the clip's first and last 0.15 s; the
- * clip's `fadeIn` / `fadeOut` equal that ramp, because a clip's fade blends
- * every curve, the switch included, and the absent fade (0.4 s) would stretch
- * the crossfade. Every curve is keyed 0 at both ends, so the clip starts and
- * ends at rest. The values are our own, picked by eye on street.
+ * curve on an undeclared parameter and a bust has none of them
+ * (`defaultMotions`). The switch is the raise itself (`forearm-pose.ts`), so
+ * it eases like any other curve: up in 0.4 s, down in half a second. The hand
+ * leads, tipping well out and less far in, where the face is, and the waves
+ * die down; the upper arm gives against it, and the head and the body lean
+ * away once and settle. Every curve is keyed 0 at both ends, so the clip
+ * starts and ends at rest. The values are our own, picked by eye on ember.
  */
 const WAVE: Record<string, IkiMotionClip[]> = {
   Wave: [
     {
       description:
         "Waves hello with the right hand: greeting, goodbye, getting attention.",
-      duration: 2.2,
-      fadeIn: 0.15,
+      duration: 2.9,
+      fadeIn: 0.1,
       fadeOut: 0.15,
       curves: [
-        {
-          parameter: P.ArmPoseRight,
-          interpolation: "linear",
-          keys: [
-            [0, 0],
-            [0.15, 1],
-            [2.05, 1],
-            [2.2, 0],
-          ],
-        },
-        {
-          parameter: P.ArmRight,
-          keys: [
-            [0, 0],
-            [0.4, 10],
-            [1.8, 10],
-            [2.2, 0],
-          ],
-        },
-        {
-          parameter: P.ArmPoseAngleRight,
-          keys: [
-            [0, 0],
-            [0.5, 0],
-            [0.7, 12],
-            [1.0, -12],
-            [1.3, 12],
-            [1.7, 0],
-            [2.2, 0],
-          ],
-        },
+        curve(
+          P.ArmPoseRight,
+          [0, 0],
+          [0.1, 0],
+          [0.5, 1],
+          [2.2, 1],
+          [2.7, 0],
+          [2.9, 0],
+        ),
+        curve(
+          P.ArmRight,
+          [0, 0],
+          [0.12, -2],
+          [0.52, 14],
+          [0.78, 10],
+          [1.04, 13],
+          [1.3, 10],
+          [1.56, 12.5],
+          [1.82, 10],
+          [2.15, 11],
+          [2.68, -1],
+          [2.9, 0],
+        ),
+        curve(
+          P.ArmPoseAngleRight,
+          [0, 0],
+          [0.3, -5],
+          [0.62, 13],
+          [0.88, -8],
+          [1.14, 13],
+          [1.4, -7],
+          [1.66, 11],
+          [1.92, -4],
+          [2.2, 3],
+          [2.6, 0],
+          [2.9, 0],
+        ),
         // The head tilts away from the raised hand, the body after it.
-        curve(P.AngleZ, [0, 0], [0.45, 8], [1.7, 7], [2.2, 0]),
-        curve(P.BodyAngleZ, [0, 0], [0.12, 0], [0.58, 3], [1.75, 3], [2.2, 0]),
+        curve(P.AngleY, [0, 0], [0.14, -3], [0.55, 4], [2.1, 2], [2.9, 0]),
+        curve(P.AngleZ, [0, 0], [0.12, -1.5], [0.58, 8], [2.15, 7], [2.9, 0]),
+        curve(
+          P.BodyAngleZ,
+          [0, 0],
+          [0.18, -0.5],
+          [0.7, 3],
+          [2.25, 2.6],
+          [2.9, 0],
+        ),
       ],
     },
   ],

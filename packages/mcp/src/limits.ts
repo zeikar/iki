@@ -28,8 +28,9 @@ export const MAX_ATLAS_SIDE = 4096;
 export const MAX_INPUT_PIXELS = 4096 * 4096;
 /** Aggregate decoded-pixel budget across ALL layers in one request. Layers
  *  decode one at a time, so it bounds the request's total work, not its peak
- *  memory. A full body's 21 layers at 1100 × 3650 decode 84.3 M px. */
-export const MAX_TOTAL_PIXELS = 128 * 1024 * 1024;
+ *  memory. A full body cut from a picture, 26 layers and two custom parts at
+ *  1400 × 3420, decodes 134.1 M px before a raised forearm or drawn eyes. */
+export const MAX_TOTAL_PIXELS = 256 * 1024 * 1024;
 /** Max length (bytes) of the base64 atlas data URI embedded in the model,
  *  summed over its pages. Sized for the loop's lossless re-rig of a full body:
  *  measured on bob's layers, a lossless atlas costs 1.56 data-URI bytes per

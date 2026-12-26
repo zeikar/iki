@@ -66,6 +66,22 @@ export const SHUT_BY: ReadonlyMap<string, string> = new Map([
   ]),
 ]);
 
+/**
+ * The forearms a raise flattens on purpose (`forearm-pose.ts`), each with its
+ * switch and the end of it, 0 or 1, where the part is as drawn. Off that end
+ * it is shortened toward the elbow, then gone. Only a model with the pose
+ * forearm declares the switch.
+ */
+export const RAISED_BY: ReadonlyMap<
+  string,
+  { parameter: string; drawnAt: 0 | 1 }
+> = new Map([
+  ["forearm_L", { parameter: P.ArmPoseLeft, drawnAt: 0 }],
+  ["forearm_R", { parameter: P.ArmPoseRight, drawnAt: 0 }],
+  ["forearm_pose_L", { parameter: P.ArmPoseLeft, drawnAt: 1 }],
+  ["forearm_pose_R", { parameter: P.ArmPoseRight, drawnAt: 1 }],
+]);
+
 /** Back to front. `@ikijs/mcp`'s composer draws in the same order. */
 export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "hair_back", family: "hair_back" },

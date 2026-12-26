@@ -37,9 +37,9 @@
  *
  * A drawn arm (`drawnArms`, `checkDrawnArms`) is the other reading: a picture
  * that drew the arm away from the body gives its shoulder, and the layer is
- * one rigid meshless part `arm_X` on `armDeformer_X` alone, the pose forearm's
- * shape. It has no elbow to read off a hanging drawing, so no `forearm_X`,
- * `elbow_X` or ParamElbowX, and no pose forearm (it hangs from an elbow).
+ * one rigid meshless part `arm_X` on `armDeformer_X` alone. It has no elbow to
+ * read off a hanging drawing, so no `forearm_X`, `elbow_X` or ParamElbowX, and
+ * no pose forearm (it hangs from an elbow).
  *
  * Signs: ParamArmX + raises the arm outward on either side, in degrees 1:1.
  * A rotation is CCW-positive, so an arm whose shoulder lies right of the
@@ -325,9 +325,9 @@ function meshOf(vertices: number[], indices: number[]): IkiMesh {
  * cap radius inward, both at the seam's row, kept inside the crop. Their
  * texture rect is the host's, as every part's is: all take the crop's
  * (`partIdsOfRole`). With a `poseSwitch` (the arm has a pose forearm,
- * `forearm-pose.ts`), the cap and the forearm fade out on it, 1 to 0, as the
- * pose forearm fades in: the pair is exclusive by construction. The upper arm
- * never swaps.
+ * `forearm-pose.ts`), the cap fades out on it, 1 to 0: it turns under the
+ * upper arm, where the pose forearm's own elbow end covers the joint once
+ * raised. The generator gives the forearm its keyforms on the switch.
  */
 export function armParts(
   role: ArmRole,
@@ -448,7 +448,6 @@ export function armParts(
       ids.forearmDeformer,
       order + 1,
       meshOf(band(seam, -0.5), quad),
-      true,
     ),
     part(role, ids.armDeformer, order + 2, meshOf(band(0.5, seam), quad)),
   ];
@@ -582,8 +581,8 @@ export function drawnArmGeometry(
   return { shoulder, side: shoulder.x > bodyAxisX ? 1 : -1 };
 }
 
-/** The drawn arm's one part over its crop's box, meshless like the pose
- *  forearm's, on `armDeformer_X`. Its texture rect is the host's. */
+/** The drawn arm's one part over its crop's box, meshless, on
+ *  `armDeformer_X`. Its texture rect is the host's. */
 export function drawnArmPart(
   role: ArmRole,
   layer: LayerInput,

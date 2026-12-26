@@ -17,7 +17,7 @@ each constant is what it is.
 | `torso.ts`            | the torso's turn as a projected rotation (`body.angle`): the chest's depth and width off the layers, its travel, the angle held short of a fold                |
 | `legs.ts`             | the standing legs (`legs.sway`): the hips' poses over planted feet, how far each point goes with them                                                          |
 | `arms.ts`             | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
-| `forearm-pose.ts`     | the pose forearm: a second, raised forearm swapped in at the elbow, rocked about it                                                                            |
+| `forearm-pose.ts`     | the pose forearm: a second, raised forearm: the raise that brings it in at the elbow, its rock about it                                                        |
 | `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
 | `fields.ts`           | one displacement field per family, off the profile                                                                                                             |
 | `projection.ts`       | the turn and the nod as a projected rotation (`turn.angle`, `nod.angle`): the head measured off the layers, each surface's travel round it                     |
@@ -1208,24 +1208,37 @@ draws over the cap.
 
 **The pose forearm.** A `forearm_pose_L` / `forearm_pose_R` layer (it needs
 its arm: `auto-rig: forearm_pose_L needs an arm_L layer …`) is a second
-forearm drawn raised, standing up from the elbow, that swaps in for the
-hanging one (`forearm-pose.ts`). Its geometry is the shoulder rule run from
+forearm drawn raised, standing up from the elbow, that takes the hanging
+one's place as the arm goes up (`forearm-pose.ts`). Its geometry is the shoulder rule run from
 the bottom: r_e is half the median width over the rows 0.10–0.30 of the
 crop's height up from the crop's bottom, and the pivot lies r_e above the last
 painted row, at the run centre of the row the pivot lands in. The rig does not use that pivot: the part sits on
 `armPoseDeformer_X`, a child of `armDeformer_X` pivoting at A's elbow, so
 `ParamElbowX` never moves it and the shoulder still carries it; the
 composer puts the drawing's elbow end on that pivot and `measure_layers`
-warns when it is off. The part has no mesh: the engine draws a meshless part
-as its full-box quad with its texture rect, and a rigid part needs no more.
-The swap is a pair of opacity bindings on `ParamArmPoseX`: A's forearm and
-elbow cap go 1 → 0, the pose forearm 0 → 1, exclusive by construction (the
-upper arm never swaps).
+warns when it is off. The part's mesh is one quad.
 
-| Parameter                                   | Name                                | Range, default | Does                                                        |
-| ------------------------------------------- | ----------------------------------- | -------------- | ----------------------------------------------------------- |
-| `ParamArmPoseL` / `ParamArmPoseR`           | Arm Pose L / Arm Pose R             | 0..1, 0        | 0 the hanging forearm, 1 the drawn one, a crossfade between |
-| `ParamArmPoseAngleL` / `ParamArmPoseAngleR` | Arm Pose Angle L / Arm Pose Angle R | −15..15, 0     | the pose forearm about the elbow, 1° per unit               |
+**The raise.** `ParamArmPoseX` is the arm swinging up toward the viewer, seen
+from the front (`raiseWarp`, 1D `warps` on the two forearms). `v` of the way up
+a forearm shows |cos(πv)| of its length, stops every 0.125, never under
+`SHORTEST` (0.2, our own, picked by eye on ember: a forearm pointing at the
+viewer still shows its hand). The hanging one shortens toward the elbow over
+0..0.5, along the line from the elbow to the middle of its paint
+(`hangingAxis`);
+its rows close up and slide along that line, so the elbow's row stays whole and the
+seam with the upper arm does not open; the pose forearm grows along
+the upright over 0.5..1. On the other's half each is flattened onto the elbow,
+where nothing is drawn, and they change places within 0.01 of the middle, both
+short: neither is ever translucent. The elbow cap, which turns under the upper
+arm, still fades 1 → 0; the upper arm stays. Until editor 0.57.0 the switch was a
+crossfade of the two, and a wave showed both hands for its first frames. The
+fold report exempts the two (`RAISED_BY`), and no patch may land off the stop
+where they are as drawn.
+
+| Parameter                                   | Name                                | Range, default | Does                                                                |
+| ------------------------------------------- | ----------------------------------- | -------------- | ------------------------------------------------------------------- |
+| `ParamArmPoseL` / `ParamArmPoseR`           | Arm Pose L / Arm Pose R             | 0..1, 0        | 0 the hanging forearm, 1 the drawn one, the arm swinging up between |
+| `ParamArmPoseAngleL` / `ParamArmPoseAngleR` | Arm Pose Angle L / Arm Pose Angle R | −15..15, 0     | the pose forearm about the elbow, 1° per unit                       |
 
 A positive value tips the raised hand outward, away from the body, mirrored
 per side. The pose forearm points up from its pivot where the hanging
@@ -1246,8 +1259,8 @@ row]` inside that arm layer's `bbox`. It is an input, not a role: the layer
 keeps its role (`arm_L` / `arm_R`: its draw order after the body, the body
 requirement, the parameter ids), and a drawn arm is not told from a hanging
 one by its shape. A given side rigs as one rigid meshless part `arm_X` (the
-role's own id alone: no `forearm_X`, no `elbow_X`) on `armDeformer_X`, as the
-pose forearm is one meshless part; the engine draws it as its full-box quad.
+role's own id alone: no `forearm_X`, no `elbow_X`) on `armDeformer_X`; the engine draws it as its
+full-box quad.
 `armDeformer_X` hangs from `bodyWarp` with its pivot at the given pixel's
 centre, on the 0.01 grid, and that pivot joins the body warp's, so the arm
 rides the upper body as a hanging one. It has the one `rotate` binding on
@@ -1458,7 +1471,7 @@ Retune the layout or `rigPlan` and re-rig to apply it to the new shape.
   Every op is checked before any keyform changes: a refusal rigs nothing.
 - **Refused** — a malformed op or unknown key, target, role or stop; the rest
   stop (the drawn art; patch a stop at ±30 instead); a part's by-design
-  closure (`SHUT_BY` at 0), which the fold check exempts unless the part is
+  closure (`SHUT_BY` at 0, `RAISED_BY` off its drawn end), which the fold check exempts unless the part is
   turned inside out there, so a collapse made there would never be reported; a region that catches none of the target's points.
   Each throws `PatchError`, `patches[i]…`, naming what there is instead.
 - **Echo** — `options.onPatchesApplied` gets a `PatchReport` per op: points
@@ -1519,7 +1532,7 @@ layer's), the role whose layer it is fixed against, where it meets that layer
   (finite, inside the parameter's range, strictly ascending, amount 0..1; an
   unknown key inside a stop is refused too, stricter than the format, as
   generator inputs are). Once the part is placed, a `by` role that yields a
-  clipped part (`iris_L`), a part without a mesh (`forearm_pose_L`) or an arm
+  clipped part (`iris_L`), a part without a mesh (a drawn arm) or an arm
   behind the body (`armsBehind`) is refused at `customParts[i].occlusion.by[j]`,
   naming the part, since the format would refuse that occluder.
 
@@ -1897,7 +1910,7 @@ refusal rigs nothing.
   | Custom parts          | any `customParts` id                                                                                | bakeable, as always; one on `bodyWarp` on a declared parameter only                                                                               |
   | Face plate            | `face`, `blush_*`                                                                                   | refused: the features over the plate ride their own lattices and would not follow it; the plate masks a brow and carries the neck and ear islands |
   | Feature-lattice parts | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_*`, `brow_*`, `nose`, the mouths and the lip set | refused: each hangs on a `warp2d` sized to its own reach that pins what leaves it, with no closed form here                                       |
-  | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_pose_*`                                                   | refused: one crop cut into three parts on two chained matrix deformers; the pose forearm has no mesh                                              |
+  | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_pose_*`                                                   | refused: one crop cut into three parts on two chained matrix deformers; the pose forearm swings on the elbow                                      |
   | Anything else         | an eye set's parts, an unknown id                                                                   | refused                                                                                                                                           |
 
   A bakeable role the layer set lacks is refused by name. A role part named
@@ -2544,14 +2557,14 @@ Keys are `[t s, value]`.
   and `Wave` only when `ParamArmR`, `ParamArmPoseR` and `ParamArmPoseAngleR`
   are all declared: the validator rejects a curve on an undeclared parameter,
   and a bust has none of them. "Waves hello with the right hand: greeting,
-  goodbye, getting attention.", 2.2 s: the switch linear, 0 → 1 over the
-  first 0.15 s, held, 1 → 0 over the last 0.15 s; `ParamArmR` a small lift
-  (10) through the wave; `ParamArmPoseAngleR` three rocks (±12) between 0.5
-  and 1.7 s; the head tilted away from the hand (`ParamAngleZ` 8), the body
-  after it (`ParamBodyAngleZ` 3). Every curve is keyed 0 at its first and last key. `fadeIn` and
-  `fadeOut` equal the switch's ramp (0.15 s), because a clip's fade blends
-  every curve, the switch included, and the default 0.4 s would stretch the
-  crossfade. The values are our own, picked by eye on street.
+  goodbye, getting attention.", 2.9 s: the raise from 0.1 to 0.5 s, held, lowered from 2.2 to 2.7 s;
+  `ParamArmR` lifted to 14 with it and giving 3 or so against each rock;
+  `ParamArmPoseAngleR` three rocks and a small last one between 0.3 and 2.2 s, 13
+  out and 8 in, where the face is, dying down; the head up a little
+  and tilted away from the hand (`ParamAngleY` 4, `ParamAngleZ` 8), the body after
+  it (`ParamBodyAngleZ` 3). Every curve is keyed 0 at its first and last key. The fades are short (0.1 and 0.15 s): a
+  clip's fade blends every curve, the raise included, and it eases by itself. The
+  values are our own, picked by eye on ember.
 - **Blends.** EyeOpen multiplies, so the procedural blink keeps running
   under it and at 0 the eyes stay shut. MouthOpenY overwrites, and a host's
   lip-sync, written after the expression, wins. Every other term adds onto a
@@ -2576,7 +2589,8 @@ Keys are `[t s, value]`.
   0.15 s), the body follows the head by about 0.1 s, and it passes rest once
   before it settles, or comes back slowly. BodyAngleY + hardly raises the body
   and − sinks it a good deal, so what is to be seen of the body dips. The arms
-  stay within ±12, the drawn arms' range. A motion with a feeling in it
+  stay within ±12, the drawn arms' range, but in the Wave, which a drawn arm
+  never has. A motion with a feeling in it
   (Flinch, Bounce, Droop, Wink, Giggle, TurnAway) moves the eyes and the mouth
   too, and all but Giggle the brows: on the head and the body alone TurnAway sulked under a blank
   face. An expression adds onto them. Nod, Shake, Tilt and Bow leave the mouth
@@ -2595,9 +2609,8 @@ Keys are `[t s, value]`.
   `DEFAULT_FADE_SECONDS` (0.4 s). Every motion sets its own fade-in (0.05 to
   0.25 s), because the default would still be damping the opening move; the
   fade-out is the default, but for Flinch (0.2 s) and Wink (0.25 s). The Wave
-  fades in and out over its switch's 0.15 s ramp, and its switch curve is
-  `linear`, so the crossfade lasts exactly the ramp. No loop sets a fade, so a
-  switch into one takes the full 0.4 s, not capped by the clip. No other curve
+  fades out in 0.15 s, since its raise eases by itself. No loop sets a fade, so a
+  switch into one takes the full 0.4 s, not capped by the clip. No curve
   sets an interpolation, so each is `smooth`.
 - **How the values were picked.** By eye. The first set (2026-10) moved the
   brows and the mouth alone, and at the size a face has in a chat window `sad`,
@@ -2851,9 +2864,9 @@ Keys are `[t s, value]`.
 - The arms draw behind the face, the front hair and the `hair_side_*` locks, so
   a raised hand can go under a lock or the front hair's strands; the pose
   forearm draws above them all.
-- The swap is a crossfade, so midway both forearms show at half strength, and
-  a clip interrupted mid-wave fades the switch back over its fade rather than
-  snapping it.
+- The raise shortens the drawings and does not turn them: midway the hand is
+  squashed for a frame or two, and a host that holds `ParamArmPoseX` between its
+  ends shows it so. A clip interrupted mid-wave lowers the arm over its fade.
 - The legs stand still unless `legs.sway` is raised, and never step: under it the
   feet hold still, a sink shortens each leg as drawn by about a twentieth, the
   knees going apart over it, and a leg drawn crossed over the other or bent is
@@ -2898,8 +2911,7 @@ Keys are `[t s, value]`.
   and that has limits. The part is hidden only where the named roles are drawn
   at least half opaque at the pose, with a hard edge at that contour. The
   amount follows one parameter, linearly. No custom part can be the cover, only
-  a role, and not a role whose part is clipped or has no mesh (the irises, the
-  pose forearm). Where the part has left, the cover's own art shows. The gate
+  a role, and not a role whose part is clipped or has no mesh (the irises, a drawn arm). Where the part has left, the cover's own art shows. The gate
   does not limit where the amount starts to rise or how wide the band is;
   `HIDDEN` reports both.
 - A custom part has no spring of the rig's: it moves with the head and with

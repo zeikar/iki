@@ -15,6 +15,8 @@ import {
   ROLE_TABLE,
 } from "@ikijs/editor";
 import { ARM_WIDTH, SHOULDER_DROP } from "../src/compose-arms";
+import { coversSteadily } from "../src/custom-gate";
+import { formatFoldReport } from "../src/fold-report";
 import {
   CANVAS,
   ORDER,
@@ -804,28 +806,29 @@ describe("end to end", () => {
     const model = parseIkiModel(
       JSON.parse(fs.readFileSync(rigged.path, "utf8")),
     );
-    const bindingsOf = (id: string) =>
-      model.parts.find((p) => p.id === id)!.bindings;
+    const partOf = (id: string) => model.parts.find((p) => p.id === id)!;
     for (const side of ["L", "R"]) {
-      expect(bindingsOf(`forearm_pose_${side}`)).toEqual([
-        {
-          parameter: `ParamArmPose${side}`,
-          channel: "opacity",
-          from: 0,
-          to: 1,
-        },
-      ]);
-      for (const id of [`forearm_${side}`, `elbow_${side}`]) {
-        expect(bindingsOf(id), id).toContainEqual({
-          parameter: `ParamArmPose${side}`,
-          channel: "opacity",
-          from: 1,
-          to: 0,
-        });
+      for (const id of [`forearm_pose_${side}`, `forearm_${side}`]) {
+        expect(
+          partOf(id).warps!.map((w) => w.parameter),
+          id,
+        ).toEqual([`ParamArmPose${side}`]);
       }
     }
+    // To the custom gate, what a raise takes away is no cover; the upper arm is.
+    for (const id of ["forearm_R", "forearm_pose_R"]) {
+      expect(coversSteadily(partOf(id)), id).toBe(false);
+    }
+    expect(coversSteadily(partOf("arm_R"))).toBe(true);
     expect(model.parameters.map((p) => p.id)).toContain("ParamArmPoseR");
     expect(Object.keys(model.motions ?? {})).toContain("Wave");
+    // The raise flattens both forearms by design: a closure, no finding.
+    expect(
+      rigged.folds.offenders.filter((t) => /forearm/.test(t.target.id)),
+    ).toEqual([]);
+    expect(formatFoldReport(rigged.folds, model.canvas).join("\n")).toContain(
+      "forearm_pose_R 0 off ParamArmPoseR=1",
+    );
   }, 120_000);
 });
 

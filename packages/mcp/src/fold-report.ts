@@ -4,7 +4,7 @@
  * the text lines both tools print it as.
  */
 
-import { SHUT_BY } from "@ikijs/editor";
+import { RAISED_BY, SHUT_BY } from "@ikijs/editor";
 import {
   checkFolds,
   foldPoses,
@@ -26,7 +26,8 @@ const CLOSURE_FLOOR = -0.01;
 /**
  * `checkFolds` over `foldPoses(model)` then one pose per `extraValues` set,
  * appended as given (a set equal to a default pose is checked twice), with
- * the auto-rig's by-design closures (`SHUT_BY`) kept out of `worst`.
+ * the auto-rig's by-design closures (`SHUT_BY`, and a forearm shortened by
+ * the raise, `RAISED_BY`) kept out of `worst`.
  */
 export function checkModelFolds(
   model: IkiModel,
@@ -41,6 +42,13 @@ export function checkModelFolds(
     // are shut-mouth poses too.
     expected: (target, _pose, value) => {
       if (target.kind !== "part") return false;
+      const raise = RAISED_BY.get(target.id);
+      if (raise !== undefined) {
+        return (
+          declared.has(raise.parameter) &&
+          value(raise.parameter) !== raise.drawnAt
+        );
+      }
       const shutBy = SHUT_BY.get(target.id);
       return (
         shutBy !== undefined && declared.has(shutBy) && value(shutBy) === 0
@@ -96,7 +104,13 @@ export function formatFoldReport(
     if (t.expected === undefined) return [];
     if (t.expected.ratio >= report.thresholds.collapse) return [];
     const shutBy = SHUT_BY.get(t.target.id);
-    const at = shutBy === undefined ? "" : ` at ${shutBy}=0`;
+    const raise = RAISED_BY.get(t.target.id);
+    const at =
+      raise !== undefined
+        ? ` off ${raise.parameter}=${raise.drawnAt}`
+        : shutBy === undefined
+          ? ""
+          : ` at ${shutBy}=0`;
     return [`${t.target.id} ${ratioText(t.expected.ratio)}${at}`];
   });
   if (closures.length > 0) {

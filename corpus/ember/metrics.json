@@ -3,11 +3,11 @@
     "width": 1400,
     "height": 3420
   },
-  "partCount": 36,
-  "parameterCount": 37,
-  "atlasBytes": 1852606,
-  "modelBytes": 3563694,
-  "modelSha256": "2498dd6164fa17b52a6828e4bd59a9466aec10fa921346df1691d6e1c5578838",
+  "partCount": 37,
+  "parameterCount": 39,
+  "atlasBytes": 1902126,
+  "modelBytes": 3615819,
+  "modelSha256": "090925696854b92a2a9db35f376d6dc3dc7afb1653e6e6b7640a64bf315a5b2a",
   "turn": {
     "achieved": {
       "eyeShift": 0.281,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2368,
+    "poses": 2372,
     "offenders": []
   },
   "physics": [
@@ -367,7 +367,8 @@
     "Wink",
     "Giggle",
     "Bow",
-    "TurnAway"
+    "TurnAway",
+    "Wave"
   ],
   "loops": [
     "Listening",
@@ -389,7 +390,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 2420,
+    "poses": 2424,
     "parts": [
       {
         "id": "skirt",

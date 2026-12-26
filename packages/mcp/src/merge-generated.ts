@@ -1018,8 +1018,8 @@ export function warpDrawing(
  */
 export const NOT_DRAWN_AT_REST: ReadonlyMap<string, string> = new Map([
   ["mouth_open", "faded out at rest"],
-  ["forearm_pose_L", "faded out at rest"],
-  ["forearm_pose_R", "faded out at rest"],
+  ["forearm_pose_L", "flat until the arm goes up"],
+  ["forearm_pose_R", "flat until the arm goes up"],
   ["blush_L", "drawn at the profile's rest opacity, not its file's"],
   ["blush_R", "drawn at the profile's rest opacity, not its file's"],
   ...[...LIP_ROLES, ...LIP_INSIDE_ROLES].map((role): [string, string] => [

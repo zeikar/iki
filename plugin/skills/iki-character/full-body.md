@@ -7,8 +7,7 @@ to Steps 0–3.
 
 ## When
 
-When `SKILL.md`'s "Which route" sends a full body here: the user wants a hand
-that waves, has no Gemini key, or wants the whole figure of a character the
+When `SKILL.md`'s "Which route" sends a full body here: the user has no Gemini key, or wants the whole figure of a character the
 import skill's `full-figure.md` cannot take. Any other full body is split from
 one picture, which looks better. A full body made of parts is a `canvasHeight`
 over 1100 plus an `arm.png`. A full body also draws a pose forearm

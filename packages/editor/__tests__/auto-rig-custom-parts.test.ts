@@ -521,14 +521,15 @@ describe("customParts in the generated rig", () => {
     });
 
     it("refuses a role with a meshless part, naming the part", () => {
-      const pose = fullBody({ arms: true, poses: true });
+      const { bbox } = fb.layers.find((l) => l.role === "arm_L")!;
       expect(() =>
-        generateIkiFromLayerSet(pose.layers, pose.canvas, {
-          ...pose.options,
+        generateIkiFromLayerSet(fb.layers, fb.canvas, {
+          ...fb.options,
+          drawnArms: { L: { shoulder: [bbox.x + 20, bbox.y + 20] } },
           customParts: [
             {
               ...fbRibbon({
-                by: ["forearm_pose_L"],
+                by: ["arm_L"],
                 parameter: "ParamAngleX",
                 stops,
               }),
@@ -536,7 +537,7 @@ describe("customParts in the generated rig", () => {
           ],
         }),
       ).toThrow(
-        /^customParts\[0\]\.occlusion\.by\[0\] "forearm_pose_L" yields part "forearm_pose_L", which has no mesh/,
+        /^customParts\[0\]\.occlusion\.by\[0\] "arm_L" yields part "arm_L", which has no mesh/,
       );
     });
 

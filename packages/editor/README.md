@@ -99,8 +99,8 @@ the head and arm pivots. `arm_L` / `arm_R`, each a whole arm drawn hanging with 
 shoulder at the top, hang from it too: each becomes an elbow cap, an upper
 arm and a forearm cut from the one crop, turning about the shoulder and the
 elbow on `ParamArmL/R` and `ParamElbowL/R`. An arm needs a `body`.
-`forearm_pose_L` / `forearm_pose_R`, a second forearm drawn raised, swap in for
-the hanging one at the elbow on `ParamArmPoseL/R` and rock on
+`forearm_pose_L` / `forearm_pose_R`, a second forearm drawn raised, take the hanging one's
+place as `ParamArmPoseL/R` swings the arm up at the elbow, and rock on
 `ParamArmPoseAngleL/R`; a model with them also declares a `Wave` motion. A
 pose forearm needs its arm.
 

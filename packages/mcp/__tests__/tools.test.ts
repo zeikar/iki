@@ -1486,7 +1486,7 @@ describe("autoRigFromLayers", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("refuses a request once its decoded pixels pass 128 Mi", async () => {
+  it("refuses a request once its decoded pixels pass 256 Mi", async () => {
     const dir = tmpDir();
     const big = await writeLayerPng(
       dir,
@@ -1495,7 +1495,7 @@ describe("autoRigFromLayers", () => {
       { w: 4096, h: 4096 },
     );
     const outPath = path.join(dir, "model.iki");
-    // Eight 4096² decodes reach 128 Mi exactly; the ninth passes it.
+    // Sixteen 4096² decodes reach 256 Mi exactly; the seventeenth passes it.
     const fileNames = [
       "face",
       "eye_L",
@@ -1506,6 +1506,14 @@ describe("autoRigFromLayers", () => {
       "iris_R",
       "brow_L",
       "brow_R",
+      "nose",
+      "hair_front",
+      "hair_back",
+      "lash_L",
+      "lash_R",
+      "arm_L",
+      "arm_R",
+      "forearm_pose_R",
     ];
 
     const result = await autoRigFromLayers({
@@ -1514,7 +1522,7 @@ describe("autoRigFromLayers", () => {
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toBe("total decoded pixels exceed 134217728");
+    expect(result.error).toBe("total decoded pixels exceed 268435456");
     expect(fs.existsSync(outPath)).toBe(false);
   });
 

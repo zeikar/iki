@@ -58,6 +58,7 @@ export {
 export {
   LIP_INSIDE_ROLES,
   ROLE_TABLE,
+  RAISED_BY,
   SHUT_BY,
   clipMaskOf,
   isLipInsideRole,

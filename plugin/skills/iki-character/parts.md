@@ -10,16 +10,16 @@ the bangs to fix a place on them (cut again, or a script of your own, below).
 
 The files are the **iki-import-illustration** skill's unless a row says otherwise.
 
-| the character needs                                 | read                                                                    |
-| --------------------------------------------------- | ----------------------------------------------------------------------- |
-| a mouth in the picture's own style                  | `custom-mouth.md` (the bundled lip set costs nothing: offer that first) |
-| a mouth that cannot fold (a dot, a `:3`, fangs)     | "A mouth that cannot fold" below                                        |
-| eyes for `squeeze`, `laugh` or `surprised`          | `expression-eyes.md`                                                    |
-| hair or clothes that another part hides             | `hidden-paint.md`                                                       |
-| the cloth behind a ribbon or a brooch, so it swings | `full-figure.md`, section 4; its movement: `extra-channels.md` here     |
-| a skirt that swings                                 | `skirt.md` here                                                         |
-| something the picture lacks (a hairpin, a hat)      | "A new part" below                                                      |
-| a hand that waves                                   | not on a picture yet: see `SKILL.md`, "Which route"                     |
+| the character needs                                 | read                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| a mouth in the picture's own style                  | `custom-mouth.md` (the bundled lip set costs nothing: offer that first)       |
+| a mouth that cannot fold (a dot, a `:3`, fangs)     | "A mouth that cannot fold" below                                              |
+| eyes for `squeeze`, `laugh` or `surprised`          | `expression-eyes.md`                                                          |
+| hair or clothes that another part hides             | `hidden-paint.md`                                                             |
+| the cloth behind a ribbon or a brooch, so it swings | `full-figure.md`, section 4; its movement: `extra-channels.md` here           |
+| a skirt that swings                                 | `skirt.md` here                                                               |
+| something the picture lacks (a hairpin, a hat)      | "A new part" below                                                            |
+| a hand that waves                                   | "A hand that waves" below; a full body whose arms hang as layers of their own |
 
 ## Drawing it
 
@@ -51,6 +51,37 @@ Draw that root stretch at least a tenth of the face's width past where the part 
 
 Put the drawing on a transparent canvas of the layers' size, where it sits on the
 character, in a folder that is not the layers' own.
+
+## A hand that waves
+
+The picture's arm hangs; the raised forearm is a second drawing that takes its
+place from the elbow up, `forearm_pose_R.png` among the layers (the arm on the
+viewer's LEFT, the one the Wave motion plays; `_L` is the other and needs a
+drawing only if a host will raise it). It needs an arm the rig bends at the elbow:
+`arm_R.png` cut as a layer, hanging, and not given in `drawnArms`. A bust has none.
+Needs `@ikijs/mcp` 0.62.0. Done once, for Ember (`corpus/ember` in the Iki repo).
+
+1. **Draw it**, two variants, against the picture cropped to the hips (the sleeve is
+   too small to copy on a whole figure). Read the cuff off the picture first:
+
+> The attached picture is the CHARACTER. Draw ONE new piece for them: the raised forearm and hand of their RIGHT arm (the arm on the viewer's LEFT) as it looks when they wave hello, `<STYLE>`, exactly as in the attached picture, drawn on its own as a paper-doll piece: the forearm pointing straight UP, the open hand at the TOP of the image with the palm toward the viewer, fingers together and relaxed, the THUMB at the image's RIGHT. It wears the attached character's own sleeve: `<its colour and fit, then from the elbow to the wrist every trim, button and cuff, and which side each is on; bare skin if the sleeve ends above the elbow>`, then the bare hand in the same skin colour. At the BOTTOM a rounded, closed elbow end, outlined all the way round by its own line. SLENDER proportions: from the elbow end to the fingertips about five times as long as the elbow end is wide, the hand about a third of that length. Only the forearm and the hand: NO upper arm, NO shoulder, NO torso, NO head, NO hair. Transparent background, centred with margin on every side. A portrait image twice as tall as it is wide.
+
+2. **Pick** the one with the thumb on the right, a closed round elbow end, and the
+   picture's cuff. A thumb on the left is the other arm's: mirror it, if the cuff
+   allows. Word it as a paper doll, never "severed" or "cut off".
+3. **Put it on the elbow.** By a small script, trim the drawing and paste it on a
+   transparent canvas of the layers' size, anywhere near the arm. `measure_layers`
+   then says what is off: the width to scale it to (`w`), and, run again, where the
+   centre of its box goes (`cx`, `cy`; the `layout.` names are the composer's, here
+   they are your script's). Two runs, then no pivot or width warning.
+4. **Its length.** A drawing comes out long: Ember's reached a fifth past her
+   hanging hand, and waving in, it covered her cheek. When the length warning
+   stands, or the fingertips pass the mouth, do not draw again: shorten a plain
+   stretch of the sleeve between the elbow and the cuff (hers to 0.72), so the hand
+   and the cuff keep their size, and measure again.
+5. **Rig** with the layer beside the others, and render `ParamArmPoseR` at 0, 0.25,
+   0.5, 0.75 and 1, then 1 with `ParamArmR` 14 and `ParamArmPoseAngleR` at -8 and 13. The arm swings up as one arm, the elbow is round and closed, the sleeve
+   steps nowhere, and the hand stays off the face. Then play Wave.
 
 ## A mouth that cannot fold
 

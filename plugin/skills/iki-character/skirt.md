@@ -39,8 +39,8 @@ higher. Arms are drawn over it when they are over the body.
 
 Room: a skirt swings wide of the figure. When the crown, the hands or the hem
 come within about 6 % of the canvas's edge, pad every layer by the same offset
-before the rig (no side may pass 4096 px, nor all layers together 134,217,728
-px), and move every canvas-px input with them: `tie`, a target's `box`, `meshes`
+before the rig (no side may pass 4096 px, nor all layers together 268,435,456
+px, half that before `@ikijs/mcp` 0.62.0), and move every canvas-px input with them: `tie`, a target's `box`, `meshes`
 rows, `closedMouth` and its ink PNG, `drawnArms`, the `crop` of every render.
 
 ## The channels

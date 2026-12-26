@@ -481,12 +481,12 @@ const STANDARD_PARAMETER_INFO: StandardParameterInfo[] = [
   {
     id: StandardParameter.ArmPoseLeft,
     description:
-      "Left pose-forearm switch, 0..1; 0 the hanging forearm, 1 the drawn pose forearm, between them a crossfade of the two. Declared by auto-rigged models with a pose forearm.",
+      "Left pose-forearm switch, 0..1; 0 the hanging forearm, 1 the drawn pose forearm, between them the arm swinging up: the hanging one shortens to the elbow over the first half, the drawn one grows from it over the second. Declared by auto-rigged models with a pose forearm.",
   },
   {
     id: StandardParameter.ArmPoseRight,
     description:
-      "Right pose-forearm switch, 0..1; 0 the hanging forearm, 1 the drawn pose forearm, between them a crossfade of the two. Declared by auto-rigged models with a pose forearm.",
+      "Right pose-forearm switch, 0..1; 0 the hanging forearm, 1 the drawn pose forearm, between them the arm swinging up: the hanging one shortens to the elbow over the first half, the drawn one grows from it over the second. Declared by auto-rigged models with a pose forearm.",
   },
   {
     id: StandardParameter.ArmPoseAngleLeft,

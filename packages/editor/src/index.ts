@@ -92,6 +92,7 @@ export {
   resolveRigPlanValues,
   ROLE_TABLE,
   RigPlanError,
+  RAISED_BY,
   SHUT_BY,
   TurnTargetError,
   armGeometry,
