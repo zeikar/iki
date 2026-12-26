@@ -305,3 +305,5 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 ## 许可证
 
 MIT © Zeikar
+
+示例角色同样采用 MIT 许可：包括 [`examples/playground/public`](./examples/playground/public) 里的 `.iki` 模型，以及 [`corpus`](./corpus) 里用来绑定它们的图片和图层。你可以把它们用在自己的应用里，可以修改，也可以商用分发，只需保留[许可声明](./LICENSE)。[用 Iki 做出的作品](#made-with-iki)中展示的内容归各自作者所有。

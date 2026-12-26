@@ -305,3 +305,5 @@ Live2D Cubism は業界標準で、Iki よりはるかに成熟しています�
 ## ライセンス
 
 MIT © Zeikar
+
+サンプルキャラクターも MIT です。対象は [`examples/playground/public`](./examples/playground/public) の `.iki` モデルと、その元になった [`corpus`](./corpus) の絵とレイヤーです。自分のアプリでの利用も、改変も、商用での配布も自由です。[ライセンス表示](./LICENSE)だけ残してください。[Iki で作られた作品](#made-with-iki)で紹介しているものは、それぞれの作者に帰属します。

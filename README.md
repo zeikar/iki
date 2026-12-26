@@ -414,3 +414,10 @@ Iki has its own open format and no importer for it.
 ## License
 
 MIT © Zeikar
+
+The sample characters are MIT too: the `.iki` models in
+[`examples/playground/public`](./examples/playground/public), and the pictures
+and layers they are rigged from in [`corpus`](./corpus). Use them in your own
+app, change them or ship them commercially; just keep the
+[license notice](./LICENSE). The work under [Made with Iki](#made-with-iki)
+belongs to its makers.

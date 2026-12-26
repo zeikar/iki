@@ -2,6 +2,8 @@
 
 Committed inputs for twelve characters, used as a regression baseline for the auto-rig and, for four of them, the illustration cut. Eight are part layers: each has `layers/*.png` (the role-named parts), `rig-plan.json` and, when a character has accepted patches, `patches.json` (only `kuro` today); a character with custom parts also has `custom-parts.json`, `custom/*.png` and `bakes.json`, `stella` her drawn expression eyes and two hand-tuned animations, `kuro` her drawn expression eyes, her closed mouth and animations of her own, and `ember` her closed mouth (below). The ninth, `twin-picture`, is one finished picture with the landmarks to cut it (below); the tenth, `twin-decomposed`, is that picture cut again with an image model's layer decomposition of it (below); the eleventh, `wave-arms`, is another picture cut with a decomposition that draws the arms as their own layer (below); the twelfth, `twin-features`, is Twin's picture cut with a decomposition and with the eyes and brows drawn as layers from a crop of the face (below). Stella's `layers/` also ship as the editor's sample layer set (`examples/editor/src/sample-layers.ts`, opened by `editor/?sample`), so a change to them changes what that link shows. Her star pin, a custom part here, is drawn back onto the bangs there.
 
+The characters (pictures, layers and the models rigged from them) are under the repo's [MIT license](../LICENSE).
+
 - `pnpm corpus` re-rigs every character, rewrites `examples/playground/public/<name>.iki` (twin-tails' is `hero.iki`, the name from when it was the site's hero) and `corpus/<name>/metrics.json`.
 - `pnpm corpus:check` re-rigs into `.corpus-check/` and diffs against the committed files.
 
