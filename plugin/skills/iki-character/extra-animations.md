@@ -6,7 +6,8 @@ ear flick, a tail's slow sway), and that must survive a re-rig. The rig writes i
 default expressions, motions and loops; the character's own go into the rig as
 `extraExpressions`, `extraMotions` and `extraLoops`, which merge into them, and
 the written `.iki` carries the result. Every step of the route
-taken (**iki-import-illustration**, or `parts.md` and the artist's pipeline)
+taken (**iki-import-illustration**, or the **iki-character-loop** skill's
+`whole-set.md` and the artist's pipeline)
 still runs; this file says what the animations add.
 
 ## When
@@ -125,4 +126,4 @@ curve may name, a loop's own rules); this file does not restate them.
 - `render_poses` cannot play an expression or a motion: it shows an
   expression's look only as a pose of the values its terms reach, passed as a
   `poses` entry. A motion or a loop is watched in a player: the playground
-  (Step 4) plays the model's expressions, motions and loops from its controls.
+  (`rig-options.md`, "Looking at the model") plays the model's expressions, motions and loops from its controls.

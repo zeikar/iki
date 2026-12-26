@@ -7,8 +7,8 @@ declares the parameter itself, bakes the hair or the body on it and, for a
 movement that should come by itself, gives it a spring; the written `.iki`
 carries the parameter, the warps and the spring, and a host (the playground's
 slider, an app) sets the value otherwise. Every
-step of the route taken (**iki-import-illustration**, or `parts.md` and the
-artist's pipeline) still runs; this file says what the channel adds.
+step of the route taken (**iki-import-illustration**, or the **iki-character-loop** skill's
+`whole-set.md` and the artist's pipeline) still runs; this file says what the channel adds.
 
 ## When
 

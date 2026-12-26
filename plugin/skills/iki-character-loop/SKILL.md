@@ -1,11 +1,11 @@
 ---
 name: iki-character-loop
-description: Drive a generator/critic loop that refines a rigged Iki character (`.iki`) until it matches a reference illustration. Draws a reference with the iki-create-image skill, then alternates the iki-character-artist agent (draws, composes, tunes, rigs) with the iki-character-critic agent (scores a rubric, emits typed findings) until the critic says ship and the user has nothing to add, or a cap is hit. The iki-character-appeal-critic judges the renders for appeal without the reference each round. Use when a character made of parts drawn one by one (iki-character's `parts.md` route, a full body among them) is renderable but not good-looking enough, or when the user asks to iterate such a character toward a target look; a character split from one picture is changed by drawing that picture again.
+description: Drive a generator/critic loop that refines a rigged Iki character (`.iki`) until it matches a reference illustration. Draws a reference with the iki-create-image skill, then alternates the iki-character-artist agent (draws, composes, tunes, rigs) with the iki-character-critic agent (scores a rubric, emits typed findings) until the critic says ship and the user has nothing to add, or a cap is hit. The iki-character-appeal-critic judges the renders for appeal without the reference each round. Use when a character made of parts drawn one by one (this skill's `whole-set.md`, a full body among them) is renderable but not good-looking enough, when the user asks to iterate such a character toward a target look, or for a new character that needs every part drawn on its own (a hand that waves, a full body without a Gemini key); a character split from one picture is changed by drawing that picture again.
 ---
 
 # Iki Character Loop (generator ↔ critic)
 
-`iki-character`'s parts route (`parts.md`: every part an image of its own)
+Drawing every part as an image of its own (`whole-set.md` beside this file)
 produces a _renderable_ character in one pass. This skill makes
 one that is _good_, by giving the process the two things a single pass lacks: a
 fixed target to aim at, and someone to say how far off it is.
@@ -147,15 +147,15 @@ gitignored, so an overwrite here has no repository copy to recover it from.
 `rig-plan.json` is the per-character rig tuning surface: the `rigPlan` of
 `auto_rig_from_layers` (its paths, and the recommended spans a retune stays
 inside, are in `plan-catalog`, below), where `{}` is the profile a
-character starts from, unless a `parts.md` single pass left its own plan there. Only the artist edits it, and only on a critic
+character starts from, unless a `whole-set.md` single pass left its own plan there. Only the artist edits it, and only on a critic
 `retune`. A `style.json` left by an earlier plugin is not read: move its knobs
-into `rig-plan.json` by the field map in the **iki-character** skill's `parts.md` (Step 3)
+into `rig-plan.json` by the field map in the **iki-character** skill's `rig-options.md` (`rigPlan`)
 and delete it. Step 0 also calls `describe_rig_plan` once and keeps its text as
 `plan-catalog` for every dispatch; a server without the tool predates 0.30.0
 (the plugin's own `.mcp.json` pin, until the adopt commit moves it):
 `plan-catalog` is then `unavailable`, the loop runs on, and item 7 routes every
 plan `retune` as `escalate`, naming that cause. `patches.json` holds the accepted
-patch ops (that skill's Step 3 `patches`), which only the patch gate (Step 1)
+patch ops (`patches` in that file), which only the patch gate (Step 1)
 adds to; the artist only drops from it, for a part it redraws.
 `patches-rejected.json` is your log of what the gate turned down on its own
 pairs (`judged:`) or with its batch (`batch:`), a re-rig stranded (`stale:`)
@@ -223,10 +223,9 @@ corrects it (`full-body.md` Step 2); after that the artist edits its
 **A character with custom parts** (a twin tail or a hairpin the role list has
 no name for) is opt-in, as a full body is. The user supplies
 `<workdir>/custom/` (the canvas-sized PNGs) and `<workdir>/custom-parts.json`
-(the `{ "customParts": [ … ] }` list the artist passes to the rig, as the
-**iki-character** skill's `parts.md` Step 3 says; a full body's `armsBehind` sits
-beside it, with or without a part) before the run, or they come from the
-**iki-character** run that made the character. The loop never draws, places or
+(the `{ "customParts": [ … ] }` list the artist passes to the rig, as the **iki-character** skill's `rig-options.md` says; a full body's `armsBehind` sits
+beside it, with or without a part) before the run, or they come from the single pass
+of `whole-set.md` that made the character. The loop never draws, places or
 seeds a custom part: the seed lines above create neither, so a character
 without custom parts never has them, and on a restart both are kept as they
 are, with `<workdir>/bakes.json` and the `custom/` bake files the artist makes

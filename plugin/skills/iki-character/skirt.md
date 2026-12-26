@@ -13,7 +13,7 @@ Needs `@ikijs/mcp` 0.58.0: an older server refuses a part on `bodyWarp` over
 
 The skirt becomes a custom part over the body, and the body needs what it hid.
 
-- **Drawn apart** (`parts.md`'s route): draw `body.png` in plain dark shorts to
+- **Drawn apart** (a character made part by part, `full-body.md`): draw `body.png` in plain dark shorts to
   mid-thigh under its top, with the outfit's legs, and the skirt alone, waistband
   to hem, against `reference-full.png`. Place the skirt on the body yourself, in
   a full-canvas layer of its own, its waistband over the shorts' top.

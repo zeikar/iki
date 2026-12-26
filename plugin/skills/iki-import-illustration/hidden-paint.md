@@ -115,7 +115,7 @@ everywhere else, no shadow, no gradient.
   `"key": "green"` or `"key": "magenta"`.
 
 **A third drawing, SIDES, for a fuller head turn.** `rigPlan: { "turn": {
-"angle": 28 } }` (the **iki-character** skill's `parts.md`, its field table; `@ikijs/mcp` 0.54.0)
+"angle": 28 } }` (the **iki-character** skill's `rig-options.md`, its field table; `@ikijs/mcp` 0.54.0)
 turns the head as a rotation: the far cheek narrows and the hair of the near side
 comes into view. Offer it when the user wants the head to turn further than the
 default rig does; a character the **iki-character** skill drew has it asked for

@@ -6,8 +6,8 @@ user-invocable: false
 
 # Iki Create Image
 
-The image leg of the Iki character pipeline. The **iki-character** skill owns
-_what_ to draw — the part prompts, their filenames and their pitfalls. This
+The image leg of the Iki character pipeline. The skills that call it own
+_what_ to draw — the prompts, their filenames and their pitfalls. This
 skill owns _how_ it gets drawn: the scripts, the model they run on, and what to
 do when Codex is not there.
 
@@ -73,7 +73,7 @@ Models are account-gated: a slug the plan does not carry fails the job with a
 ## The front reference
 
 The character's first image. **iki-character** splits it into the model's layers,
-so its pixels are the model; on that skill's `parts.md` route every part is drawn
+so its pixels are the model; in the **iki-character-loop** skill every part is drawn
 against it instead, so the set reads as one character (parts drawn from a style
 string alone drift: a photoreal iris on a flat cel-shaded face). Draw it
 **without** `--ref`, into the workdir:

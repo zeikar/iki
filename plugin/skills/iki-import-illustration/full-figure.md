@@ -28,9 +28,7 @@ The user did not ask for a bust, and the picture has all of this:
 
 Short of one of these, say which, and offer a bust crop through `SKILL.md`, or
 the picture drawn again if you drew it. With no Gemini key, offer the bust first
-too. For a hand that waves, or a user who wants the whole figure all the same, the
-**iki-character** skill's `parts.md` with its `full-body.md` draws every part
-anew: a character like the picture, not the picture itself, and some fifteen to
+too. For a hand that waves, or a user who wants the whole figure all the same, the **iki-character-loop** skill draws every part anew: a character like the picture, not the picture itself, and some fifteen to
 twenty billed images. Say so before offering it.
 
 **Needs.** `@ikijs/mcp` 0.60.0; `GEMINI_API_KEY`, since only the API request
@@ -215,7 +213,8 @@ beside 28 is two expressions.
 - `armsBehind` only where the picture draws the jacket over the sleeve
   (`full-body.md` Step 3 has what the arm's layer needs for it).
 - `turn.angle` and `nod.angle` only where `hair_back.png` is lit, as Step 8
-  says. What each field does and when to lower it: `parts.md`'s rig-plan table.
+  says. What each field does and when to lower it: `rigPlan` in the
+  **iki-character** skill's `rig-options.md`.
 - The movement of a ribbon: the **iki-character** skill's `extra-channels.md`,
   "A part worn on the body"; of a skirt: `skirt.md`. Rig once without them and
   look at the figure first: a fault in a layer is easier to see on parts that

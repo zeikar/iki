@@ -2,8 +2,8 @@
 
 The plan-retune path of the **iki-character** skill: how the artist picks the
 value of a `rigPlan` field it is about to retune, from renders, by a search of
-small comparisons with `render_rig_plan_ladder`. Every step of `parts.md` and
-the artist's pipeline still runs; this file says how the value is chosen.
+small comparisons with `render_rig_plan_ladder`. Every step of the **iki-character-loop** skill's
+`whole-set.md` and the artist's pipeline still runs; this file says how the value is chosen.
 
 ## When
 
@@ -82,7 +82,7 @@ rendered: take it as lost (it becomes the bound); it uses none of the four
 calls.
 
 The pick is applied once, at the search's end, as the plan retune is applied
-(in `parts.md` and the artist's Applying findings).
+(in `rig-options.md` and the artist's Applying findings).
 
 ## Reading one call
 

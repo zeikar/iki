@@ -120,7 +120,7 @@ hips … would fold …`), and nothing in the landmarks fixes it. Ask for a
   `@ikijs/mcp` 0.38.0 or later and the plugin's bundled server is older, so the
   plugin needs updating (or, in an Iki checkout, build the working tree with
   `pnpm --filter @ikijs/mcp build` and drive `packages/mcp/dist/cli.js` over
-  stdio as the **iki-character** skill's `parts.md` Prerequisites show). Do not try to cut
+  stdio as the **iki-character** skill's `rig-options.md` shows). Do not try to cut
   the picture by other means.
 - **A browser** (Chrome, Edge or Chromium) for `render_poses` (Step 9); set
   `CHROME_PATH` for a non-standard install.
