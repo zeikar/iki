@@ -1,5 +1,18 @@
 # @ikijs/mcp
 
+## 0.62.0
+
+### Minor Changes
+
+- 096ce80: A raised forearm (`forearm_pose_L` / `forearm_pose_R`) no longer fades in over the hanging one. `ParamArmPoseL` / `ParamArmPoseR` now swing the arm up: the hanging forearm shortens to the elbow over the first half and the drawn one grows from it over the second, so the arm is seen going up instead of two hands at half strength. The forearm parts carry 1D `warps` on the switch in place of the `opacity` bindings, and the pose forearm has a mesh. `RAISED_BY` names those parts for a fold check, as `SHUT_BY` does the lids. The `Wave` motion is keyed anew on it: 2.9 s, the arm up, three rocks that die down, the arm down. Rig a model again to get both.
+- 096ce80: One request may decode 256 Mi px of layers, twice what it could. A full body cut from a picture already filled the old budget, so a raised forearm or drawn expression eyes were refused with `total decoded pixels exceed 134217728`.
+
+### Patch Changes
+
+- Updated dependencies [096ce80]
+  - @ikijs/editor@0.57.0
+  - @ikijs/format@0.16.1
+
 ## 0.61.1
 
 ### Patch Changes
