@@ -40,11 +40,12 @@
 
 手元にあるものに合わせて、次のどれからでも始められます。
 
-| 手元にあるもの                                                  | できること                                                                                 | 必要なもの               |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
-| [完成した 1 枚絵](#cut-a-picture-you-already-have)              | プラグインがレイヤーに切り分け、それぞれに隠れていた部分を描き足してリギングします         | Claude Code または Codex |
-| [文章ひとつ](#describe-a-character)                             | 画像生成モデルがキャラクターを描き、プラグインがその絵をレイヤーに切り分けてリギングします | Claude Code または Codex |
-| [レイヤー（PNG または PSD）](#auto-rig-layers-you-already-have) | エディタがブラウザ内でリギングします。AI もインストールもアップロードも不要です            | ブラウザ                 |
+| 手元にあるもの                                                  | できること                                                                                 | 必要なもの                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
+| [完成した 1 枚絵](#cut-a-picture-you-already-have)              | プラグインがレイヤーに切り分け、それぞれに隠れていた部分を描き足してリギングします         | Claude Code または Codex         |
+| [1 枚絵と、ほかの AI エージェント](#with-any-ai-agent)          | Gemini が絵をレイヤーに描き分け、エージェントがツールサーバー経由でリギングします          | MCP サーバーを使えるエージェント |
+| [文章ひとつ](#describe-a-character)                             | 画像生成モデルがキャラクターを描き、プラグインがその絵をレイヤーに切り分けてリギングします | Claude Code または Codex         |
+| [レイヤー（PNG または PSD）](#auto-rig-layers-you-already-have) | エディタがブラウザ内でリギングします。AI もインストールもアップロードも不要です            | ブラウザ                         |
 
 どの方法でも、できあがるのは 1 つの `.iki` ファイルです。テクスチャも含んだプレーンな JSON で、ファイルは作った人のものです（[形式について](./packages/format#the-model)）。アプリで動いているところを見るなら、話す AI キャラクターのために私が作っているフレームワーク [Charivo](https://github.com/zeikar/charivo) のライブデモで、[Twin](https://charivo.vercel.app/?character=twin) や [Mint](https://charivo.vercel.app/?character=mint) と会話してみてください。
 
@@ -187,13 +188,43 @@ _「iki のキャラクターを作って。ウェーブのかかった長いハ
 
 <p align="center"><sub>Ember。1 枚絵と、エージェントが Ember 専用に書いたスクリプトから作りました。この方法で作れた全身キャラクターはまだ 2 体だけなので、バストアップになることもあります。</sub></p>
 
+<a id="with-any-ai-agent"></a>
+
+### ほかの AI エージェントで作る
+
+Claude Code や Codex がなくても、[MCP](https://modelcontextprotocol.io/) サーバーを使えるエージェントなら、Iki で 1 枚絵をリギングできます。この方法が広まったきっかけは、[@memuringo7544 さんの記事](https://x.com/memuringo7544/status/2130646166211822037)です。Meta の Muse にそのまま渡せる形で書かれています。
+
+**1. 絵をレイヤーに分ける。** [Gemini アプリ](https://gemini.google.com)に絵を添付し、パーツをひとつずつ頼みます。
+
+```text
+Extract only <PART> of this character as one layer for an animation rig.
+Keep the exact canvas size, position and scale of the original picture.
+Paint in what the other parts hide. Output a PNG with a real transparent background.
+```
+
+それぞれを[レイヤー名](./examples/editor#layer-names)（英語）のファイル名で `layers/` フォルダに保存します。必須なのは `face`（目と口のない素の顔）、`eye_L`、`eye_R`、`mouth` です。`hair_front`、`hair_back`、`body` もあると、動きがぐっと生き生きします。視線を動かし、まばたきもきれいに見せるなら、目を 3 つに分けて頼みます。`iris_L`（虹彩）、`lash_L`（上まつ毛）、白目だけの `eye_L` です。`_R` も同じように分けます。`_L` はキャラクター自身から見た左です。
+
+**2. エージェントにツールサーバーを追加する。** `layers/` のあるフォルダで起動してください。サーバーはそのフォルダの外には書き込みません。Node 22 以降と、確認用のレンダリングに Chrome・Edge・Chromium のいずれかが必要です。
+
+```json
+{ "mcpServers": { "iki": { "command": "npx", "args": ["-y", "@ikijs/mcp"] } } }
+```
+
+**3. リギングを頼む。**
+
+```text
+The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, rig them into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
+```
+
+Gemini は取り出したパーツを描き直し、どの画像にも小さな星のマークを入れます。マークの消去と元の絵との比較を頼むのはそのためです。プラグインなら、この作業の多くを任せられます。見えている部分には、口を除いて元の絵のピクセルをそのまま使います（全身の場合は、大部分が描き直されることもあります）。エージェントが手元になければ、星を消した同じ PNG を[エディタ](#auto-rig-layers-you-already-have)でリギングできます。
+
 <a id="auto-rig-layers-you-already-have"></a>
 
 ## 手持ちのレイヤーを自動リギングする
 
 すでにレイヤー分けされた絵なら、AI もインストールもいりません。[エディタ](https://zeikar.dev/iki/editor/)を開き、**Import layer set** を押して、パーツごとの PNG か、同じレイヤー構成のシンプルな PSD を選びます。リギングはブラウザ内で数秒で終わり、ファイルがブラウザの外に出ることはありません。**Export .iki** でモデルをダウンロードできます。手元に絵がない場合は、[サンプルのリギングを見てください](https://zeikar.dev/iki/editor/?sample)。
 
-各レイヤーにはパーツ名（`face`、`eye_L`、`mouth`、`hair_front` など）を付けます。レイヤーはすべて同じサイズで、各パーツはキャラクター上の位置に描きます。詳しくは[レイヤー名](./examples/editor#layer-names)と [PSD のルール](./examples/editor#psd-rules)（英語）をご覧ください。スクリプトやエージェントからは、[`@ikijs/mcp`](./packages/mcp) か [`@ikijs/editor`](./packages/editor#auto-rig) を使います。
+各レイヤーにはパーツ名（`face`、`eye_L`、`mouth`、`hair_front` など）を付けます。レイヤーはすべて同じサイズで、各パーツはキャラクター上の位置に描きます。詳しくは[レイヤー名](./examples/editor#layer-names)と [PSD のルール](./examples/editor#psd-rules)（英語）をご覧ください。エージェントからは[ツールサーバー](#with-any-ai-agent)を、スクリプトからは [`@ikijs/editor`](./packages/editor#auto-rig) を使います。
 
 <a id="made-with-iki"></a>
 
@@ -226,14 +257,14 @@ Iki で何か作ったら、[Discussions で見せてください](https://githu
 
 Live2D Cubism は業界標準で、Iki よりはるかに成熟しています。[Inochi2D](https://inochi2d.com/) は、この分野で実績のあるオープンソースプロジェクトです。Iki は、制約の少ないライセンス、ファイルが作った人のものになるプレーンな JSON 形式、そして AI エージェントが組めるリグを、ひとつにまとめたプロジェクトです。
 
-|                           | Live2D Cubism                                                                                       | Inochi2D                         | Iki                                                                                                     |
-| ------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| ライセンス                | 独自の SDK ライセンス。配布には出版許諾契約が必要で、免除の条件があります（[規約][live2d-license]） | BSD-2-Clause                     | **MIT** — 商用利用も無料                                                                                |
-| エディタ                  | Cubism Editor（有料の PRO 版と無料の FREE 版）                                                      | Inochi Creator（オープンソース） | レイヤーを自動リギングするブラウザ版エディタと、ツール開発向けの編集ライブラリ（初期段階）              |
-| モデル形式                | `.moc3`、コンパイル済みの独自形式                                                                   | オープン                         | プレーンな JSON、型付きで検証済み                                                                       |
-| ランタイム                | Web SDK を含むネイティブ SDK                                                                        | ネイティブ（D 言語）             | TypeScript + WebGL2、`npm install`                                                                      |
-| AI エージェントが作れるか | —                                                                                                   | —                                | はい。Claude Code / Codex のプラグインが、キャラクターを描くか 1 枚絵から切り出し、リギングまで行います |
-| 成熟度                    | 業界標準                                                                                            | 実績あり                         | 初期段階（0.x、スキーマはまだ固まっていません）                                                         |
+|                           | Live2D Cubism                                                                                       | Inochi2D                         | Iki                                                                                                                                                                |
+| ------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ライセンス                | 独自の SDK ライセンス。配布には出版許諾契約が必要で、免除の条件があります（[規約][live2d-license]） | BSD-2-Clause                     | **MIT** — 商用利用も無料                                                                                                                                           |
+| エディタ                  | Cubism Editor（有料の PRO 版と無料の FREE 版）                                                      | Inochi Creator（オープンソース） | レイヤーを自動リギングするブラウザ版エディタと、ツール開発向けの編集ライブラリ（初期段階）                                                                         |
+| モデル形式                | `.moc3`、コンパイル済みの独自形式                                                                   | オープン                         | プレーンな JSON、型付きで検証済み                                                                                                                                  |
+| ランタイム                | Web SDK を含むネイティブ SDK                                                                        | ネイティブ（D 言語）             | TypeScript + WebGL2、`npm install`                                                                                                                                 |
+| AI エージェントが作れるか | —                                                                                                   | —                                | はい。Claude Code / Codex のプラグインが、キャラクターを描くか 1 枚絵から切り出し、リギングまで行います。ほかのエージェント向けにはツールサーバー（MCP）があります |
+| 成熟度                    | 業界標準                                                                                            | 実績あり                         | 初期段階（0.x、スキーマはまだ固まっていません）                                                                                                                    |
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
@@ -261,7 +292,7 @@ Live2D Cubism は業界標準で、Iki よりはるかに成熟しています�
 
 **Iki は AI でリギングするツールですか？** リギングは自動で、それを AI エージェントが動かします。エージェントはパーツを描くか切り分け、チェック結果を読み、リグを調整します。リガー自体はレイヤーのピクセルから形を計測する仕組みです。だからブラウザ上で AI なしでも動きます。
 
-**1 枚絵からリギングできますか？** はい、プラグインを使えば。完成した正面向きのイラストを 1 枚[レイヤーに切り分け](#cut-a-picture-you-already-have)、それをリギングします。絵を読み取るには AI コーディングアシスタントが必要で、アップロードするだけで済む仕組みはありません。
+**1 枚絵からリギングできますか？** はい、プラグインを使えば。完成した正面向きのイラストを 1 枚[レイヤーに切り分け](#cut-a-picture-you-already-have)、それをリギングします。Gemini にレイヤーを描かせれば、[ほかの AI エージェント](#with-any-ai-agent)でもできます。アップロードするだけで済む仕組みはありません。
 
 **AITuber（AI VTuber）に使えますか？** はい、まさにそのためのものです。アプリか、[Charivo](https://github.com/zeikar/charivo) のようなホストが、AI の返答と音声から口・視線・表情を設定します。
 

@@ -40,11 +40,12 @@
 
 手上有什么，就从哪里开始：
 
-| 你手上有                                                | 会发生什么                                                  | 你需要               |
-| ------------------------------------------------------- | ----------------------------------------------------------- | -------------------- |
-| [一张画好的图](#cut-a-picture-you-already-have)         | 插件把图切成图层，补画出每个图层遮住的部分，再完成绑定      | Claude Code 或 Codex |
-| [一句话](#describe-a-character)                         | 图像生成模型画出角色，插件再把图切成图层并完成绑定          | Claude Code 或 Codex |
-| [图层（PNG 或 PSD）](#auto-rig-layers-you-already-have) | 编辑器在你的浏览器里完成绑定：不用 AI，不用安装，也不用上传 | 一个浏览器           |
+| 你手上有                                                | 会发生什么                                                  | 你需要                    |
+| ------------------------------------------------------- | ----------------------------------------------------------- | ------------------------- |
+| [一张画好的图](#cut-a-picture-you-already-have)         | 插件把图切成图层，补画出每个图层遮住的部分，再完成绑定      | Claude Code 或 Codex      |
+| [一张图，加上其他 AI 智能体](#with-any-ai-agent)        | Gemini 把图画成一个个图层，你的智能体通过工具服务器完成绑定 | 能运行 MCP 服务器的智能体 |
+| [一句话](#describe-a-character)                         | 图像生成模型画出角色，插件再把图切成图层并完成绑定          | Claude Code 或 Codex      |
+| [图层（PNG 或 PSD）](#auto-rig-layers-you-already-have) | 编辑器在你的浏览器里完成绑定：不用 AI，不用安装，也不用上传 | 一个浏览器                |
 
 无论走哪条路，最终都会得到一个 `.iki` 文件：归你所有的纯 JSON，贴图也包含在内（[格式说明](./packages/format#the-model)）。想看它在应用里的样子，可以到 [Charivo](https://github.com/zeikar/charivo)（我做的会说话 AI 角色框架）的在线演示里，和 [Twin](https://charivo.vercel.app/?character=twin) 或 [Mint](https://charivo.vercel.app/?character=mint) 聊聊。
 
@@ -187,13 +188,43 @@ _“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，�
 
 <p align="center"><sub>Ember，来自一张图，加上智能体专门为她写的脚本。目前用这种方式做出来的全身角色只有两个，所以你得到的也可能是半身像。</sub></p>
 
+<a id="with-any-ai-agent"></a>
+
+### 用其他 AI 智能体制作
+
+没有 Claude Code 或 Codex？只要智能体能运行 [MCP](https://modelcontextprotocol.io/) 服务器，就能用 Iki 绑定一张图。这条路因 [@memuringo7544 的教程](https://x.com/memuringo7544/status/2130646166211822037)（日文）而流行开来，那篇教程写成了可以原样交给 Meta 的 Muse 去执行的形式。
+
+**1. 把图拆成图层。** 在 [Gemini 应用](https://gemini.google.com)里附上图，一次只要一个部件：
+
+```text
+Extract only <PART> of this character as one layer for an animation rig.
+Keep the exact canvas size, position and scale of the original picture.
+Paint in what the other parts hide. Output a PNG with a real transparent background.
+```
+
+每个部件都按[图层命名](./examples/editor#layer-names)（英文）存进 `layers/` 文件夹。必需的是 `face`（不带眼睛和嘴的脸）、`eye_L`、`eye_R` 和 `mouth`；再加上 `hair_front`、`hair_back` 和 `body`，角色才会真正活起来。想让视线能移动、眨眼也干净，就把每只眼睛拆成三层：`iris_L`（虹膜）、`lash_L`（上睫毛），以及只留眼白的 `eye_L`；`_R` 也一样。`_L` 指角色自己的左侧。
+
+**2. 给智能体接上工具服务器**，并在 `layers/` 所在的文件夹里启动：它不会往别处写文件。需要 Node 22 或更高版本，以及用来渲染检查图的 Chrome、Edge 或 Chromium：
+
+```json
+{ "mcpServers": { "iki": { "command": "npx", "args": ["-y", "@ikijs/mcp"] } } }
+```
+
+**3. 让它绑定：**
+
+```text
+The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, rig them into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
+```
+
+Gemini 会重画它取出的部件，还会在每张图上盖一个小星标，所以才要先清掉星标、再和原图对比。插件会替你做更多：凡是看得见的地方，除了嘴，都保留原图自己的像素（全身角色可能大部分是重画的）。手边没有智能体？擦掉星标后，[编辑器](#auto-rig-layers-you-already-have)也能绑定同一批 PNG。
+
 <a id="auto-rig-layers-you-already-have"></a>
 
 ## 自动绑定你已有的图层
 
 已经拆分好图层的素材，不需要 AI，也不需要安装。打开[编辑器](https://zeikar.dev/iki/editor/)，点 **Import layer set**，为每个部件各选一张 PNG，或者由同样这些图层组成的简单 PSD。绑定在浏览器里几秒就能完成，文件不会离开浏览器；点 **Export .iki** 下载模型。手边没有素材？[看它绑定一套示例图层](https://zeikar.dev/iki/editor/?sample)。
 
-每个图层以对应的部件命名（`face`、`eye_L`、`mouth`、`hair_front`……），所有图层尺寸相同，每个部件都画在角色身上对应的位置。详见[图层命名](./examples/editor#layer-names)和 [PSD 规则](./examples/editor#psd-rules)（英文）。在脚本或智能体里，请用 [`@ikijs/mcp`](./packages/mcp) 或 [`@ikijs/editor`](./packages/editor#auto-rig)。
+每个图层以对应的部件命名（`face`、`eye_L`、`mouth`、`hair_front`……），所有图层尺寸相同，每个部件都画在角色身上对应的位置。详见[图层命名](./examples/editor#layer-names)和 [PSD 规则](./examples/editor#psd-rules)（英文）。在智能体里请用[工具服务器](#with-any-ai-agent)，在脚本里请用 [`@ikijs/editor`](./packages/editor#auto-rig)。
 
 <a id="made-with-iki"></a>
 
@@ -226,14 +257,14 @@ _“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，�
 
 Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi2d.com/) 是这个领域里成熟的开源项目。而 Iki 同时具备这三点：宽松的许可证、归你所有的纯 JSON 格式，以及 AI 智能体能搭建的绑定。
 
-|                   | Live2D Cubism                                                           | Inochi2D               | Iki                                                                    |
-| ----------------- | ----------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| 许可证            | 专有 SDK 许可；分发需要出版许可，另有豁免条件（[条款][live2d-license]） | BSD-2-Clause           | **MIT**，可免费商用                                                    |
-| 编辑器            | Cubism Editor（付费 PRO 版，另有免费版）                                | Inochi Creator（开源） | 能自动绑定图层的浏览器编辑器，以及供工具使用的编辑库（早期）           |
-| 模型格式          | `.moc3`，编译后的专有格式                                               | 开放                   | 纯 JSON，有类型、经过校验                                              |
-| 运行时            | 原生 SDK，包括一个 Web SDK                                              | 原生（D 语言）         | TypeScript + WebGL2，`npm install`                                     |
-| AI 智能体能否搭建 | —                                                                       | —                      | 能：Claude Code / Codex 插件可以画出角色，或从图中切出角色，再完成绑定 |
-| 成熟度            | 行业标准                                                                | 成熟                   | 早期（0.x，schema 仍在定型）                                           |
+|                   | Live2D Cubism                                                           | Inochi2D               | Iki                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| 许可证            | 专有 SDK 许可；分发需要出版许可，另有豁免条件（[条款][live2d-license]） | BSD-2-Clause           | **MIT**，可免费商用                                                                                       |
+| 编辑器            | Cubism Editor（付费 PRO 版，另有免费版）                                | Inochi Creator（开源） | 能自动绑定图层的浏览器编辑器，以及供工具使用的编辑库（早期）                                              |
+| 模型格式          | `.moc3`，编译后的专有格式                                               | 开放                   | 纯 JSON，有类型、经过校验                                                                                 |
+| 运行时            | 原生 SDK，包括一个 Web SDK                                              | 原生（D 语言）         | TypeScript + WebGL2，`npm install`                                                                        |
+| AI 智能体能否搭建 | —                                                                       | —                      | 能：Claude Code / Codex 插件可以画出角色，或从图中切出角色，再完成绑定；其他智能体可以用工具服务器（MCP） |
+| 成熟度            | 行业标准                                                                | 成熟                   | 早期（0.x，schema 仍在定型）                                                                              |
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
@@ -261,7 +292,7 @@ Live2D Cubism 是行业标准，比 Iki 成熟得多。[Inochi2D](https://inochi
 
 **Iki 是用 AI 绑定的吗？** 绑定是自动完成的，由 AI 智能体来驱动：它负责画出或切出部件、读取检查结果并调整绑定。绑定器本身靠的是从图层像素中测量出的几何信息，所以它也能在完全不用 AI 的情况下在浏览器里运行。
 
-**只有一张图片，能自动绑定吗？** 能，通过插件。插件会把[一张画好的正面图切成图层](#cut-a-picture-you-already-have)再绑定。它需要 AI 编程助手来读图，没有一键上传。
+**只有一张图片，能自动绑定吗？** 能，通过插件。插件会把[一张画好的正面图切成图层](#cut-a-picture-you-already-have)再绑定。先让 Gemini 画好图层，[其他 AI 智能体](#with-any-ai-agent)也能做到。没有一键上传。
 
 **能用来做 AI 虚拟主播（AITuber）吗？** 能，这正是它的用途。你的应用，或者 [Charivo](https://github.com/zeikar/charivo) 这样的宿主，会根据 AI 的回复和语音来设置嘴部、视线和表情。
 

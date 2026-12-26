@@ -42,11 +42,12 @@ talk, turn and nod, with hair that sways. It is a free alternative to Live2D and
 
 Start from whichever you have:
 
-| You have                                                      | What happens                                                                              | You need             |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------- |
-| [One finished picture](#cut-a-picture-you-already-have)       | The plugin cuts it into layers, paints in what each one hides, and rigs them              | Claude Code or Codex |
-| [A sentence](#describe-a-character)                           | An image model draws the character; the plugin cuts the picture into layers and rigs them | Claude Code or Codex |
-| [Layers, as PNGs or a PSD](#auto-rig-layers-you-already-have) | The editor rigs them in your browser: no AI, no install, no upload                        | A browser            |
+| You have                                                      | What happens                                                                              | You need                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------- |
+| [One finished picture](#cut-a-picture-you-already-have)       | The plugin cuts it into layers, paints in what each one hides, and rigs them              | Claude Code or Codex            |
+| [A picture, and another AI agent](#with-any-ai-agent)         | Gemini draws the picture's layers, and your agent rigs them through the tool server       | Any agent that runs MCP servers |
+| [A sentence](#describe-a-character)                           | An image model draws the character; the plugin cuts the picture into layers and rigs them | Claude Code or Codex            |
+| [Layers, as PNGs or a PSD](#auto-rig-layers-you-already-have) | The editor rigs them in your browser: no AI, no install, no upload                        | A browser                       |
 
 Whichever way, you get one `.iki` file: plain JSON you own, textures included
 ([the format](./packages/format#the-model)). To see one in an app, talk to
@@ -221,6 +222,50 @@ A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Ge
 
 <p align="center"><sub>Ember, from one picture and scripts the agent wrote for her. Only two full bodies have been made this way so far, so yours may come out as a bust.</sub></p>
 
+### With any AI agent
+
+No Claude Code or Codex? Any agent that runs
+[MCP](https://modelcontextprotocol.io/) servers can rig a picture with Iki. A
+[guide by @memuringo7544](https://x.com/memuringo7544/status/2130646166211822037)
+(in Japanese), written to be handed to Meta's Muse as it is, made this route
+popular.
+
+**1. Split the picture into layers.** Attach it in the
+[Gemini app](https://gemini.google.com) and ask for one part at a time:
+
+```text
+Extract only <PART> of this character as one layer for an animation rig.
+Keep the exact canvas size, position and scale of the original picture.
+Paint in what the other parts hide. Output a PNG with a real transparent background.
+```
+
+Save each one under its [layer name](./examples/editor#layer-names) in a folder
+`layers/`. A rig needs `face` (bare, without the eyes and mouth), `eye_L`,
+`eye_R` and `mouth`; `hair_front`, `hair_back` and `body` bring it to life. For
+eyes that look around and shut cleanly, split each one in three: `iris_L`, `lash_L`
+(the upper lashes) and `eye_L` as the eye white alone, and the same for `_R`. `_L` is the character's own left.
+
+**2. Give your agent the tool server**, started in the folder that holds `layers/`:
+it writes nowhere else. It needs Node 22 or later, and Chrome, Edge or Chromium to
+render its checks:
+
+```json
+{ "mcpServers": { "iki": { "command": "npx", "args": ["-y", "@ikijs/mcp"] } } }
+```
+
+**3. Ask for the rig:**
+
+```text
+The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, rig them into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
+```
+
+Gemini redraws what it extracts and stamps a small star on every image, hence the
+clean-up and the comparison. The plugin does more of this for you, and keeps your
+picture's own pixels wherever they show, apart from the mouth (a full body may be
+mostly redrawn). No agent at hand? The
+[editor](#auto-rig-layers-you-already-have) rigs the same PNGs, once the stars are
+erased.
+
 ## Auto-rig layers you already have
 
 Art already separated into layers needs no AI and no install. Open the
@@ -232,8 +277,9 @@ art at hand? [Watch it rig a sample set](https://zeikar.dev/iki/editor/?sample).
 Name each layer for its part (`face`, `eye_L`, `mouth`, `hair_front`…), all at the
 same size, each part drawn where it sits on the character:
 [layer names](./examples/editor#layer-names) and
-[PSD rules](./examples/editor#psd-rules). From a script or an agent, use
-[`@ikijs/mcp`](./packages/mcp) or [`@ikijs/editor`](./packages/editor#auto-rig).
+[PSD rules](./examples/editor#psd-rules). From an agent, use the
+[tool server](#with-any-ai-agent); from a script,
+[`@ikijs/editor`](./packages/editor#auto-rig).
 
 ## Made with Iki
 
@@ -279,14 +325,14 @@ Live2D Cubism is the industry standard and far more mature than Iki.
 this space. Iki is the one that combines a permissive license, a plain-JSON
 format you own, and a rig an AI agent can build.
 
-|                          | Live2D Cubism                                                                                                       | Inochi2D                     | Iki                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| License                  | Proprietary SDK license; a publication license is required to distribute, with exemptions ([terms][live2d-license]) | BSD-2-Clause                 | **MIT** — free for commercial use                                                                 |
-| Editor                   | Cubism Editor (paid PRO tier, free tier)                                                                            | Inochi Creator (open source) | A browser editor that auto-rigs layers, and an editing library for tools (early)                  |
-| Model format             | `.moc3`, compiled and proprietary                                                                                   | Open                         | Plain JSON, typed and validated                                                                   |
-| Runtime                  | Native SDKs, including a Web SDK                                                                                    | Native (D)                   | TypeScript + WebGL2, `npm install`                                                                |
-| An AI agent can build it | —                                                                                                                   | —                            | Yes: a Claude Code / Codex plugin that draws a character, or cuts one from a picture, and rigs it |
-| Maturity                 | Industry standard                                                                                                   | Established                  | Early (0.x, schema still settling)                                                                |
+|                          | Live2D Cubism                                                                                                       | Inochi2D                     | Iki                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| License                  | Proprietary SDK license; a publication license is required to distribute, with exemptions ([terms][live2d-license]) | BSD-2-Clause                 | **MIT** — free for commercial use                                                                                                          |
+| Editor                   | Cubism Editor (paid PRO tier, free tier)                                                                            | Inochi Creator (open source) | A browser editor that auto-rigs layers, and an editing library for tools (early)                                                           |
+| Model format             | `.moc3`, compiled and proprietary                                                                                   | Open                         | Plain JSON, typed and validated                                                                                                            |
+| Runtime                  | Native SDKs, including a Web SDK                                                                                    | Native (D)                   | TypeScript + WebGL2, `npm install`                                                                                                         |
+| An AI agent can build it | —                                                                                                                   | —                            | Yes: a Claude Code / Codex plugin that draws a character, or cuts one from a picture, and rigs it; a tool server (MCP) for any other agent |
+| Maturity                 | Industry standard                                                                                                   | Established                  | Early (0.x, schema still settling)                                                                                                         |
 
 [live2d-license]: https://www.live2d.com/en/sdk/license/
 
@@ -321,8 +367,8 @@ browser with no AI at all.
 
 **Can it rig a single image?** Yes, through the plugin, which
 [cuts one finished, front-facing picture](#cut-a-picture-you-already-have)
-into layers and rigs those. It needs an AI coding assistant to read the
-picture; there is no one-click upload.
+into layers and rigs those, or [with any other AI agent](#with-any-ai-agent) once
+Gemini has drawn the layers. There is no one-click upload.
 
 **Can I use it for an AI VTuber (AITuber)?** Yes, that is what it is for. Your
 app, or a host such as [Charivo](https://github.com/zeikar/charivo), sets the
