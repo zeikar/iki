@@ -1,0 +1,13 @@
+{
+  "customParts": [
+    {
+      "id": "clip",
+      "file": "clip.png",
+      "anchor": "hair_front",
+      "tie": [852, 275],
+      "after": "hair_front",
+      "rigid": true
+    }
+  ],
+  "armsBehind": ["L", "R"]
+}

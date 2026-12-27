@@ -6,7 +6,7 @@ on its own. `SKILL.md` stays the path for the face; this file says what the rest
 of the figure adds. "Step N" without a file name is `SKILL.md`'s.
 
 **Made for two characters**, with the tools and with scripts written for each
-picture: Ember (2026-12-24; long hair, a skirt, a ribbon) and a second one by
+picture: Ember (2026-12-24; long hair, a skirt, a ribbon) and Volt, by
 this file (2026-12-26; shoulder-length hair, a track jacket, shorts, both
 requests by the API). The order and the reasons below hold for any picture; the
 numbers are Ember's unless they say otherwise, on a canvas 1100 px wide, for
@@ -293,7 +293,9 @@ Step 9's face, and then the figure, each at full size:
 - **the body** at ±10 on X, Y and Z, the whole canvas in the crop: feet still,
   knees not bent backwards, the waistband closed;
 - **the arms** at -8 and 32, the elbows at 45 and 90: the armpit, the seam on a
-  dark ground, what a lifted arm bares behind it;
+  dark ground, what a lifted arm bares behind it, and the hands, hanging and on
+  the hips (stiff ones: the **iki-character** skill's `parts.md`, "A hand for a
+  bent arm");
 - **each part of its own** at both ends, all together, and with the body
   leaning;
 - **in motion**, where stiffness and a spring stuck at its limit show: the

@@ -49,9 +49,17 @@
     <td>→</td>
     <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间，冲你眨了眨一只眼，大笑，跳舞时裙摆飘动，吃了一惊，双手叉腰赌气扭过头去，最后笑着消了气。" /></a></td>
   </tr>
+  <tr>
+    <th colspan="3">Volt</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="177" alt="一张画好的正面全身图：粉色头发里夹着蓝色发丝、别着闪电发夹的女孩，身穿运动夹克、短裤和运动鞋。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她环顾四周，一手叉腰向两侧拉伸，双手叉腰大笑，弯着手臂原地轻轻弹跳，眨了眨一只眼，最后吃了一惊。" /></a></td>
+  </tr>
 </table>
 
-<p align="center"><sub>Ember，来自一张图，加上智能体专门为她写的脚本。目前用这种方式做出来的全身角色只有两个，所以你得到的也可能是半身像。</sub></p>
+<p align="center"><sub>Ember 和 Volt，两个全身角色，各来自一张图，加上智能体专门为她们写的脚本；Volt 的手是重新画的。目前用这种方式做出来的只有这两个，所以你得到的也可能是半身像。</sub></p>
 
 手上有什么，就从哪里开始：
 
@@ -188,7 +196,7 @@ _“帮我把这张图绑定好，让它动起来：`my-character.png`。”_ �
 
 _“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，绿色针织背心。”_ 插件会让图像模型把角色画成一张图给你看，等你选定满意的一张，再像[你自己的图](#cut-a-picture-you-already-have)一样切分并绑定。模型位于你运行插件的文件夹下的 `iki-char/character.iki`。画图用的是 Codex CLI 的图像工具；没有的话，插件会把提示词交给你。
 
-[全身角色](./plugin#a-full-body)也是同样的做法，图层由 Gemini 来画，用你的密钥或在网页版手动操作都行，[Ember](#ember) 就是这样做出来的。
+[全身角色](./plugin#a-full-body)也是同样的做法，图层由 Gemini 来画，用你的密钥或在网页版手动操作都行，[Ember 和 Volt](#ember) 就是这样做出来的。
 
 <a id="with-any-ai-agent"></a>
 

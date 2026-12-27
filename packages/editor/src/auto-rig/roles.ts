@@ -20,6 +20,7 @@ export type Family =
   | "hair_back"
   | "body"
   | "arm"
+  | "forearm_bent"
   | "forearm_pose";
 
 export interface RoleSpec {
@@ -78,15 +79,63 @@ export const RAISED_BY: ReadonlyMap<
 > = new Map([
   ["forearm_L", { parameter: P.ArmPoseLeft, drawnAt: 0 }],
   ["forearm_R", { parameter: P.ArmPoseRight, drawnAt: 0 }],
+  ["forearm_bent_L", { parameter: P.ArmPoseLeft, drawnAt: 0 }],
+  ["forearm_bent_R", { parameter: P.ArmPoseRight, drawnAt: 0 }],
   ["forearm_pose_L", { parameter: P.ArmPoseLeft, drawnAt: 1 }],
   ["forearm_pose_R", { parameter: P.ArmPoseRight, drawnAt: 1 }],
 ]);
+
+/** The elbow's value, degrees, past which a bent forearm takes the hanging
+ *  one's place (`forearm-bent.ts`), and how much further it takes: no slider
+ *  or motion rests inside it. Idle motion and a relaxed bend stay under
+ *  `BENT_FROM`, a hand on the hip is well past it. Our own values. */
+export const BENT_FROM = 30;
+export const BENT_STEP = 0.01;
+
+/** The forearms the elbow swaps, each with its elbow's parameter and the side
+ *  of `BENT_FROM` it shows on. Only on a model with that side's bent forearm. */
+export const BENT_BY: ReadonlyMap<
+  string,
+  { parameter: string; shows: "below" | "above"; bent: string }
+> = new Map([
+  [
+    "forearm_L",
+    { parameter: P.ElbowLeft, shows: "below", bent: "forearm_bent_L" },
+  ],
+  [
+    "forearm_R",
+    { parameter: P.ElbowRight, shows: "below", bent: "forearm_bent_R" },
+  ],
+  [
+    "forearm_bent_L",
+    { parameter: P.ElbowLeft, shows: "above", bent: "forearm_bent_L" },
+  ],
+  [
+    "forearm_bent_R",
+    { parameter: P.ElbowRight, shows: "above", bent: "forearm_bent_R" },
+  ],
+]);
+
+/** Whether the elbow at `value` hides the part `id` behind its other drawing
+ *  (`BENT_BY`), on a model whose part ids `has` tells. */
+export function bentAway(
+  id: string,
+  value: (parameter: string) => number,
+  has: (id: string) => boolean,
+): boolean {
+  const swap = BENT_BY.get(id);
+  if (swap === undefined || !has(swap.bent)) return false;
+  return value(swap.parameter) > BENT_FROM === (swap.shows === "below");
+}
 
 /** Back to front. `@ikijs/mcp`'s composer draws in the same order. */
 export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "hair_back", family: "hair_back" },
   { role: "body", family: "body" },
+  // Under its upper arm, as the hanging forearm it takes turns with is.
+  { role: "forearm_bent_L", family: "forearm_bent" },
   { role: "arm_L", family: "arm", parts: ["elbow_L", "forearm_L", "arm_L"] },
+  { role: "forearm_bent_R", family: "forearm_bent" },
   { role: "arm_R", family: "arm", parts: ["elbow_R", "forearm_R", "arm_R"] },
   { role: "face", family: "face", required: true },
   { role: "blush_L", family: "face" },
@@ -298,14 +347,20 @@ export function checkMouth(roles: Iterable<string>): void {
   }
 }
 
-/** A pose forearm hangs from its arm's elbow (`forearm-pose.ts`): throws on a
- *  pose forearm role among `roles` without its arm. */
+/** A pose forearm hangs from its arm's elbow (`forearm-pose.ts`), and a bent
+ *  one turns on it (`forearm-bent.ts`): throws on either among `roles` without
+ *  its arm. */
 export function checkPosesHaveArms(roles: Iterable<string>): void {
   const has = new Set(roles);
   for (const side of ["L", "R"]) {
     if (has.has(`forearm_pose_${side}`) && !has.has(`arm_${side}`)) {
       throw new Error(
         `auto-rig: forearm_pose_${side} needs an arm_${side} layer (a pose forearm hangs from its arm's elbow)`,
+      );
+    }
+    if (has.has(`forearm_bent_${side}`) && !has.has(`arm_${side}`)) {
+      throw new Error(
+        `auto-rig: forearm_bent_${side} needs an arm_${side} layer (a bent forearm takes the arm's own forearm's place)`,
       );
     }
   }
@@ -315,8 +370,8 @@ export function checkPosesHaveArms(roles: Iterable<string>): void {
  * Map file names to roles. Throws on an unknown role, a role named twice, a
  * required role (`face`, `eye_L`, `eye_R`) missing, no mouth (`mouth`, or the
  * lip set) or a partial or mixed one, a lip set's inside part without the set,
- * an arm without a body, a pose forearm without its arm, or a side lock
- * without the front hair.
+ * an arm without a body, a pose or bent forearm without its arm, or a side
+ * lock without the front hair.
  */
 export function parseLayerRoles(
   fileNames: string[],

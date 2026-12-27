@@ -1919,9 +1919,10 @@ export function familyField(m: TurnModel, family: Family): Field {
       return hairBackField(m);
     case "body":
     case "arm":
+    case "forearm_bent":
     case "forearm_pose":
       // The torso and the arms have no turn field of their own: the body
-      // warp (`body.ts`) moves them, and the pose forearm rides its arm.
+      // warp (`body.ts`) moves them, and the other forearms ride their arm.
       return () => [0, 0];
   }
 }

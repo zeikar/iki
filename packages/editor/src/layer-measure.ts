@@ -394,7 +394,8 @@ const ROW_RUN_ROLES: ReadonlySet<string> = new Set([
 const SOFT_RUN_ROLES: ReadonlySet<string> = new Set(["crease_L", "crease_R"]);
 
 /** The roles that stay out of the head's measured silhouette: a pose
- *  forearm's switch rests at 0 (`forearm-pose.ts`), and an arm is not the
+ *  forearm's switch rests at 0 (`forearm-pose.ts`) and a bent one waits for
+ *  its elbow (`forearm-bent.ts`), and an arm is not the
  *  head, a hand drawn raised beside it would be read as head. They join
  *  neither the opaque union nor the per-role edges. A longer forearm than the
  *  set's, a lower eye row, or a raised arm would otherwise widen the head and
@@ -403,6 +404,8 @@ const SOFT_RUN_ROLES: ReadonlySet<string> = new Set(["crease_L", "crease_R"]);
 const OFF_HEAD_ROLES: ReadonlySet<string> = new Set([
   "arm_L",
   "arm_R",
+  "forearm_bent_L",
+  "forearm_bent_R",
   "forearm_pose_L",
   "forearm_pose_R",
 ]);

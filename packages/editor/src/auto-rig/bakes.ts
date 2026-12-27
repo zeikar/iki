@@ -90,7 +90,7 @@ const FACE_PLATE =
 const FEATURE_LATTICE =
   "a feature lattice part: it hangs on a warp2d sized to its own reach that pins what leaves it, which has no closed form here";
 const ARM =
-  "an arm part: an arm is one crop cut into three parts on two chained matrix deformers, and the pose forearm swings on the elbow";
+  "an arm part: an arm is one crop cut into three parts on two chained matrix deformers, and the pose and bent forearms hang on the elbow";
 
 /** Why a family's parts cannot be baked, by the family. */
 const REFUSED_FAMILY: Partial<Record<Family, string>> = {
@@ -102,6 +102,7 @@ const REFUSED_FAMILY: Partial<Record<Family, string>> = {
   nose: FEATURE_LATTICE,
   mouth: FEATURE_LATTICE,
   arm: ARM,
+  forearm_bent: ARM,
   forearm_pose: ARM,
 };
 

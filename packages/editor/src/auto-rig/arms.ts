@@ -39,7 +39,7 @@
  * that drew the arm away from the body gives its shoulder, and the layer is
  * one rigid meshless part `arm_X` on `armDeformer_X` alone. It has no elbow to
  * read off a hanging drawing, so no `forearm_X`, `elbow_X` or ParamElbowX, and
- * no pose forearm (it hangs from an elbow).
+ * no pose or bent forearm (each needs an elbow).
  *
  * Signs: ParamArmX + raises the arm outward on either side, in degrees 1:1.
  * A rotation is CCW-positive, so an arm whose shoulder lies right of the
@@ -312,6 +312,11 @@ function meshOf(vertices: number[], indices: number[]): IkiMesh {
   return { vertices, uvs, indices };
 }
 
+/** A full-width band from `top` down to `bottom`, part-local, split as
+ *  `gridMesh` splits a cell. */
+export const bandMesh = (top: number, bottom: number): IkiMesh =>
+  meshOf([-0.5, top, 0.5, top, -0.5, bottom, 0.5, bottom], [2, 3, 0, 0, 3, 1]);
+
 /**
  * The arm's three parts over its crop's box: the elbow cap, the forearm and
  * the upper arm, at `order`, `order + 1` and `order + 2`. The upper arm is the
@@ -340,19 +345,6 @@ export function armParts(
   const lx = (x: number) => roundTo((x - cx(b)) / bw(b), 1e-5);
   const ly = (y: number) => roundTo((y - cy(b)) / bh(b), 1e-5);
   const seam = ly(g.elbow.y);
-  // A full-width band from `top` down to `bottom`, split as `gridMesh`
-  // splits a cell.
-  const band = (top: number, bottom: number) => [
-    -0.5,
-    top,
-    0.5,
-    top,
-    -0.5,
-    bottom,
-    0.5,
-    bottom,
-  ];
-  const quad = [2, 3, 0, 0, 3, 1];
 
   // The cap's vertices: the elbow, the fan's arc at the ring's inner radius,
   // then the ring's inner and outer arcs, whose top ray (π/2) is there twice.
@@ -443,13 +435,8 @@ export function armParts(
       },
       true,
     ),
-    part(
-      ids.forearm,
-      ids.forearmDeformer,
-      order + 1,
-      meshOf(band(seam, -0.5), quad),
-    ),
-    part(role, ids.armDeformer, order + 2, meshOf(band(0.5, seam), quad)),
+    part(ids.forearm, ids.forearmDeformer, order + 1, bandMesh(seam, -0.5)),
+    part(role, ids.armDeformer, order + 2, bandMesh(0.5, seam)),
   ];
 }
 
@@ -508,8 +495,8 @@ export interface DrawnArmGeometry {
  * path, on an input that is not a plain object of `L` / `R` sides each holding
  * only a `shoulder` of two finite numbers, a pixel off the canvas, a side
  * without its `arm_X` layer, a shoulder outside that layer's `bbox`, or a pose
- * forearm on the side (it hangs from an elbow a drawn arm has not). Absent or
- * `{}` asks for none.
+ * or bent forearm on the side (each needs an elbow, which a drawn arm has not).
+ * Absent or `{}` asks for none.
  */
 export function checkDrawnArms(
   v: unknown,
@@ -560,6 +547,11 @@ export function checkDrawnArms(
     if (byRole.has(`forearm_pose_${side}`)) {
       throw new DrawnArmError(
         `${at} cannot have a forearm_pose_${side} layer: a pose forearm hangs from the elbow of a hanging arm, and a drawn arm has none`,
+      );
+    }
+    if (byRole.has(`forearm_bent_${side}`)) {
+      throw new DrawnArmError(
+        `${at} cannot have a forearm_bent_${side} layer: a bent forearm shows as the elbow of a hanging arm bends, and a drawn arm has none`,
       );
     }
     out.set(role, [x, y]);

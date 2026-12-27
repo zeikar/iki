@@ -101,8 +101,10 @@ arm and a forearm cut from the one crop, turning about the shoulder and the
 elbow on `ParamArmL/R` and `ParamElbowL/R`. An arm needs a `body`.
 `forearm_pose_L` / `forearm_pose_R`, a second forearm drawn raised, take the hanging one's
 place as `ParamArmPoseL/R` swings the arm up at the elbow, and rock on
-`ParamArmPoseAngleL/R`; a model with them also declares a `Wave` motion. A
-pose forearm needs its arm.
+`ParamArmPoseAngleL/R`; a model with them also declares a `Wave` motion.
+`forearm_bent_L` / `forearm_bent_R`, the hanging forearm drawn again in its place
+with the hand of a bent arm, take over while `ParamElbowL/R` is past 30°. Each
+needs its arm.
 
 On a layer set with a `nose`, `options.turnTargets` — the cues a 30° reference
 measures (how far the eye pair slides, how much the far eye foreshortens,

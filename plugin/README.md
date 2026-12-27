@@ -118,14 +118,16 @@ A full body is made from one tall picture: the feet stay planted while the hips
 and knees move, the elbows bend, and a skirt or a ribbon can swing. It needs its
 layers drawn by Gemini, with your key or by your own hand in the web app, and
 takes longer, since the agent writes scripts for each character.
-[Ember](https://zeikar.dev/iki/playground/?model=ember) is one of two made
-like this so far, so yours may come out as a bust instead. For her, Nano Banana
+[Ember](https://zeikar.dev/iki/playground/?model=ember) and
+[Volt](https://zeikar.dev/iki/playground/?model=volt) are the only two made like
+this so far, so yours may come out as a bust instead. For Ember, Nano Banana
 3 split the picture into layers, an image model painted the shirt behind the
 ribbon, and Claude's scripts tidied the layers, cut the skirt out as a layer of
 its own, painted the tops of the legs under it and shaped how the ribbon and the
 skirt swing. The auto-rigger did the rest.
 
-A hand that waves is one more part, drawn against the picture and put on the elbow.
+A hand that waves is one more part, drawn against the picture and put on the elbow,
+and so is a second hand that shows while the elbow is bent, as Volt has.
 Twin, Mint and Silver Hood, in the playground, come from an older way that drew every
 part on its own. The plugin no longer does that: one picture looks more like one
 drawing.

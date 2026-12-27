@@ -753,8 +753,8 @@ check the cut's `MOUTHLINE` residual and the mouth landmarks, re-cut, and
 rig again; if it still falls short, report the share to the user.
 
 **`FOLD` lines** are report-only and never refuse the rig. `FOLDS expected:`
-lists the closures the rig draws on purpose (an eye or the mouth shut): not
-findings (from `@ikijs/mcp` 0.39.3 on, a part turned inside out there is still
+lists the closures the rig draws on purpose (an eye or the mouth
+shut, a forearm while another drawing of it shows): not findings (from `@ikijs/mcp` 0.39.3 on, a part turned inside out there is still
 a `FOLD` line). A `FOLD flip …` or `FOLD collapse …` line names the part, its
 `pose [<settings>]` and where it rests in model px (canvas px). One whose only
 pose is the stress pose (`ParamAngleX`, `ParamAngleY` and `ParamAngleZ` all at

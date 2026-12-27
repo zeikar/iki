@@ -64,6 +64,13 @@ import {
   type ArmRole,
 } from "./arms";
 import {
+  ARM_OF_BENT,
+  BENT_OF_ARM,
+  bentSwap,
+  forearmBentPart,
+  type ForearmBentRole,
+} from "./forearm-bent";
+import {
   ARM_OF_POSE,
   POSE_ANGLE_RANGE,
   POSE_OF_ARM,
@@ -273,6 +280,10 @@ const isArm = (spec: RoleSpec): spec is RoleSpec & { role: ArmRole } =>
  *  `forearm-pose.ts` rigs. */
 const isPose = (spec: RoleSpec): spec is RoleSpec & { role: ForearmPoseRole } =>
   spec.family === "forearm_pose";
+/** A bent forearm's spec: the `forearm_bent` family, whose roles
+ *  `forearm-bent.ts` rigs. */
+const isBent = (spec: RoleSpec): spec is RoleSpec & { role: ForearmBentRole } =>
+  spec.family === "forearm_bent";
 const GRID_PAD = 6;
 
 type Grids = Map<Family, { lattice: Lattice; keyforms: number[][] }>;
@@ -583,6 +594,32 @@ export function generateIkiFromLayerSet(
     ? buildMouthRig(byRole, closedMouth)
     : undefined;
   const parts: IkiPart[] = [];
+  // What takes a forearm that hangs from the elbow away: the arm's raise, with
+  // a pose forearm, and the elbow, with a bent one.
+  const forearmWarps = (
+    role: ArmRole,
+    mesh: IkiMesh,
+    layer: LayerInput,
+    which: "hanging" | "bent",
+  ): Pick<IkiPart, "warps" | "warp2d"> => {
+    const pose = POSE_OF_ARM[role];
+    const { elbow } = arms.get(role)!;
+    const b = boxOfLayer(layer);
+    const raise = has(pose)
+      ? raiseWarp(
+          mesh,
+          b,
+          elbow,
+          hangingAxis(byRole.get(role)!, elbow),
+          POSE_PARAMS[pose].pose,
+          "hanging",
+        )
+      : undefined;
+    if (has(BENT_OF_ARM[role])) {
+      return bentSwap(role, mesh, b, elbow, which, raise);
+    }
+    return raise === undefined ? {} : { warps: [raise] };
+  };
   const reach = new Map<string, Reach>();
   let regionOf: Region[] = [];
   let headStart = 0;
@@ -604,24 +641,26 @@ export function generateIkiFromLayerSet(
         parts.length,
         has(pose) ? POSE_PARAMS[pose].pose : undefined,
       );
-      if (has(pose)) {
-        const forearm = arm.find((p) => p.id === ARM_IDS[spec.role].forearm)!;
-        const { elbow } = arms.get(spec.role)!;
-        forearm.warps = [
-          raiseWarp(
-            forearm.mesh!,
-            boxOfLayer(layer),
-            elbow,
-            hangingAxis(layer, elbow),
-            POSE_PARAMS[pose].pose,
-            "hanging",
-          ),
-        ];
-      }
+      const forearm = arm.find((p) => p.id === ARM_IDS[spec.role].forearm)!;
+      Object.assign(
+        forearm,
+        forearmWarps(spec.role, forearm.mesh!, layer, "hanging"),
+      );
       if (armsBehind.has(spec.role)) {
         arm.find((p) => p.id === spec.role)!.occlusion = behindBody(spec.role);
       }
       parts.push(...arm);
+      continue;
+    }
+    if (isBent(spec)) {
+      const role = ARM_OF_BENT[spec.role];
+      const part = forearmBentPart(
+        spec.role,
+        layer,
+        arms.get(role)!,
+        parts.length,
+      );
+      parts.push({ ...part, ...forearmWarps(role, part.mesh, layer, "bent") });
       continue;
     }
     if (isPose(spec)) {
@@ -716,8 +755,14 @@ export function generateIkiFromLayerSet(
       part.mesh = bodyWarp!.mesh;
       continue;
     }
-    // `armParts` and `forearmPosePart` hung each on its own deformer.
-    if (family === "arm" || family === "forearm_pose") continue;
+    // `armParts`, `forearmBentPart` and `forearmPosePart` hung each on its own
+    // deformer.
+    if (
+      family === "arm" ||
+      family === "forearm_bent" ||
+      family === "forearm_pose"
+    )
+      continue;
     part.deformer = "headDeformer";
     if (part.mesh === undefined) continue;
     const own = familyField(turn, family);

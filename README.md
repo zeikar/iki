@@ -51,9 +51,17 @@ talk, turn and nod, with hair that sways. It is a free alternative to Live2D and
     <td>→</td>
     <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging, is startled, turns away in a huff with both hands on her hips and gives in with a smile." /></a></td>
   </tr>
+  <tr>
+    <th colspan="3">Volt</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with pink hair, blue strands in it and a lightning clip, in a track jacket, shorts and sneakers." /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around, stretches to each side with a hand on her hip, laughs with both hands on her hips, bounces on the spot with her arms bent, winks and is startled." /></a></td>
+  </tr>
 </table>
 
-<p align="center"><sub>Ember, a full body, from one picture and scripts the agent wrote for her. Only two full bodies have been made this way so far, so yours may come out as a bust.</sub></p>
+<p align="center"><sub>Ember and Volt, full bodies, each from one picture and scripts the agent wrote for her; Volt's hands were drawn again. They are the only two made this way so far, so yours may come out as a bust.</sub></p>
 
 Start from whichever you have:
 
@@ -223,7 +231,7 @@ it, it is cut and rigged like
 does the drawing; without it, the plugin hands you the prompts.
 
 A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Gemini,
-with your key or by hand in the web app: that is how [Ember](#ember) was made.
+with your key or by hand in the web app: that is how [Ember and Volt](#ember) were made.
 
 ### With any AI agent
 

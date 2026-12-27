@@ -24,7 +24,7 @@ expression, is then drawn alone and put in: `parts.md`.
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
 | a character, and says nothing that needs a row below                                                               | this file                                            |
 | a full body, arms that bend at the elbow                                                                           | this file, with "A full body" below                  |
-| a full body with a hand that waves                                                                                 | this file, with "A full body" below, then `parts.md` |
+| a full body with a hand that waves, or a second hand for bent arms                                                 | this file, with "A full body" below, then `parts.md` |
 | a mouth of its own style or one that cannot fold, a skirt or a ribbon that swings, a small thing the picture lacks | this file, then `parts.md`                           |
 | a picture they already have rigged                                                                                 | the **iki-import-illustration** skill                |
 | art already split into layers, or a PSD                                                                            | the editor's "Import layer set", no skill            |

@@ -249,13 +249,23 @@
 
       /* ---------- what it can do ---------- */
 
-      /* Each column is as wide as its clip is for its height, so the two
-         clips stand equally tall. */
+      /* Each column is as wide as its clip is for its height, so the first
+         two clips stand equally tall; the facts stand beside the third. */
       .can {
         display: grid;
         grid-template-columns: minmax(0, 1.1667fr) minmax(0, 0.926fr);
         gap: 1.75rem clamp(1.5rem, 5vw, 4rem);
-        margin-block: 1.75rem 2.5rem;
+        margin-top: 1.75rem;
+      }
+
+      .can .facts {
+        align-self: start;
+      }
+
+      .can .facts > div {
+        grid-template-columns: 1fr;
+        gap: 0.15rem;
+        padding-block: 0.8rem;
       }
 
       /* ---------- live values ---------- */
@@ -712,45 +722,72 @@ motion.playExpression("smile");</code></pre>
                 </button>
               </figcaption>
             </figure>
+            <figure>
+              <video
+                src="showcase/volt.mp4"
+                poster="showcase/volt.webp"
+                width="840"
+                height="720"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label="Volt, a pink-haired girl in a track jacket and shorts, head to toe beside a close-up: she stretches to each side, laughs with her hands on her hips, bounces on the spot with her arms bent, winks and is startled."
+              ></video>
+              <figcaption>
+                <span id="clip-volt">Volt, warming up</span>
+                <button
+                  type="button"
+                  class="clip-toggle"
+                  aria-describedby="clip-volt"
+                  hidden
+                >
+                  Pause
+                </button>
+              </figcaption>
+            </figure>
+            <dl class="facts">
+              <div>
+                <dt>Expressions</dt>
+                <dd>
+                  Smile, laugh, wink, angry, sad, surprised, smug and more.
+                </dd>
+              </div>
+              <div>
+                <dt>Motions</dt>
+                <dd>
+                  A nod, a shake, a giggle, a bow, a turn away in a huff, and
+                  loops for listening, thinking and swaying.
+                </dd>
+              </div>
+              <div>
+                <dt>The whole body</dt>
+                <dd>
+                  On a character drawn head to toe the hips and knees can move
+                  over planted feet, and the elbows bend. Ember and Volt were
+                  each split from one picture, with scripts written for them,
+                  and
+                  <a href="https://github.com/zeikar/iki#describe-a-character"
+                    >the plugin now makes a full body this way</a
+                  >; they are the only two so far.
+                </dd>
+              </div>
+              <div>
+                <dt>Its own parts</dt>
+                <dd>
+                  Kuro's ears perk, droop and trail her turns. Tails and
+                  ponytails swing on their own.
+                </dd>
+              </div>
+              <div>
+                <dt>Gaze and speech</dt>
+                <dd>
+                  Eyes and head turn toward a point you give, and the mouth
+                  opens as your app drives it.
+                </dd>
+              </div>
+            </dl>
           </div>
-          <dl class="facts">
-            <div>
-              <dt>Expressions</dt>
-              <dd>Smile, laugh, wink, angry, sad, surprised, smug and more.</dd>
-            </div>
-            <div>
-              <dt>Motions</dt>
-              <dd>
-                A nod, a shake, a giggle, a bow, a turn away in a huff, and
-                loops for listening, thinking and swaying.
-              </dd>
-            </div>
-            <div>
-              <dt>The whole body</dt>
-              <dd>
-                On a character drawn head to toe the hips and knees can move
-                over planted feet, and the elbows bend. Ember was split from one
-                picture, with scripts written for her, and
-                <a href="https://github.com/zeikar/iki#describe-a-character"
-                  >the plugin now makes a full body this way</a
-                >; she is the only one so far.
-              </dd>
-            </div>
-            <div>
-              <dt>Its own parts</dt>
-              <dd>
-                Kuro's ears perk, droop and trail her turns. Tails and ponytails
-                swing on their own.
-              </dd>
-            </div>
-            <div>
-              <dt>Gaze and speech</dt>
-              <dd>
-                Eyes and head turn toward a point you give, and the mouth opens
-                as your app drives it.
-              </dd>
-            </div>
-          </dl>
         </div>
       </section>
 

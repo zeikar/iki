@@ -49,9 +49,17 @@
     <td>→</td>
     <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
   </tr>
+  <tr>
+    <th colspan="3">Volt</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="177" alt="青いメッシュの入ったピンクの髪に稲妻のヘアピンを着け、トラックジャケットとショートパンツにスニーカーを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。辺りを見回し、片手を腰に当てて左右に体を伸ばし、両手を腰に当てて笑い、腕を曲げてその場で弾み、ウインクし、最後に驚きます。" /></a></td>
+  </tr>
 </table>
 
-<p align="center"><sub>Ember。1 枚絵と、エージェントが Ember 専用に書いたスクリプトから作りました。この方法で作れた全身キャラクターはまだ 2 体だけなので、バストアップになることもあります。</sub></p>
+<p align="center"><sub>Ember と Volt。どちらも全身キャラクターで、1 枚絵と、エージェントがそれぞれ専用に書いたスクリプトから作りました。Volt の手だけは描き直しています。この方法で作れたのはまだこの 2 体だけなので、バストアップになることもあります。</sub></p>
 
 手元にあるものに合わせて、次のどれからでも始められます。
 
@@ -188,7 +196,7 @@ _「この絵を動くようにリギングして：`my-character.png`」_。プ
 
 _「iki のキャラクターを作って。ウェーブのかかった長いハニーブロンドの髪、琥珀色の目、緑のニットベスト」_。プラグインはキャラクターを 1 枚の絵として描かせて見せ、気に入ったものが決まったら、[手持ちの絵](#cut-a-picture-you-already-have)と同じように切り分けてリギングします。モデルは、実行したフォルダの `iki-char/character.iki` に書き出されます。絵は Codex CLI の画像ツールが描きます。ない場合は、プラグインがプロンプトを渡します。
 
-[全身キャラクター](./plugin#a-full-body)も同じように作れます。レイヤー分けには Gemini を使います（API キーでも、ウェブアプリでの手作業でも構いません）。[Ember](#ember) もこの方法で作りました。
+[全身キャラクター](./plugin#a-full-body)も同じように作れます。レイヤー分けには Gemini を使います（API キーでも、ウェブアプリでの手作業でも構いません）。[Ember と Volt](#ember) もこの方法で作りました。
 
 <a id="with-any-ai-agent"></a>
 

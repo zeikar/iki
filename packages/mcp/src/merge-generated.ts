@@ -1013,11 +1013,13 @@ export function warpDrawing(
  * The layers whose file is not what the rig draws at rest, each with why:
  * they never cover a pixel, and the set flattened at rest leaves them out.
  * Not the measurer's `OFF_HEAD_ROLES` (`@ikijs/editor`'s `layer-measure.ts`):
- * that holds the pose forearms and the arms, which it leaves out of the
+ * that holds the pose and bent forearms and the arms, which it leaves out of the
  * silhouette it reads the head off; the other layers here still count there.
  */
 export const NOT_DRAWN_AT_REST: ReadonlyMap<string, string> = new Map([
   ["mouth_open", "faded out at rest"],
+  ["forearm_bent_L", "flat until the elbow bends"],
+  ["forearm_bent_R", "flat until the elbow bends"],
   ["forearm_pose_L", "flat until the arm goes up"],
   ["forearm_pose_R", "flat until the arm goes up"],
   ["blush_L", "drawn at the profile's rest opacity, not its file's"],

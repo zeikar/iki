@@ -1,0 +1,6 @@
+{
+  "turn": { "angle": 28 },
+  "nod": { "angle": 18 },
+  "body": { "angle": 10 },
+  "legs": { "sway": 1 }
+}

@@ -4,7 +4,13 @@
  * the text lines both tools print it as.
  */
 
-import { RAISED_BY, SHUT_BY } from "@ikijs/editor";
+import {
+  BENT_BY,
+  BENT_FROM,
+  RAISED_BY,
+  SHUT_BY,
+  bentAway,
+} from "@ikijs/editor";
 import {
   checkFolds,
   foldPoses,
@@ -27,7 +33,8 @@ const CLOSURE_FLOOR = -0.01;
  * `checkFolds` over `foldPoses(model)` then one pose per `extraValues` set,
  * appended as given (a set equal to a default pose is checked twice), with
  * the auto-rig's by-design closures (`SHUT_BY`, and a forearm shortened by
- * the raise, `RAISED_BY`) kept out of `worst`.
+ * the raise, `RAISED_BY`, or swapped at the elbow, `BENT_BY`) kept out of
+ * `worst`.
  */
 export function checkModelFolds(
   model: IkiModel,
@@ -35,6 +42,7 @@ export function checkModelFolds(
 ): FoldReport {
   // An undeclared parameter reads 0 from the store, which is no closure.
   const declared = new Set(model.parameters.map((p) => p.id));
+  const parts = new Set(model.parts.map((p) => p.id));
   const report = checkFolds(model, {
     poses: [...foldPoses(model), ...extraValues.map(foldPose)],
     // The effective value, not the pose's overrides: the auto-rig's mouth
@@ -42,6 +50,7 @@ export function checkModelFolds(
     // are shut-mouth poses too.
     expected: (target, _pose, value) => {
       if (target.kind !== "part") return false;
+      if (bentAway(target.id, value, (id) => parts.has(id))) return true;
       const raise = RAISED_BY.get(target.id);
       if (raise !== undefined) {
         return (
@@ -105,12 +114,22 @@ export function formatFoldReport(
     if (t.expected.ratio >= report.thresholds.collapse) return [];
     const shutBy = SHUT_BY.get(t.target.id);
     const raise = RAISED_BY.get(t.target.id);
+    const bent = BENT_BY.get(t.target.id);
+    const { values } = t.expected.pose;
+    // A pose's name leaves out what rests, and an elbow rests at 0.
+    const swapped = bentAway(
+      t.target.id,
+      (p) => values[p] ?? 0,
+      (id) => report.targets.some((o) => o.target.id === id),
+    );
     const at =
-      raise !== undefined
-        ? ` off ${raise.parameter}=${raise.drawnAt}`
-        : shutBy === undefined
-          ? ""
-          : ` at ${shutBy}=0`;
+      bent !== undefined && swapped
+        ? ` ${bent.shows === "below" ? "past" : "up to"} ${bent.parameter}=${BENT_FROM}`
+        : raise !== undefined
+          ? ` off ${raise.parameter}=${raise.drawnAt}`
+          : shutBy === undefined
+            ? ""
+            : ` at ${shutBy}=0`;
     return [`${t.target.id} ${ratioText(t.expected.ratio)}${at}`];
   });
   if (closures.length > 0) {

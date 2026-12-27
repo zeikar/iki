@@ -295,7 +295,7 @@ idleCheckbox.addEventListener("change", () => {
   else stopIdle();
 });
 
-// Model picker for the models in public/: the three current ones first, then
+// Model picker for the models in public/: the four current ones first, then
 // the older ones, marked Legacy as they fall well short of those; the vector
 // sample, and a local .iki file. They are the regression corpus's
 // (corpus/README.md says what each one guards).
@@ -312,6 +312,11 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       value: "ember",
       text: "Ember — full body from one picture",
       file: "ember.iki",
+    },
+    {
+      value: "volt",
+      text: "Volt — full body from one picture",
+      file: "volt.iki",
     },
     {
       value: "hero",

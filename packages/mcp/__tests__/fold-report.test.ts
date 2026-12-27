@@ -17,6 +17,9 @@ import {
   foldPose,
   formatFoldReport,
 } from "../src/fold-report";
+import { coversSteadily } from "../src/custom-gate";
+import { generateIkiFromLayerSet } from "@ikijs/editor";
+import { fullBody } from "../../editor/__tests__/helpers/full-body";
 
 // --- formatFoldReport ---------------------------------------------------------
 
@@ -474,5 +477,47 @@ describe("checkModelFolds", () => {
       "lip_upper",
       "mouth_inner",
     ]);
+  });
+});
+
+describe("a bent forearm (`BENT_BY`)", () => {
+  const volt = loadIkiModel(
+    fs.readFileSync(
+      new URL("../../../examples/playground/public/volt.iki", import.meta.url),
+      "utf8",
+    ),
+  );
+
+  it("is a closure where the elbow hides it, not a finding, and no steady cover", () => {
+    const report = checkModelFolds(volt);
+    expect(
+      report.offenders.filter((t) => t.target.id.startsWith("forearm")),
+    ).toEqual([]);
+    const text = formatFoldReport(report, volt.canvas).join("\n");
+    expect(text).toContain("forearm_L 0 past ParamElbowL=30");
+    expect(text).toContain("forearm_bent_L 0 up to ParamElbowL=30");
+    const part = (id: string) => volt.parts.find((p) => p.id === id)!;
+    for (const id of ["forearm_L", "forearm_bent_L"]) {
+      expect(coversSteadily(part(id)), id).toBe(false);
+    }
+    expect(coversSteadily(part("arm_L"))).toBe(true);
+  });
+
+  it("is one too where the arm is raised with the elbow bent", () => {
+    const set = fullBody({ arms: true, poses: true });
+    const bent = ["L", "R"].map((side) => ({
+      ...set.layers.find((l) => l.role === `arm_${side}`)!,
+      role: `forearm_bent_${side}`,
+      fileName: `forearm_bent_${side}.png`,
+    }));
+    const model = generateIkiFromLayerSet(
+      [...set.layers, ...bent],
+      set.canvas,
+      set.options,
+    );
+    const report = checkModelFolds(model);
+    expect(
+      report.offenders.filter((t) => t.target.id.startsWith("forearm")),
+    ).toEqual([]);
   });
 });

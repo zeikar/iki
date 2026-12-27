@@ -89,6 +89,34 @@ Needs `@ikijs/mcp` 0.62.0. Done once, for Ember (`corpus/ember` in the Iki repo)
    0.5, 0.75 and 1, then 1 with `ParamArmR` 14 and `ParamArmPoseAngleR` at -8 and 13. The arm swings up as one arm, the elbow is round and closed, the sleeve
    steps nowhere, and the hand stays off the face. Then play Wave.
 
+## A hand for a bent arm
+
+One drawn hand looks wrong at one end: hanging, a hand shows its thumb edge; on a
+hip or in front of the belly, its back. When the user finds the hands stiff, or the
+picture's hang with the back or the palm flat to the viewer, draw two. The hanging
+one goes into `arm_R.png` in place of the picture's, the other is
+`forearm_bent_R.png` (and `_L`), which the rig shows while the elbow is bent past
+30°. Needs an arm the rig bends, as above, and `@ikijs/mcp` 0.63.0. Done once, for
+Volt (`corpus/volt` in the Iki repo).
+
+1. **Draw both** from one crop of the layer: a square with the hand and the whole
+   cuff, on flat green, enlarged to about 1200 px, the picture beside it for the
+   style. Two variants each. Ask for the same framing with the sleeve and the cuff
+   unchanged line for line, and only the hand below the wrist drawn anew:
+   - hanging: `turned a quarter turn about the forearm: the palm faces the thigh, the back of the hand outward; seen edge-on from the thumb side, narrow, the thumb in front pointing down along the index finger, the other fingers curled behind it; neither the flat back of the hand nor the open palm shows`;
+   - bent: `relaxed, the back of the hand toward the viewer, the fingers together and gently curled`. A loose fist reads as a runner's, and stiff on a hip.
+2. **Pick** ones whose cuff lies on the crop's own: a variant with another sleeve or
+   framing cannot be joined.
+3. **Join by a script**: key out the green, line the cuffs up to the pixel, and take
+   the drawing from the middle of the cuff's hem down, on a line along the hem. The
+   sleeve above stays the layer's. Mirror for the other arm if the sleeves are alike.
+   Drop specks off the arm.
+4. **`forearm_bent_*`** is the same arm with the second hand, on the same canvas,
+   erased from a little above the elbow up.
+5. **Rig**, and render `ParamElbow` at 0, 29, 31, 60 and 90: the sleeve must not move
+   between 29 and 31. A motion of your own that swings an elbow keeps to one side of
+   30, or the hand flickers.
+
 ## A mouth that cannot fold
 
 A lip set opens a `:3` as an ordinary mouth and shuts it as a plain line. Done once,

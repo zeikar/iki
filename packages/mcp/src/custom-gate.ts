@@ -11,7 +11,12 @@
  * origin top-left, x right, y down.
  */
 
-import { RAISED_BY, partIdsOfRole, rigidResidual } from "@ikijs/editor";
+import {
+  BENT_BY,
+  RAISED_BY,
+  partIdsOfRole,
+  rigidResidual,
+} from "@ikijs/editor";
 import {
   checkFolds,
   foldPoses,
@@ -435,13 +440,18 @@ function freeEnd(
 }
 
 /** Whether a part is drawn whole at full alpha in every pose: no fade, and not
- *  a forearm a raise takes away (`RAISED_BY`). */
+ *  a forearm a raise or a bent elbow takes away (`RAISED_BY`, `BENT_BY`). */
 export function coversSteadily(o: IkiPart): boolean {
+  const keyedOn = (parameter: string | undefined) =>
+    (o.warps ?? []).some((w) => w.parameter === parameter) ||
+    (o.warp2d !== undefined &&
+      [o.warp2d.parameter, o.warp2d.parameterY].some((p) => p === parameter));
   return (
     o.color[3] === 1 &&
     (o.transform.opacity ?? 1) >= 1 &&
     !(o.bindings ?? []).some((b) => b.channel === "opacity") &&
-    !(o.warps ?? []).some((w) => w.parameter === RAISED_BY.get(o.id)?.parameter)
+    !keyedOn(RAISED_BY.get(o.id)?.parameter) &&
+    !keyedOn(BENT_BY.get(o.id)?.parameter)
   );
 }
 
@@ -632,7 +642,7 @@ export function checkCustomGate(
     // Cover: the occluders the player draws at full alpha in every pose, with
     // the paint they were drawn from. A fading one gives none, whatever the
     // player does with it (`mouth_open` and a blush fade), nor does a forearm
-    // a raise takes away (`RAISED_BY`).
+    // a raise or a bent elbow takes away (`RAISED_BY`, `BENT_BY`).
     const occlusion = ownPart.occlusion;
     const coverParts: { id: string; mesh: RestMesh; paint: PaintRuns }[] = [];
     if (occlusion !== undefined) {

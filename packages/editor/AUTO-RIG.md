@@ -17,6 +17,7 @@ each constant is what it is.
 | `torso.ts`            | the torso's turn as a projected rotation (`body.angle`): the chest's depth and width off the layers, its travel, the angle held short of a fold                |
 | `legs.ts`             | the standing legs (`legs.sway`): the hips' poses over planted feet, how far each point goes with them                                                          |
 | `arms.ts`             | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
+| `forearm-bent.ts`     | the bent forearm: a second drawing of the forearm that takes the hanging one's place as the elbow bends                                                        |
 | `forearm-pose.ts`     | the pose forearm: a second, raised forearm: the raise that brings it in at the elbow, its rock about it                                                        |
 | `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
 | `fields.ts`           | one displacement field per family, off the profile                                                                                                             |
@@ -870,17 +871,17 @@ family rides its own small warp grid. The field is sampled every 5°
 from −30 through +30 on AngleX and at −30, 0, +30 on AngleY (and −20 and −10 under
 `nod.angle`).
 
-| Family (grid)             | Parts                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `eyeWarp_L/R`             | `crease_*`, `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_lower_*`, `lash_*`, `lash_closed_*`, `lash_smile_*` |
-| `browWarp_L/R`            | `brow_*`                                                                                                           |
-| `noseWarp`                | `nose`                                                                                                             |
-| `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`                                       |
-| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                                        |
-| — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                                                         |
-| — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                                                         |
-| — (`forearmDeformer_L/R`) | `forearm_*` and `elbow_*`: the forearm and its cap, about the elbow (`ParamElbowL/R`)                              |
-| — (`armPoseDeformer_L/R`) | `forearm_pose_*`: the raised forearm, about A's elbow (`ParamArmPoseAngleL/R`)                                     |
+| Family (grid)             | Parts                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `eyeWarp_L/R`             | `crease_*`, `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_lower_*`, `lash_*`, `lash_closed_*`, `lash_smile_*`        |
+| `browWarp_L/R`            | `brow_*`                                                                                                                  |
+| `noseWarp`                | `nose`                                                                                                                    |
+| `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`                                              |
+| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                                               |
+| — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                                                                |
+| — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                                                                |
+| — (`forearmDeformer_L/R`) | `forearm_*`, `elbow_*` and `forearm_bent_*`: the forearm, its cap and its bent drawing, about the elbow (`ParamElbowL/R`) |
+| — (`armPoseDeformer_L/R`) | `forearm_pose_*`: the raised forearm, about A's elbow (`ParamArmPoseAngleL/R`)                                            |
 
 ## The body
 
@@ -1201,8 +1202,8 @@ so each span is chosen to put 0, half the max, the max and the min on a step
 front of the body: drive that pose with a little shoulder raise. Each pair is
 declared only with its arm layer, after Body Angle X/Y/Z.
 
-**Draw order:** hair_back < body < elbow_L, forearm_L, arm_L, elbow_R,
-forearm_R, arm_R < face … < brow_R < hair_side_L, hair_side_R < hair_front <
+**Draw order:** hair_back < body < forearm_bent_L, elbow_L, forearm_L, arm_L,
+forearm_bent_R, elbow_R, forearm_R, arm_R < face … < brow_R < hair_side_L, hair_side_R < hair_front <
 forearm_pose_L, forearm_pose_R. The upper arm draws over the forearm, which
 draws over the cap.
 
@@ -1251,6 +1252,29 @@ Elbow. It is measured out of the head: a rest render does not show it, so
 edges, while recording its `rowRuns` (as it does an arm's: see The drawn
 arm).
 
+**The bent forearm.** A `forearm_bent_L` / `forearm_bent_R` layer (it needs
+its arm: `auto-rig: forearm_bent_L needs an arm_L layer …`) is a second
+drawing of the hanging forearm, in its place on the canvas, with the hand as it
+is held once the elbow bends (`forearm-bent.ts`). A hand hanging at the side
+shows its thumb edge and one on the hip its back, and no turn of one drawing
+gives both. Its part is the band of its own crop below the elbow's row, on
+`forearmDeformer_X`, so the elbow turns both alike; a layer that does not cross
+that row is refused, since its top would not meet the upper arm.
+
+`ParamElbowX` chooses, and no parameter is added: up to `BENT_FROM` (30°, our
+own: idle motion and a relaxed bend stay under it, a hand on the hip is near 75)
+the hanging one shows, past it the bent one. The hidden one is flattened onto
+the elbow, as in the raise, and the two change places within `BENT_STEP`
+(0.01°), so neither is ever translucent. It is a cut from one drawing to the
+other: sleeves that agree hide it, and a motion that swings back and forth over
+30° flickers the hand, so keep a swing to one side of it. With a pose forearm on
+the same arm the raise shortens whichever shows. Two 1D warps on one mesh are
+summed, and two flattenings would turn it inside out, so each forearm then has
+one `warp2d` on `ParamArmPoseX` × `ParamElbowX` instead, which no patch can
+target; without one, a patch is refused at the swap's two stops. The fold report
+exempts the hidden forearm (`BENT_BY`, `bentAway`), and the bent one stays out of
+the opaque union, as the pose forearm does.
+
 **The drawn arm.** A picture can draw an arm away from the body, so no
 shoulder-to-hand reading of its rows would find a shoulder or an elbow. The
 generator input `options.drawnArms` (`DrawnArms`, `{ L?: { shoulder }, R?: {
@@ -1267,8 +1291,8 @@ rides the upper body as a hanging one. It has the one `rotate` binding on
 `ParamArmL` / `ParamArmR`, with the hanging arm's sign (CCW-positive right of
 the body's axis, CW left of it), over a range of its own, `DRAWN_ARM_RANGE`:
 −12..12. There is no elbow, so `ParamElbowL` / `ParamElbowR` is not declared
-for the side, and a `forearm_pose_X` layer on it is refused (it hangs from an
-elbow a drawn arm has not). The range was picked by eye on 2026-12-13
+for the side, and a `forearm_pose_X` or `forearm_bent_X` layer on it is refused (each
+needs an elbow, which a drawn arm has not). The range was picked by eye on 2026-12-13
 from stills of a demo picture (one hand raised in a wave, one on the chest)
 rendered at −16..32: at the upper end a thin second line begins to show
 along the top of either shoulder (the body's own outline beside the arm's);
@@ -1281,7 +1305,7 @@ and both ends on slider steps (0.24 each). Every input is checked before any rig
 at the field's path (`drawnArms.L.shoulder`): not a plain object, a key but
 `L` / `R` or `shoulder`, a shoulder that is not two finite numbers, a pixel
 off the canvas or outside the arm's `bbox`, a side without its arm layer, a
-pose forearm on the side. `{}` and absent change nothing. A hanging arm and a
+pose or bent forearm on the side. `{}` and absent change nothing. A hanging arm and a
 drawn one can share a model, one on each side.
 
 **An arm behind the body.** A picture can draw the jacket or the chest over
@@ -1303,7 +1327,7 @@ no forearm to pass in front. A custom part's `occlusion` cannot name such an
 arm in `by`: the format allows no occluder that is itself occluded.
 
 The measurer keeps an arm out of the head's width: `createLayerSetMeasurer`
-folds neither `arm_L` / `arm_R` nor the pose forearms into the opaque union
+folds neither `arm_L` / `arm_R` nor the pose or bent forearms into the opaque union
 the head's half-width is read off at the eye row, nor into the per-role
 edges, while recording their `rowRuns`. A hand raised beside the head would
 be read as head; a hanging arm never reaches the eye band, so it moves
@@ -1471,7 +1495,7 @@ Retune the layout or `rigPlan` and re-rig to apply it to the new shape.
   Every op is checked before any keyform changes: a refusal rigs nothing.
 - **Refused** — a malformed op or unknown key, target, role or stop; the rest
   stop (the drawn art; patch a stop at ±30 instead); a part's by-design
-  closure (`SHUT_BY` at 0, `RAISED_BY` off its drawn end), which the fold check exempts unless the part is
+  closure (`SHUT_BY` at 0, `RAISED_BY` off its drawn end, either stop of `BENT_BY`'s elbow), which the fold check exempts unless the part is
   turned inside out there, so a collapse made there would never be reported; a region that catches none of the target's points.
   Each throws `PatchError`, `patches[i]…`, naming what there is instead.
 - **Echo** — `options.onPatchesApplied` gets a `PatchReport` per op: points
@@ -1910,7 +1934,7 @@ refusal rigs nothing.
   | Custom parts          | any `customParts` id                                                                                | bakeable, as always; one on `bodyWarp` on a declared parameter only                                                                               |
   | Face plate            | `face`, `blush_*`                                                                                   | refused: the features over the plate ride their own lattices and would not follow it; the plate masks a brow and carries the neck and ear islands |
   | Feature-lattice parts | `eye_*`, `iris_*`, `pupil_*`, `highlight_*`, `lash_*`, `brow_*`, `nose`, the mouths and the lip set | refused: each hangs on a `warp2d` sized to its own reach that pins what leaves it, with no closed form here                                       |
-  | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_pose_*`                                                   | refused: one crop cut into three parts on two chained matrix deformers; the pose forearm swings on the elbow                                      |
+  | Arms                  | `arm_*`, `forearm_*`, `elbow_*`, `forearm_bent_*`, `forearm_pose_*`                                 | refused: one crop cut into three parts on two chained matrix deformers; the pose and bent forearms hang on the elbow                              |
   | Anything else         | an eye set's parts, an unknown id                                                                   | refused                                                                                                                                           |
 
   A bakeable role the layer set lacks is refused by name. A role part named
