@@ -45,19 +45,15 @@ talk, turn and nod, with hair that sways. It is a free alternative to Live2D and
 <table align="center">
   <tr>
     <th colspan="3">Ember</th>
-  </tr>
-  <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
-    <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging, is startled, turns away in a huff with both hands on her hips and gives in with a smile." /></a></td>
-  </tr>
-  <tr>
     <th colspan="3">Volt</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with pink hair, blue strands in it and a lightning clip, in a track jacket, shorts and sneakers." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="90" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around, stretches to each side with a hand on her hip, laughs with both hands on her hips, bounces on the spot with her arms bent, winks and is startled." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="290" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging, is startled, turns away in a huff with both hands on her hips and gives in with a smile." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="90" alt="A finished front-facing picture, head to toe, of a girl with pink hair, blue strands in it and a lightning clip, in a track jacket, shorts and sneakers." /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="290" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around, stretches to each side with a hand on her hip, laughs with both hands on her hips, bounces on the spot with her arms bent, winks and is startled." /></a></td>
   </tr>
 </table>
 

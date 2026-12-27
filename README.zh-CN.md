@@ -43,19 +43,15 @@
 <table align="center">
   <tr>
     <th colspan="3">Ember</th>
-  </tr>
-  <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
-    <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间，冲你眨了眨一只眼，大笑，跳舞时裙摆飘动，吃了一惊，双手叉腰赌气扭过头去，最后笑着消了气。" /></a></td>
-  </tr>
-  <tr>
     <th colspan="3">Volt</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="177" alt="一张画好的正面全身图：粉色头发里夹着蓝色发丝、别着闪电发夹的女孩，身穿运动夹克、短裤和运动鞋。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="90" alt="一张画好的正面全身图：留着黑色长发、头发内层为红色的女孩，身穿西装外套、百褶裙和系带靴。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="567" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她环顾四周，一手叉腰向两侧拉伸，双手叉腰大笑，弯着手臂原地轻轻弹跳，眨了眨一只眼，最后吃了一惊。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="290" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她双脚站定、扭动腰胯环顾四周，一手搭在腰间，冲你眨了眨一只眼，大笑，跳舞时裙摆飘动，吃了一惊，双手叉腰赌气扭过头去，最后笑着消了气。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="90" alt="一张画好的正面全身图：粉色头发里夹着蓝色发丝、别着闪电发夹的女孩，身穿运动夹克、短裤和运动鞋。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="290" alt="经 Iki 绑定后的同一张图，左边是全身，右边是特写：她环顾四周，一手叉腰向两侧拉伸，双手叉腰大笑，弯着手臂原地轻轻弹跳，眨了眨一只眼，最后吃了一惊。" /></a></td>
   </tr>
 </table>
 

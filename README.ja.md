@@ -43,19 +43,15 @@
 <table align="center">
   <tr>
     <th colspan="3">Ember</th>
-  </tr>
-  <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
-    <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
-  </tr>
-  <tr>
     <th colspan="3">Volt</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="177" alt="青いメッシュの入ったピンクの髪に稲妻のヘアピンを着け、トラックジャケットとショートパンツにスニーカーを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="90" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。辺りを見回し、片手を腰に当てて左右に体を伸ばし、両手を腰に当てて笑い、腕を曲げてその場で弾み、ウインクし、最後に驚きます。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="290" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-picture.png" width="90" alt="青いメッシュの入ったピンクの髪に稲妻のヘアピンを着け、トラックジャケットとショートパンツにスニーカーを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=volt"><img src="./.github/assets/volt-rigged.webp" width="290" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。辺りを見回し、片手を腰に当てて左右に体を伸ばし、両手を腰に当てて笑い、腕を曲げてその場で弾み、ウインクし、最後に驚きます。" /></a></td>
   </tr>
 </table>
 
