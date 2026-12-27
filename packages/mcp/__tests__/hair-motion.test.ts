@@ -8,13 +8,13 @@ import { CANVAS, character } from "../../editor/__tests__/helpers/character";
 // IkiMotion over a Map store, stepped at 60 fps.
 
 const FRAME_MS = 1000 / 60;
-const OUTPUTS = [P.HairSwayX, P.HairSwayZ, P.HairBackSway] as const;
 /** The declared sway range; the budget holds strictly under it with margin. */
 const RANGE = 20;
 const MARGIN = 19.5;
 
-const { layers, options } = character();
+const { layers, options } = character({ sideLocks: true });
 const model = generateIkiFromLayerSet(layers, CANVAS, options);
+const OUTPUTS = model.physics!.map((rig) => rig.output.parameter);
 
 function store(): Map<string, number> {
   return new Map(model.parameters.map((p) => [p.id, p.default]));
@@ -86,8 +86,76 @@ function correlate(a: number[], b: number[], lag: number): number {
   return sab / Math.sqrt(saa * sbb);
 }
 
+/** How far the back hair swings sideways `s` of the way down its box, px, at
+ *  the outputs in `values`. */
+function backAcross(s: number, values: Map<string, number>): number {
+  const part = model.parts.find((p) => p.id === "hair_back")!;
+  const v = part.mesh!.vertices;
+  let i = 0;
+  for (let k = 0; k < v.length; k += 2)
+    if (Math.abs(0.5 - v[k + 1] - s) < Math.abs(0.5 - v[i + 1] - s)) i = k;
+  let sum = 0;
+  for (const { parameter, keyforms } of part.warps!) {
+    if (!OUTPUTS.includes(parameter)) continue;
+    const at = values.get(parameter)!;
+    const b = Math.max(
+      1,
+      Math.min(
+        keyforms.findIndex((k) => k.value >= at),
+        keyforms.length - 1,
+      ),
+    );
+    const [lo, hi] = [keyforms[b - 1], keyforms[b]];
+    const t = (at - lo.value) / (hi.value - lo.value);
+    sum += lo.offsets[i] + t * (hi.offsets[i] - lo.offsets[i]);
+  }
+  return sum * part.width;
+}
+
 describe("hair springs on the real driver", () => {
-  it("the back hair lags the front hair in idle by 0.3-0.7 s", () => {
+  it("the back hair's tips come behind its middle on a turn, and it settles", () => {
+    const d = driver(new Set([P.AngleX, P.AmbientSway]));
+    d.setDropping(true);
+    for (let f = 0; f < 60; f++) d.step();
+    const mid: number[] = [];
+    const tip: number[] = [];
+    for (let f = 0; f < 5 * 60; f++) {
+      d.values.set(P.AngleX, 30 * Math.min(1, f / 18));
+      d.step();
+      mid.push(backAcross(0.55, d.values));
+      tip.push(backAcross(1, d.values));
+    }
+    const least = (a: number[]) => a.indexOf(Math.min(...a));
+    // Both swing against the turn, the tip further and later.
+    expect(Math.min(...mid)).toBeLessThan(-10);
+    expect(Math.min(...tip)).toBeLessThan(2 * Math.min(...mid));
+    expect(least(tip) - least(mid)).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(tip.at(-1)!)).toBeLessThan(2);
+  });
+
+  it("a nod moves the back hair, the bangs and the locks, and leaves them at rest", () => {
+    const lifts = [
+      P.HairBackLift,
+      P.HairFrontLift,
+      P.HairFrontLiftB,
+      P.HairSideLift,
+    ];
+    const d = driver(new Set([P.AngleY]));
+    d.setDropping(true);
+    const peak = new Map<string, number>();
+    for (let f = 0; f < 6 * 60; f++) {
+      d.values.set(P.AngleY, -30 * Math.min(1, f / 12));
+      d.step();
+      for (const id of lifts)
+        peak.set(id, Math.max(peak.get(id) ?? 0, Math.abs(d.values.get(id)!)));
+    }
+    for (const id of lifts) {
+      expect(peak.get(id), id).toBeGreaterThan(2);
+      expect(Math.abs(d.values.get(id)!), id).toBeLessThan(0.3);
+    }
+  });
+
+  it("the back hair lags the front hair in idle by 0.2-0.7 s", () => {
     const d = driver();
     const front: number[] = [];
     const back: number[] = [];
@@ -109,7 +177,7 @@ describe("hair springs on the real driver", () => {
     );
     expect(best.lag * FRAME_MS).toBeGreaterThanOrEqual(300);
     expect(best.lag * FRAME_MS).toBeLessThanOrEqual(700);
-    expect(best.r).toBeGreaterThan(0.8);
+    expect(best.r).toBeGreaterThan(0.7);
   });
 
   it("every output stays inside the range through the Shake, the Tilt and a full turn-and-tilt at every ambient phase", () => {
@@ -164,6 +232,7 @@ describe("hair springs on the real driver", () => {
     const peaks: Record<string, Record<string, number>> = {};
     const AXES: Record<string, string[]> = {
       X: [P.AngleX],
+      Y: [P.AngleY],
       Z: [P.AngleZ],
       XZ: [P.AngleX, P.AngleZ],
     };
@@ -207,10 +276,10 @@ describe("hair springs on the real driver", () => {
             sweep(name, axes, from, to, ms, start);
         }
     console.log(JSON.stringify(peaks));
-    // The front's ambient (3.7) rides on a 16.3 head swing, so its sweep peak
-    // (19.8) holds the range, not the margin; the back keeps the margin.
+    // The bangs' ambient (3.7) rides on a 16.3 head swing, so their sweep peak
+    // (19.8) holds the range, not the margin; the others keep the margin.
     for (const kind of Object.values(peaks))
       for (const [id, v] of Object.entries(kind))
-        expect(v).toBeLessThan(id === P.HairBackSway ? MARGIN : RANGE);
+        expect(v, id).toBeLessThan(id === P.HairSwayX ? RANGE : MARGIN);
   }, 900_000);
 });

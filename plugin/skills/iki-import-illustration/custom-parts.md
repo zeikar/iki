@@ -113,11 +113,14 @@ The simplest bake that passes the gate is:
    **without** `bakes`, to `iki-char/bare.iki`. Its gate fails; that is
    expected, and this model is only for measuring.
 2. One `probe_rig` call on `iki-char/bare.iki` with
-   `"outputPath": "iki-char/bare.probe.json"` and 16 queries, each
+   `"outputPath": "iki-char/bare.probe.json"` and 26 queries, each
    `{ "op": "displacement", "part": "hair_back", "points": [<every part's tie>], "pose": { <one parameter>: <value> } }`
    for `ParamAngleX` at -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 30;
-   `ParamAngleZ` at -30, -20, -10, 10, 20, 30; and `ParamHairBackSway` at -20
-   and 20. Keep that list of (parameter, value) in your script: the file is a
+   `ParamAngleZ` at -30, -20, -10, 10, 20, 30; and the back hair's three
+   swings, `ParamHairBackSway`, `ParamHairBackWave` and `ParamHairBackLift`,
+   each at -20, -6, 6 and 20 (a model from `@ikijs/mcp` 0.63.0 or older
+   declares the first alone: leave the other two out). Keep that list of
+   (parameter, value) in your script: the file is a
    JSON array of `{ op, part, points }`, one per query **in query order**,
    without the pose. Each `points` entry is the back hair's `[dx, dy]` at that
    tie. A `null` means the tie is not on the back hair: move it onto the
@@ -127,18 +130,50 @@ The simplest bake that passes the gate is:
    whose 14 control points (2 per row, rows top to bottom, row-major) ALL take
    the displacement measured at that part's tie at that stop: the part then
    hangs from its knot and stays plumb on a roll instead of swinging out with
-   the head. Plus one `ParamHairBackSway` target per part at -20 and 20: row
-   `r` (0 at the top to 6 at the tip) takes the measured `[dx, dy]` plus a
-   sideways `(value / 20) × (h / 30) × (r / 6)²` px on `dx`, `h` the part's
-   height in px (its paint's top to its tip): a swing that grows with the
-   square of the depth, a thirtieth of the part's height at the tip. No target
-   takes a stop at 0: rest is implicit, and a stop there is refused.
+   the head. Per part and per swing of the back hair, one target on a
+   1 column × 12 row lattice at the four values: both points of row `r` (0 at
+   the top to 12 at the tip) take the measured `[dx, dy]` plus the tail's own
+   swing, that of a strand hanging from its knot:
+   ```js
+   // top: the part's paint's top, h: its height to the tip, tieY: its tie, px
+   // side: -1 for a tail on the left of the face as the viewer sees it, 1 right
+   // share: 1, or 0.25 for a tail that goes behind the body as the cut left it
+   const SWING = {
+     // the tip's travel at 6 and at 20, over h; the root of J0 that shapes it
+     ParamHairBackSway: [0.1, 0.3, 2.4048],
+     ParamHairBackWave: [-0.075, -0.125, 5.5201],
+     ParamHairBackLift: [0.035, 0.07, 2.4048],
+   };
+   const j0 = (x) => {
+     let sum = 0;
+     for (let i = 0; i < 32; i++)
+       sum += Math.cos(x * Math.sin(((i + 0.5) / 32) * Math.PI));
+     return sum / 32;
+   };
+   function swing(param, value, r) {
+     // still down to the first row under the tie, or the knot comes off the hair
+     const held = Math.ceil(((tieY - top) / h + 0.02) * 12) / 12;
+     const s = held < 1 ? (r / 12 - held) / (1 - held) : 0;
+     if (s <= 0) return [0, 0];
+     const [at6, at20, root] = SWING[param];
+     const tip = Math.sign(value) * (Math.abs(value) === 6 ? at6 : at20) * h;
+     const by = share * tip * j0(root * Math.sqrt(1 - s));
+     return param === "ParamHairBackLift" ? [side * by, -by / 3] : [by, 0];
+   }
+   ```
+   `share` 0.25: the cut carries a tail only 16 px under the body's edge, and a
+   full swing pulls that end off the shoulder. Bake it at 1 once the HAIR
+   drawing is merged into the tail (`hidden-paint.md`), or where the tail hangs
+   clear of the body. A part that does not hang from its tie (an ear, a bow) has
+   no swing of its own: all its points take the measured `[dx, dy]`. No target
+   takes a stop at 0: rest is implicit, and a stop
+   there is refused.
    ```jsonc
    "bakes": { "targets": [
      { "id": "tail_L-ParamAngleX", "param": "ParamAngleX", "parts": ["tail_L"],
        "grid": { "cols": 1, "rows": 6 },
        "stops": { "-30": [[dx, dy], … 14 times], "-15": […], "15": […], "30": […] } },
-     // … ParamAngleY, ParamAngleZ, then the ParamHairBackSway target, for every part
+     // … ParamAngleY, ParamAngleZ, then the three swings, for every part
    ] }
    ```
 4. Rig again with the same arguments plus `bakes`, to `iki-char/character.iki`.
@@ -159,7 +194,8 @@ own lattice:
 - The `probe_rig` queries take `"part": "hair_back"` and every such part's 63
   points, one query per (parameter, value): `ParamAngleX` at
   -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 30; `ParamAngleZ` at -30, -20, -10, 10, 20, 30;
-  `ParamHairBackSway` at -20, -10, 10, 20; `ParamBodyAngleX`,
+  `ParamHairBackSway`, `ParamHairBackWave` and `ParamHairBackLift` at -20, -6,
+  6, 20 (the values the rig keys them at); `ParamBodyAngleX`,
   `ParamBodyAngleY` and `ParamBodyAngleZ` at -10, -5, 5, 10; `ParamBreath` at 1.
 - Per part and per parameter, one target
   `{ "id": "<id>-<param>", "param": "<param>", "parts": ["<id>"], "box": { x, y, w, h }, "grid": { "cols": 8, "rows": 6 }, "stops": { … } }`

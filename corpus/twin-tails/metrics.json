@@ -4,10 +4,10 @@
     "height": 1100
   },
   "partCount": 29,
-  "parameterCount": 27,
+  "parameterCount": 31,
   "atlasBytes": 654966,
-  "modelBytes": 1676575,
-  "modelSha256": "2a666a550825536dacd0879d21f1e949aadc702cb88233151ed5b3fe1c1aea27",
+  "modelBytes": 1711339,
+  "modelSha256": "83e6d9b1f60f30ede59fe922ae110d428b880697718ec4dcff6ab5045b37a652",
   "turn": {
     "achieved": {
       "eyeShift": 0.1453,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 787,
+    "poses": 795,
     "offenders": []
   },
   "physics": [
@@ -81,6 +81,8 @@
       "input": [
         "ParamAngleX",
         "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
         "ParamAmbientSway"
       ],
       "output": "ParamHairBackSway",
@@ -95,14 +97,125 @@
         "values": {
           "ParamAmbientSway": 1
         },
-        "peak": -12.002,
+        "peak": -6.531,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 79.737
+        "displacementPx": 89.05
       },
       "idle": {
-        "peak": 4.026,
-        "displacementPx": 44.66
+        "peak": 1.909,
+        "displacementPx": 26.329
+      }
+    },
+    {
+      "id": "hairBackWave",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "tail_R",
+        "tail_L"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -7.544,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 65.692
+      },
+      "idle": {
+        "peak": 0.9,
+        "displacementPx": 9.174
+      }
+    },
+    {
+      "id": "hairBackLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairBackLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "tail_R",
+        "tail_L"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.903,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 30.04
+      },
+      "idle": {
+        "peak": 0.789,
+        "displacementPx": 4.017
+      }
+    },
+    {
+      "id": "hairFrontLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.883,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.652
+      },
+      "idle": {
+        "peak": 0.735,
+        "displacementPx": 1.581
+      }
+    },
+    {
+      "id": "hairFrontLiftB",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLiftB",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.787,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.445
+      },
+      "idle": {
+        "peak": 0.525,
+        "displacementPx": 1.128
       }
     },
     {
@@ -163,19 +276,19 @@
   ],
   "customParts": {
     "ok": true,
-    "poses": 1137,
+    "poses": 1273,
     "parts": [
       {
         "id": "tail_R",
         "ok": true,
         "folds": {
-          "ratio": 0.87,
-          "pose": "ParamAngleZ=30 ParamHairBackSway=-20"
+          "ratio": 0.828,
+          "pose": "ParamAngleZ=-30 ParamHairBackWave=-20"
         },
         "tiePx": 0.249,
         "slide": {
           "px": 19.804,
-          "onAnchorPx": 4.622
+          "onAnchorPx": 4.614
         },
         "exposed": {
           "hiddenPx": 335,
@@ -184,7 +297,7 @@
         },
         "hidden": {
           "atRest": 0,
-          "leftOut": 373
+          "leftOut": 377
         },
         "tip": [
           {
@@ -222,10 +335,26 @@
           {
             "param": "ParamHairBackSway",
             "fromBare": [
-              95.588,
-              95.437
+              244.28,
+              244.28
             ],
-            "travel": 190.747
+            "travel": 488.561
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              94.449,
+              94.449
+            ],
+            "travel": 188.897
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              60.082,
+              60.082
+            ],
+            "travel": 120.164
           }
         ]
       },
@@ -233,8 +362,8 @@
         "id": "tail_L",
         "ok": true,
         "folds": {
-          "ratio": 0.876,
-          "pose": "ParamAngleZ=30 ParamBodyAngleZ=10"
+          "ratio": 0.828,
+          "pose": "ParamAngleZ=-30 ParamHairBackWave=-20"
         },
         "tiePx": 0.248,
         "slide": {
@@ -243,12 +372,12 @@
         },
         "exposed": {
           "hiddenPx": 260,
-          "noTurnPx2": 2,
+          "noTurnPx2": 1,
           "turningPx2": 18
         },
         "hidden": {
           "atRest": 0,
-          "leftOut": 373
+          "leftOut": 377
         },
         "tip": [
           {
@@ -286,10 +415,26 @@
           {
             "param": "ParamHairBackSway",
             "fromBare": [
-              95.481,
-              95.624
+              244.28,
+              244.28
             ],
-            "travel": 190.826
+            "travel": 488.561
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              94.449,
+              94.449
+            ],
+            "travel": 188.897
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              60.082,
+              60.082
+            ],
+            "travel": 120.164
           }
         ]
       },

@@ -220,6 +220,10 @@ describe("generateIkiFromLayerSet: the model", () => {
       P.HairSwayX,
       P.HairSwayZ,
       P.HairBackSway,
+      P.HairBackWave,
+      P.HairBackLift,
+      P.HairFrontLift,
+      P.HairFrontLiftB,
       P.AmbientSway,
     ]) {
       expect(ids).toContain(id);
@@ -232,9 +236,10 @@ describe("generateIkiFromLayerSet: the model", () => {
       default: 0,
     });
     // The turn and the tilt lag (a held one returns the hair to rest); the
-    // idle's ambient sway is followed.
+    // idle's ambient sway is followed. The strands' springs, tuned to their
+    // length, are in `auto-rig-hair-swing.test.ts`.
     const spring = { mass: 1, stiffness: 77, damping: 7 };
-    expect(model.physics).toEqual([
+    expect(model.physics!.slice(0, 2)).toEqual([
       {
         id: "hairSway",
         inputs: [
@@ -250,24 +255,17 @@ describe("generateIkiFromLayerSet: the model", () => {
         output: { parameter: P.HairSwayZ, scale: 9 },
         ...spring,
       },
-      // The back hair's one merged spring, slower than the front's: the ambient
-      // is a lag input so the back idles a beat behind the front. The three
-      // bounds (7 × 1, 7 × 0.4, 7 × 1.73) are held under 20 together by
-      // hair-motion.test.ts on the real driver.
-      {
-        id: "hairBack",
-        inputs: [
-          { parameter: P.AngleX, weight: 1, mode: "lag" },
-          { parameter: P.AngleZ, weight: 0.4, mode: "lag" },
-          { parameter: P.AmbientSway, weight: 1.73, mode: "lag" },
-        ],
-        output: { parameter: P.HairBackSway, scale: 7 },
-        mass: 1,
-        stiffness: 32,
-        damping: 4.5,
-      },
     ]);
-    // Front hair without a back layer: the two front springs only.
+    expect(model.physics!.map((r) => r.id)).toEqual([
+      "hairSway",
+      "hairTilt",
+      "hairBack",
+      "hairBackWave",
+      "hairBackLift",
+      "hairFrontLift",
+      "hairFrontLiftB",
+    ]);
+    // Front hair without a back layer: the bangs' springs only.
     const noBack = character();
     const frontOnly = generateIkiFromLayerSet(
       noBack.layers.filter((l) => l.role !== "hair_back"),
@@ -287,6 +285,8 @@ describe("generateIkiFromLayerSet: the model", () => {
     expect(frontOnly.physics!.map((r) => r.id)).toEqual([
       "hairSway",
       "hairTilt",
+      "hairFrontLift",
+      "hairFrontLiftB",
     ]);
     expect(frontOnly.parameters.map((p) => p.id)).not.toContain(P.HairBackSway);
     const bald = rig({ hair: false }).model;
@@ -319,6 +319,9 @@ describe("extreme combined poses", () => {
       ["sideLocks", sideLocks.model, [...all, "hair_side_L", "hair_side_R"]],
       ["withEars", withEars().m, ["face"]],
     ] as const) {
+      const swings = model
+        .physics!.map((r) => r.output.parameter)
+        .filter((id) => id !== P.HairSwayZ);
       for (const id of ids) {
         const part = model.parts.find((p) => p.id === id)!;
         const rest = signedAreas(landVertices(model, id), part.mesh!.indices);
@@ -331,8 +334,7 @@ describe("extreme combined poses", () => {
                   [P.AngleX]: x,
                   [P.AngleY]: y,
                   [P.AngleZ]: z,
-                  [P.HairSwayX]: s,
-                  [P.HairBackSway]: s,
+                  ...Object.fromEntries(swings.map((id) => [id, s])),
                 };
                 const areas = signedAreas(
                   landVertices(model, id, pose),
@@ -1392,24 +1394,18 @@ describe("the other drivers", () => {
     );
   });
 
-  it("swings the hair's ends on the sway parameters, roots pinned", () => {
-    for (const id of ["hair_front", "hair_back"]) {
-      const top = model.parts.find((p) => p.id === id)!;
-      const rootY = top.transform.y + top.height / 2;
-      const endY = top.transform.y - top.height / 2;
-      const sway = {
-        [id === "hair_front" ? P.HairSwayX : P.HairBackSway]: 20,
-      };
-      expect(landedXAt(model, id, top.transform.x, rootY, sway)).toBeCloseTo(
-        top.transform.x,
-        3,
-      );
-      // The profile's tip travel at full sway: AMPLITUDE.sway.
-      expect(
-        (landedXAt(model, id, top.transform.x, endY, sway) - top.transform.x) /
-          HH,
-      ).toBeCloseTo(AMPLITUDE.sway, 2);
-    }
+  it("swings the bangs' ends on the sway parameter, roots pinned", () => {
+    const top = model.parts.find((p) => p.id === "hair_front")!;
+    const rootY = top.transform.y + top.height / 2;
+    const endY = top.transform.y - top.height / 2;
+    const landed = (y: number) =>
+      landedXAt(model, "hair_front", top.transform.x, y, { [P.HairSwayX]: 20 });
+    expect(landed(rootY)).toBeCloseTo(top.transform.x, 3);
+    // The profile's tip travel at full sway: AMPLITUDE.sway.
+    expect((landed(endY) - top.transform.x) / HH).toBeCloseTo(
+      AMPLITUDE.sway,
+      2,
+    );
   });
 
   it("cross-fades the mouth drawings on MouthOpen", () => {

@@ -886,8 +886,8 @@ they were `{ "x": 0, "y": 480, "w": 560, "h": 620 }` and
     { "name": "left-nod-p30", "values": { "ParamAngleY": 30 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
     { "name": "left-body-m10", "values": { "ParamBodyAngleX": -10 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
     { "name": "left-body-p10", "values": { "ParamBodyAngleX": 10 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
-    { "name": "left-sway-m20", "values": { "ParamHairBackSway": -20 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
-    { "name": "left-sway-p20", "values": { "ParamHairBackSway": 20 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
+    { "name": "left-sway-m8", "values": { "ParamHairBackSway": -8 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
+    { "name": "left-sway-p8", "values": { "ParamHairBackSway": 8 }, "crop": { "x": 0, "y": 480, "w": 560, "h": 620 } },
     // … the same eleven again with the right crop, named "right-…"
   ]
 }

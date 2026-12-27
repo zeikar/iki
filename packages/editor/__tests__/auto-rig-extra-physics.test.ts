@@ -62,14 +62,17 @@ const refused = (
   throw new Error("expected a refusal");
 };
 
+/** How many springs the rig brings of its own: the hair's. */
+const OWN = rig().physics!.length;
+
 describe("extraPhysics, emission", () => {
-  it("appends a spring given with inputs after the rig's three, as given", () => {
+  it("appends a spring given with inputs after the rig's own, as given", () => {
     const plain = rig({ extraParameters: [lift] });
-    expect(plain.physics).toHaveLength(3);
+    expect(plain.physics).toHaveLength(OWN);
     const model = withSprings([spring()]);
-    expect(model.physics).toHaveLength(4);
-    expect(model.physics!.slice(0, 3)).toEqual(plain.physics);
-    expect(model.physics![3]).toEqual(spring());
+    expect(model.physics).toHaveLength(OWN + 1);
+    expect(model.physics!.slice(0, OWN)).toEqual(plain.physics);
+    expect(model.physics![OWN]).toEqual(spring());
   });
 
   it("keeps `input` as given", () => {
@@ -78,7 +81,7 @@ describe("extraPhysics, emission", () => {
       input: { parameter: "ParamAngleZ", weight: 0.5 },
     });
     const model = withSprings([one]);
-    const last = model.physics![3];
+    const last = model.physics![OWN];
     expect(last.input).toEqual({ parameter: "ParamAngleZ", weight: 0.5 });
     expect(last).not.toHaveProperty("inputs");
     expect(last.input).not.toHaveProperty("mode");
@@ -90,7 +93,7 @@ describe("extraPhysics, emission", () => {
       spring({ id: "a", output: { parameter: "ParamSway", scale: 2 } }),
     ];
     const model = withSprings(two, [lift, param("ParamSway")]);
-    expect(model.physics!.slice(3).map((r) => r.id)).toEqual(["b", "a"]);
+    expect(model.physics!.slice(OWN).map((r) => r.id)).toEqual(["b", "a"]);
   });
 
   it("is byte-identical to the rig without the option when absent or empty", () => {
@@ -104,7 +107,7 @@ describe("extraPhysics, emission", () => {
     const model = withSprings([spring()]);
     const strip = ({ physics, ...rest }: IkiModel) => rest;
     expect(strip(model)).toEqual(strip(plain));
-    expect(model.physics!.slice(0, 3)).toEqual(plain.physics);
+    expect(model.physics!.slice(0, OWN)).toEqual(plain.physics);
   });
 
   it("gives the caller's list alone on a set with no hair springs", () => {
@@ -129,7 +132,7 @@ describe("extraPhysics, accepted", () => {
         [spring({ inputs: [{ parameter, weight: 1 }] })],
         [lift, param("ParamOther")],
       );
-      expect(model.physics).toHaveLength(4);
+      expect(model.physics).toHaveLength(OWN + 1);
     }
   });
 
@@ -143,7 +146,7 @@ describe("extraPhysics, accepted", () => {
         ],
       }),
     ]);
-    expect(model.physics![3].inputs).toHaveLength(3);
+    expect(model.physics![OWN].inputs).toHaveLength(3);
   });
 
   it("takes damping 0, a negative weight and a negative scale", () => {
@@ -154,7 +157,7 @@ describe("extraPhysics, accepted", () => {
         output: { parameter: "ParamLift", scale: -2 },
       }),
     ]);
-    expect(model.physics![3].damping).toBe(0);
+    expect(model.physics![OWN].damping).toBe(0);
   });
 
   it("gives a model with the warp and the rig when its parameter is baked on hair_front", () => {
@@ -181,7 +184,7 @@ describe("extraPhysics, accepted", () => {
         ],
       },
     });
-    expect(model.physics![3]).toEqual(spring());
+    expect(model.physics![OWN]).toEqual(spring());
     expect(JSON.stringify(model)).toContain("ParamLift");
     expect(
       model.parts.some((p) =>

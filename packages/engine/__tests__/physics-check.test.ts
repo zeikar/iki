@@ -30,12 +30,18 @@ describe("checkPhysics — examples/playground/public/bob.iki", () => {
   const target = (id: string): PhysicsTarget =>
     report.targets.find((t) => t.rig.id === id)!;
 
-  it("reads the three default hair springs as ok", () => {
-    expect(report.targets.map((t) => [t.rig, t.kind])).toEqual([
-      [{ kind: "spring", id: "hairSway" }, "ok"],
-      [{ kind: "spring", id: "hairTilt" }, "ok"],
-      [{ kind: "spring", id: "hairBack" }, "ok"],
-    ]);
+  it("reads the default hair springs as ok", () => {
+    expect(report.targets.map((t) => [t.rig, t.kind])).toEqual(
+      [
+        "hairSway",
+        "hairTilt",
+        "hairBack",
+        "hairBackWave",
+        "hairBackLift",
+        "hairFrontLift",
+        "hairFrontLiftB",
+      ].map((id) => [{ kind: "spring", id }, "ok"]),
+    );
     expect(report.offenders).toEqual([]);
   });
 
@@ -63,20 +69,32 @@ describe("checkPhysics — examples/playground/public/bob.iki", () => {
 
   it("steps hairBack's largest bound, the ambient, which lags the same way", () => {
     const { input, output, step } = target("hairBack");
-    expect(input).toEqual(["ParamAngleX", "ParamAngleZ", "ParamAmbientSway"]);
+    expect(input).toEqual([
+      "ParamAngleX",
+      "ParamAngleZ",
+      "ParamBodyAngleX",
+      "ParamBodyAngleZ",
+      "ParamAmbientSway",
+    ]);
     expect(output).toBe("ParamHairBackSway");
     expect(step.values).toEqual({ ParamAmbientSway: 1 });
-    // The bound −scale·weight = −12.1, less one sub-step.
-    expectNear(step.peak, -12.0, 0.05);
+    // The bound −scale·weight = −6.6, less one sub-step.
+    expectNear(step.peak, -6.43, 0.05);
     expectNear(step.final, 0, 0.05);
-    expectNear(step.displacementPx, 26.05, 0.1);
+    expectNear(step.displacementPx, 79.2, 0.1);
   });
 
   it("finds the one hair part each spring drives", () => {
+    const front = [{ kind: "part", id: "hair_front" }];
+    const back = [{ kind: "part", id: "hair_back" }];
     expect(report.targets.map((t) => t.drives)).toEqual([
-      [{ kind: "part", id: "hair_front" }],
-      [{ kind: "part", id: "hair_front" }],
-      [{ kind: "part", id: "hair_back" }],
+      front,
+      front,
+      back,
+      back,
+      back,
+      front,
+      front,
     ]);
   });
 
@@ -85,7 +103,7 @@ describe("checkPhysics — examples/playground/public/bob.iki", () => {
     // idle; hairTilt lags the idle's slow roll alone, so it barely stirs.
     expectNear(target("hairSway").idle.peak, 3.7, 0.05);
     expectNear(target("hairTilt").idle.peak, 0.02, 0.05);
-    expectNear(target("hairBack").idle.peak, 4.03, 0.05);
+    expectNear(target("hairBack").idle.peak, 1.17, 0.05);
   });
 
   it("is deterministic", () => {

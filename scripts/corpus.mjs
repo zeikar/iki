@@ -94,6 +94,19 @@ const cutDir = path.join(checkDir, "cut");
 // The gate's limited lines, the ones an entry's `accept-gate.json` may name.
 const gateLines = ["FOLDS", "TIE", "SLIDE", "EXPOSED", "RIGID"];
 
+/** A tail's swing on each of the back hair's three, as its tip's travel over
+ *  its height at 6 and at 20 (the values the rig keys the back hair's at), and
+ *  the root of J0 that shapes it. */
+const TAIL_SWING = {
+  ParamHairBackSway: { at: { 6: 0.1, 20: 0.3 }, root: 2.4048 },
+  ParamHairBackWave: { at: { 6: -0.075, 20: -0.125 }, root: 5.5201 },
+  ParamHairBackLift: { at: { 6: 0.035, 20: 0.07 }, root: 2.4048 },
+};
+
+/** The share of it a tail cut straight from a picture takes: it has 16 px of
+ *  paint under the body's edge, and a full swing pulls that end off the
+ *  shoulder (the import skill's `custom-parts.md`, "The bake"). */
+const CUT_TAIL_SHARE = 0.25;
 const mode = process.argv[2];
 if (mode !== "update" && mode !== "check") {
   console.error("usage: node scripts/corpus.mjs <update|check>");
@@ -701,7 +714,7 @@ async function pictureInputs(
           name,
           path.join(scratch, "bare.iki"),
           { layers, quantizeColors: 256, rigPlan, customParts },
-          cut.customParts.map((part) => part.box[3] - part.box[1] + 1),
+          cut.customParts.map((part) => part.box),
         );
   const { eyeSets, lifts } = await liftEyeSets(name, characterDir, scratch);
   return {
@@ -764,19 +777,43 @@ async function liftEyeSets(name, characterDir, scratch) {
   return { eyeSets, lifts };
 }
 
+/** J0, whose value at j √(1 − s) is the swing of a hanging strand. */
+function j0(x) {
+  let sum = 0;
+  for (let i = 0; i < 32; i++) {
+    sum += Math.cos(x * Math.sin(((i + 0.5) / 32) * Math.PI));
+  }
+  return sum / 32;
+}
+
+/** What a tail's lattice row `depth` (0 to 1 down its box) adds to its tie's
+ *  displacement, canvas px: nothing down to the first row under the tie. On a
+ *  nod its tip goes out, to its own side of the face, and a third as far up. */
+function tailSwing(param, value, depth, tie, [, y0, , y1], faceX) {
+  const height = y1 - y0 + 1;
+  const root = Math.ceil(((tie[1] - y0) / height + 0.02) * 12) / 12;
+  const s = root < 1 ? (depth - root) / (1 - root) : 0;
+  if (s <= 0) return [0, 0];
+  const { at, root: j } = TAIL_SWING[param];
+  const by =
+    Math.sign(value) * at[Math.abs(value)] * height * j0(j * Math.sqrt(1 - s));
+  if (param !== "ParamHairBackLift") return [by, 0];
+  return [tie[0] < faceX ? -by : by, -by / 3];
+}
+
 /**
  * The tails' bakes, computed rather than kept as data: the recipe is a few
  * lines and the picture is the input. Each part hangs from its knot: on every
  * ParamAngleX, ParamAngleY and ParamAngleZ stop, all 14 points of its 1x6
  * lattice take `hair_back`'s displacement at its tie, read with `probeRig` on
- * a bare rig (so it stays plumb on a roll); on ParamHairBackSway it takes the
- * same plus a sideways swing growing with the square of the row's depth, a
- * thirtieth of the part's height at the tip. This is the bake the plugin's
+ * a bare rig (so it stays plumb on a roll); on the back hair's three swings it
+ * takes the same plus a swing of its own, on a 1x12 lattice (`tailSwing`).
+ * This is the bake the plugin's
  * `iki-import-illustration` skill gives users (`custom-parts.md`, "The bake"),
  * but for its ParamAngleY stops, which follow a projected nod: no picture here
  * raises `nod.angle`.
  */
-async function pictureBakes(name, barePath, rigInput, heights) {
+async function pictureBakes(name, barePath, rigInput, boxes) {
   const parts = rigInput.customParts;
   const bare = await autoRigFromLayers({ ...rigInput, outputPath: barePath });
   if (!bare.ok) {
@@ -787,7 +824,7 @@ async function pictureBakes(name, barePath, rigInput, heights) {
     ["ParamAngleX", [-30, -15, 15, 30]],
     ["ParamAngleY", [-30, -15, 15, 30]],
     ["ParamAngleZ", [-30, -20, -10, 10, 20, 30]],
-    ["ParamHairBackSway", [-20, 20]],
+    ...Object.keys(TAIL_SWING).map((param) => [param, [-20, -6, 6, 20]]),
   ];
   const queries = stops.flatMap(([param, values]) =>
     values.map((value) => ({
@@ -802,21 +839,27 @@ async function pictureBakes(name, barePath, rigInput, heights) {
     console.error(`${name}: probe: ${probe.error}`);
     process.exit(1);
   }
-  const rows = 6;
+  const model = JSON.parse(await readFile(barePath, "utf8"));
+  const face = model.parts.find((part) => part.id === "face");
+  const faceX = model.canvas.width / 2 + face.transform.x;
   const targets = [];
   let q = 0;
   for (const [param, values] of stops) {
     const atStop = values.map(() => probe.results[q++].points);
     parts.forEach((part, k) => {
+      const rows = param in TAIL_SWING ? 12 : 6;
       const lattice = (value, [dx, dy]) =>
-        Array.from({ length: 2 * (rows + 1) }, (_, i) => {
-          const depth = Math.floor(i / 2) / rows;
-          const swing =
-            param === "ParamHairBackSway"
-              ? (value / 20) * (heights[k] / 30) * depth ** 2
-              : 0;
-          return [Math.round((dx + swing) * 1000) / 1000, dy];
-        });
+        Array.from({ length: rows + 1 }, (_, row) => {
+          const [sx, sy] =
+            param in TAIL_SWING
+              ? tailSwing(param, value, row / rows, part.tie, boxes[k], faceX)
+              : [0, 0];
+          const point = [
+            dx + CUT_TAIL_SHARE * sx,
+            dy + CUT_TAIL_SHARE * sy,
+          ].map((v) => Math.round(v * 1000) / 1000);
+          return [point, point];
+        }).flat();
       targets.push({
         id: `${part.id}-${param}`,
         param,

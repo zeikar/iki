@@ -489,7 +489,7 @@ describe("bakes on a declared parameter", () => {
       expect(last.step.displacementPx).toBeGreaterThan(2.5);
       expect(last.step.displacementPx).toBeLessThan(3.1);
       expect(r.physics.targets.slice(0, -1)).toEqual(base.physics.targets);
-      expect(r.physics.targets).toHaveLength(3);
+      expect(r.physics.targets).toHaveLength(base.physics.targets.length + 1);
       const phys = readModel(bust.dir, "spring.iki").physics!;
       expect(phys[phys.length - 1]).toEqual(LAG);
     });

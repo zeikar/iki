@@ -33,7 +33,6 @@ import {
   type IkiModel,
   type IkiParameter,
   type IkiPart,
-  type IkiPhysics,
   type IkiGrid2DWarp,
   type IkiWarp,
   type IkiWarpDeformer,
@@ -107,6 +106,14 @@ import {
 } from "./projection";
 import { nodLayer } from "./nod-layer";
 import { applyBakes, bakedReach, parseBakes } from "./bakes";
+import {
+  backHairSwing,
+  bangsLift,
+  hairPhysics,
+  measureHair,
+  sideLockSwing,
+  type HairSwing,
+} from "./hair";
 import {
   buildCustomParts,
   checkCustomParts,
@@ -301,7 +308,6 @@ export function generateIkiFromLayerSet(
   const plateHalf = byRole.get("face")!.cropW / 2;
 
   checkHeadEdges(options.headEdges, byRole);
-  const physics = has("hair_front") ? hairPhysics(has("hair_back")) : undefined;
   // Checked before any rigging, as `closedMouth` is below; the parameters
   // need to know which arms are drawn.
   const drawnShoulders = checkDrawnArms(options.drawnArms, byRole, canvas);
@@ -310,7 +316,12 @@ export function generateIkiFromLayerSet(
     byRole,
     drawnShoulders,
   );
-  const parameters = declareParameters(new Set(byRole.keys()), drawnShoulders);
+  const roles = new Set(byRole.keys());
+  const parameters = declareParameters(roles, drawnShoulders);
+  const rigIds = new Set(parameters.map((p) => p.id));
+  // The checks below read its ids and outputs; the constants come with the
+  // measured hair.
+  let physics = has("hair_front") ? hairPhysics(roles, rigIds) : undefined;
   // An empty list runs nothing; a non-array still reaches the check.
   const entries =
     options.customParts !== undefined &&
@@ -593,6 +604,22 @@ export function generateIkiFromLayerSet(
   const lips = isLipSet(byRole)
     ? buildMouthRig(byRole, closedMouth)
     : undefined;
+  // The springs swing what is baked on the back hair's sway (twin tails) too.
+  const swung = new Set(
+    (bakes?.targets ?? [])
+      .filter((t) => t.param === P.HairBackSway)
+      .flatMap((t) => t.parts),
+  );
+  const hair = has("hair_front")
+    ? measureHair(
+        frame,
+        byRole,
+        entries
+          .filter((e) => swung.has(e.id))
+          .map((e) => boxOfPixels(e.layer.bbox, canvas.width, canvas.height)),
+      )
+    : undefined;
+  if (hair !== undefined) physics = hairPhysics(roles, rigIds, hair);
   const parts: IkiPart[] = [];
   // What takes a forearm that hangs from the elbow away: the arm's raise, with
   // a pose forearm, and the elbow, with a bent one.
@@ -677,6 +704,7 @@ export function generateIkiFromLayerSet(
       plan,
       landmarks.hairFrontGrid,
       lips,
+      hair,
     );
     if (built.region !== undefined) {
       regionOf = built.region;
@@ -1112,6 +1140,7 @@ function buildPart(
   plan: ResolvedRigPlan,
   frontGrid: HairFrontGrid | undefined,
   lips: MouthRig | undefined,
+  hair: HairSwing | undefined,
 ): { part: IkiPart; reach: Reach; region?: Region[]; headStart: number } {
   const box = (role: string) => boxOfLayer(byRole.get(role)!);
   const part: IkiPart = {
@@ -1390,14 +1419,15 @@ function buildPart(
       break;
     case "hair_front":
     case "hair_back":
-      if (byRole.has("hair_front")) {
+      if (hair !== undefined) {
         if (spec.role === "hair_front") {
           warps.push(
             hairSway(P.HairSwayX, mesh!, b, swayAmp),
             hairSway(P.HairSwayZ, mesh!, b, swayAmp),
+            ...bangsLift(mesh!, b, hair, plan.hair.sway),
           );
         } else {
-          warps.push(hairSway(P.HairBackSway, mesh!, b, swayAmp));
+          warps.push(...backHairSwing(mesh!, b, hair, plan.hair.sway));
         }
       }
       warps.push(tiltHang(mesh!, b, pivot, hairHangWeight(frame.chinY, hh)));
@@ -1411,6 +1441,7 @@ function buildPart(
       warps.push(
         lockSway(P.HairSwayX, mesh!, b, swayAmp, attach),
         lockSway(P.HairSwayZ, mesh!, b, swayAmp, attach),
+        ...sideLockSwing(mesh!, b, hair!, rootEnd, plan.hair.sway),
         // Under a roll it swings about its root, where it leaves the bangs.
         tiltHang(
           mesh!,
@@ -1605,68 +1636,6 @@ function deformers(
   return out;
 }
 
-/** Two pendulum springs for `hair_front`, one per head axis the hair swings
- *  behind, and with `hasBack` a third for `hair_back` (below). Both front
- *  inputs lag: the hair trails a turn or tilt, overshoots and settles back to
- *  rest while the head holds, since a held pose is the rig's job, not the
- *  spring's (`tiltHang` alone hangs the hair under a roll). An instant step
- *  of the head to its end swings the output at most scale × weight, 14 and 9.
- *  `hairSway` also follows the idle's ambient sway at a quarter weight: a
- *  lagging spring barely stirs under the idle's slow head sway, so this is
- *  the hair's visible drift in idle. f₀ 1.40 Hz and ζ 0.40 (damping 7) let the hair
- *  swing out and settle within about one overshoot; a lighter ζ 0.25 rang
- *  twice for ~0.8 s after the Shake, and with the wider tip travel that read
- *  as jitter. Scale 14 is picked so the Shake clip with the ambient at its
- *  peak stays inside the ±20 sway range.
- *
- *  `hairBack` is one merged rig on its own output, a slower pendulum (k 32,
- *  c 4.5: f₀ 0.90 Hz, ζ 0.40, the back layer being the longer one). Its
- *  ambient is a LAG input at 1.73: a follow input at any weight stays in step
- *  with the front, while both springs sit far above the ambient's slow
- *  components, so only lag mode puts the back a beat behind (0.62 s). The one
- *  output adds the turn, the tilt and the ambient, so the three bounds (scale
- *  × weight: 7, 2.8, 12.1) are what hair-motion.test.ts holds under 20
- *  together on the real driver (Shake, Tilt, a full turn-and-tilt and
- *  endpoint-to-endpoint head sweeps, every ambient phase). The scale is kept
- *  low and the ambient weight high so only the head-driven response is cut:
- *  a -30 to +30 sweep in 200 ms drove a scale-11 back to 23.6. A one-frame jump of `AmbientSway` (a slider) snaps the
- *  back by its bound, as `AngleX` already does. */
-function hairPhysics(hasBack: boolean): IkiPhysics[] {
-  const spring = { mass: 1, stiffness: 77, damping: 7 };
-  const rigs: IkiPhysics[] = [
-    {
-      id: "hairSway",
-      inputs: [
-        { parameter: P.AngleX, weight: 1, mode: "lag" },
-        { parameter: P.AmbientSway, weight: 0.25 },
-      ],
-      output: { parameter: P.HairSwayX, scale: 14 },
-      ...spring,
-    },
-    {
-      id: "hairTilt",
-      input: { parameter: P.AngleZ, weight: 1, mode: "lag" },
-      output: { parameter: P.HairSwayZ, scale: 9 },
-      ...spring,
-    },
-  ];
-  if (hasBack) {
-    rigs.push({
-      id: "hairBack",
-      inputs: [
-        { parameter: P.AngleX, weight: 1, mode: "lag" },
-        { parameter: P.AngleZ, weight: 0.4, mode: "lag" },
-        { parameter: P.AmbientSway, weight: 1.73, mode: "lag" },
-      ],
-      output: { parameter: P.HairBackSway, scale: 7 },
-      mass: 1,
-      stiffness: 32,
-      damping: 4.5,
-    });
-  }
-  return rigs;
-}
-
 function declareParameters(
   roles: Set<string>,
   drawn: Map<string, unknown>,
@@ -1738,6 +1707,14 @@ function declareParameters(
     add(P.HairSwayZ, "Hair Sway Z", -SWAY_RANGE, SWAY_RANGE, 0);
     if (roles.has("hair_back")) {
       add(P.HairBackSway, "Hair Back Sway", -SWAY_RANGE, SWAY_RANGE, 0);
+      add(P.HairBackWave, "Hair Back Wave", -SWAY_RANGE, SWAY_RANGE, 0);
+      add(P.HairBackLift, "Hair Back Lift", -SWAY_RANGE, SWAY_RANGE, 0);
+    }
+    add(P.HairFrontLift, "Hair Front Lift", -SWAY_RANGE, SWAY_RANGE, 0);
+    add(P.HairFrontLiftB, "Hair Front Lift B", -SWAY_RANGE, SWAY_RANGE, 0);
+    if (roles.has("hair_side_L") || roles.has("hair_side_R")) {
+      add(P.HairSideWave, "Hair Side Wave", -SWAY_RANGE, SWAY_RANGE, 0);
+      add(P.HairSideLift, "Hair Side Lift", -SWAY_RANGE, SWAY_RANGE, 0);
     }
     add(P.AmbientSway, "Ambient Sway", -1, 1, 0);
   }

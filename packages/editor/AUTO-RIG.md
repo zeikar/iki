@@ -33,7 +33,8 @@ each constant is what it is.
 | `eye-sets.ts`         | the `eyeSets` input: checked before any rigging, built as the parts a drawn expression's eyes are                                                              |
 | `extra-animations.ts` | the `extraExpressions`, `extraMotions` and `extraLoops` inputs: run through the format, checked, merged into the default animations, `ExtraAnimationError`     |
 | `chain.ts`            | a matrix deformer's world affine at a pose, in closed form, from the emitted deformers alone                                                                   |
-| `drivers.ts`          | everything but the turn: blink fold, gaze, brows, mouth, hair sway, roll hang                                                                                  |
+| `drivers.ts`          | everything but the turn: blink fold, gaze, brows, mouth, the bangs' sway, roll hang                                                                            |
+| `hair.ts`             | how the hair moves behind the head: its springs, tuned to the drawn length, and the shapes they draw                                                           |
 | `animations.ts`       | the default expressions, motions and loops, each described; filtered to the declared parameters                                                                |
 | `generate.ts`         | assembly: parts, meshes, deformers, parameters, physics, expressions, motions, loops                                                                           |
 
@@ -154,7 +155,7 @@ back hair's 11.9 unchanged; the nod does not change.
 | `mouthWiden` | a single mouth drawing or the closed/open pair widens to this much of its width open (the lip set opens at its drawn width)                                                                                                                                | 1.2    |
 | `brow`       | a brow raises and lowers this far, hh                                                                                                                                                                                                                      | 0.15   |
 | `breath`     | a breath lifts the shoulders this far, hh, and the head two thirds of it                                                                                                                                                                                   | 0.03   |
-| `sway`       | a hair tip travels this far at full sway (±20), hh                                                                                                                                                                                                         | 0.24   |
+| `sway`       | a tip of the bangs or a lock travels this far at full sway (±20), hh                                                                                                                                                                                       | 0.24   |
 | `blushRest`  | at Cheek 0 the blush shows at this opacity, at Cheek 1 as drawn (picked with the expressions, below)                                                                                                                                                       | 0.4    |
 
 The plate keeps its width on the turn (but for a forehead thinly covered by
@@ -359,7 +360,8 @@ read −0.858 (right) and 0.315 px (left, at −15°) before the grade and read
 −1.747 (right) and −0.563 px (left, at −30°) after it.
 
 The locks sway on the front hair's two springs (`HairSwayX`, `HairSwayZ`) at
-the same amplitude: no parameter, binding, physics rig or deformer of their
+the same amplitude, and below `rootEnd` bend on two of their own
+(`HairSideWave`, `HairSideLift`: Hair sway). No binding or deformer of their
 own. At and above `rootEnd` a lock takes the bangs' own sway at that row, so
 the junction holds (the lock's own root-pinned profile would read none at its
 top, where the bangs already swing 0.19 × amp on the side-lock fixture).
@@ -383,8 +385,7 @@ collar gave back 3 px at its tip and rolled with the head like a board.
 
 Nothing in the turn solve reads a lock: a lock is not a cap's back cover,
 and no bound keeps the far lock clear of the far eye or over the outline.
-Those bounds, an own sway spring and a tuck / lean knob in the rig plan are
-deferred.
+Those bounds and a tuck / lean knob in the rig plan are deferred.
 
 `TurnSolveReport.hairSide` (`left` = the lock on the −x side, `right` on +x)
 reports two numbers per lock, px, measured as the far lock at that side's far
@@ -1351,7 +1352,7 @@ each field named `group.key`; a field not set is the profile's:
 | `hair.outlineFollow`  | `outlineFollow` | the front hair's outer edge's share of the turn, where it draws the head's outline (never less than the back hair's own turn, 0.3 of the plate's; at 0 the outline turns only as the back hair does); above the grade's end row its ride over the back hair's turn eases to `hair.crown` of itself at the hair's top, as the bangs' does; more on each row where the back hair paints behind that edge through every turn and nod, up to the front hair's follow there (`hair.follow`; over the far eye's rows, as far as that eye's corner goes). On its cap (its rows above the far eye's), with `hair.surface` at 0, the turn — alone or with the nod and the roll — never puts the outer edge further outside the back hair painted behind it than the nod alone puts it. Where the nod alone keeps it inside, the edge never leaves the back hair. The nod follows the arc described below. A cap row whose back hair at rest leaves its edge's own pixel bare draws the outline itself and is not bound (in a cell it shares with a blended row it eases toward the back hair's motion). Under a blended cap row at or below the plate's top the blend ramps out evenly in distance, bound rows or not, to nothing at the first vertex row at or below the eyes' top (where the far eye's lead is whole; stepped up while it lies under the irises' top, never past the row under the cap's last; the mesh gains rows there, inside its box, where it had fewer than three), and no cap row blends less than the one under it. The blend is per vertex column: it holds a cap row's bound edges, and in toward the axis it falls as fast as each cell can lean (no cell's width at a full turn changing by more than a quarter of its rest width beyond today's and the cut's), so the bangs over the face keep riding the face. The ride above the eyes is as it is with `hair.surface` at 0. |
 | `hair.crown`          | —               | the share of its ride over the back hair's turn the front hair keeps at its top row (absolute; no cue): 1 slides the front hair with the face as one sheet, 0 turns its top row as the back hair does and bends the strands through their middle. Applies from the top row to the grade's end row, the whole front hair and its outline's ride; the ride above the eyes is as it is with `hair.surface` at 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `hair.surface`        | —               | the share of the crown surface's turn above the eyes (absolute; no cue; 0: off, the rig of before): the front hair's ride over the back hair's turn follows the dome `fitCrown` reads off its outline instead of `hair.crown`'s grade, and both hair layers roll about it, carried by the back hair's turn (see the crown surface). It needs the front hair's measured rows to draw a dome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `hair.sway`           | `sway`          | the hair sway amplitude                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `hair.sway`           | `sway`          | how far all of the hair swings behind a turn, a nod and in idle, as a multiple of the rig's own (Hair sway)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `eyes.blink`          | `blink`         | how far the upper lid comes down at the eye's ends, over the eye's height (its middle lands lower, along the lower lid)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `body.angle`          | —               | the degrees the torso turns to at ParamBodyAngleX 10, and half of them with the head at ParamAngleX 30, as a projected rotation in place of the profile's slide (absolute, at most 15; 0: off, the rig of before; 10 a natural full turn): see the projected torso. Needs a `body`; without one the echo reports it `clamped` at 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `legs.sway`           | —               | how far the hips move over the planted feet as the body turns, leans and sinks, the legs leaning and the knees bending with them, as a multiple of our own poses (absolute, at most 1.5; 0: off, the rig of before; 1 the poses as picked): see the standing legs. Needs a `body` whose legs are drawn apart; without one the echo reports it `clamped` at 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1639,7 +1640,7 @@ generically.
   takes the hair spring's inputs (`ParamAngleX` in lag mode,
   `ParamAmbientSway`), not its output. A parameter appears once per rig.
 - **Ids** are plain identifiers (printed space-separated in the `PHYSICS`
-  line), not `hairSway`, `hairTilt` or `hairBack` whether or not this layer
+  line), not the id of one of the hair's own (Hair sway, below) whether or not this layer
   set builds them (so a layer added later never breaks the caller's file),
   and not repeated.
 - **Numbers** — the format's rules: every number finite, `mass > 0`,
@@ -2403,38 +2404,95 @@ old eye is closing as it fades.
   A side lock gives back 45 % about its own root (The side locks, above).
   Keyed at AngleZ 0 and ±30. On BodyAngleZ the head and its hair roll with
   the body, unhung.
-- **Hair sway** — with `hair_front`, two springs (`AngleX → HairSwayX`,
-  `AngleZ → HairSwayZ`) drive root-pinned swings of `hair_front` (and of the
-  side locks, attached to it: see The side locks), and with
-  `hair_back` a third, `hairBack`, drives `hair_back` on its own output
-  `HairBackSway` (k 32, c 4.5: f₀ 0.90 Hz, ζ 0.40, a slower pendulum for the
-  longer layer; the front springs are k 77, c 7: f₀ 1.40 Hz, ζ 0.40), the
-  tips travelling 0.24 hh at full sway (±20), growing down the layer as
-  `t^1.4`. ζ 0.40 is picked from renders: at ζ 0.25 the hair rang twice for
-  about 0.8 s after the Shake ended, which at this travel read as jitter,
-  while ζ 0.40 settles in about 0.2 s. All lag the head like a pendulum: the
-  hair trails a turn or tilt, overshoots and settles back to rest while the
-  head holds (the roll's own hang stays the static hang above). An instant
-  step of the head to its end swings the front sway at most 14 (the tilt, 9).
-  `HairSwayX` also follows the idle's `AmbientSway` (declared with the hair)
-  at a quarter weight, the hair's slow drift in idle, peaking near 3.7
-  (about 0.044 hh). The back's `AmbientSway` is a lag input at weight 1.73
-  (a follow input at any weight would stay in step with the front), which
-  puts the back's idle about 0.62 s behind the front's (r 0.96) and peaking
-  near 3.3 (about 0.040 hh). The back's one output adds the turn (`AngleX`,
-  7 × 1), the tilt (`AngleZ`, 7 × 0.4) and the ambient (7 × 1.73), so those
-  three bounds are held together under 20:
+- **Hair sway** (`hair.ts`) — the bangs, and the locks with them, swing on two
+  springs, `hairSway` (`AngleX → HairSwayX`) and `hairTilt`
+  (`AngleZ → HairSwayZ`): root-pinned, the tips travelling 0.24 hh at full
+  sway (±20), growing down the layer as `t^1.4`. k 77, c 7: f₀ 1.40 Hz, ζ 0.40,
+  picked from renders: at ζ 0.25 the hair rang twice for about 0.8 s after the
+  Shake ended, which at this travel read as jitter, while ζ 0.40 settles in
+  about 0.2 s. An instant step of the head to its end swings them at most 14
+  (the tilt, 9). `HairSwayX` also follows the idle's `AmbientSway` (declared
+  with the hair) at a quarter weight, the hair's slow drift in idle, peaking
+  near 3.7 (about 0.044 hh).
+
+  Everything longer swings as a hanging strand. A strand hung from its root
+  moves as a sum of fixed shapes, each on a spring of its own: shape k is
+  J0(j_k √(1 − s)) at s down it (j 2.405, 5.520), its frequency goes with j_k,
+  and a jerk of the root drives it by 2 / (j_k J1(j_k)) (1.602, −1.065). A `lag`
+  input's output is that shape's amount as it stands, so two plain springs
+  swing the hair with its tips behind its middle, and neither the engine nor
+  the format needed a chain. One spring on one shape, as the back hair had
+  until 2026-12-27, moves every row at the same instant and read as a board;
+  it also ignored the nod.
+
+  | Spring                            | Output                            | Moves                                                             | Lags                                                   |
+  | --------------------------------- | --------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
+  | `hairBack`                        | `HairBackSway`                    | the back hair on the first shape                                  | AngleX 1, AngleZ 0.5, BodyAngleX 0.5, BodyAngleZ 0.6   |
+  | `hairBackWave`                    | `HairBackWave`                    | the back hair on the second, an S                                 | the same                                               |
+  | `hairBackLift`                    | `HairBackLift`                    | the back hair's tips apart and up                                 | AngleY 1, BodyAngleY 0.5                               |
+  | `hairFrontLift`, `hairFrontLiftB` | `HairFrontLift`, `HairFrontLiftB` | the bangs over the forehead apart and up, every other strand each | the same as the lift, 0.86 and 1.16 of their frequency |
+  | `hairSideWave`                    | `HairSideWave`                    | the side locks, bent about `rootEnd`                              | as `hairBack`                                          |
+  | `hairSideLift`                    | `HairSideLift`                    | the side locks' tips aside and up, mirrored                       | as `hairBackLift`                                      |
+  - _Length._ f₀ = (j₀ / 4π) √(g / L), a head unit being a real head's 0.115 m,
+    `strandHz`: 1.77 Hz at 1 hh and half that at 4. The back hair is free from
+    0.35 hh over the eye row down to its lowest paint (stella 4.2 hh, 0.86 Hz;
+    ember 6.6, 0.69; bob 1.3, 1.55), a lock from `rootEnd` down (the longer of
+    the two), the bangs count as 1.3 hh, and nothing as less than 0.5. A custom
+    part baked on `HairBackSway` (a twin tail) is swung by the same spring, so
+    the longest of them sets the length: by the head's hair alone, cut off at
+    the nape, the tails would jitter at 1.6 Hz. Hair the canvas cuts off counts
+    as long as it shows.
+  - _Travel._ Every output's scale is 6, so one unit is what a whole turn gives
+    at once and the ±20 range holds 3.3. A unit jerks the back hair's root
+    0.3 hh (its tip 0.48 on the first shape, 0.38 on the second, 1.2 of its
+    share). A swing eases off (tanh) toward a limit, 0.6 of the free length on
+    the first shape (31° off plumb) and 0.13 on the second, whose end is five
+    times as steep, and 2 units on the lifts and the locks; hence stops at ±6
+    as well as ±20. The bangs' limit is 1.2: at 2 the strands at the edge of
+    what lifts were squeezed to 0.23 of their area on the test character where a
+    turn, a nod, a roll and every swing are at their ends (about 0.4 now). On
+    stella, ember, bob, kuro and mint-locks that corner leaves 0.02 (bob) to 0.20
+    (stella), and the driver does
+    not reach it: a head thrown from one corner of its range to the other in
+    0.2 s takes the lifts to 10 of 20, and the least triangle keeps what it kept
+    on the rig before, within 0.07 (0.25 to 0.35; volt's lock, which folds over
+    at that corner of the head alone, goes from -0.03 to -0.14).
+  - _The bangs' lift_ is over the forehead only, fading out from 0.54 to all of
+    0.56 hh from the axis, or of a side lock's inner edge at `rootEnd` where it
+    starts further in: a lock carries on from the bangs' cut end, and where
+    they lifted over it the join showed as a step (ember).
+  - _A lock's nod_ travels 0.09 hh aside and 0.1 up, no further for being long.
+    As an angle, which suits a short lock, it closed stella's long thin ones
+    like a pair of tongs; the user picked the bounce. Under 1 hh of free length
+    it falls as the length's square: a stub, wider than it is long, folded over
+    its root.
+  - _Hair the canvas cuts off_ goes apart on a nod but not up, or its cut end
+    shows.
+  - _In idle_ the back hair's ambient lags (1.1 on the first shape, 1.33 on the
+    second): followed, it moved in step with the bangs, and so it comes 0.3 to
+    0.5 s behind them, its tips drifting about 0.14 hh on stella.
+
+  The strengths are the user's pick (2026-12-27) from motion clips of the rig as
+  it was, this one and one 1.7 times as wide, on stella and ember, with this
+  one beside the old rig on mint-locks and kuro. On a 26° turn with the body
+  stella's tips travel 87 px where they went 14, ember's 113 (14 before), the
+  tip 0.09 to 0.15 s after the middle.
+
   `packages/mcp/__tests__/hair-motion.test.ts` drives the real `IkiMotion`
   through the Shake, the Tilt, a 100 ms turn-and-tilt to the full range and
-  200 ms head sweeps from one end of the range to the other (both
-  directions, each axis alone and together) from every ambient phase, and
-  every raw peak stays under the range of 20 (the front's turn sweep reaches
-  19.8), the back's with a margin, under 19.5 (18.9 in the sweep of both
-  axes). A
-  one-frame jump of `AmbientSway` (a slider) snaps the back by its bound, as
-  `AngleX` already does. `rigPlan.hair.sway` scales the tip travel per sway unit on
-  both layers, so it scales the turn's swing and the idle drift alike; no
-  spring constant is in the plan.
+  200 ms head sweeps from one end of the range to the other (both directions,
+  the axes alone and turn and tilt together) from every ambient phase, and
+  every raw peak stays under the range of 20 (the bangs' turn sweep reaches
+  19.8), the others' with a margin, under 19.5. A 200 ms sweep of the head's
+  and the body's angles together passes it (27 on ember) and is held at the
+  range's end, where the swing has all but levelled off. A one-frame jump of
+  `AmbientSway` (a slider) snaps the back by its bound, as `AngleX` already
+  does. `rigPlan.hair.sway` scales every travel here, the turn's, the nod's and
+  the idle's alike. The strands' swings stay inside their limits at any value;
+  `HairSwayX` and `HairSwayZ` have none and scale in full, so at 5, with every
+  swing at its end, a side lock folds over (0.47 or more is kept at the outputs
+  a turn gives). No spring constant is in the plan.
+
 - **Breath** — the shoulders (and the neck) lift 0.03 hh, the head 0.02 hh.
   On a body, the body warp lifts the chin's cell with the shoulders, so the
   head's own breath is the difference, a 0.01 hh drop; the hips and what lies
@@ -2833,8 +2891,12 @@ Keys are `[t s, value]`.
 - A cap row that the local cut cannot bring inside its back hair blends
   toward the back hair's motion at its edges, and in toward the axis only
   as far as its cells cannot take the lean.
-- The hair sway springs move the two hair layers by different amounts, and
-  the two layers now also swing out of phase, which nothing bounds.
+- The hair's springs move its layers by different amounts and out of phase,
+  which nothing bounds.
+- The back hair swings far enough to show what a picture never drew: hair cut
+  from one ends 16 px under the body's edge, and a turn can pull that end off
+  the shoulder (the import skill's `hidden-paint.md`; `hair.sway` under 1
+  holds it in).
 - The profile's downward nod uses one measured fringe row. On uneven bangs a shorter
   strand above that row can still pull away from the eye. On a diagonal the
   eyes tilt with the turn while the hair adds its turn and nod independently.

@@ -448,8 +448,8 @@ describe("describeIkiAt", () => {
 });
 
 describe("listStandardParameters", () => {
-  it("returns exactly 34 entries", () => {
-    expect(listStandardParameters()).toHaveLength(34);
+  it("returns exactly 40 entries", () => {
+    expect(listStandardParameters()).toHaveLength(40);
   });
 
   it("ids match the full set of StandardParameter values", () => {
@@ -1685,19 +1685,25 @@ describe("autoRigFromLayers", () => {
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // hair_front brings the two front sway rigs, hair_back its own: each
-    // drives exactly its own layer.
+    // Each spring drives exactly its own layer.
     expect(result.physics.targets.map((t) => t.rig.id)).toEqual([
       "hairSway",
       "hairTilt",
       "hairBack",
+      "hairBackWave",
+      "hairBackLift",
+      "hairFrontLift",
+      "hairFrontLiftB",
     ]);
     for (const t of result.physics.targets) {
-      expect(t.kind).toBe("ok");
+      // This hair_front is nowhere near the face, and those two springs lift
+      // the bangs over the forehead alone.
+      if (t.rig.id.startsWith("hairFrontLift")) continue;
+      expect(t.kind, t.rig.id).toBe("ok");
       expect(t.drives).toEqual([
         {
           kind: "part",
-          id: t.rig.id === "hairBack" ? "hair_back" : "hair_front",
+          id: t.rig.id.startsWith("hairBack") ? "hair_back" : "hair_front",
         },
       ]);
     }

@@ -1249,8 +1249,8 @@ describe("the full body", () => {
       expectNear(v, tuckOf(low.rest)[i], 1e-4 + 1e-9),
     );
     // The bust's back hair runs off its canvas's bottom edge, which holds it
-    // there looking down; on the full body's canvas it ends in view. Only
-    // that keyform may differ.
+    // there looking down and keeps its tips from rising on a nod; on the full
+    // body's canvas it ends in view. Only those keyforms may differ.
     const uncut = (r: unknown) =>
       parts(r).map((p) =>
         p.id !== "hair_back"
@@ -1258,9 +1258,17 @@ describe("the full body", () => {
           : {
               ...p,
               warps: p.warps?.map((w) =>
-                w.parameter !== P.AngleY
-                  ? w
-                  : { ...w, keyforms: w.keyforms.filter((k) => k.value >= 0) },
+                w.parameter === P.AngleY
+                  ? { ...w, keyforms: w.keyforms.filter((k) => k.value >= 0) }
+                  : w.parameter === P.HairBackLift
+                    ? {
+                        ...w,
+                        keyforms: w.keyforms.map((k) => ({
+                          ...k,
+                          offsets: k.offsets.filter((_, i) => i % 2 === 0),
+                        })),
+                      }
+                    : w,
               ),
             },
       );

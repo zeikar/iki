@@ -223,7 +223,9 @@ true`, `anchor` and `after` the hair it sits on (the field: the
 **iki-character** skill's `rig-options.md`). Bake it by the steps of
 `custom-parts.md`, "The bake", with other numbers: probe that hair at the `tie`
 and round it, on the turn, the nod, the roll and that hair's own sway (the
-bangs: `ParamHairSwayX`, `ParamHairSwayZ`), and give each stop the tie's own
+bangs: `ParamHairSwayX`, `ParamHairSwayZ`, and `ParamHairFrontLift` and
+`ParamHairFrontLiftB`, which move the hair over the forehead alone: where the
+probe reads 0 they need no target), and give each stop the tie's own
 displacement and the hair's tilt there as a rotation about the tie. Where the
 hair shears more than it turns, hold the tilt back: the second figure's was held
 to 8° on the turn and left out on the sway. On the far side of the turn check

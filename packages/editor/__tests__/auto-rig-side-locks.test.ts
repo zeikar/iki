@@ -40,7 +40,7 @@ describe("the side locks", () => {
     return [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([, r]) => r);
   }
 
-  it("the locks add two parts and change nothing else", () => {
+  it("the locks add two parts and their own two springs, and change nothing else", () => {
     const ids = m.parts.map((p) => p.id);
     expect(
       ids.slice(ids.indexOf("brow_R"), ids.indexOf("hair_front") + 1),
@@ -52,7 +52,15 @@ describe("the side locks", () => {
       expect(
         part.warps!.map((w) => w.parameter),
         id,
-      ).toEqual([P.AngleX, P.AngleY, P.HairSwayX, P.HairSwayZ, P.AngleZ]);
+      ).toEqual([
+        P.AngleX,
+        P.AngleY,
+        P.HairSwayX,
+        P.HairSwayZ,
+        P.HairSideWave,
+        P.HairSideLift,
+        P.AngleZ,
+      ]);
       expect(part.bindings, id).toBeUndefined();
     }
     const { layers, options } = character({ sideLocks: true });
@@ -71,15 +79,17 @@ describe("the side locks", () => {
     const strip = (model: IkiModel) =>
       model.parts.filter((p) => !isLock(p.id)).map(({ order: _, ...p }) => p);
     expect(strip(m)).toEqual(strip(without));
-    for (const k of [
-      "parameters",
-      "deformers",
-      "physics",
-      "expressions",
-      "motions",
-    ] as const) {
+    for (const k of ["deformers", "expressions", "motions"] as const) {
       expect(m[k], k).toEqual(without[k]);
     }
+    const own: string[] = [P.HairSideWave, P.HairSideLift];
+    expect(m.parameters.filter((p) => !own.includes(p.id))).toEqual(
+      without.parameters,
+    );
+    expect(m.physics!.filter((r) => !own.includes(r.output.parameter))).toEqual(
+      without.physics,
+    );
+    expect(m.physics).toHaveLength(without.physics!.length + 2);
   });
 
   it("the root band lands where the front hair lands", () => {
@@ -94,6 +104,10 @@ describe("the side locks", () => {
     }
     for (const v of [-20, 20]) {
       poses.push([{ [P.HairSwayX]: v }, 0.5], [{ [P.HairSwayZ]: v }, 0.5]);
+      poses.push([{ [P.HairSideWave]: v }, 0.5]);
+      poses.push([{ [P.HairSideLift]: v }, 0.5]);
+      poses.push([{ [P.HairFrontLift]: v }, 0.5]);
+      poses.push([{ [P.HairFrontLiftB]: v }, 0.5]);
     }
     for (const id of LOCKS) {
       const root = lockRows(id).filter(([[, y]]) => y >= ROOT_END);

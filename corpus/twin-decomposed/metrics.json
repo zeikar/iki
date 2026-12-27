@@ -4,10 +4,10 @@
     "height": 1100
   },
   "partCount": 30,
-  "parameterCount": 26,
+  "parameterCount": 30,
   "atlasBytes": 1000442,
-  "modelBytes": 2234838,
-  "modelSha256": "9e03f1cecaa95deab2cd2cb0c41a7857dff6efb65f0f070e976da7effcbb8bd6",
+  "modelBytes": 2531822,
+  "modelSha256": "683a1bd8812defa185e3c888e9ad79fe7a94731586d29a9e4fdfeb8ffa35a289",
   "turn": {
     "achieved": {
       "eyeShift": 0.2066,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 785,
+    "poses": 793,
     "offenders": []
   },
   "physics": [
@@ -79,6 +79,8 @@
       "input": [
         "ParamAngleX",
         "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
         "ParamAmbientSway"
       ],
       "output": "ParamHairBackSway",
@@ -93,14 +95,125 @@
         "values": {
           "ParamAmbientSway": 1
         },
-        "peak": -12.002,
+        "peak": -6.525,
         "at": 0.017,
-        "final": 0,
-        "displacementPx": 36.961
+        "final": -0.003,
+        "displacementPx": 39.17
       },
       "idle": {
-        "peak": 4.026,
-        "displacementPx": 12.397
+        "peak": 1.824,
+        "displacementPx": 11.182
+      }
+    },
+    {
+      "id": "hairBackWave",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "tail_R",
+        "tail_L"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -7.501,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 28.608
+      },
+      "idle": {
+        "peak": 0.851,
+        "displacementPx": 3.92
+      }
+    },
+    {
+      "id": "hairBackLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairBackLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "tail_R",
+        "tail_L"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.893,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.684
+      },
+      "idle": {
+        "peak": 0.754,
+        "displacementPx": 1.623
+      }
+    },
+    {
+      "id": "hairFrontLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.883,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.388
+      },
+      "idle": {
+        "peak": 0.735,
+        "displacementPx": 2.297
+      }
+    },
+    {
+      "id": "hairFrontLiftB",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLiftB",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.787,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.676
+      },
+      "idle": {
+        "peak": 0.525,
+        "displacementPx": 1.693
       }
     }
   ],
@@ -137,23 +250,23 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 885,
+    "poses": 1087,
     "parts": [
       {
         "id": "tail_R",
         "ok": false,
         "folds": {
-          "ratio": 0.985,
-          "pose": "ParamAngleZ=30 ParamHairBackSway=-20"
+          "ratio": 0.943,
+          "pose": "ParamAngleZ=30 ParamHairBackWave=20"
         },
-        "tiePx": 2.574,
+        "tiePx": 1.725,
         "slide": {
           "px": 1.725,
-          "onAnchorPx": 1.007
+          "onAnchorPx": 0.708
         },
         "exposed": {
           "hiddenPx": 3063,
-          "noTurnPx2": 638,
+          "noTurnPx2": 495,
           "turningPx2": 495
         },
         "tip": [
@@ -184,10 +297,26 @@
           {
             "param": "ParamHairBackSway",
             "fromBare": [
-              40.161,
-              40.161
+              77.826,
+              77.826
             ],
-            "travel": 80.322
+            "travel": 155.652
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              30.42,
+              30.42
+            ],
+            "travel": 60.84
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              19.142,
+              19.142
+            ],
+            "travel": 38.283
           }
         ]
       },
@@ -195,17 +324,17 @@
         "id": "tail_L",
         "ok": false,
         "folds": {
-          "ratio": 0.985,
-          "pose": "ParamAngleZ=30 ParamHairBackSway=-20"
+          "ratio": 0.947,
+          "pose": "ParamAngleZ=30 ParamHairBackWave=20"
         },
-        "tiePx": 2.522,
+        "tiePx": 1.724,
         "slide": {
           "px": 1.725,
-          "onAnchorPx": 0.978
+          "onAnchorPx": 0.708
         },
         "exposed": {
           "hiddenPx": 2867,
-          "noTurnPx2": 687,
+          "noTurnPx2": 630,
           "turningPx2": 548
         },
         "tip": [
@@ -236,10 +365,26 @@
           {
             "param": "ParamHairBackSway",
             "fromBare": [
-              39.846,
-              39.846
+              77.722,
+              77.722
             ],
-            "travel": 79.692
+            "travel": 155.444
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              30.519,
+              30.519
+            ],
+            "travel": 61.037
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              19.117,
+              19.117
+            ],
+            "travel": 38.233
           }
         ]
       }

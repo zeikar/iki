@@ -434,6 +434,12 @@ const RIG_PHYSICS_IDS: ReadonlySet<string> = new Set([
   "hairSway",
   "hairTilt",
   "hairBack",
+  "hairBackWave",
+  "hairBackLift",
+  "hairFrontLift",
+  "hairFrontLiftB",
+  "hairSideWave",
+  "hairSideLift",
 ]);
 
 // The driver's step (`frame-clock.ts`) and the engine's tolerance

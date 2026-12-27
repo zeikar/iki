@@ -350,17 +350,23 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     group: "hair",
     key: "sway",
     kind: "multiplier",
-    unit: "× the profile's sway",
+    unit: "× the rig's own swing",
     default: 1,
     range: [0, 5],
     recommended: [0.5, 1.5],
     step: 0.25,
-    poses: [{ ParamHairSwayX: 20 }, { ParamHairBackSway: 20 }],
+    // The back hair's swing eases off toward a limit the plan does not move, so
+    // the values are read where the head's motion puts it, not at its end.
+    poses: [
+      { ParamHairSwayX: 20 },
+      { ParamHairBackSway: 12 },
+      { ParamHairBackLift: 12 },
+    ],
     cue: "PHYSICS idle displacement",
     fitBy: null,
     provisional: false,
     migratedFrom: "sway",
-    what: "the hair sway amplitude",
+    what: "how far all of the hair swings behind a turn, a nod and in idle: the back hair, the bangs and the side locks (past the bangs' own sway, a large swing still eases off toward the same limit)",
   },
   {
     path: "eyes.blink",

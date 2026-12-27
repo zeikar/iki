@@ -84,7 +84,8 @@ export interface ProfileValues {
   /** A breath lifts the shoulders this far, hh, and the head two thirds of
    *  it. */
   breath: number;
-  /** A hair tip travels this far at full sway (±20), hh. */
+  /** A tip of the bangs or a side lock travels this far at full sway (±20),
+   *  hh; the back hair's own travel is `hair.ts`'s. */
   sway: number;
   /** At Cheek 0 the blush shows at this opacity; at Cheek 1, as drawn. */
   blushRest: number;
@@ -259,7 +260,7 @@ export function deriveProfile(v: ProfileValues) {
     /** Breath lifts the shoulders and the head, hh. */
     breathBody: v.breath,
     breathHead: (v.breath * 2) / 3,
-    /** Hair tip travel at full sway (±20), hh. */
+    /** The bangs' and the locks' tip travel at full sway (±20), hh. */
     sway: v.sway,
     /** The blush's opacity at Cheek 0; at Cheek 1 it is as drawn. */
     blushRest: v.blushRest,

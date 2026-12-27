@@ -188,12 +188,12 @@ describe("ladderPoses", () => {
     );
   });
 
-  it("gives 10 and 20 per parameter for hair.sway", () => {
+  it("gives each swing at two values for hair.sway", () => {
     expect(ladderPoses(field("hair.sway"), head).map((p) => p.values)).toEqual([
       { ParamHairSwayX: 10 },
       { ParamHairSwayX: 20 },
-      { ParamHairBackSway: 10 },
-      { ParamHairBackSway: 20 },
+      { ParamHairBackSway: 6 },
+      { ParamHairBackSway: 12 },
     ]);
   });
 

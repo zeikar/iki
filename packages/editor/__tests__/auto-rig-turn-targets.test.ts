@@ -153,6 +153,12 @@ describe("turn targets", () => {
     });
     const shift = (model: IkiModel, id: string, x: number, y: number) =>
       landedXAt(model, id, x, y, X30(30)) - x;
+    const shiftAt = (
+      model: IkiModel,
+      id: string,
+      y: number,
+      pose: Record<string, number>,
+    ) => landedXAt(model, id, 0, y, pose) - landedXAt(model, id, 0, y, {});
     expect(
       shift(m, "face", 0.5, 20) / shift(hero.model, "face", 0.5, 20),
     ).toBeCloseTo(0.5, 2);
@@ -162,9 +168,16 @@ describe("turn targets", () => {
       shift(m, "face", 0, 20),
       0,
     );
-    const hairEnd = (model: IkiModel) =>
-      landedXAt(model, "hair_back", 0, -470, { [P.HairBackSway]: 20 });
-    expect(hairEnd(m) / hairEnd(hero.model)).toBeCloseTo(2, 1);
+    const swayed = (id: string, y: number, pose: Record<string, number>) =>
+      shiftAt(m, id, y, pose) / shiftAt(hero.model, id, y, pose);
+    expect(swayed("hair_front", -100, { [P.HairSwayX]: 20 })).toBeCloseTo(2, 1);
+    // The back hair eases off toward a limit the plan does not move.
+    const near = swayed("hair_back", -470, { [P.HairBackSway]: 6 });
+    const end = swayed("hair_back", -470, { [P.HairBackSway]: 20 });
+    expect(near).toBeGreaterThan(1.5);
+    expect(near).toBeLessThan(2);
+    expect(end).toBeGreaterThan(1);
+    expect(end).toBeLessThan(near);
     expect(() =>
       generateIkiFromLayerSet(layers, CANVAS, {
         rigPlan: { turn: { amount: -1 } },

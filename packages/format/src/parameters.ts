@@ -76,8 +76,20 @@ export const StandardParameter = {
   HairSwayX: "ParamHairSwayX",
   /** The front hair's sway behind a head tilt. Physics OUTPUT — driven by the spring, not set by the host. */
   HairSwayZ: "ParamHairSwayZ",
-  /** The back hair's sway behind the head turn, tilt and the ambient drift, one spring slower than the front hair's so the two layers swing out of phase. Physics OUTPUT — driven by the spring, not set by the host. */
+  /** The back hair's sway behind the head's and the body's turn and tilt and the ambient drift: a strand swinging from its root, as slow as it is long. Physics OUTPUT — driven by the spring, not set by the host. */
   HairBackSway: "ParamHairBackSway",
+  /** The back hair's second bend, an S that carries its tips behind its middle. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairBackWave: "ParamHairBackWave",
+  /** The back hair on a nod: its tips apart and up. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairBackLift: "ParamHairBackLift",
+  /** The bangs on a nod: apart and up, with `HairFrontLiftB` on the strands between. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairFrontLift: "ParamHairFrontLift",
+  /** The bangs' other strands on a nod, a little faster than `HairFrontLift`'s. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairFrontLiftB: "ParamHairFrontLiftB",
+  /** The side locks' curl behind the head's and the body's turn and tilt. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairSideWave: "ParamHairSideWave",
+  /** The side locks on a nod: their tips aside and up. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairSideLift: "ParamHairSideLift",
   /** Left shoulder, degrees. Positive raises the arm outward (mirrored on the right). */
   ArmLeft: "ParamArmL",
   /** Right shoulder, degrees. Positive raises the arm outward (mirrored on the left). */

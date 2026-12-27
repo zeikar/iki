@@ -50,7 +50,9 @@ shows that hair. I can have an image model draw the hidden hair and clothes to
 match your picture: that sends your picture to the image service, two images,
 and may cost money. Only hidden areas change. Or I leave it
 and report it as a known limit. Which do you prefer?" If they decline or do not
-answer, draw nothing: the `bodyOnly` fix needs no drawing.
+answer, draw nothing: the `bodyOnly` fix needs no drawing, and where long hair
+comes off the shoulder's line as it swings, `rigPlan.hair.sway` 0.3 keeps its
+cut end under the body down to about half its length, and 0.15 all the way.
 
 **Draw.** Two prompts, filled in for this picture: HAIR draws the hair behind
 the face alone, BODY the body and clothes alone. Replace each `<…>` and keep the

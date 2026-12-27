@@ -456,7 +456,37 @@ const STANDARD_PARAMETER_INFO: StandardParameterInfo[] = [
   {
     id: StandardParameter.HairBackSway,
     description:
-      "Back hair's sway driver behind the head turn, tilt and ambient drift, one spring slower than the front hair's so the two swing out of phase. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+      "Back hair's sway behind the head's and the body's turn and tilt and the ambient drift: a strand swinging from its root, as slow as it is long. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairBackWave,
+    description:
+      "Back hair's second bend, an S that carries its tips behind its middle. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairBackLift,
+    description:
+      "Back hair on a nod: its tips apart and up. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairFrontLift,
+    description:
+      "Bangs on a nod: apart and up, with ParamHairFrontLiftB on the strands between. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairFrontLiftB,
+    description:
+      "The bangs' other strands on a nod, a little faster than ParamHairFrontLift's. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairSideWave,
+    description:
+      "Side locks' curl behind the head's and the body's turn and tilt. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairSideLift,
+    description:
+      "Side locks on a nod: their tips aside and up. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
   },
   {
     id: StandardParameter.ArmLeft,

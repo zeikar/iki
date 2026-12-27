@@ -4,10 +4,10 @@
     "height": 3692
   },
   "partCount": 34,
-  "parameterCount": 34,
+  "parameterCount": 38,
   "atlasBytes": 1467740,
-  "modelBytes": 2407974,
-  "modelSha256": "dfcc12475955d2cc8add3d575ad59d76c98d5d78049d252173e8704035a78b93",
+  "modelBytes": 2498040,
+  "modelSha256": "ee0a15c66fe7b8a70f2ce46e19303cc66c234afa79eb6d94276464acdcfb026b",
   "turn": {
     "achieved": {
       "eyeShift": 0.2265,
@@ -19,7 +19,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2362,
+    "poses": 2370,
     "offenders": []
   },
   "physics": [
@@ -79,6 +79,8 @@
       "input": [
         "ParamAngleX",
         "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
         "ParamAmbientSway"
       ],
       "output": "ParamHairBackSway",
@@ -91,14 +93,121 @@
         "values": {
           "ParamAmbientSway": 1
         },
-        "peak": -12.002,
+        "peak": -6.504,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 27.817
+        "displacementPx": 94.048
       },
       "idle": {
-        "peak": 4.026,
-        "displacementPx": 9.33
+        "peak": 1.607,
+        "displacementPx": 23.914
+      }
+    },
+    {
+      "id": "hairBackWave",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -7.366,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 50.887
+      },
+      "idle": {
+        "peak": 0.72,
+        "displacementPx": 6.003
+      }
+    },
+    {
+      "id": "hairBackLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairBackLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.863,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 31.09
+      },
+      "idle": {
+        "peak": 0.664,
+        "displacementPx": 3.524
+      }
+    },
+    {
+      "id": "hairFrontLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.883,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 11.135
+      },
+      "idle": {
+        "peak": 0.735,
+        "displacementPx": 1.391
+      }
+    },
+    {
+      "id": "hairFrontLiftB",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLiftB",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.787,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.11
+      },
+      "idle": {
+        "peak": 0.525,
+        "displacementPx": 1.098
       }
     }
   ],
