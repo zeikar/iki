@@ -194,33 +194,13 @@ _「iki のキャラクターを作って。ウェーブのかかった長いハ
 
 ### ほかの AI エージェントで作る
 
-Claude Code や Codex がなくても、[MCP](https://modelcontextprotocol.io/) サーバーを使えるエージェントなら、Iki で 1 枚絵をリギングできます。この方法が広まったきっかけは、[@memuringo7544 さんの記事](https://x.com/memuringo7544/status/2130646166211822037)です。Meta の Muse にそのまま渡せる形で書かれています。
-
-**1. 絵をレイヤーに分ける。** [Gemini アプリ](https://gemini.google.com)に絵を添付し、パーツをひとつずつ頼みます。
+Claude Code や Codex がなくても、[MCP](https://modelcontextprotocol.io/) サーバーを使えるエージェントなら、Iki で 1 枚絵をリギングできます。Gemini アプリにレイヤーを描いてもらえば、あとはエージェントが進めます。エージェントにこう頼んでください。
 
 ```text
-Extract only <PART> of this character as one layer for an animation rig.
-Keep the exact canvas size, position and scale of the original picture.
-Paint in what the other parts hide. Output a PNG with a real transparent background.
+Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig my-character.png with Iki. Walk me through the steps that are mine.
 ```
 
-それぞれを[レイヤー名](./examples/editor#layer-names)（英語）のファイル名で `layers/` フォルダに保存します。必須なのは `face`（目と口のない素の顔）、`eye_L`、`eye_R`、`mouth` です。`hair_front`、`hair_back`、`body` もあると、動きがぐっと生き生きします。視線を動かし、まばたきもきれいに見せるなら、目を 3 つに分けて頼みます。`iris_L`（虹彩）、`lash_L`（上まつ毛）、白目だけの `eye_L` です。`_R` も同じように分けます。`_L` はキャラクター自身から見た左です。
-
-**2. エージェントにツールサーバーを追加する。** `layers/` のあるフォルダで起動してください。サーバーはそのフォルダの外には書き込みません。Node 22 以降と、確認用のレンダリングに Chrome・Edge・Chromium のいずれかが必要です。
-
-```json
-{ "mcpServers": { "iki": { "command": "npx", "args": ["-y", "@ikijs/mcp"] } } }
-```
-
-**3. リギングを頼む。**
-
-```text
-The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, swap mouth.png for a mouth that opens: the five mouth_* and lip_* PNGs in https://github.com/zeikar/iki/tree/main/corpus/stella/layers, all scaled by one factor and moved together so their corners land on the drawn mouth's. Then rig the layers, without mouth.png, into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
-```
-
-口を差し替えるのは、閉じた口の絵だけだと話すときに引き伸ばされ、`mouth_open` を足しても、半開きのときに 2 つの口が重なって見えるからです。5 枚の PNG は Stella のもので（ほかと同じく MIT ライセンス）、開くと歯と舌が見えます。
-
-Gemini は取り出したパーツを描き直し、どの画像にも小さな星のマークを入れます。マークの消去と元の絵との比較を頼むのはそのためです。プラグインなら、この作業の多くを任せられます。見えている部分には、口を除いて元の絵のピクセルをそのまま使います（全身の場合は、大部分が描き直されることもあります）。エージェントが手元になければ、星を消した同じ PNG を[エディタ](#auto-rig-layers-you-already-have)でリギングできます。
+[ガイド](./packages/mcp/ANY-AGENT.md)（英語）は短いので、自分で読みながら進めることもできます。この方法が広まったきっかけは、[@memuringo7544 さんの記事](https://x.com/memuringo7544/status/2130646166211822037)です。
 
 <a id="auto-rig-layers-you-already-have"></a>
 
@@ -228,7 +208,7 @@ Gemini は取り出したパーツを描き直し、どの画像にも小さな�
 
 すでにレイヤー分けされた絵なら、AI もインストールもいりません。[エディタ](https://zeikar.dev/iki/editor/)を開き、**Import layer set** を押して、パーツごとの PNG か、同じレイヤー構成のシンプルな PSD を選びます。リギングはブラウザ内で数秒で終わり、ファイルがブラウザの外に出ることはありません。**Export .iki** でモデルをダウンロードできます。手元に絵がない場合は、[サンプルのリギングを見てください](https://zeikar.dev/iki/editor/?sample)。
 
-各レイヤーにはパーツ名（`face`、`eye_L`、`mouth`、`hair_front` など）を付けます。レイヤーはすべて同じサイズで、各パーツはキャラクター上の位置に描きます。詳しくは[レイヤー名](./examples/editor#layer-names)と [PSD のルール](./examples/editor#psd-rules)（英語）をご覧ください。エージェントからは[ツールサーバー](#with-any-ai-agent)を、スクリプトからは [`@ikijs/editor`](./packages/editor#auto-rig) を使います。
+各レイヤーにはパーツ名（`face`、`eye_L`、`mouth`、`hair_front` など）を付けます。レイヤーはすべて同じサイズで、各パーツはキャラクター上の位置に描きます。詳しくは[レイヤー名](./examples/editor#layer-names)と [PSD のルール](./examples/editor#psd-rules)（英語）をご覧ください。エージェントからは[ツールサーバー](./packages/mcp#readme)を、スクリプトからは [`@ikijs/editor`](./packages/editor#auto-rig) を使います。
 
 <a id="made-with-iki"></a>
 

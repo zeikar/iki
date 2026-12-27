@@ -228,50 +228,16 @@ with your key or by hand in the web app: that is how [Ember](#ember) was made.
 ### With any AI agent
 
 No Claude Code or Codex? Any agent that runs
-[MCP](https://modelcontextprotocol.io/) servers can rig a picture with Iki. A
-[guide by @memuringo7544](https://x.com/memuringo7544/status/2130646166211822037)
-(in Japanese), written to be handed to Meta's Muse as it is, made this route
-popular.
-
-**1. Split the picture into layers.** Attach it in the
-[Gemini app](https://gemini.google.com) and ask for one part at a time:
+[MCP](https://modelcontextprotocol.io/) servers can rig a picture with Iki: you ask
+the Gemini app for its layers, and the agent does the rest. Tell it:
 
 ```text
-Extract only <PART> of this character as one layer for an animation rig.
-Keep the exact canvas size, position and scale of the original picture.
-Paint in what the other parts hide. Output a PNG with a real transparent background.
+Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig my-character.png with Iki. Walk me through the steps that are mine.
 ```
 
-Save each one under its [layer name](./examples/editor#layer-names) in a folder
-`layers/`. A rig needs `face` (bare, without the eyes and mouth), `eye_L`,
-`eye_R` and `mouth`; `hair_front`, `hair_back` and `body` bring it to life. For
-eyes that look around and shut cleanly, split each one in three: `iris_L`, `lash_L`
-(the upper lashes) and `eye_L` as the eye white alone, and the same for `_R`. `_L` is the character's own left.
-
-**2. Give your agent the tool server**, started in the folder that holds `layers/`:
-it writes nowhere else. It needs Node 22 or later, and Chrome, Edge or Chromium to
-render its checks:
-
-```json
-{ "mcpServers": { "iki": { "command": "npx", "args": ["-y", "@ikijs/mcp"] } } }
-```
-
-**3. Ask for the rig:**
-
-```text
-The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, swap mouth.png for a mouth that opens: the five mouth_* and lip_* PNGs in https://github.com/zeikar/iki/tree/main/corpus/stella/layers, all scaled by one factor and moved together so their corners land on the drawn mouth's. Then rig the layers, without mouth.png, into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
-```
-
-The mouth is swapped because a closed one drawn alone only stretches as it talks,
-and with a `mouth_open` beside it both show at once half open. The five PNGs are
-Stella's, MIT like the rest, and open to show teeth and a tongue.
-
-Gemini redraws what it extracts and stamps a small star on every image, hence the
-clean-up and the comparison. The plugin does more of this for you, and keeps your
-picture's own pixels wherever they show, apart from the mouth (a full body may be
-mostly redrawn). No agent at hand? The
-[editor](#auto-rig-layers-you-already-have) rigs the same PNGs, once the stars are
-erased.
+[The guide](./packages/mcp/ANY-AGENT.md) is short enough to follow yourself. An
+[article by @memuringo7544](https://x.com/memuringo7544/status/2130646166211822037)
+(in Japanese) made this route popular.
 
 ## Auto-rig layers you already have
 
@@ -285,7 +251,7 @@ Name each layer for its part (`face`, `eye_L`, `mouth`, `hair_front`…), all at
 same size, each part drawn where it sits on the character:
 [layer names](./examples/editor#layer-names) and
 [PSD rules](./examples/editor#psd-rules). From an agent, use the
-[tool server](#with-any-ai-agent); from a script,
+[tool server](./packages/mcp#readme); from a script,
 [`@ikijs/editor`](./packages/editor#auto-rig).
 
 ## Made with Iki

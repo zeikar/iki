@@ -194,33 +194,13 @@ _“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，�
 
 ### 用其他 AI 智能体制作
 
-没有 Claude Code 或 Codex？只要智能体能运行 [MCP](https://modelcontextprotocol.io/) 服务器，就能用 Iki 绑定一张图。这条路因 [@memuringo7544 的教程](https://x.com/memuringo7544/status/2130646166211822037)（日文）而流行开来，那篇教程写成了可以原样交给 Meta 的 Muse 去执行的形式。
-
-**1. 把图拆成图层。** 在 [Gemini 应用](https://gemini.google.com)里附上图，一次只要一个部件：
+没有 Claude Code 或 Codex？只要智能体能运行 [MCP](https://modelcontextprotocol.io/) 服务器，就能用 Iki 绑定一张图：你让 Gemini 应用画出图层，剩下的交给智能体。这样告诉它：
 
 ```text
-Extract only <PART> of this character as one layer for an animation rig.
-Keep the exact canvas size, position and scale of the original picture.
-Paint in what the other parts hide. Output a PNG with a real transparent background.
+Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig my-character.png with Iki. Walk me through the steps that are mine.
 ```
 
-每个部件都按[图层命名](./examples/editor#layer-names)（英文）存进 `layers/` 文件夹。必需的是 `face`（不带眼睛和嘴的脸）、`eye_L`、`eye_R` 和 `mouth`；再加上 `hair_front`、`hair_back` 和 `body`，角色才会真正活起来。想让视线能移动、眨眼也干净，就把每只眼睛拆成三层：`iris_L`（虹膜）、`lash_L`（上睫毛），以及只留眼白的 `eye_L`；`_R` 也一样。`_L` 指角色自己的左侧。
-
-**2. 给智能体接上工具服务器**，并在 `layers/` 所在的文件夹里启动：它不会往别处写文件。需要 Node 22 或更高版本，以及用来渲染检查图的 Chrome、Edge 或 Chromium：
-
-```json
-{ "mcpServers": { "iki": { "command": "npx", "args": ["-y", "@ikijs/mcp"] } } }
-```
-
-**3. 让它绑定：**
-
-```text
-The PNGs in layers/ are one character's parts. Erase the Gemini star at the bottom right of each, stack them and compare with my-character.png, and tell me which parts to ask for again. When they match, swap mouth.png for a mouth that opens: the five mouth_* and lip_* PNGs in https://github.com/zeikar/iki/tree/main/corpus/stella/layers, all scaled by one factor and moved together so their corners land on the drawn mouth's. Then rig the layers, without mouth.png, into character.iki with Iki's auto_rig_from_layers, check it with render_poses and fix what looks wrong.
-```
-
-之所以要换掉嘴，是因为只有一张闭着的嘴时，说话只会把它拉长；再加一张 `mouth_open`，半张开时两张嘴又会叠在一起。这五张 PNG 来自 Stella（和其他素材一样是 MIT 许可），张开时会露出牙齿和舌头。
-
-Gemini 会重画它取出的部件，还会在每张图上盖一个小星标，所以才要先清掉星标、再和原图对比。插件会替你做更多：凡是看得见的地方，除了嘴，都保留原图自己的像素（全身角色可能大部分是重画的）。手边没有智能体？擦掉星标后，[编辑器](#auto-rig-layers-you-already-have)也能绑定同一批 PNG。
+[这份指南](./packages/mcp/ANY-AGENT.md)（英文）很短，自己照着做也行。这条路因 [@memuringo7544 的文章](https://x.com/memuringo7544/status/2130646166211822037)（日文）而流行开来。
 
 <a id="auto-rig-layers-you-already-have"></a>
 
@@ -228,7 +208,7 @@ Gemini 会重画它取出的部件，还会在每张图上盖一个小星标，�
 
 已经拆分好图层的素材，不需要 AI，也不需要安装。打开[编辑器](https://zeikar.dev/iki/editor/)，点 **Import layer set**，为每个部件各选一张 PNG，或者由同样这些图层组成的简单 PSD。绑定在浏览器里几秒就能完成，文件不会离开浏览器；点 **Export .iki** 下载模型。手边没有素材？[看它绑定一套示例图层](https://zeikar.dev/iki/editor/?sample)。
 
-每个图层以对应的部件命名（`face`、`eye_L`、`mouth`、`hair_front`……），所有图层尺寸相同，每个部件都画在角色身上对应的位置。详见[图层命名](./examples/editor#layer-names)和 [PSD 规则](./examples/editor#psd-rules)（英文）。在智能体里请用[工具服务器](#with-any-ai-agent)，在脚本里请用 [`@ikijs/editor`](./packages/editor#auto-rig)。
+每个图层以对应的部件命名（`face`、`eye_L`、`mouth`、`hair_front`……），所有图层尺寸相同，每个部件都画在角色身上对应的位置。详见[图层命名](./examples/editor#layer-names)和 [PSD 规则](./examples/editor#psd-rules)（英文）。在智能体里请用[工具服务器](./packages/mcp#readme)，在脚本里请用 [`@ikijs/editor`](./packages/editor#auto-rig)。
 
 <a id="made-with-iki"></a>
 
