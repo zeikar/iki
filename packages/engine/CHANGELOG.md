@@ -1,5 +1,12 @@
 # @ikijs/engine
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [aaad025]
+  - @ikijs/format@0.17.0
+
 ## 0.17.0
 
 ### Minor Changes
