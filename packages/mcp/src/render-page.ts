@@ -78,6 +78,18 @@ const frameCanvas = (c: HTMLCanvasElement, crop?: RenderCrop) => {
   return out;
 };
 
+// A lost context draws nothing and raises nothing, so the shot would be a clear
+// PNG that reads as a good one. Called once the canvas is read, and a task
+// later: a loss the read itself runs into reaches the flag through a task.
+const assertContext = async (c: HTMLCanvasElement): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  if (c.getContext("webgl2")?.isContextLost()) {
+    throw new Error(
+      "the browser lost its WebGL context (its GPU process stopped), so nothing more could be drawn; any image this call already wrote is good. Render again; if it happens every time, the session the browser runs in has no working graphics",
+    );
+  }
+};
+
 const newCanvas = (width: number, height: number): HTMLCanvasElement => {
   const c = document.createElement("canvas");
   c.width = width;
@@ -105,6 +117,7 @@ window.__ikiRender = {
         `canvas is ${canvas.width}x${canvas.height}, expected ${size.width}x${size.height} (device pixel ratio?)`,
       );
     }
+    await assertContext(canvas);
     return { failedTextures };
   },
 
@@ -118,7 +131,9 @@ window.__ikiRender = {
       player.setParameter(id, value);
     }
     await settle();
-    return frameCanvas(canvas, crop).toDataURL("image/png");
+    const png = frameCanvas(canvas, crop).toDataURL("image/png");
+    await assertContext(canvas);
+    return png;
   },
 
   async sweepBegin(spec) {
@@ -181,6 +196,7 @@ window.__ikiRender = {
     }
     await settle();
     const shot = frameCanvas(canvas, spec.crop);
+    const png = shot.toDataURL("image/png");
     const cell = cells.get(sweep.frame);
     if (cell) {
       cell.getContext("2d")!.drawImage(shot, 0, 0, cell.width, cell.height);
@@ -201,15 +217,18 @@ window.__ikiRender = {
           band,
         );
     }
+    // Only now: `shot` can be the WebGL canvas itself, whose pixels are not kept
+    // past this task.
+    await assertContext(canvas);
     sweep.frame++;
     const values: Record<string, number> = {};
     for (const id of spec.parameters) values[id] = player.getParameter(id);
     for (const id of spec.physicsOutputs) values[id] = player.getParameter(id);
-    return { png: shot.toDataURL("image/png"), values };
+    return { png, values };
   },
 
   async sweepEnd() {
-    if (!player || !sweep)
+    if (!player || !canvas || !sweep)
       throw new Error("sweepEnd() called before sweepBegin()");
     const { cell, margin, labelBand, labels } = sweep.spec.sheet;
     const sheet = newCanvas(
@@ -235,6 +254,8 @@ window.__ikiRender = {
       sheet: sheet.toDataURL("image/png"),
       kymograph: sweep.kymograph?.toDataURL("image/png"),
     };
+    // The sheet and the kymograph are the GPU's to lose too.
+    await assertContext(canvas);
     resetParameters(player);
     sweep = undefined;
     return out;

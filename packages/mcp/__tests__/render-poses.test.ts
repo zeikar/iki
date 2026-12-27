@@ -7,7 +7,7 @@ import { parseIkiModel, type IkiModel } from "@ikijs/format";
 import { composeLayersFromParts } from "../src/compose";
 import { checkModelFolds, formatFoldReport } from "../src/fold-report";
 import { formatPhysicsReport } from "../src/physics-report";
-import { findBrowser } from "../src/render-browser";
+import { findBrowser, withBrowser } from "../src/render-browser";
 import {
   planRenders,
   renderPoses,
@@ -964,6 +964,29 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
         0x10, 0x10, 0x14, 255,
       ]);
     }
+  }, 120_000);
+
+  it("fails instead of returning a clear PNG once the browser loses its WebGL context", async () => {
+    const script = fs.readFileSync(
+      new URL("../dist/render-page.global.js", import.meta.url),
+      "utf8",
+    );
+    const plan = planRenders(model(200, 200));
+    await withBrowser(findBrowser()!, async (evaluate) => {
+      await evaluate(script, 20_000);
+      await evaluate(
+        `window.__ikiRender.load(${JSON.stringify(model(200, 200))}, ${JSON.stringify({ canvas: plan.canvas })})`,
+        20_000,
+      );
+      const capture = () => evaluate("window.__ikiRender.capture({})", 20_000);
+      expect(await capture()).toMatch(/^data:image\/png/);
+      // What a GPU process that dies does to the page.
+      await evaluate(
+        `document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`,
+        20_000,
+      );
+      await expect(capture()).rejects.toThrow(/lost its WebGL context/);
+    });
   }, 120_000);
 
   describe("the turn sweep", () => {
