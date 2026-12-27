@@ -1,5 +1,11 @@
 # @ikijs/mcp
 
+## 0.62.2
+
+### Patch Changes
+
+- b711ec8: `render_poses` fails with a message when the browser loses its WebGL context mid-render (its GPU process stopped), instead of writing transparent PNGs and reporting success.
+
 ## 0.62.1
 
 ### Patch Changes
