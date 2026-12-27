@@ -38,6 +38,21 @@
 
 **Iki** は、動く 2D キャラクターを Web ページ上で再生します。キャラクターはまばたきし、辺りを見回し、話し、顔を左右に向け、うなずき、髪も揺れます。Live2D や [Inochi2D](https://inochi2d.com/) の代わりに使える無料のエンジンで、AITuber（AI VTuber）や AI コンパニオン、Web アプリのアバターなど、AI が動かすキャラクターのために作られています。
 
+<a id="ember"></a>
+
+<table align="center">
+  <tr>
+    <th colspan="3">Ember</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Ember。1 枚絵と、エージェントが Ember 専用に書いたスクリプトから作りました。この方法で作れた全身キャラクターはまだ 2 体だけなので、バストアップになることもあります。</sub></p>
+
 手元にあるものに合わせて、次のどれからでも始められます。
 
 | 手元にあるもの                                                  | できること                                                                                 | 必要なもの                       |
@@ -173,20 +188,7 @@ _「この絵を動くようにリギングして：`my-character.png`」_。プ
 
 _「iki のキャラクターを作って。ウェーブのかかった長いハニーブロンドの髪、琥珀色の目、緑のニットベスト」_。プラグインはキャラクターを 1 枚の絵として描かせて見せ、気に入ったものが決まったら、[手持ちの絵](#cut-a-picture-you-already-have)と同じように切り分けてリギングします。モデルは、実行したフォルダの `iki-char/character.iki` に書き出されます。絵は Codex CLI の画像ツールが描きます。ない場合は、プラグインがプロンプトを渡します。
 
-[全身キャラクター](./plugin#a-full-body)も同じように作れます。レイヤー分けには Gemini を使います（API キーでも、ウェブアプリでの手作業でも構いません）。
-
-<table align="center">
-  <tr>
-    <th colspan="3">Ember</th>
-  </tr>
-  <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="内側だけが赤い黒のロングヘアで、ブレザーとプリーツスカートに編み上げブーツを合わせた女の子の、完成した正面向きの全身イラスト。" /></a></td>
-    <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="同じ絵を Iki でリギングしたもの。全身とアップを並べています。足を地面につけたまま腰を動かして辺りを見回し、腰に手を当ててウインクし、笑い、スカートを揺らして踊り、驚いて、両手を腰に当ててぷいとそっぽを向き、最後は笑顔で機嫌を直します。" /></a></td>
-  </tr>
-</table>
-
-<p align="center"><sub>Ember。1 枚絵と、エージェントが Ember 専用に書いたスクリプトから作りました。この方法で作れた全身キャラクターはまだ 2 体だけなので、バストアップになることもあります。</sub></p>
+[全身キャラクター](./plugin#a-full-body)も同じように作れます。レイヤー分けには Gemini を使います（API キーでも、ウェブアプリでの手作業でも構いません）。[Ember](#ember) もこの方法で作りました。
 
 <a id="with-any-ai-agent"></a>
 

@@ -40,6 +40,21 @@ talk, turn and nod, with hair that sways. It is a free alternative to Live2D and
 [Inochi2D](https://inochi2d.com/), made for characters an AI drives: AI VTubers
 (AITubers), AI companions, an avatar in your web app.
 
+<a id="ember"></a>
+
+<table align="center">
+  <tr>
+    <th colspan="3">Ember</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
+    <td>→</td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging, is startled, turns away in a huff with both hands on her hips and gives in with a smile." /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Ember, a full body, from one picture and scripts the agent wrote for her. Only two full bodies have been made this way so far, so yours may come out as a bust.</sub></p>
+
 Start from whichever you have:
 
 | You have                                                      | What happens                                                                              | You need                        |
@@ -207,20 +222,8 @@ it, it is cut and rigged like
 `iki-char/character.iki` in the folder you ran it from. The Codex CLI's image tool
 does the drawing; without it, the plugin hands you the prompts.
 
-A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Gemini, with your key or by hand in the web app:
-
-<table align="center">
-  <tr>
-    <th colspan="3">Ember</th>
-  </tr>
-  <tr>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-picture.png" width="177" alt="A finished front-facing picture, head to toe, of a girl with long black hair, red inside, in a blazer, a pleated skirt and laced boots." /></a></td>
-    <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-rigged.webp" width="567" alt="The same picture rigged by Iki, the whole figure beside a close-up: she looks around with her hips moving over her planted feet, winks with a hand at her hip, laughs, dances with her skirt swinging, is startled, turns away in a huff with both hands on her hips and gives in with a smile." /></a></td>
-  </tr>
-</table>
-
-<p align="center"><sub>Ember, from one picture and scripts the agent wrote for her. Only two full bodies have been made this way so far, so yours may come out as a bust.</sub></p>
+A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Gemini,
+with your key or by hand in the web app: that is how [Ember](#ember) was made.
 
 ### With any AI agent
 
