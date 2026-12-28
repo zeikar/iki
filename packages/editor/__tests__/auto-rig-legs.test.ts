@@ -94,6 +94,24 @@ describe("legs.sway: the hips over the feet", () => {
     expect(report.clamped).toEqual([]);
   });
 
+  it("lets long hair fall straight under the head's lean, with the sway or without", () => {
+    for (const [set, m] of [
+      [full, model],
+      [full, still],
+      [bust, rigged(bust).model],
+    ] as const) {
+      const frame = buildHeadFrame(set.layers, {});
+      for (const z of [-10, 10]) {
+        const lands = oracle.landerFor(m, "hair_back", { [P.BodyAngleZ]: z });
+        const [chin, end] = [0, 0.5 * frame.hh].map(
+          (down) => lands(frame.axisX - 200, frame.chinY - down).x,
+        );
+        // Unhung they would lie 9 px apart, or 17 with the sway.
+        expect(Math.abs(end - chin), `${z}`).toBeLessThan(1.5);
+      }
+    }
+  });
+
   it("holds the feet from the ankles down", () => {
     for (const pose of [
       { [P.BodyAngleX]: 10 },

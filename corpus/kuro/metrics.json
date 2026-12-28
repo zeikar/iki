@@ -6,13 +6,13 @@
   "partCount": 41,
   "parameterCount": 38,
   "atlasBytes": 1280950,
-  "modelBytes": 3791484,
-  "modelSha256": "35ffcda7433c80aa01751316a6dcd42b3b315f3f27f3d0b3a6505133eb46cfc7",
+  "modelBytes": 3866551,
+  "modelSha256": "adfdb245340cc3fa354f3d43f83de496edf81c72584ab00e12be29894bdfbb83",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2711,
+      "eyeShift": 0.3259,
       "farEyeRatio": 0.6925,
-      "silhouetteRatio": 1
+      "silhouetteRatio": 0.9672
     },
     "clamped": [],
     "strandOverlap": null
@@ -522,7 +522,7 @@
         "exposed": {
           "hiddenPx": 12191,
           "noTurnPx2": 101,
-          "turningPx2": 98
+          "turningPx2": 73
         },
         "tip": [
           {
@@ -569,12 +569,12 @@
         "tiePx": 27.909,
         "slide": {
           "px": 21.878,
-          "onAnchorPx": 3.365
+          "onAnchorPx": 3.413
         },
         "exposed": {
           "hiddenPx": 12698,
           "noTurnPx2": 92,
-          "turningPx2": 78
+          "turningPx2": 65
         },
         "tip": [
           {

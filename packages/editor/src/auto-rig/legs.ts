@@ -15,7 +15,7 @@ import type { LayerInput } from "./types";
  *  shares of the figure's height from the soles to the chin, so a short body
  *  under a big head moves by its own size; the shifts are those at a sway
  *  of 1. */
-const LEGS = {
+export const LEGS = {
   /** The hip joints lie this far over the leg split. */
   hip: 0.036,
   /** The knees and the ankles: these shares of the way from the soles up to

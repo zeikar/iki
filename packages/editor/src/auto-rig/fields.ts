@@ -788,7 +788,7 @@ function hairBackField(m: TurnModel): Field {
   return (x, y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
-    const turned = m.projection?.back(x, y) ?? m.hairBack;
+    const turned = m.projection?.back(x, y, s) ?? m.hairBack;
     const dx = s * a * turned + a * (m.shellScale - 1) * (x - f.axisX);
     const dy =
       m.nod?.back(x, y, ay) ??

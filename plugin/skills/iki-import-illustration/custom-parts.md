@@ -119,7 +119,9 @@ The simplest bake that passes the gate is:
    `ParamAngleZ` at -30, -20, -10, 10, 20, 30; and the back hair's three
    swings, `ParamHairBackSway`, `ParamHairBackWave` and `ParamHairBackLift`,
    each at -20, -6, 6 and 20 (a model from `@ikijs/mcp` 0.63.0 or older
-   declares the first alone: leave the other two out). Keep that list of
+   declares the first alone: leave the other two out). With a tie below the
+   eyes add `ParamBodyAngleZ` at -10 and 10: the back hair hangs there as the
+   body leans, and a part that only leans with the head comes off it. Keep that list of
    (parameter, value) in your script: the file is a
    JSON array of `{ op, part, points }`, one per query **in query order**,
    without the pose. Each `points` entry is the back hair's `[dx, dy]` at that
@@ -173,7 +175,7 @@ The simplest bake that passes the gate is:
      { "id": "tail_L-ParamAngleX", "param": "ParamAngleX", "parts": ["tail_L"],
        "grid": { "cols": 1, "rows": 6 },
        "stops": { "-30": [[dx, dy], … 14 times], "-15": […], "15": […], "30": […] } },
-     // … ParamAngleY, ParamAngleZ, then the three swings, for every part
+     // … ParamAngleY, ParamAngleZ, then the three swings (and ParamBodyAngleZ where probed), for every part
    ] }
    ```
 4. Rig again with the same arguments plus `bakes`, to `iki-char/character.iki`.

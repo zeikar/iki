@@ -81,7 +81,9 @@ import {
   type ForearmPoseRole,
 } from "./forearm-pose";
 import {
+  BODY_STOPS,
   BODY_WARP_ID,
+  bodyLean,
   buildBodyWarp,
   legSplit,
   headOwnBreath,
@@ -104,6 +106,7 @@ import {
   projectedNod,
   type HeadShape,
 } from "./projection";
+import { ROLL_DEG } from "./profile";
 import { nodLayer } from "./nod-layer";
 import { applyBakes, bakedReach, parseBakes } from "./bakes";
 import {
@@ -197,7 +200,7 @@ import {
   browReach,
   gazeBindings,
   gazeReach,
-  hairHangWeight,
+  hairHang,
   hairSway,
   lashFold,
   lashShape,
@@ -216,6 +219,7 @@ import {
   mouthWiden,
   SWAY_RANGE,
   tiltHang,
+  Z_STOPS,
   type LashShape,
   type Reach,
 } from "./drivers";
@@ -701,6 +705,7 @@ export function generateIkiFromLayerSet(
       landmarks.hairFrontGrid,
       lips,
       hair,
+      bodyWarp && bodyLean(bodyWarp.sway),
     );
     if (built.region !== undefined) {
       regionOf = built.region;
@@ -1137,6 +1142,7 @@ function buildPart(
   frontGrid: HairFrontGrid | undefined,
   lips: MouthRig | undefined,
   hair: HairSwing | undefined,
+  lean: number | undefined,
 ): { part: IkiPart; reach: Reach; region?: Region[]; headStart: number } {
   const box = (role: string) => boxOfLayer(byRole.get(role)!);
   const part: IkiPart = {
@@ -1417,7 +1423,14 @@ function buildPart(
           warps.push(...backHairSwing(mesh!, b, hair, plan.hair.sway));
         }
       }
-      warps.push(tiltHang(mesh!, b, pivot, hairHangWeight(frame.chinY, hh)));
+      warps.push(
+        hairHang(P.AngleZ, mesh!, b, Z_STOPS, ROLL_DEG, frame.eyeY, hh, pivot),
+      );
+      if (lean !== undefined && b.y0 < frame.eyeY) {
+        warps.push(
+          hairHang(P.BodyAngleZ, mesh!, b, BODY_STOPS, lean, frame.eyeY, hh),
+        );
+      }
       break;
     case "hair_side_L":
     case "hair_side_R": {

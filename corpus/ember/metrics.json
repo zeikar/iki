@@ -6,13 +6,13 @@
   "partCount": 37,
   "parameterCount": 48,
   "atlasBytes": 1916842,
-  "modelBytes": 4125968,
-  "modelSha256": "b8f788ba7686c19fecb458e5fb1e92257bbc361a46f500b5619a83e629df9b55",
+  "modelBytes": 4170424,
+  "modelSha256": "59ab37436422a81c8db5fdb7ea97a7fb7c2f041c3a69ab3a2cb0f80112ccc76d",
   "turn": {
     "achieved": {
-      "eyeShift": 0.281,
+      "eyeShift": 0.3377,
       "farEyeRatio": 0.6962,
-      "silhouetteRatio": 1
+      "silhouetteRatio": 0.966
     },
     "clamped": [],
     "strandOverlap": null,
@@ -21,30 +21,30 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 15,
-          "px": 6.761,
+          "px": 4.909,
           "y": 1300.5,
           "rest": 4.455
         },
         "tail": {
           "deg": 15,
-          "eyeToLock": 4.558,
-          "lashToLock": -31.762,
-          "eyeToPlate": 3.372
+          "eyeToLock": 1.768,
+          "lashToLock": -34.553,
+          "eyeToPlate": 3.305
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
-          "deg": -15,
-          "px": 9.197,
+          "deg": -30,
+          "px": 6.942,
           "y": 1300.5,
           "rest": 7.455
         },
         "tail": {
           "deg": -15,
-          "eyeToLock": 6.883,
-          "lashToLock": -30.313,
-          "eyeToPlate": 6.518
+          "eyeToLock": 4.16,
+          "lashToLock": -33.035,
+          "eyeToPlate": 6.452
         }
       }
     }

@@ -149,12 +149,12 @@ function spring(hz: number, zeta: number) {
  * The bangs and the locks swing on `hairSway` and `hairTilt`. Both head inputs
  * lag: the hair trails a turn or tilt, overshoots and settles back to rest
  * while the head holds, since a held pose is the rig's job, not the spring's
- * (`tiltHang` alone hangs the hair under a roll). An instant step of the head
- * to its end swings the output at most scale × weight, 14 and 9. `hairSway`
- * also follows the idle's ambient sway at a quarter weight: a lagging spring
- * barely stirs under the idle's slow head sway, so this is the hair's visible
- * drift in idle. f₀ 1.40 Hz and ζ 0.40 (damping 7) let the hair swing out and
- * settle within about one overshoot; a lighter ζ 0.25 rang twice for ~0.8 s
+ * (`hairHang` and `tiltHang` alone hang the hair under a roll). An instant
+ * step of the head to its end swings the output at most scale × weight, 14 and
+ * 9. `hairSway` also follows the idle's ambient sway at a quarter weight: a
+ * lagging spring barely stirs under the idle's slow head sway, so this is the
+ * hair's visible drift in idle. f₀ 1.40 Hz and ζ 0.40 (damping 7) let the hair
+ * swing out and settle within about one overshoot; a lighter ζ 0.25 rang twice for ~0.8 s
  * after the Shake, and at the bangs' travel that read as jitter. Scale 14 is
  * picked so the Shake clip with the ambient at its peak stays inside the ±20
  * sway range.

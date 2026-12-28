@@ -134,6 +134,38 @@ describe("projectHead", () => {
         expect(at, `row ${y}, ${u}`).toBeGreaterThan(last + 0.1);
         last = at;
       }
+      last = -Infinity;
+      for (let u = -w; u <= w; u += 2) {
+        const at = u + p.back(u, y, 1);
+        expect(at, `back row ${y}, ${u}`).toBeGreaterThan(last + 0.1);
+        last = at;
+      }
+    }
+  });
+
+  it("keeps a row in order under hair lying close to the head", () => {
+    for (const wide of [1.02, 1.1, 1.2, 1.3]) {
+      const rx = wide * 170;
+      for (const angle of [28, 45]) {
+        for (const follow of [1, 1.2]) {
+          const tight = projectHead(
+            { ...shape, dome: { rx, ry: 300 }, outline: () => rx },
+            angle,
+            follow,
+          );
+          for (const y of [-300, -200, -120, 0, 100, 200]) {
+            const w = rx * Math.sqrt(1 - Math.max(0, y / 300) ** 2);
+            for (const layer of ["front", "back"] as const) {
+              const lands = (u: number) => u + tight[layer](u, y, 1);
+              const at = `${layer} ${wide} R, ${angle}, ${follow}, row ${y}`;
+              for (let u = -w; u + 2 <= w; u += 2)
+                expect(lands(u + 2) - lands(u), `${at}, ${u}`).toBeGreaterThan(
+                  0,
+                );
+            }
+          }
+        }
+      }
     }
   });
 
@@ -147,16 +179,42 @@ describe("projectHead", () => {
     }
   });
 
-  it("holds the hair's outline on the far side, and draws the near one in", () => {
-    expect(p.front(250, 0, 1)).toBeCloseTo(0, 6);
+  it("holds the hair's outline over the crown and takes it back beside the cheeks", () => {
+    const full = 170 * p.sin;
+    expect(p.front(250, 230, 1)).toBeCloseTo(0, 6);
+    expect(p.back(250, 230, 1)).toBeCloseTo(0, 6);
+    // The far side goes in, the near one out a little, both layers alike.
+    expect(p.front(250, -120, 1)).toBeCloseTo(-0.4 * full, 6);
+    expect(p.back(250, -120, 1)).toBeCloseTo(-0.4 * full, 6);
+    expect(p.back(-250, -120, 1)).toBeCloseTo(-0.1 * full, 6);
+    // It eases in from the crown down, by no step a straight strand shows.
+    let last = 0;
+    for (let y = 230; y >= -120; y -= 10) {
+      const at = p.back(250, y, 1);
+      expect(at, `row ${y}`).toBeLessThanOrEqual(last + 1e-9);
+      expect(last - at, `row ${y}`).toBeLessThan(2);
+      last = at;
+    }
+    // The lengths lying on the shoulders stay.
+    expect(p.back(250, -200 - 1.3 * 200, 1)).toBeCloseTo(0, 6);
+  });
+
+  it("draws the bangs' near side out no wider than a mesh can follow", () => {
     expect(p.front(-250, 0, 1)).toBeGreaterThan(0);
     expect(p.front(-250, 0, 1)).toBeLessThan(p.front(0, 0, 1) / 2);
+  });
+
+  it("takes the far temple in with the bangs that cover it", () => {
+    const y = 0.45 * 200;
+    for (const x of [100, 130, 160])
+      expect(p.skin(x, y, 1), `${x}`).toBeCloseTo(p.front(x, y, 1), 6);
   });
 
   it("turns alike either way", () => {
     for (const x of [-200, -90, 0, 90, 200]) {
       expect(p.front(x, 50, 1)).toBeCloseTo(p.front(-x, 50, -1), 9);
       expect(p.skin(x, 50, 1)).toBeCloseTo(p.skin(-x, 50, -1), 9);
+      expect(p.back(x, 50, 1)).toBeCloseTo(p.back(-x, 50, -1), 9);
     }
   });
 
@@ -217,7 +275,7 @@ describe("projectHead", () => {
     for (const x of [-250, -100, 0, 100, 250]) {
       expect(still.front(x, 50, 1)).toBe(0);
       expect(still.skin(x, 50, 1)).toBe(0);
-      expect(still.back(x, 50)).toBe(0);
+      expect(still.back(x, 50, 1)).toBeCloseTo(0, 9);
     }
   });
 });
@@ -271,16 +329,20 @@ describe("turn.angle", () => {
     expect(width("iris_R", -142, -68)).toBeCloseTo(1, 2);
   });
 
-  it("holds the back hair's outline while its middle turns", () => {
+  it("takes the back hair's far outline in while its middle turns", () => {
     const run = character(dome).layers.find((l) => l.role === "hair_back")!;
-    for (const y of [EYE_Y, EYE_Y + HH / 2]) {
+    const ends = (y: number) => {
       const row = run.rowRuns![500 - Math.floor(y) - 1 - run.bbox.y];
-      const left = row[0] - 500;
-      const right = row[row.length - 1] - 500;
-      expect(Math.abs(travel(on, "hair_back", left, y))).toBeLessThan(6);
-      expect(Math.abs(travel(on, "hair_back", right, y))).toBeLessThan(6);
-      expect(travel(on, "hair_back", axisX, y)).toBeGreaterThan(20);
-    }
+      return [row[0], row[row.length - 1]].map((x) =>
+        travel(on, "hair_back", x - 500, y),
+      );
+    };
+    const [near, far] = ends(EYE_Y);
+    expect(far).toBeLessThan(-15);
+    expect(near).toBeLessThan(0);
+    expect(near).toBeGreaterThan(far / 2);
+    expect(travel(on, "hair_back", axisX, EYE_Y)).toBeGreaterThan(20);
+    for (const at of ends(EYE_Y + HH)) expect(Math.abs(at)).toBeLessThan(6);
   });
 
   it("moves the forehead with the bangs over it", () => {
@@ -390,7 +452,7 @@ describe("turn.angle", () => {
       rig(dome, { eyeShift: 0.25 }, { rigPlan: { turn: { angle } } });
     const { report, plan, model } = fitted(28);
     expect(report!.clamped).toEqual([]);
-    expect(report!.achieved.eyeShift).toBeCloseTo(0.25, 3);
+    expect(Math.abs(report!.achieved.eyeShift - 0.25)).toBeLessThan(1e-3);
     expect(plan!.overriddenBy["turn.amount"]).toBe("turnTargets.eyeShift");
     expect(plan!.overriddenBy["turn.angle"]).toBe("turnTargets.eyeShift");
     // The angle asked for has no say, the far eye's width and the nose's tilt

@@ -5,8 +5,9 @@
  * with the hair a dome on it. A row of either, seen from the front, moves as
  * the rotation carries it: what faces the viewer travels most, the far side
  * narrows toward the outline and the near side opens. The hair's own outline
- * holds, so the back hair's paint beside the bangs is what the near side
- * shows: it must be painted there.
+ * holds over the crown and hardly comes out on the near side, so the back
+ * hair's paint beside the bangs is what that side shows: it must be painted
+ * there.
  *
  * The same head nods as a rotation too (`nod.angle`, `projectedNod`).
  *
@@ -45,6 +46,11 @@ const SHAPE = {
   /** The back hair's travel over the bangs', up to the crown, where the two
    *  meet and travel alike. */
   shell: 0.35,
+  /** How far the hair's outline goes back beside the cheeks, over R·sin: it
+   *  hangs from behind the head's axis, so the side the face turns to goes in
+   *  and the other comes out a little. */
+  edgeFar: 0.4,
+  edgeNear: 0.1,
   /** The near ear's outer edge travels this share of its root's way: the ear
    *  comes round with the side of the head. */
   earNear: 0.7,
@@ -134,8 +140,7 @@ export interface Projection {
   nose: number;
   skin(x: number, y: number, s: number): number;
   front(x: number, y: number, s: number): number;
-  /** The back hair opens and narrows alike, whichever way the head turns. */
-  back(x: number, y: number): number;
+  back(x: number, y: number, s: number): number;
   /** A side lock hanging beside the face, `x0` its centre. */
   lock(x: number, x0: number, y: number, s: number): number;
 }
@@ -265,7 +270,8 @@ export function measureHead(
  * end grazes it the row runs straight there and holds: what would pass behind
  * is squeezed against the outline instead, and no cell loses all its width.
  * On the near side the row is drawn out toward its held outline, by no more
- * than `1 + sin` of its width at rest.
+ * than `1 + sin` of its width at rest. The far end goes back by `far` px, as
+ * the hair's outline does (`edge`).
  */
 function rotateRow(
   u: number,
@@ -273,10 +279,13 @@ function rotateRow(
   w: number,
   sin: number,
   cos: number,
+  far: number,
 ): number {
   const t = u / r;
   const end = Math.max(1.02, w / r);
-  if (sin === 0 || t >= end) return 0;
+  if (sin === 0) return 0;
+  if (t >= end) return -far;
+  const farEnd = end - far / r;
   const at = (v: number) => cos * v + sin * Math.sqrt(1 - v * v);
   const slope = (v: number) => cos - (sin * v) / Math.sqrt(1 - v * v);
   if (t < NEAR_FROM) {
@@ -290,11 +299,11 @@ function rotateRow(
   let hi = 1;
   for (let i = 0; i < 30; i++) {
     const mid = (lo + hi) / 2;
-    if (at(mid) + slope(mid) * (end - mid) > end) lo = mid;
+    if (at(mid) + slope(mid) * (end - mid) > farEnd) lo = mid;
     else hi = mid;
   }
   const landed =
-    t <= lo ? at(t) : at(lo) + ((end - at(lo)) * (t - lo)) / (end - lo);
+    t <= lo ? at(t) : at(lo) + ((farEnd - at(lo)) * (t - lo)) / (end - lo);
   return r * (landed - t);
 }
 
@@ -324,7 +333,7 @@ export function projectHead(
   angle: number,
   follow: number,
 ): Projection {
-  const { axisX, eyeY, chinY, hh, radius } = shape;
+  const { axisX, eyeY, chinY, hh, radius, dome } = shape;
   const turnBy = (k: number) => clamp(angle * k, 0, ANGLE_MAX) * DEG;
   const sin = Math.sin(turnBy(1));
   const cos = Math.cos(turnBy(1));
@@ -336,8 +345,25 @@ export function projectHead(
   const bangs = Math.min(follow, FOLLOW_MAX, Math.max(1, ANGLE_MAX / angle));
   const sinHair = Math.sin(turnBy(bangs));
   const cosHair = Math.cos(turnBy(bangs));
+  const hangs = (y: number) => 1 - smoothstep(chinY, chinY - 1.3 * hh, y);
+  // How far the hair's outline goes back: not at the head's round top, all of
+  // it from the cheeks to the chin, and less and less below. Coming in within
+  // 0.7 hh over the eyes, it dented straight hair at the temple. Hair lying
+  // close to the head has only so far to go in: past the head's own side the
+  // bangs' far side would turn over.
+  const room = Math.max(0, dome.rx - SHAPE.front * radius);
+  const most = Math.min(radius * sin, (0.5 * room) / SHAPE.edgeFar);
+  const edge = (y: number) =>
+    most * (1 - smoothstep(eyeY - 0.6 * hh, eyeY + 1.1 * hh, y)) * hangs(y);
   const front = (x: number, y: number, s: number) =>
-    rotateRow(s * (x - axisX), hairRadius(y), held(x, y), sinHair, cosHair);
+    rotateRow(
+      s * (x - axisX),
+      hairRadius(y),
+      held(x, y),
+      sinHair,
+      cosHair,
+      SHAPE.edgeFar * edge(y),
+    );
   // The face's roundness, one curve for all its rows: the middle of the eye
   // row lies on the head's sphere, its outlines where the cheeks stand.
   const wide = Math.max(1, shape.half(eyeY));
@@ -384,12 +410,15 @@ export function projectHead(
     nose: radius * SHAPE.nose * sin,
     skin,
     front,
-    back: (x, y) => {
+    back: (x, y, s) => {
       const t = clamp(Math.abs(x - axisX) / reach(x, y), 0, 1);
       const share =
         SHAPE.shell + (1 - SHAPE.shell) * smoothstep(0.55, 0.97, height(y));
-      const hangs = 1 - smoothstep(chinY, chinY - 1.3 * hh, y);
-      return hairRadius(y) * sin * share * hangs * (1 - t * t) ** 2;
+      const side = s * (x - axisX) > 0 ? SHAPE.edgeFar : SHAPE.edgeNear;
+      return (
+        hairRadius(y) * sin * share * hangs(y) * (1 - t * t) ** 2 -
+        side * edge(y) * smoothstep(0.4, 1, t)
+      );
     },
     lock: (x, x0, y, s) => {
       const hang = 1 - SHAPE.lockHang * smoothstep(chinY, chinY - 0.9 * hh, y);

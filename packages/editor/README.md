@@ -91,7 +91,8 @@ The neck and the ears the face layer paints are cut off into islands of the plat
 drawn behind the head — the neck stays (only the chin's shade slides across
 it), the ears lag the face, the far one held while the head slides partly over it (about half of an ear of the default size). Looking up lifts the chin halfway between the forehead’s and mouth’s rise, softens the jaw and lowers the ears relative to the eyes.
 On diagonal turns the eyes and brows tilt together. AngleZ rolls the head
-14° about the chin.
+14° about the chin; long hair hangs from the rolled head, its ends staying where
+they lie on the back and the shoulders, and hangs under the body's lean too.
 A `body` rides a body warp that breathes, follows the head's turn and tilt a
 little and turns on `ParamBodyAngleX/Y/Z`, its legs planted (its feet alone
 under `rigPlan.legs.sway`), and the head hangs from it. A neck painted on the torso bends toward the jaw above

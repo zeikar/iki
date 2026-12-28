@@ -57,7 +57,7 @@ import {
 import { Z_STOPS } from "./drivers";
 import { X_STOPS } from "./grid";
 import { AMPLITUDE, BODY, ROLL_DEG } from "./profile";
-import { standingLegs, type HipPose, type Legs } from "./legs";
+import { LEGS, standingLegs, type HipPose, type Legs } from "./legs";
 import { TORSO_FOLLOW, torsoShare, type TorsoTurn } from "./torso";
 import { LayerGeometryError, type LayerInput } from "./types";
 
@@ -107,7 +107,7 @@ const SWAY_MARGIN = 0.1;
 /** BodyAngleX/Y/Z stops: each motion is linear either side of rest, so the
  *  extremes and rest carry it exactly. A projected turn's middle strays by
  *  under a px between them, its outer edges by up to 4 at 15°. */
-const BODY_STOPS = [-10, 0, 10];
+export const BODY_STOPS = [-10, 0, 10];
 /** The parameters the upper body turns by. */
 const TURNS: string[] = [P.BodyAngleX, P.AngleX];
 /** At any pose, each body warp cell's corner triangle keeps at least this
@@ -887,6 +887,12 @@ function leastArea(
  */
 export function headOwnRoll(hasBody: boolean): number {
   return hasBody ? ROLL_DEG - BODY.followRoll : ROLL_DEG;
+}
+
+/** The chest's and the head's roll at BodyAngleZ ±10, degrees, on hips that
+ *  sway over their legs by `sway` (what `buildBodyWarp` rigged). */
+export function bodyLean(sway: number): number {
+  return BODY.rollDeg + LEGS.leanRoll * sway;
 }
 
 /**

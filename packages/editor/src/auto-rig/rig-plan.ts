@@ -190,7 +190,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "the angle the head turns to, as a rotation projected onto the picture instead of the profile's parallax: the face, its features and the bangs travel round a head measured off the layers, the far side narrows, the near ear and the side of the hair come into view, and the hair's own outline holds (0: off, the parallax). It shows the hair_back paint beside the bangs, so that layer must be painted, lit, from the outline inward, and hair_front needs clean opaque edges. A natural full turn is about 28. The head turns to amount × angle, at most 45; hair.follow scales the bangs' travel; hair.outlineFollow, hair.crown and hair.surface do nothing while it is on",
+    what: "the angle the head turns to, as a rotation projected onto the picture instead of the profile's parallax: the face, its features and the bangs travel round a head measured off the layers, the far side narrows, the near ear and the side of the hair come into view, and the hair's own outline holds over the crown and goes in beside the far cheek (0: off, the parallax). It shows the hair_back paint beside the bangs, so that layer must be painted, lit, from the outline inward, and hair_front needs clean opaque edges. A natural full turn is about 28. The head turns to amount × angle, at most 45; hair.follow scales the bangs' travel; hair.outlineFollow, hair.crown and hair.surface do nothing while it is on",
   },
   {
     path: "turn.featureLead",

@@ -379,7 +379,7 @@ weight, and below the band the lock is one rigid piece, its length and width
 kept. The lock on the raised side comes to lie in over the cheek's edge, as
 hair does on a tilted head. The pivot is why no lock folds, however short: the
 weight rises where the lever arm is no longer than the band. Hung about the
-head's pivot from the chin down, as the long hair is, a lock ending just past
+head's pivot from the chin down, as long hair once was, a lock ending just past
 the chin folded its tip at ±30, the whole hang falling on its last few rows;
 eased over a head height below the chin instead (0.30.0), a lock reaching the
 collar gave back 3 px at its tip and rolled with the head like a board.
@@ -553,15 +553,30 @@ turn is the angle.
 - **A row** (`rotateRow`) is a circle of radius r rotated by the angle: a point
   u along the turn lands at u·cos + √(r² − u²)·sin. On the far side, from where
   the line of sight to the end of its paint grazes the circle, the row runs
-  straight to that end, which holds, so the far side narrows and never folds.
+  straight to that end, so the far side narrows and does not turn over.
   On the near side the circle runs off steeper than a mesh can follow, so from
   −0.8 r the row is drawn out toward its outline, more the larger the angle.
-  The hair's rows turn so; the face's do not hold at their outline.
+  The hair's rows turn so, their far end going in beside the cheeks (`edge`,
+  below); the face's do not hold at their outline.
 - **The bangs** lie at 1.06 R, their rows smaller circles up the dome, their
-  outline held; `hair.follow` is their angle over the head's, cut at 1.2 (and
+  outline the hair's (next); `hair.follow` is their angle over the head's, cut at 1.2 (and
   at 45° in all) and reported `clamped`: past it the forehead under them shears
   off the eyes' rows, so a `follow` tuned for the parallax (Wave's 1.65) does
   not carry over.
+- **The hair's outline** holds over the crown, the head's own round top, and
+  goes back beside the cheeks (`edge`), since the hair there hangs from behind
+  the head's axis: at a full turn the far side goes in by 0.4 R·sin
+  (`edgeFar`) and the near side comes out by 0.1 (`edgeNear`). It eases in from
+  1.1 hh over the eyes to 0.6 hh under them, and out from the chin to 1.3 hh
+  below, where the lengths lie on the shoulders and stay. On the far side the
+  bangs and the back hair read the same `edge` at a row, so they go in as one;
+  on the near side only the back hair comes out, the bangs' rows being drawn out
+  as far as a mesh follows already. Hair lying close to the head has less room to
+  go in: at most half of what it stands outside the bangs' circle (1.06 R),
+  since a far end past that circle turns the row over (twin-tails, at 1.27 R,
+  folded from 28° on without the cap). Easing in
+  over 0.7 hh instead dented the far temple of straight hair (ember), which
+  loose strands hide on Stella and bob.
 - **The skin.** A row of the face stands forward of the head's axis, so turned
   it is as wide as before and both its outlines go by R·sin times how far
   forward it stands: 0.4 at the cheeks, 0.8 at the chin, the one fading into the
@@ -583,8 +598,8 @@ turn is the angle.
   numbers as they scale the profile's; `turnTargets.eyeShift` fits the amount, so
   the angle turned to, and the narrowing follows from that.
 - **The back hair** travels 0.35 of the bangs' way through its middle, up to the
-  whole of it at the crown, nothing at its outline, less and less under the chin
-  and nothing 1.3 hh below it. So the near side shows the back hair the bangs
+  whole of it at the crown, its outline by `edge`, all of it less and less under
+  the chin and nothing 1.3 hh below it. So the near side shows the back hair the bangs
   covered at rest: **its paint there is what the turn looks like**. It must be
   lit hair, painted from the outline inward past the temples; a hollow, dark
   inside shows as a dark smear beside the bangs (Stella's first cut).
@@ -615,14 +630,17 @@ bob), so R takes no constant. The jaw's constants are the travel of both
 outlines row by row over the chin; they leave out the 0.07 R·sin by which the
 body's own turn moves the whole head. From the chin to the eyes the rig's far
 outline lies within 5 px of the nearer of the two drawings made of each
-character. An image model asked for 30° draws 43 to 49°: that is a three-quarter
+character. The hair's outline is off eight slight turns, two each of ember
+and volt as well: from the eyes to the chin the far side goes in by 4 to 7 % of
+the face's width on ember and 5 to 10 on volt (the rig, 8 on both), and by 3 to
+6 % of the hair's own width on Stella and 5 to 10 on bob (5 and 6), the near
+side out by 0 to 4, and neither moves over the crown. An image model asked for 30° draws 43 to 49°: that is a three-quarter
 view, too far for a full turn on the parameter, the far eye under half its
 width. Asked for a slight turn it draws about 27°, and the rig at 28 lies on
 that drawing: start there. The proportions are the same for every character. The
-fold report is empty from 22 to 40° on seven corpus characters (bob, mint,
-mint-locks, silver-hood, twin-tails, kuro, Stella); at 45 one cell of the hair
-or the plate gets thin on four of them, and with `hair.follow` at 1.2 one beside
-that added column does from 28 on (mint, under the ear). A pin painted on the
+fold report is empty up to 40° on bob, twin-tails, kuro and Stella and up to 45 on
+mint and mint-locks; by 40 a cell of silver-hood's back hair gets thin at the
+crown. A pin painted on the
 bangs narrows with them on the far side; as a custom part it keeps its shape.
 
 ### The projected nod
@@ -991,7 +1009,8 @@ deformer's own bindings are what the body leaves:
   roll only, so it rides the torso; the long hair hangs against the world
   roll.
 - **BodyAngleZ alone.** The head's own roll is 0, and its world roll is the
-  body's. The hair's hang reads AngleZ only, so the hair rolls rigidly with
+  body's: 4°, and 3.5° more at a `legs.sway` of 1 (`bodyLean`). Long hair hangs
+  under it as under the head's own roll (Roll, below); a side lock rolls with
   the head.
 - **BodyAngleX, BodyAngleY and the AngleX follow** carry the head without
   turning it.
@@ -1415,7 +1434,9 @@ owns the plan field it fits — the plan's value for that field has no say
 - `eyeShift` (the eye pair's slide against the head's silhouette, over its
   half-width) by the turn's amount, up to 3× the profile's (under a raised
   `turn.angle`, up to 45°) — past that, or
-  past the art's room, it is clamped;
+  past the art's room, it is clamped. Under `turn.angle` the hair's outline
+  goes back as the eyes go forward, so at 28° the cue reads 0.24 to 0.34 on the
+  corpus, and `silhouetteRatio` 0.97;
 - `farEyeRatio` (far/near eye width, over the same at rest) by the eyes'
   foreshortening — the profile's 0.8 / 1.05 is 0.76;
 - `silhouetteRatio` by the hair layers' width at full turn (0.8–1.2), or the
@@ -2420,23 +2441,28 @@ old eye is closing as it fades.
   on a body, the body's follow rolls the chin's cell β (1.2°) about the hips
   and `headDeformer` rolls the rest, 12.8°; without one, `headDeformer` rolls
   all 14°. The neck island undoes the head's own roll, so it stays on the
-  torso. Long hair hangs by its depth under the chin: it gives back none of
-  the world roll at the chin and all of it from 2 hh under the chin down
-  (`HAIR_HANG_REACH`, a smoothstep between), so hair lying on the shoulders
-  rides the torso; hair that ends above the chin (a fringe) rolls with the
-  head. The weight reads the row alone, so `hair_front` and `hair_back` hang
-  together whatever their lengths, and hair ending just under the chin gives
-  back little instead of folding. Picked by the user on 2026-12-13 from roll
-  renders of stella, mint and mint-locks (the corpus's only hair under the
-  chin). Before, the share was 35 % at each layer's own end: stella's back
-  hair, 2.5 face widths wide and reaching 2.8 hh under the chin, rolled as
-  one sheet, an end rising about 100 px behind the shoulder. A reach of 1 hh
-  collapsed a cell of that hair at the stress corner (ratio 0.09); all of
-  the roll at the layer's own end read alike on stella but puts a short
-  layer's whole hang on its last rows.
+  torso. Long hair hangs from the rolled head (`hairHang`): over the eyes it
+  rolls with it, and below them each strand falls to the vertical, its lean
+  down to 1/e in 0.4 hh (`HAIR_HANG_EASE`), its length kept. Down to 1.6 hh
+  under the chin (`HAIR_HANG_REACH`) that eases into where the hair lay at
+  rest, since the ends lie on the back and the shoulders, which the head's
+  roll does not move: the low side's strands shorten for it (about a quarter on
+  Stella), the raised side's lengthen. The rows slide sideways and keep their
+  slant, so the hang itself squeezes none, and it reads the row alone, so
+  `hair_front` and `hair_back` hang together whatever their lengths.
+  Read off drawings: an image model drew ember, Stella, volt and bob from
+  their own front renders with the head tilted 15°, two each, not told how the
+  hair falls. On ember, whose straight hair shows it best, the outline goes
+  the head's way on the raised side by 7 to 9 % of the face's width at the
+  cheeks, 4 to 6 at the chin, 2 or 3 a third of a head below it and none from
+  the chest down; the rig reads 7, 4, 2 and 0. Before, the hair was turned back about the chin by its
+  depth under it (all of the roll from 2 hh down): the same rows went 4, −3,
+  −8 and −9, out over the raised shoulder and bent at the low one.
   A side lock gives back 45 % about its own root (The side locks, above).
-  Keyed at AngleZ 0 and ±30. On BodyAngleZ the head and its hair roll with
-  the body, unhung.
+  Keyed at AngleZ 0 and ±30. Under BodyAngleZ (0 and ±10) long hair hangs the
+  same way with its ends free, not at rest: they are the body's, which leans
+  as well. Unhung, ember's ends, below the hips the body leans about, swung
+  0.26 of a face width against the lean. No drawing stands behind that one.
 - **Hair sway** (`hair.ts`) — the bangs, and the locks with them, swing on two
   springs, `hairSway` (`AngleX → HairSwayX`) and `hairTilt`
   (`AngleZ → HairSwayZ`): root-pinned, the tips travelling 0.24 hh at full
@@ -2781,6 +2807,10 @@ Keys are `[t s, value]`.
   other: each is drawn after the body and turns alone. An arm is drawn under
   the face and the hair (its draw order is the hanging arm's), so one raised
   beside the head is covered where it overlaps them.
+- A head tilts about its chin; a drawn one tilts about a point nearer its
+  middle, so its crown goes less far and its chin the other way (bob's drawings:
+  the crown 11 % of the face's width, the rig's 25). Hair ending at the jaw has
+  little length to hang, so there the difference shows most.
 - A stop patch fades linearly to rest and reaches neighbouring poses by the
   bilinear blend: half strength at 15°, none at the opposite corner. The fold
   check samples rest, the singles and the corners, not between stops. The

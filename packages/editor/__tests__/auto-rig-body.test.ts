@@ -898,10 +898,24 @@ describe("the body rig on a bust", () => {
     }
   });
 
-  it("leaves the head rig as it was but for the head deformer and the neck's roll", () => {
+  it("leaves the head rig as it was but for the head deformer, the neck's roll and the hair's hang", () => {
     const noOrder = ({ order: _, ...p }: IkiPart) => p;
     for (const part of headOnly.model.parts) {
       if (part.id === "face") continue;
+      // Long hair hangs under the body's lean too.
+      if (part.id === "hair_back" || part.id === "hair_front") {
+        const on = partOf(model, part.id);
+        const lean = on.warps!.filter((w) => w.parameter === P.BodyAngleZ);
+        expect(lean.length, part.id).toBe(1);
+        expect(
+          noOrder({
+            ...on,
+            warps: on.warps!.filter((w) => !lean.includes(w)),
+          }),
+          part.id,
+        ).toEqual(noOrder(part));
+        continue;
+      }
       expect(noOrder(partOf(model, part.id)), part.id).toEqual(noOrder(part));
     }
     // The face differs only in its roll: the neck island undoes the head's

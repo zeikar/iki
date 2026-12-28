@@ -4,6 +4,7 @@ import {
   StandardParameter as P,
   parseIkiModel,
   type IkiModel,
+  type IkiWarp,
 } from "@ikijs/format";
 import {
   generateIkiFromLayerSet,
@@ -11,7 +12,7 @@ import {
   partIdsOfRole,
   type LayerInput,
 } from "@ikijs/editor";
-import { hairHangWeight, lashShape } from "../src/auto-rig/drivers";
+import { hairHang, lashShape } from "../src/auto-rig/drivers";
 import { boxOfLayer } from "../src/auto-rig/layout";
 import { AMPLITUDE, ROLL_DEG } from "../src/auto-rig/profile";
 import { ROLE_TABLE } from "../src/auto-rig/roles";
@@ -1343,41 +1344,98 @@ describe("the other drivers", () => {
     });
   });
 
-  it("hangs the long hair on a tilt by its depth under the chin, the same both ways and on both layers", () => {
-    const pivot = model.deformers!.find((d) => d.id === "headDeformer")!;
-    const { x: px, y: py } = (pivot as { pivot: { x: number; y: number } })
-      .pivot;
-    // The share of the head's roll alone (ROLL_DEG at ±30) a rest point
-    // gives back.
-    const hang = (id: string, x: number, y: number, z: number) => {
-      const a = (-z / 30) * ROLL_DEG * (Math.PI / 180);
-      const rigid = px + (x - px) * Math.cos(a) - (y - py) * Math.sin(a);
-      const landed = landedXAt(model, id, x, y, { [P.AngleZ]: z });
-      return (rigid - landed) / (rigid - x);
-    };
+  it("hangs the long hair on a tilt from the eyes down, the same both ways and on both layers", () => {
+    const { x: px, y: py } = (
+      model.deformers!.find((d) => d.id === "headDeformer") as {
+        pivot: { x: number; y: number };
+      }
+    ).pivot;
     for (const id of ["hair_back", "hair_front"]) {
       for (const z of [-30, 30]) {
+        const a = (-z / 30) * ROLL_DEG * (Math.PI / 180);
+        const moved = (x: number, y: number) =>
+          landedXAt(model, id, x, y, { [P.AngleZ]: z }) - x;
         for (const x of [-300, 300]) {
           const at = `${id}, x ${x}, AngleZ ${z}`;
-          // Above the chin the hair rolls with the head.
-          expect(hang(id, x, py + 150, z), at).toBeCloseTo(0, 1);
-          // One head unit under it, half way down the reach: half the roll.
-          expect(hang(id, x, py - HH, z), at).toBeCloseTo(0.5, 1);
+          // Over the eyes the hair rolls with the head.
+          const up = py + HH + 60;
+          const rolled =
+            px + (x - px) * Math.cos(a) - (up - py) * Math.sin(a) - x;
+          expect(Math.abs(moved(x, up) - rolled), at).toBeLessThan(1);
+          // Below them each row goes the head's way less than the one over
+          // it, and never the other way past where it lay.
+          const way = Math.sign(z);
+          let last = Infinity;
+          for (const d of [0, 0.25, 0.5, 0.75, 1]) {
+            const now = way * moved(x, py + 0.5 * HH - d * HH);
+            expect(now, `${at}, ${d}`).toBeLessThan(last);
+            expect(now, `${at}, ${d}`).toBeGreaterThan(-0.08 * HH);
+            last = now;
+          }
         }
       }
     }
   });
 
-  it("gives back all of a roll from two head units under the chin down", () => {
-    const weight = hairHangWeight(-100, 50);
-    expect(weight(0)).toBe(0);
-    expect(weight(-100)).toBe(0);
-    expect(weight(-150)).toBeCloseTo(0.5, 10);
-    expect(weight(-200)).toBe(1);
-    expect(weight(-900)).toBe(1);
+  describe("hairHang", () => {
+    // Two columns 400 apart, from the root row 0 down to -600, hh 100.
+    const box = { x0: -200, y0: -600, x1: 200, y1: 0 };
+    const mesh = {
+      vertices: [
+        -0.5, 0.5, 0.5, 0.5, -0.5, -0.4, 0.5, -0.4, -0.5, -0.5, 0.5, -0.5,
+      ],
+      uvs: [0, 0, 1, 0, 0, 0.9, 1, 0.9, 0, 1, 1, 1],
+      indices: [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4],
+    };
+    /** Vertex `i` in the world at the last stop: hung, then rolled by `deg`
+     *  about `at`. */
+    const world = (warp: IkiWarp, i: number, deg: number, at = [0, 0]) => {
+      const k = warp.keyforms[2].offsets;
+      const x = (mesh.vertices[2 * i] + k[2 * i]) * 400 - at[0];
+      const y = (mesh.vertices[2 * i + 1] + k[2 * i + 1]) * 600 - 300 - at[1];
+      const a = (-deg * Math.PI) / 180;
+      return [
+        at[0] + x * Math.cos(a) - y * Math.sin(a),
+        at[1] + x * Math.sin(a) + y * Math.cos(a),
+      ];
+    };
+
+    it("drops each strand straight down from the rolled head, as long as it was", () => {
+      const warp = hairHang(P.BodyAngleZ, mesh, box, [-10, 0, 10], 8, 0, 100);
+      for (const side of [0, 1]) {
+        const [low, end] = [2 + side, 4 + side].map((i) => world(warp, i, 8));
+        expect(end[0]).toBeCloseTo(low[0], 0);
+        expect(low[1] - end[1]).toBeCloseTo(60, 0);
+      }
+      // The raised side's end stays the higher by the head's own slant.
+      const [left, right] = [4, 5].map((i) => world(warp, i, 8));
+      expect(left[1] - right[1]).toBeCloseTo(
+        400 * Math.sin((8 * Math.PI) / 180),
+        0,
+      );
+    });
+
+    it("leaves the ends where they lie while the head rolls about the chin", () => {
+      const chin: [number, number] = [0, -100];
+      const warp = hairHang(
+        P.AngleZ,
+        mesh,
+        box,
+        [-30, 0, 30],
+        14,
+        0,
+        100,
+        chin,
+      );
+      for (const i of [4, 5]) {
+        const [x, y] = world(warp, i, 14, chin);
+        expect(x).toBeCloseTo(i === 4 ? -200 : 200, 0);
+        expect(y).toBeCloseTo(-600, 0);
+      }
+    });
   });
 
-  it("rolls a fringe that ends above the chin with the head, unhung", () => {
+  it("rolls a fringe over the eyes with the head, unhung", () => {
     const { model: m } = rig({ shortFringe: true });
     const pivot = m.deformers!.find((d) => d.id === "headDeformer") as {
       pivot: { x: number; y: number };

@@ -6,13 +6,13 @@
   "partCount": 34,
   "parameterCount": 41,
   "atlasBytes": 1531192,
-  "modelBytes": 3014322,
-  "modelSha256": "b359aafe37c2f51536a1d03ffab694061910a9ea4b7ddcb76b628d7dd32c8e9f",
+  "modelBytes": 3034894,
+  "modelSha256": "be8f7090e598cf69af05dc250f19b804d2a62e3385bbd35b3d1b3aa5a3005e45",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2703,
+      "eyeShift": 0.3221,
       "farEyeRatio": 0.7078,
-      "silhouetteRatio": 1
+      "silhouetteRatio": 0.9689
     },
     "clamped": [],
     "strandOverlap": null
