@@ -182,7 +182,7 @@ it in `accept` (`face-features.md`); Ember's whites and irises needed that. If
 it still does not end so after three rounds, stop, tell the user the whole
 figure did not work, and offer a bust crop through `SKILL.md`; ask before any
 new request for it. When it does, take from it the brows, creases, eyes, irises,
-lashes, nose, the lip set and the `CLOSEDMOUTH` line, and nothing else.
+lashes, nose, the lip set and the `CLOSEDMOUTH` and `DETAILLAYERS` lines, and nothing else.
 
 **Stack them all and compare with the picture before going on.** No check reads
 what your script builds, so your look stands in for `stack`: list the places

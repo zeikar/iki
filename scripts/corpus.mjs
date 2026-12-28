@@ -10,7 +10,9 @@
  * lifted, one directory per expression) and no `turnTargets`. Its
  * `extra-channels.json`, the plugin's working file of that name, adds the
  * character's own channels: `extraParameters`, `extraPhysics` and `targets`,
- * the last appended to the bakes' own. Its `closed-mouth.json`,
+ * the last appended to the bakes' own. Its `detail/`, the lip layers' crops at
+ * more pixels, is the rig's `detailLayers` (a picture entry's come from its
+ * cut). Its `closed-mouth.json`,
  * `{ "line": [[x, y], ...] }`, is the rig's `closedMouth` (a picture entry's
  * comes from its cut). A directory with a
  * `picture.png` instead is one finished picture: it is cut first, with
@@ -278,6 +280,7 @@ async function rig(name, outputPath) {
     drawnArms,
     armsBehind,
     closedMouth,
+    detailLayers,
   } = (await isFile(picture))
     ? await pictureInputs(name, characterDir, picture, rigPlan, decomposition)
     : await layeredInputs(name, characterDir);
@@ -286,6 +289,7 @@ async function rig(name, outputPath) {
 
   const result = await autoRigFromLayers({
     layers,
+    ...(detailLayers === undefined ? {} : { detailLayers }),
     outputPath,
     quantizeColors: 256,
     rigPlan,
@@ -516,6 +520,13 @@ async function layeredInputs(name, characterDir) {
     .filter((file) => file.endsWith(".png"))
     .sort()
     .map((file) => ({ path: path.join(layersDir, file) }));
+  const detailDir = path.join(characterDir, "detail");
+  const detailLayers = (await isDirectory(detailDir))
+    ? (await readdir(detailDir))
+        .filter((file) => file.endsWith(".png"))
+        .sort()
+        .map((file) => ({ path: path.join(detailDir, file) }))
+    : undefined;
   const customFile = await readIfExists(
     path.join(characterDir, "custom-parts.json"),
   );
@@ -639,6 +650,7 @@ async function layeredInputs(name, characterDir) {
     eyeSets,
     armsBehind,
     closedMouth,
+    detailLayers,
   };
 }
 
@@ -725,6 +737,7 @@ async function pictureInputs(
     eyeSets,
     lifts,
     drawnArms: cut.drawnArms,
+    detailLayers: cut.detailLayers?.map(({ path }) => ({ path })),
   };
 }
 

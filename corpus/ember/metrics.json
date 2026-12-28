@@ -4,10 +4,10 @@
     "height": 3420
   },
   "partCount": 37,
-  "parameterCount": 45,
-  "atlasBytes": 1902126,
-  "modelBytes": 3812809,
-  "modelSha256": "839cedcc82bfdac257affccaeecd3dfca5fc8f92fdf00802de5c4d204678ff4a",
+  "parameterCount": 48,
+  "atlasBytes": 1916842,
+  "modelBytes": 4125968,
+  "modelSha256": "b8f788ba7686c19fecb458e5fb1e92257bbc361a46f500b5619a83e629df9b55",
   "turn": {
     "achieved": {
       "eyeShift": 0.281,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2384,
+    "poses": 2428,
     "offenders": []
   },
   "physics": [
@@ -556,7 +556,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 2436,
+    "poses": 2480,
     "parts": [
       {
         "id": "skirt",

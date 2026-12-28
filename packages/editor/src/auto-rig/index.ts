@@ -55,6 +55,7 @@ export {
   type Opening,
   type OpeningColumn,
 } from "./mouth";
+export { lipsPartAt } from "./mouth-shape";
 export {
   LIP_INSIDE_ROLES,
   ROLE_TABLE,

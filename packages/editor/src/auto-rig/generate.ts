@@ -156,14 +156,11 @@ import {
 } from "./roles";
 import {
   buildMouthRig,
-  frownDepth,
   checkClosedMouth,
   isLipSet,
-  mouthFoldWarp,
-  mouthMesh,
-  teethLift,
   type MouthRig,
 } from "./mouth";
+import { chinDrop, mouthPart, type MouthPart } from "./mouth-shape";
 import { bake, GRID_X, lattice, X_STOPS, Y_STOPS, type Lattice } from "./grid";
 import {
   chinSlide,
@@ -213,7 +210,6 @@ import {
   slantBend,
   lidSlant,
   closedLine,
-  frownBend,
   smileLashFold,
   mouthForm,
   mouthOpenGrow,
@@ -1158,7 +1154,7 @@ function buildPart(
   // The two-parameter warps that carry the part past where its warps do.
   const bends: IkiGrid2DWarp[] = [];
   let mesh: IkiMesh | undefined;
-  let knotXs: number[] | undefined;
+  let lipPart: MouthPart | undefined;
   let region: Region[] | undefined;
   let headStart = 0;
   if (spec.role === "face") {
@@ -1181,7 +1177,8 @@ function buildPart(
     lips !== undefined &&
     (isLipRole(spec.role) || isLipInsideRole(spec.role))
   ) {
-    ({ mesh, xs: knotXs } = mouthMesh(b, lips.knots));
+    lipPart = mouthPart(spec.role, byRole.get(spec.role)!, lips);
+    mesh = lipPart.mesh;
   } else if (spec.family !== "body") {
     const { cols, rows } = gridCells(spec.role, b, frame, plan);
     mesh = gridMesh(cols, rows);
@@ -1251,6 +1248,11 @@ function buildPart(
                 ]
               : [0, 0],
           ),
+        );
+      }
+      if (lips !== undefined) {
+        warps.push(
+          chinDrop(mesh!, b, lips, frame.chinY, (i) => region?.[i] !== "neck"),
         );
       }
       break;
@@ -1389,24 +1391,9 @@ function buildPart(
     case "lip_lower":
     case "lip_upper":
       // Every travel is a warp, so `extra` stays 0 and `motionReach` sees it.
-      warps.push(
-        mouthFoldWarp(spec.role, mesh!, knotXs!, b, lips!.opening, lips!.shift),
-        mouthForm(
-          mesh!,
-          b,
-          lips!.frame,
-          spec.role === "mouth_teeth"
-            ? teethLift(byRole.get(spec.role)!, knotXs!, lips!.opening)
-            : undefined,
-        ),
-        // No `mouthWiden`: the open drawing is already wider than the
-        // tapered closed line, and on top of it the widening read as the
-        // mouth stretching sideways (+25..34 % at full open on the corpus).
-      );
-      if (frownDepth(lips!) > 0) {
-        part.warp2d = frownBend(mesh!, b, lips!.frame, frownDepth(lips!));
-        bends.push(part.warp2d);
-      }
+      warps.push(...lipPart!.warps);
+      part.warps2d = lipPart!.warps2d;
+      bends.push(...lipPart!.warps2d);
       break;
     case "blush_L":
     case "blush_R":
@@ -1690,6 +1677,11 @@ function declareParameters(
   }
   add(P.MouthOpen, "Mouth Open", 0, 1, 0);
   add(P.MouthForm, "Mouth Form", -1, 1, 0);
+  if (roles.has("lip_upper")) {
+    add(P.MouthWidth, "Mouth Width", -1, 1, 0);
+    add(P.MouthX, "Mouth X", -1, 1, 0);
+    add(P.MouthCorner, "Mouth Corner", -1, 1, 0);
+  }
   if (roles.has("brow_L")) {
     add(P.BrowLeftY, "Brow L Y", -1, 1, 0);
     add(P.BrowLeftAngle, "Brow L Angle", -1, 1, 0);

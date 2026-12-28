@@ -1,59 +1,53 @@
 /**
- * The lip set: a mouth that folds open the way the eyelid folds shut. Three
- * parts, back to front: `mouth_inner` (the interior and the opening's lower
- * outline band), `lip_lower` (the lower lip's skin) and `lip_upper` (the upper
- * lip line and the corner hooks). Between the interior and the skin it may
- * carry two inside parts, `mouth_tongue` then `mouth_teeth`, cut from the
- * interior and clipped to it: the rig reads nothing off the tongue but its
- * box, and off the teeth their own paint's top and bottom edges, for the
- * smile (`teethLift`).
+ * The lip set: a mouth that folds shut the way the eyelid does. Three parts,
+ * back to front: `mouth_inner` (the interior and the opening's lower outline
+ * band), `lip_lower` (the lower lip's skin) and `lip_upper` (the upper lip line
+ * and the corner hooks). Between the interior and the skin it may carry two
+ * inside parts, `mouth_tongue` then `mouth_teeth`, cut from the interior and
+ * clipped to it. This file reads the drawing and shuts it; the open shapes and
+ * the warps are `mouth-shape.ts`'s.
  *
  * What the rig reads is the layers' own alpha edges, as exclusive run
  * boundaries in model y (+y up; a run of crop rows `[a, b)` is the span
  * `[rowTop(b), rowTop(a)]`). Per canvas column inside the opening (where
  * `mouth_inner` has a run): the interior's top `T` and bottom `Bb`, the line
  * of `lip_upper` at the interior's top (`Tu` its bottom edge, `lineTop` its
- * top) and the skin's top `Bl`. Each part has one affine warp per column that
- * lands its OWN boundary on its target, so no relation between two parts'
- * boundaries enters the closure; there is no colour read. The art's contract:
- * the interior reaches the line (`T >= Tu`; lower would show the face between
- * them at rest) and the skin reaches the interior (`Bl >= Bb`; an overlap is
- * fine, a gap is not).
+ * top) and the skin's top `Bl`. Shut, each part lands its OWN boundary on its
+ * target per column, so no relation between two parts' boundaries enters the
+ * closure; there is no colour read. The art's contract: the interior reaches
+ * the line (`T >= Tu`; lower would show the face between them at rest) and the
+ * skin reaches the interior (`Bl >= Bb`; an overlap is fine, a gap is not).
  *
- * The line is thinned at every key: its column is squashed toward its bottom
- * edge by `UPPER_THIN` (`Tu` in the opening, the line's own bottom past it),
- * one scale per column so the mesh, linear between its rows, keeps that edge
- * where it was drawn. The thin belongs to the stack above the line's bottom,
- * not to the line alone: the contract lets the interior reach up inside the
- * line's ink (`Tu <= T <= lineTop`), and a line thinned over it would uncover
- * it under its old top, so the interior's rows above `Tu` come down by the
- * same scale. The fold below acts on the thinned positions.
+ * The line is thinned at every opening: its column is squashed toward its
+ * bottom edge by `UPPER_THIN` (`Tu` in the opening, the line's own bottom past
+ * it), one scale per column so the mesh, linear between its rows, keeps that
+ * edge where it was drawn. The thin belongs to the stack above the line's
+ * bottom, not to the line alone: the contract lets the interior reach up inside
+ * the line's ink (`Tu <= T <= lineTop`), and a line thinned over it would
+ * uncover it under its old top, so what lies above `Tu` comes down by the same
+ * scale.
  *
- * MouthOpen 0 folds shut onto a seam, 1 is the art as drawn and thinned (no
- * `mouthWiden`: the lip set opens at its drawn width). The line comes down
- * until its bottom edge is on the seam, the skin until its top is one overlap
- * `w'` up under the line, and the interior's bottom rides the skin's top, so
- * the band is never covered. The interior's top closes onto the same edge,
- * `S + w'`: the whole column scales by `v` about it, so shut its height is
- * zero (a degenerate triangle draws nothing, at every column and between
- * knots; an inverted sliver would leak through texture filtering where the
- * line is thin), and its top sits `w'(1 - v)` above the line's bottom edge,
- * under the line's ink, so the slit between the line and the skin is always
- * backed. The slit opens once `v * H > w'(1 - v)`; that dead zone is accepted:
- * lip-sync noise near 0 does not flicker through it.
+ * MouthOpen 0 folds shut onto a seam (`mouthFold`). The line comes down until
+ * its bottom edge is on the seam, the skin until its top is one overlap `w'` up
+ * under the line, and the interior closes onto that same edge, `S + w'`, so its
+ * height is zero (a flattened triangle draws nothing, at every column and
+ * between knots; an inverted sliver would leak through texture filtering where
+ * the line is thin). The teeth go with the line and the tongue with the
+ * interior's bottom edge, each rigid per column: the closed interior clips
+ * them away.
  *
  * Shut, the line is shaped the way an artist draws a closed mouth: from
  * `END_TAPER_FROM` of the opening's half-width out, each column is squashed
  * about its thinned centre row, down to `END_TAPER` of its height at the
  * line's box edge, so the ends taper; the drawn flick past a corner is pulled
- * toward it (`FLICK_PULL`) and squashed to `FLICK_SQUASH`. Every closed-key
- * shape is linear in `1 - v`. `w'` therefore follows the shaped line, not the
- * drawn one: it is measured up from the closed line's bottom edge (which the
- * taper raises by half the height it takes off) by the stroke `w` (the line's
- * height at the opening's centre), capped by the column's own ink and thinned
- * and squashed with the line. The skin's top and the interior's closing point
- * then stay inside the line's closed ink at every column, the tapered ends
- * included, and tucked skin never shows above the line.
+ * toward it (`FLICK_PULL`) and squashed to `FLICK_SQUASH`. `w'` therefore
+ * follows the shaped line, not the drawn one: it is measured up from the closed
+ * line's bottom edge (which the taper raises by half the height it takes off)
+ * by the stroke `w` (the line's height at the opening's centre), capped by the
+ * column's own ink and thinned and squashed with the line. The skin's top and
+ * the interior's closing point then stay inside the line's closed ink at every
+ * column, the tapered ends included, and tucked skin never shows above the
+ * line.
  *
  * Shut, the line is a smooth parabola across the opening. Its chord joins the
  * line's smoothed bottom (below) at the two end columns; its depth below the
@@ -76,11 +70,6 @@
  * The lower lip's columns outside the opening (the corner hooks) do not fold,
  * the line's are only thinned and shaped (no travel), and the interior's edge
  * columns read the nearest opening column.
- *
- * The inside parts move rigidly per column, after the stack's thin: the teeth
- * by the line's travel, so they ride under its bottom edge (no taper: the
- * closed interior clips them away), the tongue by the interior's bottom-edge
- * travel, so it rides the opening's bottom.
  *
  * Knots: the parts share column knots every `MOUTH_KNOT_PX` plus the
  * opening's boundaries `x0`, `x1` and `x1 + 1`, each an integer canvas
@@ -110,11 +99,7 @@
  * meet, with the interior's centre across and the union of the three as box.
  */
 
-import {
-  StandardParameter as P,
-  type IkiMesh,
-  type IkiWarp,
-} from "@ikijs/format";
+import { StandardParameter as P, type IkiMesh } from "@ikijs/format";
 import {
   FROWN_DROP,
   localWarp,
@@ -158,7 +143,7 @@ export const UPPER_SHARE = 0.4;
  *  V). */
 export const CLOSED_SAG_MAX = 0.1;
 /** The share of its height the stack above the line's bottom edge keeps, at
- *  every key. The spike's on bob (`iki-char/gate/lips4`): 0.7; 0.5 broke a
+ *  every opening. The spike's on bob (`iki-char/gate/lips4`): 0.7; 0.5 broke a
  *  76 px mouth's line into dashes. */
 export const UPPER_THIN = 0.7;
 /** The closed line's height share, about its centre row, where the taper's
@@ -176,9 +161,9 @@ export const FLICK_PULL = 0.5;
 /** The drawn flick's height share at the closed key. The spike's on bob:
  *  0.25. */
 export const FLICK_SQUASH = 0.25;
-/** A lip set shut on a drawn line (`closedMouth`): its MouthOpen stops, each
- *  with the share of the shift's curvature it keeps; the straight part is
- *  kept whole at every stop. The corners must not move over MouthOpen 0–0.3,
+/** A lip set shut on a drawn line (`closedMouth`): by MouthOpen, linear
+ *  between, the share of the shift's curvature it keeps; the straight part is
+ *  kept whole at every opening. The corners must not rise or fall over MouthOpen 0–0.3,
  *  the lip-sync range: easing the whole shift bobbed one corner 5 px per
  *  syllable on mint (2026-12), the mouth rocking against the face. The
  *  shares are the prototype's the user picked (mint's "D2"). */
@@ -423,107 +408,69 @@ export function mouthOpening(byRole: Map<string, LayerInput>): Opening {
   };
 }
 
+/** The line at a column. One with no ink (the box's margin past the line's
+ *  end) takes the nearest inked one toward the opening, so the cells it shares
+ *  with the ink move with it. */
+export function inkedLine(
+  opening: Opening,
+  col: number,
+): NonNullable<ReturnType<Opening["line"]>> {
+  let c = col;
+  let line = opening.line(c);
+  while (line === undefined)
+    line = opening.line((c += col < opening.x0 ? 1 : -1));
+  return line;
+}
+
 /**
- * `[dx, dy]` of a model-y rest position at pixel column `col` for MouthOpen
- * `v` (0 shut, 1 as drawn), the thin first at every `v` and the fold on the
- * thinned position. `lip_upper`'s column is squashed toward its line's bottom;
- * shut, squashed by its `squash` about the thinned centre row and carried by
- * the travel, or past the opening (the drawn flick, which now moves too)
+ * `[dx, dy]` that shuts a model-y rest position at pixel column `col`: the
+ * thin first and the fold on the thinned position. `lip_upper`'s column is
+ * squashed toward its line's bottom, by its `squash` about the thinned centre
+ * row, and carried by the travel, or past the opening (the drawn flick)
  * squashed and pulled toward the corner. `lip_lower` moves by its travel in
- * the opening and 0 outside it. `mouth_inner`, its rows above `Tu` thinned,
- * scales its column by `v` about `S + w'`, which carries its top and bottom
- * edges along the line and the skin and needs no read of its own height.
- * `mouth_teeth`, its rows above `Tu` thinned, moves by the line's travel and
- * `mouth_tongue` by the interior's bottom edge's, each one number per column.
+ * the opening and 0 outside it. `mouth_inner` closes its column onto
+ * `S + w'`, where the skin's top lands. `mouth_teeth`, its rows above `Tu`
+ * thinned, moves by the line's travel and `mouth_tongue` by the interior's
+ * bottom edge's, each one number per column.
  */
 export function mouthFold(
   role: LipRole | LipInsideRole,
   opening: Opening,
-): (col: number, y: number, v: number) => [number, number] {
+): (col: number, y: number) => [number, number] {
   const { x0, x1 } = opening;
-  const stackThin = (c: OpeningColumn, y: number) =>
-    y > c.Tu ? c.Tu + UPPER_THIN * (y - c.Tu) : y;
-  return (col, y, v) => {
-    const k = 1 - v;
+  return (col, y) => {
     const inside = col >= x0 && col <= x1;
     switch (role) {
       case "lip_lower": {
         if (!inside) return [0, 0];
         const c = opening.at(col);
-        return [0, (c.seam + c.overlap - c.Bl) * k];
+        return [0, c.seam + c.overlap - c.Bl];
       }
       case "mouth_inner": {
         const c = opening.at(col);
-        const S = c.seam + c.overlap;
-        return [0, S + v * (stackThin(c, y) - S) - y];
+        return [0, c.seam + c.overlap - y];
       }
       case "mouth_teeth": {
         const c = opening.at(col);
-        return [0, stackThin(c, y) - y + (c.seam - c.Tu) * k];
+        const thin = y > c.Tu ? c.Tu + UPPER_THIN * (y - c.Tu) : y;
+        return [0, thin - y + c.seam - c.Tu];
       }
       case "mouth_tongue": {
         const c = opening.at(col);
-        return [0, (c.seam + c.overlap - c.Bb) * k];
+        return [0, c.seam + c.overlap - c.Bb];
       }
       case "lip_upper": {
-        // A column with no ink (the box's margin past the line's end) takes
-        // the nearest inked one toward the opening, so the cells it shares
-        // with the ink move with it.
-        let c = col;
-        let line = opening.line(c);
-        while (line === undefined)
-          line = opening.line((c += col < x0 ? 1 : -1));
+        const line = inkedLine(opening, col);
         const thin = line.bottom + UPPER_THIN * (y - line.bottom);
         const mid = line.bottom + (UPPER_THIN * (line.top - line.bottom)) / 2;
         const travel = inside ? opening.at(col).seam - line.bottom : 0;
-        const shut = mid + line.squash * (thin - mid) + travel;
         // A knot at canvas boundary `b` samples column `b`, so `col` is its x.
         const pull = inside
           ? 0
           : (1 - FLICK_PULL) * ((col < x0 ? x0 : x1 + 1) - col);
-        return [pull * k, thin - y + (shut - thin) * k];
+        return [pull, mid + line.squash * (thin - mid) + travel - y];
       }
     }
-  };
-}
-
-/**
- * The share of a smile's corner lift (`mouthForm`'s `lift`) each vertex of
- * `mouth_teeth` takes, by its knot's column and its rest y: all of it at the
- * top edge of the teeth's own paint in that column and above, none at the
- * bottom edge and below, linear between. Teeth do not bend with the lips: on
- * the full bend their band, a few px thick, read as a white outline curling
- * up into the corners. Their top stays under the line, so no interior shows
- * between the two, and their bottom edge stays as straight as drawn; the
- * band is taller toward the corners, where a smile bares more of them (a
- * bottom edge taking half the lift was tried on the corpus and the straight
- * one picked by the user, 2026-12-05). A column with no paint reads the
- * nearest one with some (the left on a tie); a layer without `rowRuns` reads
- * as its crop.
- */
-export function teethLift(
-  teeth: LayerInput,
-  xs: number[],
-  opening: Opening,
-): (p: [number, number], i: number) => number {
-  const cols = columnRuns(teeth);
-  const box = boxOfLayer(teeth);
-  const span = (col: number) => {
-    if (cols.size === 0) return { top: box.y1, bottom: box.y0 };
-    let runs: number[][] | undefined;
-    for (
-      let d = 0;
-      (runs = cols.get(col - d) ?? cols.get(col + d)) === undefined;
-      d++
-    );
-    return {
-      top: edgesOf(teeth, runs[0]).top,
-      bottom: edgesOf(teeth, runs[runs.length - 1]).bottom,
-    };
-  };
-  return ([, y], i) => {
-    const { top, bottom } = span(columnOfKnot(xs[i % xs.length], opening));
-    return Math.min(1, Math.max(0, (y - bottom) / (top - bottom)));
   };
 }
 
@@ -535,43 +482,24 @@ export function columnOfKnot(knot: number, opening: Opening): number {
   return boundary === opening.x1 + 1 ? opening.x1 : boundary;
 }
 
-/** The MouthOpen fold as a warp on a part's mesh. `xs` are the model-x knots
- *  the mesh was cut on (`mouthMesh`); a vertex's knot is read by its index,
- *  never from its rounded position. With `shift` (`closedMouth`), every
- *  vertex of a column is moved, on top of the fold, by the shift's straight
- *  part at every stop of `CLOSED_MOUTH_EASE` and by the stop's share of its
- *  curvature; without it the warp has the two stops 0 and 1. */
-export function mouthFoldWarp(
+/** `mouthFold` at a knot (model x), with the `closedMouth` shift on top. */
+export function shutFold(
   role: LipRole | LipInsideRole,
-  mesh: IkiMesh,
-  xs: number[],
-  box: Box,
-  opening: Opening,
-  shift?: MouthShift,
-): IkiWarp {
+  { opening, shift }: Pick<MouthRig, "opening" | "shift">,
+): (knot: number, y: number) => [number, number] {
   const fold = mouthFold(role, opening);
-  if (shift === undefined) {
-    return localWarp(P.MouthOpen, mesh, box, [0, 1], (p, v, i) =>
-      fold(columnOfKnot(xs[i % xs.length], opening), p[1], v),
-    );
-  }
-  const share = new Map(CLOSED_MOUTH_EASE);
-  return localWarp(
-    P.MouthOpen,
-    mesh,
-    box,
-    CLOSED_MOUTH_EASE.map(([v]) => v),
-    (p, v, i) => {
-      const x = xs[i % xs.length];
-      const col = columnOfKnot(x, opening);
-      const [dx, dy] = fold(col, p[1], v);
-      const tip = v === 1 ? 0 : shift.tip(x + opening.canvasW / 2);
-      return [
-        dx,
-        dy + shift.straight(col) + share.get(v)! * shift.curve(col) + tip,
-      ];
-    },
-  );
+  return (knot, y) => {
+    const col = columnOfKnot(knot, opening);
+    const [dx, dy] = fold(col, y);
+    if (shift === undefined) return [dx, dy];
+    return [
+      dx,
+      dy +
+        shift.straight(col) +
+        shift.curve(col) +
+        shift.tip(knot + opening.canvasW / 2),
+    ];
+  };
 }
 
 /** The `closedMouth` shift of a column, model y (+y up): the drawn line minus
@@ -778,8 +706,10 @@ export function mouthRestLanding(
   for (const role of ["lip_upper", "lip_lower"] as const) {
     const box = boxOfLayer(byRole.get(role)!);
     const { mesh, xs } = mouthMesh(box, rig.knots);
-    const warp = mouthFoldWarp(role, mesh, xs, box, rig.opening, rig.shift);
-    const offsets = warp.keyforms[0].offsets;
+    const fold = shutFold(role, rig);
+    const { offsets } = localWarp(P.MouthOpen, mesh, box, [0], (p, _v, i) =>
+      fold(xs[i % xs.length], p[1]),
+    ).keyforms[0];
     fields.set(role, {
       box,
       xs,
@@ -924,7 +854,7 @@ export function buildMouthRig(
  *  the corpus openings are 0.85 to 0.97 of it. */
 const FROWN_REACH = 0.85;
 
-/** The bend a frown still lacks on the shut mouth (`frownBend`), model units:
+/** The bend a frown still lacks on the shut mouth, model units:
  *  what takes its corners from where `mouthForm` leaves them to `FROWN_DROP`
  *  of the mouth's width under its middle. The shut line's own bend is read
  *  from its ends and its middle, as the `u²` term of the shared frame; it runs

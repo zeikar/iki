@@ -34,25 +34,34 @@ export function inkPixelCount(rgba: Buffer): number {
 }
 
 /**
- * Paint `crop` (raw RGBA, its top-left at canvas `x`, `y`) in place: every
- * texel, inked or clear, whose rest landing is an ink pixel over alpha 128
- * takes that pixel's colour, opaque. A texel at canvas pixel `(col, row)`
- * lands at its centre `(col + 0.5, row + 0.5)` moved by `shift(col, row)`,
+ * Paint `crop` (raw RGBA over the canvas box `x`, `y`, `w`, `h`, `scale`
+ * texels to a canvas px, 1 by default) in place: every texel, inked or clear,
+ * whose rest landing is an ink pixel over alpha 128 takes that pixel's colour,
+ * opaque. A texel at canvas pixel `(col, row)`, fractional past one texel to a
+ * px, lands at its centre `(col + 0.5, row + 0.5)` moved by `shift(col, row)`,
  * which is model `[dx, dy]` (+y up, so the landing's canvas y is
  * `row + 0.5 - dy`), and the ink pixel it lands on is the one containing that
  * point. `shift` must answer for every texel's centre.
  */
 export function paintInk(
-  crop: { rgba: Buffer; x: number; y: number; w: number; h: number },
+  crop: {
+    rgba: Buffer;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    scale?: number;
+  },
   ink: { rgba: Buffer; width: number; height: number },
   shift: (col: number, row: number) => [number, number] | undefined,
 ): MouthInkReport {
   const covered = new Set<number>();
   let painted = 0;
-  for (let j = 0; j < crop.h; j++) {
-    for (let i = 0; i < crop.w; i++) {
-      const col = crop.x + i;
-      const row = crop.y + j;
+  const k = crop.scale ?? 1;
+  for (let j = 0; j < k * crop.h; j++) {
+    for (let i = 0; i < k * crop.w; i++) {
+      const col = crop.x + (i + 0.5) / k - 0.5;
+      const row = crop.y + (j + 0.5) / k - 0.5;
       const d = shift(col, row);
       if (d === undefined) {
         throw new Error(
@@ -64,7 +73,7 @@ export function paintInk(
       if (x < 0 || x >= ink.width || y < 0 || y >= ink.height) continue;
       const at = (y * ink.width + x) * 4;
       if (ink.rgba[at + 3] <= INK_ALPHA) continue;
-      const o = (j * crop.w + i) * 4;
+      const o = (j * k * crop.w + i) * 4;
       ink.rgba.copy(crop.rgba, o, at, at + 3);
       crop.rgba[o + 3] = 255;
       painted++;
@@ -93,11 +102,13 @@ export async function paintMouthInk(
 ): Promise<{ crop: AtlasCrop; report: MouthInkReport }> {
   const field = mouthRestLanding(byRole, closedMouth);
   const rgba = await sharp(crop.buffer).ensureAlpha().raw().toBuffer();
-  const report = paintInk({ rgba, ...bbox }, ink, (col, row) =>
-    field("lip_upper", col, row),
+  const report = paintInk(
+    { rgba, ...bbox, scale: crop.width / bbox.w },
+    ink,
+    (col, row) => field("lip_upper", col, row),
   );
   const buffer = await sharp(rgba, {
-    raw: { width: bbox.w, height: bbox.h, channels: 4 },
+    raw: { width: crop.width, height: crop.height, channels: 4 },
   })
     .png()
     .toBuffer();

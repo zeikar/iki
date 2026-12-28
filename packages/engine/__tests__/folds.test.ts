@@ -1170,7 +1170,7 @@ describe("checkFolds — examples/playground/public/hero.iki", () => {
     }
   });
 
-  it("folds only where the eyes or the mouth close", () => {
+  it("folds only where the eyes close or the mouth flattens", () => {
     // Without a predicate the closures read as offenders; the predicate that
     // classes them as by design lives in @ikijs/mcp.
     expect(report.offenders.map((t) => t.target.id).sort()).toEqual([
@@ -1196,9 +1196,9 @@ describe("checkFolds — examples/playground/public/hero.iki", () => {
         expect(values[own]).toBe(0);
         expect(Math.abs(t.worst!.ratio)).toBeLessThan(1e-3);
       } else {
-        // The lip set shut: MouthOpenY at its rest, 0.
-        expect(values.ParamMouthOpenY ?? 0).toBe(0);
+        // The lip set flattens as it shuts or purses, and never turns over.
         expect(t.worst!.ratio).toBeLessThan(0.1);
+        expect(t.worst!.ratio).toBeGreaterThan(-1e-3);
       }
     }
   });

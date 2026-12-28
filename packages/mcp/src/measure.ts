@@ -106,11 +106,10 @@ export interface MeasureReport {
   warnings: string[];
   /**
    * The lip set's opening as the rig reads it, set whenever the three lip
-   * layers are present and readable. The fold's dead zone `deadZone` is the
-   * `MouthOpen` below which the slit between the lips has not opened, and
-   * it varies with the drawing (0.03 on one opening, 0.26 on another), so a
-   * half-open mouth that shows no slit is judged against it, not against a
-   * fixed number.
+   * layers are present and readable. `deadZone` is the `MouthOpen` below which
+   * the lips have not parted: under 0.1, by the line's thickness against the
+   * opening's height, so a mouth just opening that shows no slit is judged
+   * against it.
    */
   lips?: LipFacts;
 }

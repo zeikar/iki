@@ -30,7 +30,7 @@ import {
   isLipInsideRole,
   detectAlphaBbox as scanAlphaBbox,
 } from "@ikijs/editor";
-import { cropToBuffer, decodePng } from "./node-images";
+import { cropToBuffer, decodePng, detectAlphaBbox } from "./node-images";
 import { TRIM_THRESHOLD, boxWithoutStraySpecks, luma } from "./trim";
 import { measureDir, type MeasureReport, type NoseSpeck } from "./measure";
 import { denseCoreOf, isSpeckCore } from "./measure-turn";
@@ -52,6 +52,7 @@ import {
 } from "./compose-lips";
 import {
   AutoRigInputError,
+  confineToWorkingDirectory,
   MAX_CANVAS_DIM,
   resolveInputDir,
   resolveOutputDir,
@@ -483,6 +484,9 @@ export type ComposeResult =
        *  elbow (the hanging forearm hidden), the pose forearms over
        *  everything. */
       previewPose?: string;
+      /** The lip layers' crops at `LIP_DETAIL` times their pixels:
+       *  `auto_rig_from_layers`' `detailLayers`, as it is. */
+      detailLayers?: DetailLayer[];
       measure: MeasureReport;
     }
   | { ok: false; error: string };
@@ -717,7 +721,7 @@ async function noseSizingOf(png: Buffer): Promise<NoseSizing> {
 }
 
 /** A part trimmed and flipped, not yet resized: a PNG and its size. */
-interface Trimmed {
+export interface Trimmed {
   data: Buffer;
   w: number;
   h: number;
@@ -1278,6 +1282,146 @@ export async function readLipSources(
   };
 }
 
+/** The layer each of the split's buffers is written as. */
+export const LIP_BUFFERS = {
+  mouth_inner: "inner",
+  mouth_tongue: "tongue",
+  mouth_teeth: "teeth",
+  lip_lower: "lower",
+  lip_upper: "upper",
+} as const;
+
+/** A layer's crop at `LIP_DETAIL` times its pixels, written beside the layers
+ *  for `auto_rig_from_layers`' `detailLayers`. */
+export interface DetailLayer {
+  role: keyof typeof LIP_BUFFERS;
+  path: string;
+}
+
+/** Texels per canvas px of a lip layer's detail crop. A mouth is some 60 px
+ *  wide on the canvas and its outline one, which a face drawn large shows as
+ *  steps; the drawing it is cut from is several times that. More than 2 would
+ *  alias: the engine samples without mipmaps. */
+export const LIP_DETAIL = 2;
+
+/** How much larger than the detail crop the set is cut, then averaged down:
+ *  the split writes hard-edged masks, whose steps show once the rig flattens a
+ *  steep edge. */
+const LIP_SUPERSAMPLE = 2;
+/** Px of empty margin a layer's box is read with. */
+const LIP_MARGIN = 2;
+
+/**
+ * The lip set cut again at `LIP_DETAIL` times its size, as one crop per layer
+ * of `layers` (`w` x `h` buffers, the set's own frame): the layer's own alpha
+ * box, so the crop lines up with the one the rig takes. Empty when the drawing
+ * has under `LIP_DETAIL` times the layers' pixels, and without a layer the
+ * larger cut found nothing for.
+ */
+export async function lipDetail(
+  trimmed: Trimmed,
+  { w, h }: { w: number; h: number },
+  interior: LipSources["interior"],
+  layers: Partial<Record<DetailLayer["role"], Buffer>>,
+): Promise<Map<DetailLayer["role"], Buffer>> {
+  const out = new Map<DetailLayer["role"], Buffer>();
+  if (trimmed.w < LIP_DETAIL * w) return out;
+  const k = LIP_DETAIL * LIP_SUPERSAMPLE;
+  const frame = await sharp(trimmed.data)
+    .resize({ width: k * w, height: k * h, fit: "fill" })
+    .png()
+    .toBuffer();
+  let split: Awaited<ReturnType<typeof splitLipSet>>;
+  try {
+    split = await splitLipSet(frame, k * w, k * h, interior);
+  } catch (e) {
+    // A hairline break in the drawn outline averages shut at the layers' size
+    // and is open here. The set itself is cut and good: it goes without crops.
+    if (!(e instanceof AutoRigInputError)) throw e;
+    return out;
+  }
+  const margin = (scale: number) => ({
+    top: scale * LIP_MARGIN,
+    bottom: scale * LIP_MARGIN,
+    left: scale * LIP_MARGIN,
+    right: scale * LIP_MARGIN,
+    background: { r: 0, g: 0, b: 0, alpha: 0 },
+  });
+  for (const [name, key] of Object.entries(LIP_BUFFERS)) {
+    const role = name as DetailLayer["role"];
+    const layer = layers[role];
+    if (layer === undefined || !(await hasCoverage(split[key]))) continue;
+    // `detectAlphaBbox` grows a box a pixel, which this frame would clip and
+    // the layer's canvas does not.
+    const rgba = sharp(layer).ensureAlpha().extend(margin(1)).raw();
+    const box = detectAlphaBbox(
+      await rgba.toBuffer(),
+      w + 2 * LIP_MARGIN,
+      h + 2 * LIP_MARGIN,
+    );
+    const padded = await sharp(split[key]).extend(margin(k)).png().toBuffer();
+    out.set(
+      role,
+      await sharp(padded)
+        .extract({
+          left: k * box.x,
+          top: k * box.y,
+          width: k * box.w,
+          height: k * box.h,
+        })
+        .resize({
+          width: LIP_DETAIL * box.w,
+          height: LIP_DETAIL * box.h,
+          fit: "fill",
+          kernel: "mitchell",
+        })
+        .png()
+        .toBuffer(),
+    );
+  }
+  return out;
+}
+
+/** The `detail` directory under `outDir`, made when there are `crops` for it;
+ *  `undefined` when there are neither. For before the first write: a `detail`
+ *  symlink out of the output dir would carry the writes with it. */
+export function detailDir(
+  outDir: string,
+  crops: Map<DetailLayer["role"], Buffer>,
+): string | undefined {
+  const dir = path.join(outDir, "detail");
+  const there = fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory();
+  if (crops.size === 0 && !there) return undefined;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (e) {
+    throw new AutoRigInputError(
+      `write: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+  return confineToWorkingDirectory(outDir, dir, "detail dir", dir);
+}
+
+/** Writes `crops` as `<role>.png` into `detailDir`'s `dir`, and removes the
+ *  ones an earlier run left there for a role this one has none for. */
+export function writeDetail(
+  dir: string | undefined,
+  crops: Map<DetailLayer["role"], Buffer>,
+): DetailLayer[] {
+  if (dir === undefined) return [];
+  const written: DetailLayer[] = [];
+  for (const role of Object.keys(LIP_BUFFERS) as DetailLayer["role"][]) {
+    const file = path.join(dir, `${role}.png`);
+    const crop = crops.get(role);
+    if (crop === undefined) fs.rmSync(file, { force: true });
+    else {
+      writeFileAtomic(file, crop);
+      written.push({ role, path: file });
+    }
+  }
+  return written;
+}
+
 /**
  * The lip set's two sources, keyed and prepared, or `undefined` for the legacy
  * mouth. Opt-in like the arms: both files present is the set, neither is the
@@ -1372,6 +1516,7 @@ export async function composeLayersFromParts(
     let lipSplit:
       | {
           split: Awaited<ReturnType<typeof splitLipSet>>;
+          trimmed: Trimmed;
           w: number;
           h: number;
           left: number;
@@ -1406,14 +1551,14 @@ export async function composeLayersFromParts(
         if (lips === undefined) continue;
         const cfg = layout.mouth_inner;
         // Never null: the keyed part is in memory.
-        const part = (await partBuffer(
+        const trimmed = (await trimmedPart(
           role,
           cfg,
           partsDir,
           lips.keyedPng,
           mirrored.has(KEYED_SRC),
-          canvas,
         ))!;
+        const part = await sizedPart(role, cfg, trimmed, canvas);
         const split = await splitLipSet(
           part.buf,
           part.w,
@@ -1421,7 +1566,7 @@ export async function composeLayersFromParts(
           lips.interior,
         );
         const { left, top } = placement(role, cfg, part.w, part.h, canvas);
-        lipSplit = { split, w: part.w, h: part.h, left, top };
+        lipSplit = { split, trimmed, w: part.w, h: part.h, left, top };
         placed.push({
           role,
           part: { buf: split.inner, w: part.w, h: part.h },
@@ -1664,6 +1809,29 @@ export async function composeLayersFromParts(
             lipSplit.top,
           );
 
+    // Cut before the first write too. A set the canvas clips has layers of
+    // another box than its frame's, which a crop of the frame would not fit.
+    const detail =
+      lips === undefined ||
+      lipSplit === undefined ||
+      lipSplit.left < 0 ||
+      lipSplit.top < 0 ||
+      lipSplit.left + lipSplit.w > canvas.width ||
+      lipSplit.top + lipSplit.h > canvas.height
+        ? new Map<DetailLayer["role"], Buffer>()
+        : await lipDetail(
+            lipSplit.trimmed,
+            lipSplit,
+            lips.interior,
+            Object.fromEntries(
+              placed.flatMap((p) =>
+                p.role in LIP_BUFFERS ? [[p.role, p.part.buf]] : [],
+              ),
+            ),
+          );
+
+    const detailInto = detailDir(outDir, detail);
+
     // Drop the layer an earlier compose into the same dir wrote for each role
     // this run does not write — a skipped one, or an arm once arm.png is
     // gone: left behind it would contradict the result, since measureDir
@@ -1695,6 +1863,7 @@ export async function composeLayersFromParts(
         top,
       });
     }
+    const detailLayers = writeDetail(detailInto, detail);
     // What a role contributes to a rest-pose preview: the lips shut, the
     // interior and what it clips left out (shut, it has no height); null for
     // nothing.
@@ -1780,6 +1949,7 @@ export async function composeLayersFromParts(
       ...(previewPosePath === undefined
         ? {}
         : { previewPose: previewPosePath }),
+      ...(detailLayers.length > 0 && { detailLayers }),
       measure: await measureDir(outDir, noseSpeck),
     };
   } catch (err) {

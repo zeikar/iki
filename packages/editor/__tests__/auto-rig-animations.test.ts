@@ -160,6 +160,23 @@ describe("the auto-rig's default expressions and motions", () => {
         expect(c.parameter.startsWith("ParamBody")).toBe(false);
   });
 
+  it("puts smug, which MouthX and MouthCorner carry, in the smile of a mouth without them", () => {
+    const form = (declared: string[]) =>
+      Object.fromEntries(
+        defaultExpressions(new Set([P.MouthForm, ...declared]), []).map((e) => [
+          e.id,
+          e.parameters
+            .filter((t) => t.parameter !== P.MouthForm)
+            .map((t) => t.parameter)
+            .concat(String(value(e, P.MouthForm))),
+        ]),
+      );
+    const plain = form([]);
+    expect(plain.smug).toEqual(["1"]);
+    const shaped = form([P.MouthWidth, P.MouthX, P.MouthCorner]);
+    expect(shaped.smug).toEqual([P.MouthX, P.MouthCorner, "0.4"]);
+  });
+
   it("raises Cheek only on a character with a blush", () => {
     expect(terms(withBlush).some((t) => t.parameter === P.Cheek)).toBe(true);
     expect(terms(hero).some((t) => t.parameter === P.Cheek)).toBe(false);
@@ -271,6 +288,7 @@ describe("the expressions of a drawn eye set", () => {
     expect(e.parameters).toEqual([
       { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
       { parameter: P.EyeOpenRight, value: 0, blend: "multiply" },
+      { parameter: P.MouthForm, value: -0.55, blend: "add" },
       { parameter: "ParamEyeSetSqueeze", value: 1, blend: "overwrite" },
     ]);
     expect([e.fadeIn, e.fadeOut]).toEqual([0.12, 0.2]);

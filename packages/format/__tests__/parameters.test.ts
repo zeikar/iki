@@ -6,6 +6,9 @@ describe("StandardParameter", () => {
     expect(StandardParameter).toEqual({
       MouthOpen: "ParamMouthOpenY",
       MouthForm: "ParamMouthForm",
+      MouthWidth: "ParamMouthWidth",
+      MouthX: "ParamMouthX",
+      MouthCorner: "ParamMouthCorner",
       EyeOpenLeft: "ParamEyeLOpen",
       EyeOpenRight: "ParamEyeROpen",
       EyeSmileLeft: "ParamEyeLSmile",

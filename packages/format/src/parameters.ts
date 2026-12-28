@@ -19,6 +19,15 @@ export const StandardParameter = {
   MouthOpen: "ParamMouthOpenY",
   /** Mouth form / smile (-1 .. 1). */
   MouthForm: "ParamMouthForm",
+  /** Mouth width (-1 .. 1): -1 the lips pursed to a small round "o", +1 pulled
+   *  apart for an "ee". With MouthOpen it makes the vowels' shapes. */
+  MouthWidth: "ParamMouthWidth",
+  /** The mouth to one side (-1 .. 1). Positive toward the viewer's right, as
+   *  AngleX turns the head. */
+  MouthX: "ParamMouthX",
+  /** One corner of the mouth up (-1 .. 1), a smirk: the character's left one
+   *  above 0, the right one below. */
+  MouthCorner: "ParamMouthCorner",
   /** Left eye open (0 closed .. 1 open). Drive with the right eye for a blink. */
   EyeOpenLeft: "ParamEyeLOpen",
   /** Right eye open (0 closed .. 1 open). */

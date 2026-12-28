@@ -31,10 +31,15 @@ import path from "node:path";
 import sharp from "sharp";
 import {
   hasCoverage,
+  LIP_BUFFERS,
+  lipDetail,
   ORDER,
   readLipSources,
   sizedPart,
   trimmedPart,
+  detailDir,
+  writeDetail,
+  type DetailLayer,
   type LipSources,
 } from "./compose";
 import { KEYED_SRC, splitLipSet } from "./compose-lips";
@@ -234,6 +239,9 @@ export type CutLayersFromIllustrationResult =
       /** With `keepDrawnLine`: `auto_rig_from_layers`' `closedMouth`, as
        *  it is. */
       closedMouth?: { line: Point[]; inkPath: string };
+      /** With the lip set: `auto_rig_from_layers`' `detailLayers`, as it is
+       *  (`LIP_DETAIL`). */
+      detailLayers?: DetailLayer[];
       previews: { labels: string; landmarks: string };
       /** With a `decomposition` that has an `arms` entry:
        *  `auto_rig_from_layers`' `drawnArms`, as it is. Each side is the
@@ -834,15 +842,6 @@ function buildLayers(
 
 // ---- the lip set ----
 
-/** The layer each of the composer's lip-set buffers is written as. */
-const LIP_LAYERS = {
-  mouth_inner: "inner",
-  mouth_tongue: "tongue",
-  mouth_teeth: "teeth",
-  lip_lower: "lower",
-  lip_upper: "upper",
-} as const;
-
 /** The rows of a frame's first and last columns, each its paint's
  *  alpha-weighted mean, as edge coordinates (a pixel's centre at +0.5): the
  *  ends of a trimmed mouth's line, where its corners are. */
@@ -871,12 +870,16 @@ async function endRows(png: Buffer): Promise<[number, number]> {
  * uniformly by the two corners' distance, their midpoint on the drawn
  * corners'. Not turned: on a tilted drawn mouth the set lies level, centred
  * on the tilt. `mouth_tongue` / `mouth_teeth` only when the interior has
- * light paint for them, as the composer writes them.
+ * light paint for them, as the composer writes them. `detail` is each layer's
+ * crop at more pixels (`lipDetail`).
  */
 async function lipSetLayers(
   ctx: CutContext,
   lips: LipSources,
-): Promise<Map<string, LayerPaint>> {
+): Promise<{
+  layers: Map<string, LayerPaint>;
+  detail: Map<DetailLayer["role"], Buffer>;
+}> {
   const { pic, lm } = ctx;
   const canvas = { width: pic.width, height: pic.height };
   const cfg = { src: KEYED_SRC };
@@ -971,11 +974,13 @@ async function lipSetLayers(
   }
 
   const out = new Map<string, LayerPaint>();
-  for (const [role, key] of Object.entries(LIP_LAYERS)) {
+  const bufs: Partial<Record<DetailLayer["role"], Buffer>> = {};
+  for (const [role, key] of Object.entries(LIP_BUFFERS)) {
     const buf = split[key];
     if ((key === "tongue" || key === "teeth") && !(await hasCoverage(buf))) {
       continue;
     }
+    bufs[role as DetailLayer["role"]] = buf;
     const rgba = await sharp({
       create: {
         width: pic.width,
@@ -998,7 +1003,10 @@ async function lipSetLayers(
     }
     out.set(role, layer);
   }
-  return out;
+  return {
+    layers: out,
+    detail: await lipDetail(trimmed, part, lips.interior, bufs),
+  };
 }
 
 // ---- the drawn mouth's line, for the lip set ----
@@ -2449,9 +2457,7 @@ export async function cutLayersFromIllustration(
     // Before the first write, so a refused shoulder leaves nothing.
     const drawnArms =
       armsAt < 0 ? undefined : drawnArmsOf(pic, lm, built, armsAt);
-    const lipLayers = lips
-      ? await lipSetLayers(ctx, lips)
-      : new Map<string, LayerPaint>();
+    const lipSet = lips ? await lipSetLayers(ctx, lips) : undefined;
     const drawnLine = input.keepDrawnLine
       ? drawnMouthLine(ctx, built.features.mouth)
       : undefined;
@@ -2512,7 +2518,7 @@ export async function cutLayersFromIllustration(
         .toBuffer();
     const roleFiles: { role: string; layer: LayerPaint; data: Buffer }[] = [];
     for (const role of CUT_ORDER) {
-      const layer = built.roles.get(role) ?? lipLayers.get(role);
+      const layer = built.roles.get(role) ?? lipSet?.layers.get(role);
       if (layer) roleFiles.push({ role, layer, data: await png(layer) });
     }
     const partFiles = await Promise.all(
@@ -2561,6 +2567,9 @@ export async function cutLayersFromIllustration(
         customDir,
       );
     }
+    const detail: NonNullable<typeof lipSet>["detail"] =
+      lipSet?.detail ?? new Map();
+    const detailInto = detailDir(outDir, detail);
     if (inkData && !drawnDir) {
       try {
         fs.mkdirSync(drawnPath);
@@ -2580,6 +2589,7 @@ export async function cutLayersFromIllustration(
     const landmarksPath = path.join(outDir, "preview-landmarks.png");
     let layers: CutLayer[];
     let customParts: CutCustomPart[];
+    let detailLayers: DetailLayer[];
     const inkPath = drawnDir && path.join(drawnDir, "mouth_ink.png");
     try {
       layers = roleFiles.map(({ role, layer, data }) => {
@@ -2592,6 +2602,7 @@ export async function cutLayersFromIllustration(
         writeFileAtomic(file, data);
         return { id, path: file, tie, after, ...coverage(pic, paint) };
       });
+      detailLayers = writeDetail(detailInto, detail);
       if (inkData) writeFileAtomic(inkPath!, inkData);
       writeFileAtomic(labelsPath, previews.labels);
       writeFileAtomic(landmarksPath, previews.landmarks);
@@ -2647,6 +2658,7 @@ export async function cutLayersFromIllustration(
         mouthLine: drawn.measured,
         closedMouth: { line: drawn.line, inkPath: inkPath! },
       }),
+      ...(detailLayers.length > 0 && { detailLayers }),
       previews: { labels: labelsPath, landmarks: landmarksPath },
       ...(drawnArms && { drawnArms }),
       ...(registered &&
@@ -2763,7 +2775,8 @@ function faceFeaturesLines(f: FaceFeaturesReport): string[] {
  * A cut as the tool's text: the written files one per line, a `CHECK` line
  * per check (`WARN` a warn-level check that did not pass, `FAIL` a
  * fail-level one), the `MEASURE:` lines, with `keepDrawnLine` the
- * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, with a `decomposition` its
+ * `MOUTHLINE:` and `CLOSEDMOUTH {…}` lines, with the lip set its
+ * `DETAILLAYERS […]` line, with a `decomposition` its
  * `DECOMPOSITION` lines, with `faceFeatures` its `FACEFEATURES` lines, with
  * `drawnArms` the `DRAWNARMS {…}` line after them, and last `CUT pass` or
  * `CUT FAIL:` with the failed fail-level checks.
@@ -2801,6 +2814,9 @@ export function formatCutReport(
           `MOUTHLINE: ${r.mouthLine.columns} dark columns x ${r.mouthLine.span[0]}..${r.mouthLine.span[1]}, fit residual mean ${r.mouthLine.residual} px`,
           `CLOSEDMOUTH ${JSON.stringify(r.closedMouth)}`,
         ]
+      : []),
+    ...(r.detailLayers
+      ? [`DETAILLAYERS ${JSON.stringify(r.detailLayers)}`]
       : []),
     ...(r.decomposition ? decompositionLines(r.decomposition) : []),
     ...(r.faceFeatures ? faceFeaturesLines(r.faceFeatures) : []),

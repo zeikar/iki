@@ -4,10 +4,10 @@
     "height": 1005
   },
   "partCount": 41,
-  "parameterCount": 35,
-  "atlasBytes": 1258298,
-  "modelBytes": 3503088,
-  "modelSha256": "e7f473abd74efa8b14fe400b7dd32f8f67b089773e8a472ef779b87ce9497a1f",
+  "parameterCount": 38,
+  "atlasBytes": 1280950,
+  "modelBytes": 3790051,
+  "modelSha256": "5aa5fb1943f50c58823f300d366b076bc69ba64267b5659585088a7c62f9ded6",
   "turn": {
     "achieved": {
       "eyeShift": 0.2711,
@@ -20,426 +20,6 @@
   "patches": [
     {
       "index": 0,
-      "target": "lip_upper",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 85,
-      "of": 85,
-      "maxPx": 1.1
-    },
-    {
-      "index": 1,
-      "target": "lip_upper",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 20,
-      "of": 85,
-      "maxPx": 1.5
-    },
-    {
-      "index": 2,
-      "target": "lip_upper",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 25,
-      "of": 85,
-      "maxPx": 1.5
-    },
-    {
-      "index": 3,
-      "target": "lip_upper",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 85,
-      "of": 85,
-      "maxPx": 0.6
-    },
-    {
-      "index": 4,
-      "target": "lip_upper",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 20,
-      "of": 85,
-      "maxPx": 0.9
-    },
-    {
-      "index": 5,
-      "target": "lip_upper",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 25,
-      "of": 85,
-      "maxPx": 0.9
-    },
-    {
-      "index": 6,
-      "target": "lip_lower",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 40,
-      "of": 40,
-      "maxPx": 1.1
-    },
-    {
-      "index": 7,
-      "target": "lip_lower",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 4,
-      "of": 40,
-      "maxPx": 0
-    },
-    {
-      "index": 8,
-      "target": "lip_lower",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 4,
-      "of": 40,
-      "maxPx": 0.1
-    },
-    {
-      "index": 9,
-      "target": "lip_lower",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 40,
-      "of": 40,
-      "maxPx": 0.6
-    },
-    {
-      "index": 10,
-      "target": "lip_lower",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 4,
-      "of": 40,
-      "maxPx": 0
-    },
-    {
-      "index": 11,
-      "target": "lip_lower",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 4,
-      "of": 40,
-      "maxPx": 0
-    },
-    {
-      "index": 12,
-      "target": "mouth_inner",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 153,
-      "of": 153,
-      "maxPx": 1.1
-    },
-    {
-      "index": 13,
-      "target": "mouth_inner",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 36,
-      "of": 153,
-      "maxPx": 1.3
-    },
-    {
-      "index": 14,
-      "target": "mouth_inner",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 45,
-      "of": 153,
-      "maxPx": 1.3
-    },
-    {
-      "index": 15,
-      "target": "mouth_inner",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 153,
-      "of": 153,
-      "maxPx": 0.6
-    },
-    {
-      "index": 16,
-      "target": "mouth_inner",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 36,
-      "of": 153,
-      "maxPx": 0.7
-    },
-    {
-      "index": 17,
-      "target": "mouth_inner",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 45,
-      "of": 153,
-      "maxPx": 0.7
-    },
-    {
-      "index": 18,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 72,
-      "of": 72,
-      "maxPx": 1.1
-    },
-    {
-      "index": 19,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 12,
-      "of": 72,
-      "maxPx": 0.3
-    },
-    {
-      "index": 20,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 12,
-      "of": 72,
-      "maxPx": 0.3
-    },
-    {
-      "index": 21,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 72,
-      "of": 72,
-      "maxPx": 0.6
-    },
-    {
-      "index": 22,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 12,
-      "of": 72,
-      "maxPx": 0.2
-    },
-    {
-      "index": 23,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 12,
-      "of": 72,
-      "maxPx": 0.2
-    },
-    {
-      "index": 24,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 52,
-      "of": 52,
-      "maxPx": 1.1
-    },
-    {
-      "index": 25,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 8,
-      "of": 52,
-      "maxPx": 0.7
-    },
-    {
-      "index": 26,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthForm": -1
-      },
-      "moved": 12,
-      "of": 52,
-      "maxPx": 0.7
-    },
-    {
-      "index": 27,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 52,
-      "of": 52,
-      "maxPx": 0.6
-    },
-    {
-      "index": 28,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 8,
-      "of": 52,
-      "maxPx": 0.4
-    },
-    {
-      "index": 29,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthForm": 1
-      },
-      "moved": 12,
-      "of": 52,
-      "maxPx": 0.4
-    },
-    {
-      "index": 30,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthOpenY": 0.1
-      },
-      "moved": 52,
-      "of": 52,
-      "maxPx": 3
-    },
-    {
-      "index": 31,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 0.1
-      },
-      "moved": 72,
-      "of": 72,
-      "maxPx": 1
-    },
-    {
-      "index": 32,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 0.1
-      },
-      "moved": 29,
-      "of": 72,
-      "maxPx": 6.4
-    },
-    {
-      "index": 33,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthOpenY": 0.2
-      },
-      "moved": 52,
-      "of": 52,
-      "maxPx": 2.6
-    },
-    {
-      "index": 34,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 0.2
-      },
-      "moved": 72,
-      "of": 72,
-      "maxPx": 1
-    },
-    {
-      "index": 35,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 0.2
-      },
-      "moved": 29,
-      "of": 72,
-      "maxPx": 6.4
-    },
-    {
-      "index": 36,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthOpenY": 0.3
-      },
-      "moved": 52,
-      "of": 52,
-      "maxPx": 1.9
-    },
-    {
-      "index": 37,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 0.3
-      },
-      "moved": 72,
-      "of": 72,
-      "maxPx": 1
-    },
-    {
-      "index": 38,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 0.3
-      },
-      "moved": 29,
-      "of": 72,
-      "maxPx": 6.4
-    },
-    {
-      "index": 39,
-      "target": "mouth_teeth",
-      "at": {
-        "ParamMouthOpenY": 1
-      },
-      "moved": 52,
-      "of": 52,
-      "maxPx": 0.5
-    },
-    {
-      "index": 40,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 1
-      },
-      "moved": 72,
-      "of": 72,
-      "maxPx": 0.4
-    },
-    {
-      "index": 41,
-      "target": "mouth_tongue",
-      "at": {
-        "ParamMouthOpenY": 1
-      },
-      "moved": 29,
-      "of": 72,
-      "maxPx": 2.5
-    },
-    {
-      "index": 42,
       "target": "hair_front",
       "at": {
         "ParamAngleY": -30
@@ -449,7 +29,7 @@
       "maxPx": 3.2
     },
     {
-      "index": 43,
+      "index": 1,
       "target": "hair_front",
       "at": {
         "ParamAngleY": -30
@@ -459,7 +39,7 @@
       "maxPx": 6.2
     },
     {
-      "index": 44,
+      "index": 2,
       "target": "hair_front",
       "at": {
         "ParamAngleY": -30
@@ -469,7 +49,7 @@
       "maxPx": 2.3
     },
     {
-      "index": 45,
+      "index": 3,
       "target": "hair_front",
       "at": {
         "ParamAngleY": -30
@@ -479,7 +59,7 @@
       "maxPx": 3.2
     },
     {
-      "index": 46,
+      "index": 4,
       "target": "hair_front",
       "at": {
         "ParamAngleY": -30
@@ -490,7 +70,7 @@
     }
   ],
   "folds": {
-    "poses": 824,
+    "poses": 872,
     "offenders": []
   },
   "physics": [
@@ -775,7 +355,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 1007,
+    "poses": 1143,
     "parts": [
       {
         "id": "ear_R",
@@ -883,15 +463,15 @@
       },
       {
         "id": "pout",
-        "ok": true,
+        "ok": false,
         "folds": {
-          "ratio": 0.858,
-          "pose": "ParamAngleX=-30 ParamMouthForm=-1"
+          "ratio": 0.488,
+          "pose": "ParamAngleX=-30 ParamMouthWidth=-1"
         },
-        "tiePx": 2.213,
+        "tiePx": 3.008,
         "slide": {
-          "px": 1.587,
-          "onAnchorPx": 2.02
+          "px": 2.107,
+          "onAnchorPx": 1.717
         },
         "exposed": {
           "hiddenPx": 25,
@@ -900,7 +480,7 @@
         },
         "hidden": {
           "atRest": 0,
-          "leftOut": 267
+          "leftOut": 299
         },
         "tip": [
           {
@@ -934,6 +514,30 @@
               2.059
             ],
             "travel": 2.059
+          },
+          {
+            "param": "ParamMouthX",
+            "fromBare": [
+              7.657,
+              7.056
+            ],
+            "travel": 14.713
+          },
+          {
+            "param": "ParamMouthCorner",
+            "fromBare": [
+              1.234,
+              1.321
+            ],
+            "travel": 2.471
+          },
+          {
+            "param": "ParamMouthWidth",
+            "fromBare": [
+              4.019,
+              0.928
+            ],
+            "travel": 3.61
           }
         ]
       }

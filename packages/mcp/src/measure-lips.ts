@@ -23,6 +23,7 @@ import {
   columnRuns,
   createLayerSetMeasurer,
   isLipInsideRole,
+  lipsPartAt,
   mouthOpening,
   type LayerInput,
   type LipInsideRole,
@@ -65,7 +66,7 @@ const INTERIOR_GAP_FRACTION = 0.05;
 /** What the report says of the opening, for judging a half-open mouth. */
 export interface LipFacts {
   opening: { width: number; height: number; line: number };
-  /** `MouthOpen` below which the slit has not opened: `v* = w' / (H + w')`. */
+  /** `MouthOpen` below which the lips have not parted (`lipsPartAt`). */
   deadZone: number;
 }
 
@@ -297,7 +298,7 @@ export async function lipWarnings(
     const retune = w <= inner.canvasW ? w : null;
     warnings.push(
       `mouth_inner: the opening is ${centre.H} px tall at its centre (under ${MIN_OPENING_ROWS}) — too small to fold; ` +
-        `the slit stays shut until MouthOpen is nearly 1. ` +
+        `wide open it still shows a sliver. ` +
         (retune === null
           ? ""
           : `If the mouth is smaller than the reference's, set layout.mouth_inner.w to ${retune} ` +
@@ -336,7 +337,7 @@ export async function lipWarnings(
     warnings,
     lips: {
       opening: { width, height: centre.H, line: opening.w },
-      deadZone: centre.overlap / (centre.H + centre.overlap),
+      deadZone: lipsPartAt(opening),
     },
   };
 }

@@ -312,7 +312,7 @@ pixels the layer took from the picture, from the request and from the cut's own
 fill, and the mean colour of the picture minus the request's over the pixels it
 owns), and `DECOMPOSITION mark cleared: <layers>` when the Gemini web app's star
 was taken off any, come before the last line, after the `MEASURE:` lines and any
-`MOUTHLINE` and `CLOSEDMOUTH`. With an `arms` entry, `arm_L.png` and `arm_R.png`
+`MOUTHLINE`, `CLOSEDMOUTH` and `DETAILLAYERS`. With an `arms` entry, `arm_L.png` and `arm_R.png`
 follow `body.png` in the files, the `DECOMPOSITION arm_L:` and `arm_R:` lines
 follow `body`'s and the parts cut over it, and after the `DECOMPOSITION` lines
 comes `DRAWNARMS {"L":{"shoulder":[x,y]},"R":{…}}`: each shoulder as given, the

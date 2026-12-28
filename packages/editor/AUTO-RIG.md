@@ -19,7 +19,8 @@ each constant is what it is.
 | `arms.ts`             | the arms: shoulder and elbow off the runs; elbow cap, upper arm and forearm cut from one crop; a drawn arm                                                     |
 | `forearm-bent.ts`     | the bent forearm: a second drawing of the forearm that takes the hanging one's place as the elbow bends                                                        |
 | `forearm-pose.ts`     | the pose forearm: a second, raised forearm: the raise that brings it in at the elbow, its rock about it                                                        |
-| `mouth.ts`            | the folding mouth: the opening read off the lip set's alpha, the seam, the fold, the shared frame, the anchor                                                  |
+| `mouth.ts`            | the lip set shut: the opening read off its alpha, the seam, the fold, the shared frame, the anchor                                                             |
+| `mouth-shape.ts`      | the lip set open: the shapes by MouthOpen, MouthForm, MouthWidth, MouthX and MouthCorner, the interior's mesh, the chin                                        |
 | `fields.ts`           | one displacement field per family, off the profile                                                                                                             |
 | `projection.ts`       | the turn and the nod as a projected rotation (`turn.angle`, `nod.angle`): the head measured off the layers, each surface's travel round it                     |
 | `nod-layer.ts`        | what the projected nod lays over the finished keyforms: the tip of a turned head looking down, and the ease of the way down                                    |
@@ -1496,7 +1497,7 @@ Retune the layout or `rigPlan` and re-rig to apply it to the new shape.
   Every op is checked before any keyform changes: a refusal rigs nothing.
 - **Refused** — a malformed op or unknown key, target, role or stop; the rest
   stop (the drawn art; patch a stop at ±30 instead); a part's by-design
-  closure (`SHUT_BY` at 0, `RAISED_BY` off its drawn end, either stop of `BENT_BY`'s elbow), which the fold check exempts unless the part is
+  closure (`SHUT_BY` at 0, `RAISED_BY` off its drawn end, either stop of `BENT_BY`'s elbow), which the fold check exempts (the lip set's at every opening) unless the part is
   turned inside out there, so a collapse made there would never be reported; a region that catches none of the target's points.
   Each throws `PatchError`, `patches[i]…`, naming what there is instead.
 - **Echo** — `options.onPatchesApplied` gets a `PatchReport` per op: points
@@ -2283,75 +2284,107 @@ old eye is closing as it fades.
 - **Cheek** — with a blush, `ParamCheek` (0..1, rest 0) fades each blush
   part's opacity from `blushRest` (0.4) up to 1: the blush rests faint, and an
   expression raises it to the look drawn. Without a blush there is no Cheek.
-- **Mouth** — MouthForm lifts the corners and widens a little; a lip set's shut
-  line frowns further than that (below); with
+- **Mouth** — a legacy mouth has MouthOpen and MouthForm: MouthForm lifts the
+  corners and widens a little; with
   `mouth_open`, MouthOpen fades the closed lips out (twice, so they are gone
   by the time the open drawing is half grown) while the open drawing grows out
   of its top lip, both widening to 1.2×; without it, the closed mouth opens
   down to 0.8 of its width and widens to 1.2×.
   The **lip set** — `mouth_inner` (the interior with the opening's lower
   outline band), `lip_lower` (the lower lip's skin) and `lip_upper` (the upper
-  lip line and the corner hooks), back to front — folds open the way the
-  eyelid folds shut instead of crossfading (`mouth.ts`). Each part has one
-  warp on MouthOpen that lands its own painted boundary per column, read off
-  the layers' `rowRuns`. At every key the stack above the line's bottom edge
-  is thinned to `UPPER_THIN` of its height, the line's whole column and the
-  interior's rows tucked up inside the line's ink alike, so the line reads
-  lighter without uncovering what it hid. Shut, the line comes down until its
-  bottom edge is on the seam, and the skin comes up under it by the overlap:
-  measured up from the closed line's bottom, the stroke at the centre capped
-  by the line's own thickness there, thinned and squashed with the line, so
-  the skin's top stays inside the closed ink. The interior's bottom rides the
-  skin's top and its top closes onto the same edge, so shut it has no area,
-  and the lower outline folds with the interior. The closed line is shaped as
-  a hand would: from `END_TAPER_FROM` of the opening's half-width out its
-  columns are squashed about their centre row, down to `END_TAPER` at the
-  line's box edge, so the ends taper, and a flick drawn past a corner is
-  pulled toward it, keeping `FLICK_PULL` of its length, and squashed to
-  `FLICK_SQUASH`. Shut, the line is a smooth parabola from end to end: its
-  ends stay where they were drawn, and its depth is the sag at the centre of
-  a closing travel fitted per column to 0.4 of the interior's height below
-  its top (the share sets it), up to `CLOSED_SAG_MAX` (0.1) of the opening's
-  width, the drawn line's own arc counted in, so a deeply drawn opening
-  closes into a gentle smile rather than a V and a line drawn deeper than
-  that closes flatter than drawn. Each column travels from the line's bottom
-  smoothed over a few columns onto the parabola, so the stroke moves as one
-  piece and a kink drawn in the line (a V at the centre) keeps only its
-  offset from that average, which the cap counts in.
+  lip line and the corner hooks), back to front — folds shut the way the
+  eyelid does and opens through shapes of its own instead of crossfading. It
+  may carry `mouth_tongue` and `mouth_teeth` (the composer cuts them from the
+  interior's light paint), drawn between the interior and the skin, clipped to
+  `mouth_inner` and meshed on its knots. It takes three parameters more,
+  MouthWidth, MouthX and MouthCorner, each −1..1 at rest 0, and moves the chin.
+  _Shut_ (`mouth.ts`): each part lands its own painted boundary per column,
+  read off the layers' `rowRuns`. The line comes down until its bottom edge is
+  on the seam, and the skin comes up under it by the overlap: measured up from
+  the closed line's bottom, the stroke at the centre capped by the line's own
+  thickness there, thinned and squashed with the line, so the skin's top stays
+  inside the closed ink. The interior closes onto that same edge, so shut it
+  has no area, and the lower outline folds with it; the clip hides the tongue
+  and the teeth. The closed line is shaped as a hand would: from
+  `END_TAPER_FROM` of the opening's half-width out its columns are squashed
+  about their centre row, down to `END_TAPER` at the line's box edge, so the
+  ends taper, and a flick drawn past a corner is pulled toward it, keeping
+  `FLICK_PULL` of its length, and squashed to `FLICK_SQUASH`. The line is a
+  smooth parabola from end to end: its ends stay where they were drawn, and its
+  depth is the sag at the centre of a closing travel fitted per column to 0.4
+  of the interior's height below its top (the share sets it), up to
+  `CLOSED_SAG_MAX` (0.1) of the opening's width, the drawn line's own arc
+  counted in, so a deeply drawn opening closes into a gentle smile rather than
+  a V and a line drawn deeper than that closes flatter than drawn. Each column
+  travels from the line's bottom smoothed over a few columns onto the parabola,
+  so the stroke moves as one piece and a kink drawn in the line (a V at the
+  centre) keeps only its offset from that average, which the cap counts in.
   The opening's end columns are mesh knots, so the mesh renders the pins. The
-  composer folds the outline's side wall beside the opening with the
-  interior; a wall a hand split leaves standing at an end column gets no
-  travel, only the thin and the taper. The fold's keyform at 1 is the thin
-  alone, and the whole stack at MouthOpen 1 is the drawing thinned, at its
-  drawn width: unlike `mouth_open` it does not widen, since the open drawing
-  is already wider than the tapered closed line and a widening on top read as
-  the mouth stretching sideways. The composer's closed preview resamples
-  each lip column through the meshes' own landed rows, so it shows the thin
-  and the taper (not a flick's sideways pull). The set may carry
-  `mouth_tongue` and `mouth_teeth` (the composer cuts them from the interior's
-  light paint), drawn between the interior and the skin, clipped to
-  `mouth_inner` and meshed on its knots; the rig reads nothing off the tongue
-  but its box, and off the teeth the top and bottom edges of their own paint
-  per column (`rowRuns`; without them, their crop). Each moves rigidly per
-  column: the teeth, their rows above the
-  line's bottom thinned with the stack, by the line's travel, so they ride
-  under it; the tongue by the interior's bottom edge's, so it rides the
-  opening's bottom. Shut, the interior has no area, and the clip hides both.
-  Every part shares one MouthForm frame (the three's union's), so the corners
-  stay joined. The teeth alone do not take the whole smile: teeth do not bend
-  with the lips, and a band a few px thick bent into the smile's curve read
-  as a white outline curling up into the corners. They drop with the mouth's
-  centre like every part, but of the corners' lift their top edge takes all,
-  so it stays under the line, and their bottom edge none, so it stays as
-  straight as drawn; the band is taller toward the corners. A frown bends
-  them whole. A shut set frowns to one depth: MouthForm bends every line by the
-  same amount and the set shuts on a line that smiles, so at −1 it only came
-  out flat. `frownDepth` is what is missing for the corners to lie 0.2 of the
-  mouth's width (`FROWN_DROP`) under the middle, as far as a full smile lifts
-  them on the corpus, and the five parts share it as a `warp2d` (`frownBend`)
-  on (MouthOpen, MouthForm), non-zero at open 0 and form −1 alone; so an open
-  mouth, a smile and rest are as they were. The mouth's anchor for the head's
+  composer folds the outline's side wall beside the opening with the interior;
+  a wall a hand split leaves standing at an end column gets no travel, only the
+  thin and the taper. The composer's closed preview resamples each lip column
+  through the meshes' own landed rows, so it shows the thin and the taper (not
+  a flick's sideways pull).
+  _Open_ (`mouth-shape.ts`): a mouth blended from its shut line straight to its
+  open drawing is a flat triangle with pointed corners half way, its teeth a
+  white line under the lip. So each of seven MouthOpen stops (`MOUTH_OPENS`: 0,
+  0.1, 0.2, 0.3, 0.45, 0.7, 1, close together where a syllable starts) has a
+  shape of its own, in shares of the drawn opening: its width, the height of
+  its gap, how far the line has gone from the shut one to the drawn one, and a
+  power on the drawn gap's profile that makes its ends rounder under 1
+  (`FORMS`). MouthOpen 1 at rest is the art as drawn, but for the line, which
+  is thinned to `UPPER_THIN` of its height at every opening, what the interior
+  tucks up inside its ink with it, so it reads lighter without uncovering what
+  it hid. The drawing's curves are smooth local fits of the per-column reads
+  (`drawnMouth`): an integer-row read moved onto another curve would leave its
+  staircase in the line. Every part moves by the two curves, one map per
+  column. The line keeps its thinned stroke. `mouth_inner` is cut on eight rows
+  that follow its own drawn edges, so the outline along its bottom is a band of
+  cells that keeps its thickness at every opening (at most 0.6 of a gap a px or
+  two high). The skin's top stays on that outline. The tongue lies on the
+  floor, as tall as the opening lets it be, and the teeth hang from the line,
+  hidden under it up to MouthOpen 0.3 and all out by 0.8, so nothing white
+  shows first. A talking mouth is narrower than it is shut or wide open (0.86 of
+  the width from 0.3 to 0.45) and keeps the shut line's smile that far: of one
+  width all through it is a slot that only gets taller, and a mouth just open a
+  dark bar.
+  _MouthForm_ −1 and 1 are shapes too: a laugh opens 1.12× as wide and 1.28× as
+  deep as the drawing with the line bent up into the corners, the teeth under
+  it; a frown eases to under half its bend as the jaw drops, since at full bend
+  the lower edge runs level with the corners and every open frown is one dome. A
+  shut set frowns to one depth: the bend is the same for every line and the set
+  shuts on one that smiles, so at −1 it only came out flat. `frownDepth` is what
+  is missing for the corners to lie 0.2 of the mouth's width (`FROWN_DROP`)
+  under the middle, as far as a full smile lifts them on the corpus; it goes as
+  the mouth opens.
+  _MouthWidth_ −1 purses the lips to a small round "o" (half the width and about
+  as tall as wide whatever the drawn opening's height, the line an arch of its
+  own, no teeth, the flicks past the corners drawn in), and 1 pulls them apart
+  for an "ee" (1.2× as wide, 0.6 of the height, the line toward a shallow arc).
+  With MouthOpen it makes the vowels, for a host whose lip-sync reads them; one
+  that writes MouthOpen alone gets the plain opening.
+  _MouthX_ moves the mouth to one side of the face (9 px on a 60 px mouth; + to
+  the viewer's right), that side up a little and the whole a little narrower.
+  _MouthCorner_ lifts one corner (10.5 px on a 60 px mouth, eased over the whole
+  width: a lift that starts at the middle bends the line into a tick): the
+  character's left one above 0, the right one below.
+  MouthOpen, MouthForm, MouthX and MouthCorner are warps of one parameter each
+  on every lip part, and two lattices (`warps2d`) on (MouthOpen, MouthForm) and
+  (MouthOpen, MouthWidth) carry what the pair lacks. Offsets add up, so a smile
+  on a pursed mouth is the sum of the two, not a shape of its own.
+  The _chin_ goes down with the jaw: the face's own MouthOpen warp takes its
+  vertices down by `CHIN_DROP` (0.2) of the drawn opening's height at the chin,
+  nothing at the mouth's corners and nothing on the neck. A drawn mouth without
+  a lip set leaves the chin still.
+  The numbers are our own, picked by eye on Stella (2026-12) and checked on the
+  thirteen corpus characters. The mouth's anchor for the head's
   frame and the turn is the seam at the opening's centre.
+  The rig measures the layers, and the atlas may take a sharper drawing of
+  them: a mouth 60 px wide on the canvas is a few texels per stroke, which show
+  as steps along a line laid at another slope. The composer and the picture cut
+  write each lip layer's crop at twice its pixels too (`detail/<role>.png`),
+  and `auto_rig_from_layers` takes those as `detailLayers` (`@ikijs/mcp`); the
+  geometry is the same without them.
   Given `options.closedMouth` (`{ line }`, a picture's drawn closed mouth's
   centre line in continuous canvas coordinates, y down, a pixel's centre at
   +0.5, x strictly ascending; a column reads it at its centre), the set shuts onto the
@@ -2360,9 +2393,9 @@ old eye is closing as it fades.
   thinned stroke, not the per-column reads, for the smoothed bottom's
   reason), a column past the line's span inside the opening taking its
   nearest end's. The shift's straight part, the chord through its two ends,
-  is where the corners go and is added at every key, the open one included;
-  its curvature is added by 1, 0.45, 0.12, 0 and 0 at MouthOpen 0, 0.1, 0.2,
-  0.3 and 1 (`CLOSED_MOUTH_EASE`). So the corners hold still over 0–0.3, the
+  is where the corners go and is added at every stop, the open one included;
+  its curvature is added by 1, 0.45, 0.12 and 0 at MouthOpen 0, 0.1, 0.2 and
+  from 0.3 on (`CLOSED_MOUTH_EASE`). So the corners keep their height over 0–0.3, the
   lip-sync range (easing the whole shift bobbed one of mint's corners 5 px
   per syllable), and the drawn curve hands over to the fold's by 0.3.
   If the guide rises into a corner where the upper stroke hangs below
@@ -2372,8 +2405,8 @@ old eye is closing as it fades.
   stops it short of the corner, its nearest slope stands in for up to one
   knot interval and the lift fades over one more. Each lip layer moves by the same amount at a knot, top to
   bottom, so the tip keeps its thickness. The lift holds through 0.3 and
-  releases by 1. The warp then has those five stops, otherwise its two, byte for byte as
-  without the option; the grid's lattice covers where the shift takes the
+  releases by 1. A pursed mouth, whose line does not follow the drawn
+  one, takes the straight part alone, and a pulled one 0.4 of the rest. The grid's lattice covers where the shift takes the
   parts, and the anchor reads the unshifted seam. A malformed line, one
   without the lip set, one over less than half the opening's columns or one
   further from the closed line anywhere than the set is tall (a line off
@@ -2509,20 +2542,20 @@ a set on any expression the model has adds the "with its eye set" term (the
 table lists the three drawn today); with any set every expression takes
 `fadeIn` 0.12 s, and each one that carries a set `fadeOut` 0.2 s.
 
-| Expression    | Terms                                                                                                                                                                                                                                        | Description                                                                                                                                                        |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `smile`       | EyeLOpen/EyeROpen 0.85 (multiply) · EyeLSmile/EyeRSmile +1 · EyeLForm/EyeRForm +0.3 · MouthForm +1 · BrowLY/BrowRY +0.25 · Cheek +0.5                                                                                                        | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                                             |
-| `laugh`       | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.8 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 · AngleY +4 · with its eye set: ParamEyeSetLaugh 1 (overwrite)                                        | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                                                       |
-| `wink`        | EyeLOpen 0 (multiply) · EyeLSmile +1 · MouthForm +1 · BrowLY −0.35 / BrowRY +0.4 · Cheek +0.5 · AngleZ +7                                                                                                                                    | "Winking, one eye shut over a smile: playful, teasing, a shared secret. For a joke between friends, a hint or a cheeky line."                                      |
-| `angry`       | EyeLOpen/EyeROpen 0.88 (multiply) · EyeLForm/EyeRForm −1 · EyeBallY +0.35 · MouthForm −0.75 · BrowLY/BrowRY −0.6 · BrowLAngle +1 / BrowRAngle −1 · AngleY −9                                                                                 | "Angry or annoyed, glaring from under the brows. For irritation, frustration, indignation or scolding."                                                            |
-| `sad`         | EyeLOpen/EyeROpen 0.78 (multiply) · EyeLForm/EyeRForm +1 · EyeBallY −0.55 · MouthForm −1 · BrowLY/BrowRY +0.35 · BrowLAngle −1 / BrowRAngle +1 · AngleY −10 · AngleZ +6                                                                      | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                                                          |
-| `surprised`   | BrowLY/BrowRY +1 · MouthForm −0.3 · MouthOpenY 0.9 (overwrite) · AngleY +6 · with its eye set: ParamEyeSetSurprised 1 (overwrite)                                                                                                            | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                                                            |
-| `shy`         | EyeLOpen/EyeROpen 0.8 (multiply) · EyeLSmile/EyeRSmile +1 · EyeLForm/EyeRForm +0.4 · EyeBallX −0.55 · EyeBallY −0.5 · MouthForm +0.5 · Cheek +1 · BrowLY/BrowRY +0.1 · BrowLAngle −0.4 / BrowRAngle +0.4 · AngleX +7 · AngleY −7 · AngleZ +6 | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                                                           |
-| `nervous`     | EyeLOpen/EyeROpen 0.95 (multiply) · EyeLForm/EyeRForm +0.7 · EyeBallX +0.7 · EyeBallY −0.15 · MouthForm −0.6 · BrowLY/BrowRY +0.4 · BrowLAngle −0.8 / BrowRAngle +0.8 · AngleX −8                                                            | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                                                      |
-| `relieved`    | EyeLOpen/EyeROpen 0 (multiply) · MouthForm +0.7 · BrowLY/BrowRY +0.15 · BrowLAngle −0.6 / BrowRAngle +0.6 · Cheek +0.3 · AngleY −5                                                                                                           | "Relieved or relaxed, the tension let go: eyes gently shut over a small smile. For a narrow escape, a risk that paid off, good news after worry or a calm moment." |
-| `smug`        | EyeLOpen/EyeROpen 0.65 (multiply) · EyeLForm/EyeRForm −0.35 · EyeBallY −0.35 · MouthForm +1 · BrowLY +0.7 / BrowRY −0.3 · BrowLAngle +0.4 / BrowRAngle −0.4 · AngleY +7 · AngleZ −6                                                          | "Smug, half-lidded with a knowing smile and the chin up: proud, teasing, told you so. For boasting, a win or friendly provocation."                                |
-| `unimpressed` | EyeLOpen/EyeROpen 0.5 (multiply) · EyeBallX +0.25 · MouthForm −0.6 · BrowLY/BrowRY −0.4 · BrowLAngle +0.2 / BrowRAngle −0.2 · AngleX −6                                                                                                      | "Unimpressed, a flat half-lidded stare: deadpan, bored, doubtful, sleepy. For a bad joke, a dull topic, mild disgust or being tired."                              |
-| `squeeze`     | with its eye set only: EyeLOpen/EyeROpen 0 (multiply) · ParamEyeSetSqueeze 1 (overwrite)                                                                                                                                                     | "Eyes squeezed tightly shut, the (>\_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince."                           |
+| Expression    | Terms                                                                                                                                                                                                                                                                         | Description                                                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `smile`       | EyeLOpen/EyeROpen 0.85 (multiply) · EyeLSmile/EyeRSmile +1 · EyeLForm/EyeRForm +0.3 · MouthForm +0.75 · BrowLY/BrowRY +0.25 · Cheek +0.5                                                                                                                                      | "Smiling and pleased: warm, friendly, content. For greetings, thanks, agreement and gentle happiness."                                                             |
+| `laugh`       | EyeLOpen/EyeROpen 0 (multiply) · EyeLSmile/EyeRSmile +1 · MouthForm +1 · MouthOpenY 0.95 (overwrite) · BrowLY/BrowRY +0.4 · Cheek +0.65 · AngleY +4 · with its eye set: ParamEyeSetLaugh 1 (overwrite)                                                                        | "Laughing, eyes shut and mouth open: delighted, amused. For jokes, playfulness and big joy."                                                                       |
+| `wink`        | EyeLOpen 0 (multiply) · EyeLSmile +1 · MouthForm +0.65 · MouthCorner +0.2 · BrowLY −0.35 / BrowRY +0.4 · Cheek +0.5 · AngleZ +7                                                                                                                                               | "Winking, one eye shut over a smile: playful, teasing, a shared secret. For a joke between friends, a hint or a cheeky line."                                      |
+| `angry`       | EyeLOpen/EyeROpen 0.88 (multiply) · EyeLForm/EyeRForm −1 · EyeBallY +0.35 · MouthForm −0.7 · MouthWidth −0.2 · BrowLY/BrowRY −0.6 · BrowLAngle +1 / BrowRAngle −1 · AngleY −9                                                                                                 | "Angry or annoyed, glaring from under the brows. For irritation, frustration, indignation or scolding."                                                            |
+| `sad`         | EyeLOpen/EyeROpen 0.78 (multiply) · EyeLForm/EyeRForm +1 · EyeBallY −0.55 · MouthForm −0.8 · MouthWidth −0.3 · BrowLY/BrowRY +0.35 · BrowLAngle −1 / BrowRAngle +1 · AngleY −10 · AngleZ +6                                                                                   | "Sad or disappointed, downcast. For sorrow, regret, apology or sympathy."                                                                                          |
+| `surprised`   | BrowLY/BrowRY +1 · MouthForm −0.3 · MouthWidth −0.9 · MouthOpenY 0.85 (overwrite) · AngleY +6 · with its eye set: ParamEyeSetSurprised 1 (overwrite)                                                                                                                          | "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief."                                                                            |
+| `shy`         | EyeLOpen/EyeROpen 0.8 (multiply) · EyeLSmile/EyeRSmile +1 · EyeLForm/EyeRForm +0.4 · EyeBallX −0.55 · EyeBallY −0.5 · MouthForm +0.45 · MouthWidth −0.4 · MouthX −0.3 · Cheek +1 · BrowLY/BrowRY +0.1 · BrowLAngle −0.4 / BrowRAngle +0.4 · AngleX +7 · AngleY −7 · AngleZ +6 | "Shy or embarrassed: bashful, flustered. For being praised, teased or caught off guard."                                                                           |
+| `nervous`     | EyeLOpen/EyeROpen 0.95 (multiply) · EyeLForm/EyeRForm +0.7 · EyeBallX +0.7 · EyeBallY −0.15 · MouthForm −0.6 · MouthWidth −0.35 · BrowLY/BrowRY +0.4 · BrowLAngle −0.8 / BrowRAngle +0.8 · AngleX −8                                                                          | "Nervous or worried: uneasy, tense, unsure. For a risky choice, waiting on an outcome or a close call ahead."                                                      |
+| `relieved`    | EyeLOpen/EyeROpen 0 (multiply) · MouthForm +0.55 · BrowLY/BrowRY +0.15 · BrowLAngle −0.6 / BrowRAngle +0.6 · Cheek +0.3 · AngleY −5                                                                                                                                           | "Relieved or relaxed, the tension let go: eyes gently shut over a small smile. For a narrow escape, a risk that paid off, good news after worry or a calm moment." |
+| `smug`        | EyeLOpen/EyeROpen 0.65 (multiply) · EyeLForm/EyeRForm −0.35 · EyeBallY −0.35 · MouthForm +0.4 · MouthX +0.1 · MouthCorner +0.5 · BrowLY +0.7 / BrowRY −0.3 · BrowLAngle +0.4 / BrowRAngle −0.4 · AngleY +7 · AngleZ −6                                                        | "Smug, half-lidded with a knowing smile and the chin up: proud, teasing, told you so. For boasting, a win or friendly provocation."                                |
+| `unimpressed` | EyeLOpen/EyeROpen 0.5 (multiply) · EyeBallX +0.25 · MouthForm −0.5 · MouthWidth −0.15 · MouthX +0.4 · BrowLY/BrowRY −0.4 · BrowLAngle +0.2 / BrowRAngle −0.2 · AngleX −6                                                                                                      | "Unimpressed, a flat half-lidded stare: deadpan, bored, doubtful, sleepy. For a bad joke, a dull topic, mild disgust or being tired."                              |
+| `squeeze`     | with its eye set only: EyeLOpen/EyeROpen 0 (multiply) · MouthForm −0.55 · MouthWidth −0.55 · ParamEyeSetSqueeze 1 (overwrite)                                                                                                                                                 | "Eyes squeezed tightly shut, the (>\_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince."                           |
 
 One clip per group, so a host plays (`Nod`, 0). Keys are `[t s, value]`. A
 model with a pose forearm adds `Wave` (below the table).
@@ -2544,13 +2577,14 @@ model with a pose forearm adds `Wave` (below the table).
 |            | BrowLAngle          | (0, 0) (0.14, −0.6) (0.55, −0.6) (0.95, 0)                                                   |          |         |                                                                                                                                 |
 |            | BrowRAngle          | (0, 0) (0.14, 0.6) (0.55, 0.6) (0.95, 0)                                                     |          |         |                                                                                                                                 |
 |            | MouthForm           | (0, 0) (0.12, −0.7) (0.6, −0.6) (0.95, 0)                                                    |          |         |                                                                                                                                 |
+|            | MouthWidth          | (0, 0) (0.12, −0.7) (0.6, −0.6) (0.95, 0)                                                    |          |         |                                                                                                                                 |
 |            | ArmL/ArmR           | (0, 0) (0.16, 12) (0.36, 4) (0.6, 5) (0.95, 0)                                               |          |         |                                                                                                                                 |
 | `Bounce`   | BodyAngleY          | (0, 0) (0.12, −9) (0.28, 7) (0.44, −9) (0.6, 7) (0.77, −5) (0.95, 2) (1.25, 0)               | 1.25 s   | 0.08 s  | "Bounces twice with excitement: cheering, celebrating, a win or big joy."                                                       |
 |            | AngleY              | (0, 0) (0.16, −7) (0.32, 10) (0.48, −7) (0.64, 10) (0.82, −4) (1.25, 0)                      |          |         |                                                                                                                                 |
 |            | AngleZ              | (0, 0) (0.32, 5) (0.64, −5) (1.25, 0)                                                        |          |         |                                                                                                                                 |
 |            | EyeLSmile/EyeRSmile | (0, 0) (0.1, 1) (1.05, 1) (1.25, 0)                                                          |          |         |                                                                                                                                 |
 |            | BrowLY/BrowRY       | (0, 0) (0.16, 0.5) (0.9, 0.5) (1.25, 0)                                                      |          |         |                                                                                                                                 |
-|            | MouthForm           | (0, 0) (0.15, 1) (0.95, 1) (1.25, 0)                                                         |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.15, 0.8) (0.95, 0.8) (1.25, 0)                                                     |          |         |                                                                                                                                 |
 |            | Cheek               | (0, 0) (0.2, 0.5) (0.95, 0.5) (1.25, 0)                                                      |          |         |                                                                                                                                 |
 |            | ArmL/ArmR           | (0, 0) (0.14, −3) (0.32, 12) (0.46, 2) (0.64, 12) (0.82, 1) (1.25, 0)                        |          |         |                                                                                                                                 |
 |            | ElbowL/ElbowR       | (0, 0) (0.34, 22) (0.66, 22) (1.25, 0)                                                       |          |         |                                                                                                                                 |
@@ -2568,7 +2602,8 @@ model with a pose forearm adds `Wave` (below the table).
 |            | EyeROpen            | (0, 1) (1.2, 1)                                                                              |          |         |                                                                                                                                 |
 |            | EyeLSmile           | (0, 0) (0.08, 1) (0.92, 1) (1.2, 0)                                                          |          |         |                                                                                                                                 |
 |            | AngleZ              | (0, 0) (0.1, −2) (0.34, 11) (0.76, 9) (1.2, 0)                                               |          |         |                                                                                                                                 |
-|            | MouthForm           | (0, 0) (0.16, 0.9) (0.8, 0.9) (1.2, 0)                                                       |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.16, 0.65) (0.8, 0.65) (1.2, 0)                                                     |          |         |                                                                                                                                 |
+|            | MouthCorner         | (0, 0) (0.16, 0.2) (0.8, 0.2) (1.2, 0)                                                       |          |         |                                                                                                                                 |
 |            | BrowLY              | (0, 0) (0.12, −0.35) (0.72, −0.35) (1.2, 0)                                                  |          |         |                                                                                                                                 |
 |            | BrowRY              | (0, 0) (0.16, 0.4) (0.72, 0.4) (1.2, 0)                                                      |          |         |                                                                                                                                 |
 |            | Cheek               | (0, 0) (0.2, 0.5) (0.8, 0.5) (1.2, 0)                                                        |          |         |                                                                                                                                 |
@@ -2578,7 +2613,7 @@ model with a pose forearm adds `Wave` (below the table).
 |            | AngleZ              | (0, 0) (0.45, 7) (1, 6) (1.5, 0)                                                             |          |         |                                                                                                                                 |
 |            | EyeLOpen/EyeROpen   | (0, 1) (0.18, 0) (1.05, 0) (1.25, 1) (1.5, 1)                                                |          |         |                                                                                                                                 |
 |            | EyeLSmile/EyeRSmile | (0, 0) (0.1, 1) (1.25, 1) (1.5, 0)                                                           |          |         |                                                                                                                                 |
-|            | MouthForm           | (0, 0) (0.18, 0.9) (1.1, 0.9) (1.5, 0)                                                       |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.18, 0.8) (1.1, 0.8) (1.5, 0)                                                       |          |         |                                                                                                                                 |
 |            | Cheek               | (0, 0) (0.25, 0.5) (1.1, 0.5) (1.5, 0)                                                       |          |         |                                                                                                                                 |
 | `Bow`      | AngleY              | (0, 0) (0.15, 3) (0.7, −28) (1.35, −28) (2.4, 0)                                             | 2.4 s    | 0.15 s  | "Bows with the eyes closed: a formal greeting, thanks, an apology, goodbye."                                                    |
 |            | BodyAngleY          | (0, 0) (0.2, 1) (0.8, −10) (1.4, −10) (2.4, 0)                                               |          |         |                                                                                                                                 |
@@ -2589,7 +2624,8 @@ model with a pose forearm adds `Wave` (below the table).
 |            | BrowLY/BrowRY       | (0, 0) (0.3, −0.5) (1.2, −0.5) (1.45, 0.1) (1.8, 0.1) (2.4, 0)                               |          |         |                                                                                                                                 |
 |            | BrowLAngle          | (0, 0) (0.3, 0.9) (1.2, 0.9) (1.5, 0.3) (1.8, 0.3) (2.4, 0)                                  |          |         |                                                                                                                                 |
 |            | BrowRAngle          | (0, 0) (0.3, −0.9) (1.2, −0.9) (1.5, −0.3) (1.8, −0.3) (2.4, 0)                              |          |         |                                                                                                                                 |
-|            | MouthForm           | (0, 0) (0.32, −1) (1.75, −1) (2.4, 0)                                                        |          |         |                                                                                                                                 |
+|            | MouthForm           | (0, 0) (0.32, −0.8) (1.75, −0.8) (2.4, 0)                                                    |          |         |                                                                                                                                 |
+|            | MouthWidth          | (0, 0) (0.32, −0.6) (1.75, −0.6) (2.4, 0)                                                    |          |         |                                                                                                                                 |
 |            | Cheek               | (0, 0) (0.5, 0.6) (1.8, 0.6) (2.4, 0)                                                        |          |         |                                                                                                                                 |
 |            | AngleX              | (0, 0) (0.12, 3) (0.5, −24) (0.72, −21) (1.65, −21) (2.4, 0)                                 |          |         |                                                                                                                                 |
 |            | AngleY              | (0, 0) (0.5, 6) (1.65, 5) (2.4, 0)                                                           |          |         |                                                                                                                                 |
@@ -2651,17 +2687,19 @@ Keys are `[t s, value]`.
   under it and at 0 the eyes stay shut. MouthOpenY overwrites, and a host's
   lip-sync, written after the expression, wins. Every other term adds onto a
   parameter that rests at 0, and the engine clamps the sum to its range.
-- **The filter.** A model declares the brows, the gaze, the lids' slant and
-  Cheek only with the layers they move (`brow_L` / `brow_R`; an iris, pupil or
-  highlight; an upper lash; a blush). A kept expression keeps only its terms on
-  parameters the model declares. An expression whose look rests on a missing
-  part is left out, so a host never picks one the face cannot show: only `shy`,
-  which needs the blush or the glance aside. The others show in the lids, the
-  mouth and the head, which every rig declares, so a model with only the
-  required layers keeps those ten, and none is emptied. A clip keeps only its
-  curves on declared ids (a bust without a `body` layer declares no body ids, a
-  bust no arms), and each keeps a head curve, so none is emptied. The Wave
-  moves the right arm and its pose forearm, so it is attached only when its
+- **The filter.** A model declares the brows, the gaze, the lids' slant, Cheek
+  and MouthWidth, MouthX and MouthCorner only with the layers they move
+  (`brow_L` / `brow_R`; an iris, pupil or highlight; an upper lash; a blush; the
+  lip set). A kept expression keeps only its terms on parameters the model
+  declares. On a mouth without a lip set `smug`, whose look the last three
+  carry, is all in MouthForm (`plainForm` 1). An expression whose look rests on
+  a missing part is left out, so a host never picks one the face cannot show:
+  only `shy`, which needs the blush or the glance aside. The others show in the
+  lids, the mouth and the head, which every rig declares, so a model with only
+  the required layers keeps those ten, and none is emptied. A clip keeps only
+  its curves on declared ids (a bust without a `body` layer declares no body
+  ids, a bust no arms), and each keeps a head curve, so none is emptied. The
+  Wave moves the right arm and its pose forearm, so it is attached only when its
   three ids are declared.
 - **The head in an expression.** An expression adds a posture of a few degrees
   on AngleX, AngleY and AngleZ over what the idle, a loop or a motion does with
@@ -2748,9 +2786,8 @@ Keys are `[t s, value]`.
   check samples rest, the singles and the corners, not between stops. The
   body's own invariants (`refuseFold`, the cap bound, the far-iris bound) do
   not see a patch.
-- The mouth fold shows no opening until the lips have parted about one stroke
-  (MouthOpen ≈ w′/(H + w′)): the interior's top stays under the line's ink
-  until `v·H > w′(1 − v)`. A mouth drawn as a dot, a
+- The lips part a little over MouthOpen 0 (`lipsPartAt`, about 0.05): shut,
+  the skin is tucked up under the line by one stroke. A mouth drawn as a dot, a
   single line or a `:3` has no opening to fold and stays on the legacy path.
   The seam's share, 0.4, is a constant until a character needs a knob.
 - A face drawn without a neck whose chin tapers long and straight can read as
@@ -2978,7 +3015,7 @@ Keys are `[t s, value]`.
   lids' slant shows there instead.
 - A single closed `mouth` drawn smiling only flattens under a negative
   MouthForm, so on such art `angry` and `sad` read as a flat mouth rather than a
-  frown. A lip set frowns (`frownBend`).
+  frown. A lip set frowns (`frownDepth`).
 - Where a cut hands the lower corner of a lash wing to the lower lash
   (`faceFeatures.lashCorner`, for a cleaner blink), the upper lid leaves that
   corner behind as it comes down, and at EyeForm +1 the wing shows a blunt end

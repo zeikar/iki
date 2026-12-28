@@ -556,7 +556,9 @@ check, `CHECK <id>: pass|WARN|FAIL <value> (limit <limit>) <hint>`, then the
 columns x <a>..<b>, fit residual mean <r> px` (the drawn mouth's line: the
 columns it was fitted to and how far the fit lies from them on average; the
 `mouthLine` check warns over 1 px) and `CLOSEDMOUTH {"line":[…],"inkPath":"…"}` (what
-Step 7 takes Step 8's `closedMouth` from), and last `CUT pass` or `CUT FAIL: <failed check ids>`.
+Step 7 takes Step 8's `closedMouth` from), then with a lip set `DETAILLAYERS
+[{"role":"…","path":"…"},…]` (Step 8's `detailLayers`; `@ikijs/mcp` 0.65.0), and last
+`CUT pass` or `CUT FAIL: <failed check ids>`.
 
 Every round, do all three:
 
@@ -663,7 +665,7 @@ the original corner ink. For a custom set see `custom-mouth.md`. Without
     { "path": "iki-char/layers/hair_back.png" },
     { "path": "iki-char/layers/body.png" },
     { "path": "iki-char/layers/face.png" },
-    // … every role PNG the cut listed, nothing under custom/ or drawn/, no preview*.png
+    // … every role PNG the cut listed, nothing under custom/, drawn/ or detail/, no preview*.png
     { "path": "iki-char/layers/hair_front.png" },
   ],
   "outputPath": "iki-char/character.iki",
@@ -678,12 +680,19 @@ the original corner ink. For a custom set see `custom-mouth.md`. Without
       [602, 640.1],
     ],
   },
+  // Only when the latest cut returned DETAILLAYERS: its JSON as it is.
+  "detailLayers": [
+    { "role": "mouth_inner", "path": "iki-char/layers/detail/mouth_inner.png" },
+    // …
+  ],
 }
 ```
 
 Pass exactly the role layers the latest cut listed, the side locks
 (`hair_side_L`, `hair_side_R`) among them: a feature that was not found writes
-no layer, and passing a stale file is refused or wrong. Leave `turnTargets` and
+no layer, and passing a stale file is refused or wrong. `detailLayers` are the lip
+set's crops at twice the pixels, shown in the layers' place: where a script of
+yours painted on a lip layer, leave that role's entry out. Leave `turnTargets` and
 `patches` out, and `rigPlan` too unless `hair_back.png` is lit hair right in to
 the middle, from Step 1b's layers or `hidden-paint.md`'s SIDES drawing: then
 pass `"rigPlan": { "turn": { "angle": 28 } }` (`@ikijs/mcp` 0.54.0), which turns
@@ -753,8 +762,8 @@ check the cut's `MOUTHLINE` residual and the mouth landmarks, re-cut, and
 rig again; if it still falls short, report the share to the user.
 
 **`FOLD` lines** are report-only and never refuse the rig. `FOLDS expected:`
-lists the closures the rig draws on purpose (an eye or the mouth
-shut, a forearm while another drawing of it shows): not findings (from `@ikijs/mcp` 0.39.3 on, a part turned inside out there is still
+lists the closures the rig draws on purpose (an eye shut, a mouth
+shut, pursed or half open, a forearm while another drawing of it shows): not findings (from `@ikijs/mcp` 0.39.3 on, a part turned inside out there is still
 a `FOLD` line). A `FOLD flip …` or `FOLD collapse …` line names the part, its
 `pose [<settings>]` and where it rests in model px (canvas px). One whose only
 pose is the stress pose (`ParamAngleX`, `ParamAngleY` and `ParamAngleZ` all at
@@ -845,8 +854,8 @@ colour or lash left above or below it; **brows up**, the brow moved whole,
 with no trace of it left on the skin or in the hair where it was; **mouth
 open**, the mouth opening without a smear round it; with `closedMouth`,
 **rest and mouth 0.1 to 0.3**, the shut line on the drawn mouth's curve,
-the curve easing into the open mouth by 0.3 and the corners staying still
-without doubled tips; with the bundled set, **the mouth beside the rest of the
+the curve easing into the open mouth by 0.3 and the corners keeping their height
+(the mouth is a little narrower there than shut) without doubled tips; with the bundled set, **the mouth beside the rest of the
 face**: where its line weight or colours clash with the picture's style, say so
 in Step 12 and offer the other two mouths (Step 5); **gaze**, the iris moving
 inside the white with no ring of its old edge and no white showing at its

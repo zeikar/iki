@@ -448,8 +448,8 @@ describe("describeIkiAt", () => {
 });
 
 describe("listStandardParameters", () => {
-  it("returns exactly 40 entries", () => {
-    expect(listStandardParameters()).toHaveLength(40);
+  it("returns exactly 43 entries", () => {
+    expect(listStandardParameters()).toHaveLength(43);
   });
 
   it("ids match the full set of StandardParameter values", () => {
@@ -916,6 +916,114 @@ describe("autoRigFromLayers", () => {
     expect(result.error).toMatch(/mixed|cannot be mixed/);
   });
 
+  describe("detailLayers", () => {
+    const rig = async (dir: string, detailLayers?: unknown) => {
+      const layers = await writeLipLayers(dir);
+      const outputPath = path.join(dir, "model.iki");
+      const r = await autoRigFromLayers({
+        layers: layers.map((p) => ({ path: p })),
+        outputPath,
+        ...(detailLayers === undefined
+          ? {}
+          : { detailLayers: detailLayers as { path: string }[] }),
+      });
+      return r.ok
+        ? parseIkiModel(JSON.parse(fs.readFileSync(outputPath, "utf8")))
+        : r.error;
+    };
+    /** A crop named after a role, all one opaque colour. */
+    const crop = async (dir: string, role: string, w: number, h: number) => {
+      const file = path.join(dir, "detail", `${role}.png`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      await sharp({
+        create: {
+          width: w,
+          height: h,
+          channels: 4,
+          background: { r: 12, g: 200, b: 90, alpha: 1 },
+        },
+      })
+        .png()
+        .toFile(file);
+      return { path: file };
+    };
+
+    it("puts a crop's pixels on the atlas in its layer's place and rigs the same", async () => {
+      const dir = tmpDir();
+      const plain = (await rig(dir)) as IkiModel;
+      const upper = plain.parts.find((p) => p.id === "lip_upper")!;
+      const [w, h] = [upper.width, upper.height];
+      const sharp2 = (await rig(dir, [
+        await crop(dir, "lip_upper", 2 * w, 2 * h),
+      ])) as IkiModel;
+      const uvBox = (m: IkiModel) => {
+        const { uvs } = m.parts.find((p) => p.id === "lip_upper")!.mesh!;
+        const xs = uvs.filter((_, i) => i % 2 === 0);
+        return Math.max(...xs) - Math.min(...xs);
+      };
+      const size = async (m: IkiModel) => {
+        const uri = m.textures![0].source;
+        const png = Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64");
+        const { data, info } = await sharp(png)
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        let green = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] === 12 && data[i + 1] === 200 && data[i + 2] === 90)
+            green++;
+        return { width: info.width, green };
+      };
+      const [a, b] = [await size(plain), await size(sharp2)];
+      expect(a.green).toBe(0);
+      expect(b.green).toBeGreaterThanOrEqual(4 * w * h);
+      // A part's uvs run between its outer texels' centres.
+      expect(uvBox(sharp2) * b.width + 1).toBeCloseTo(
+        2 * (uvBox(plain) * a.width + 1),
+        6,
+      );
+      // The rig is measured off the layers: only where a part's pixels lie on
+      // the atlas differs.
+      const shape = (m: IkiModel) => ({
+        ...m,
+        textures: [],
+        parts: m.parts.map((p) => ({
+          ...p,
+          texture: undefined,
+          mesh: p.mesh && { ...p.mesh, uvs: [] },
+        })),
+      });
+      expect(shape(sharp2)).toEqual(shape(plain));
+    });
+
+    it("refuses what is no larger crop of one of the layers, by its index", async () => {
+      const dir = tmpDir();
+      const plain = (await rig(dir)) as IkiModel;
+      const { width: w, height: h } = plain.parts.find(
+        (p) => p.id === "lip_upper",
+      )!;
+      const good = await crop(dir, "lip_upper", 2 * w, 2 * h);
+      for (const [entries, message] of [
+        ["x", /^detailLayers must be an array/],
+        [["x"], /^detailLayers\[0\] must be a plain object/],
+        [
+          [good, await crop(dir, "mouth_inner", 7, 9)],
+          /^detailLayers\[1\] "mouth_inner\.png" is 7x9, not 2, 3 or 4 times/,
+        ],
+        [
+          [await crop(dir, "nothing", 4, 4)],
+          /^detailLayers\[0\] "nothing\.png" names no layer of this set/,
+        ],
+        [
+          // By role, whatever the file is called.
+          [good, { ...good, fileName: "again/lip_upper.png" }],
+          /^detailLayers\[1\] "again\/lip_upper\.png": role "lip_upper" is given twice/,
+        ],
+      ] as const)
+        expect(await rig(dir, entries)).toMatch(message);
+    });
+  });
+
   describe("closedMouth", () => {
     /** The fixture's line: 1.5–3.5 px under its closed line (canvas y
      *  58–60 over the opening), so its keyform at 0 moves lip_upper down. */
@@ -1063,7 +1171,7 @@ describe("autoRigFromLayers", () => {
       expect(fs.existsSync(outPath)).toBe(false);
     });
 
-    it("shuts the lip set on the line: five MouthOpen stops on every lip part, and the editor's report", async () => {
+    it("shuts the lip set on the line, at the stops of every lip part's shapes, and gives the editor's report", async () => {
       const dir = tmpDir();
       const { result, outPath } = await rig(dir, "model.iki", {
         closedMouth: { line: LINE },
@@ -1075,7 +1183,7 @@ describe("autoRigFromLayers", () => {
         expect(
           part.warps?.find((w) => w.parameter === "ParamMouthOpenY")?.stops,
           id,
-        ).toEqual([0, 0.1, 0.2, 0.3, 1]);
+        ).toEqual([0, 0.1, 0.2, 0.3, 0.45, 0.7, 1]);
       }
       // The line lies below the closed line at both ends: both move down.
       expect(result.closedMouth!.straight[0]).toBeGreaterThan(0);
@@ -1098,7 +1206,7 @@ describe("autoRigFromLayers", () => {
       }
     });
 
-    it("leaves a rig without closedMouth as it was: two MouthOpen stops, lip_upper's texels its layer's", async () => {
+    it("reports neither without closedMouth, the lip set's stops the same", async () => {
       const dir = tmpDir();
       const { result, model } = await rig(dir, "model.iki", {});
       expect(result).not.toHaveProperty("closedMouth");
@@ -1108,7 +1216,7 @@ describe("autoRigFromLayers", () => {
         part
           .warps!.find((w) => w.parameter === "ParamMouthOpenY")!
           .keyforms.map((k) => k.value),
-      ).toEqual([0, 1]);
+      ).toEqual([0, 0.1, 0.2, 0.3, 0.45, 0.7, 1]);
     });
 
     it("paints the ink on lip_upper's texels that land on it at rest, as the engine lands them, and changes nothing else", async () => {
@@ -1307,6 +1415,35 @@ describe("autoRigFromLayers", () => {
         ...[200, 120, 60, 255],
       ]);
       expect(report).toEqual({ painted: 1, covered: 1, inkPixels: 5 });
+    });
+
+    it("paints a crop of two texels to a pixel by each texel's own centre", () => {
+      const ink = Buffer.alloc(16 * 32 * 4);
+      Buffer.from([20, 10, 30, 255]).copy(ink, (21 * 16 + 11) * 4);
+      const crop = Buffer.alloc(4 * 4 * 4);
+      const asked: [number, number][] = [];
+      // Half a pixel right and down: the ink's pixel takes the texels between
+      // the centres of pixels 10 and 11, 20 and 21.
+      const report = paintInk(
+        { rgba: crop, x: 10, y: 20, w: 2, h: 2, scale: 2 },
+        { rgba: ink, width: 16, height: 32 },
+        (col, row) => {
+          asked.push([col, row]);
+          return [0.5, -0.5];
+        },
+      );
+      expect(asked.slice(0, 2)).toEqual([
+        [9.75, 19.75],
+        [10.25, 19.75],
+      ]);
+      const painted = Array.from({ length: 16 }, (_, i) => crop[4 * i + 3]);
+      expect(painted).toEqual([
+        ...[0, 0, 0, 0],
+        ...[0, 255, 255, 0],
+        ...[0, 255, 255, 0],
+        ...[0, 0, 0, 0],
+      ]);
+      expect(report).toEqual({ painted: 4, covered: 1, inkPixels: 1 });
     });
   });
 

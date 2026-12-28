@@ -30,7 +30,7 @@ import {
   restShiftOf,
   splitLipSet,
 } from "../src/compose-lips";
-import { decodePng } from "../src/node-images";
+import { decodePng, detectAlphaBbox } from "../src/node-images";
 import { FLICK_SQUASH, UPPER_THIN } from "../../editor/src/auto-rig/mouth";
 import { luma as lumaOf } from "../src/trim";
 import {
@@ -1151,6 +1151,114 @@ describe("composeLayersFromParts: the lip set", () => {
       expect(result.skipped).not.toContain(r);
     // ORDER keeps the lip roles after mouth_open.
     expect(ORDER.indexOf("lip_upper")).toBe(ORDER.indexOf("mouth_open") + 5);
+  });
+
+  it("writes each lip layer's crop at twice its pixels, which the rig takes, and sweeps a stale one", async () => {
+    const dir = out();
+    fs.mkdirSync(path.join(dir, "detail"));
+    fs.writeFileSync(path.join(dir, "detail", "mouth_teeth.png"), "stale");
+    // A drawing with pixels to spare: twice the layers' width and more.
+    const r = await ok({
+      partsDir: await lipParts(),
+      outDir: dir,
+      layout: { mouth_inner: { w: 40 } },
+    });
+    const roles = r.detailLayers!.map((d) => d.role);
+    expect(roles).toEqual([
+      "mouth_inner",
+      "mouth_tongue",
+      "mouth_teeth",
+      "lip_lower",
+      "lip_upper",
+    ]);
+    for (const d of r.detailLayers!) {
+      expect(path.basename(d.path)).toBe(`${d.role}.png`);
+      const layer = await decodePng(layerOf(r, d.role).path);
+      const box = detectAlphaBbox(layer.rgba, layer.width, layer.height);
+      const crop = await decodePng(d.path);
+      expect([crop.width, crop.height]).toEqual([2 * box.w, 2 * box.h]);
+      // The same drawing: averaged back down it is the layer (the tongue and
+      // the teeth are a few rows here, all edge).
+      if ((INSIDE as readonly string[]).includes(d.role)) continue;
+      const back = await sharp(d.path)
+        .resize({ width: box.w, height: box.h, fit: "fill" })
+        .ensureAlpha()
+        .raw()
+        .toBuffer();
+      let off = 0;
+      for (let y = 0; y < box.h; y++)
+        for (let x = 0; x < box.w; x++)
+          off += Math.abs(
+            back[4 * (y * box.w + x) + 3] -
+              layer.rgba[4 * ((box.y + y) * layer.width + box.x + x) + 3],
+          );
+      expect(off / (box.w * box.h), d.role).toBeLessThan(24);
+    }
+    const rigged = await autoRigFromLayers({
+      layers: r.layers.map((l) => ({ path: l.path })),
+      detailLayers: r.detailLayers,
+      outputPath: path.join(dir, "model.iki"),
+    });
+    expect(rigged.ok, rigged.ok ? "" : rigged.error).toBe(true);
+
+    // At the drawing's own size there is nothing to add.
+    const large = await ok({
+      partsDir: await lipParts(),
+      outDir: dir,
+      layout: { mouth_inner: { w: 400 } },
+    });
+    expect(large.detailLayers).toBeUndefined();
+    expect(fs.existsSync(path.join(dir, "detail", "mouth_inner.png"))).toBe(
+      false,
+    );
+  });
+
+  it("composes without the larger crops where a hairline break in the outline is open only at their size", async () => {
+    const partsDir = await lipParts();
+    const keyed = path.join(partsDir, "mouth_keyed.png");
+    const { data, info } = await sharp(keyed)
+      .resize({ width: 720, kernel: "nearest" })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const { width, height } = info;
+    // Across the upper line, above the green.
+    for (let y = 0; y < height / 2; y++)
+      for (let x = width / 2 - 2; x < width / 2 + 2; x++) {
+        const p = 4 * (y * width + x);
+        if (data[p + 1] < 200) data[p + 3] = 0;
+      }
+    const slit = await sharp(data, { raw: info }).png().toBuffer();
+    fs.writeFileSync(keyed, slit);
+    const dir = out();
+    const r = await ok({
+      partsDir,
+      outDir: dir,
+      layout: { mouth_inner: { w: 60 } },
+    });
+    expect(r.layers.map((l) => l.role)).toContain("lip_upper");
+    expect(r).not.toHaveProperty("detailLayers");
+    expect(fs.existsSync(path.join(dir, "detail"))).toBe(false);
+  });
+
+  it("refuses a detail dir symlinked out of the output dir before it writes or sweeps a layer", async () => {
+    const outside = out();
+    fs.writeFileSync(path.join(outside, "lip_upper.png"), "not ours");
+    const dir = out();
+    fs.symlinkSync(outside, path.join(dir, "detail"));
+    fs.writeFileSync(path.join(dir, "mouth.png"), "an earlier run's");
+    const r = await composeLayersFromParts({
+      partsDir: await lipParts(),
+      outDir: dir,
+      layout: { mouth_inner: { w: 40 } },
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toMatch(/^detail dir escapes the working directory/);
+    expect(fs.readdirSync(dir).sort()).toEqual(["detail", "mouth.png"]);
+    expect(fs.readFileSync(path.join(outside, "lip_upper.png"), "utf8")).toBe(
+      "not ours",
+    );
   });
 
   it("skips the tongue and the teeth for an interior with no light paint, sweeping a stale one", async () => {

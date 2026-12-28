@@ -201,39 +201,44 @@ const byId = (report: FoldReport, id: string) =>
   report.targets.find((t) => t.target.id === id)!;
 
 describe("checkModelFolds", () => {
-  it("sets a lip part's shut fold apart through the mouth's default, and keeps its open-mouth collapse actionable", () => {
+  it("expects a lip part's collapse at any opening, and keeps a cell turned over actionable", () => {
     // Shut (the default) the triangle is flat; at ParamAngleX 30 its base
-    // shrinks to 5 %, which only shows with the mouth open.
-    const m = model(
-      [ANGLE_X, MOUTH],
-      [
-        triangle("lip_upper", [
-          {
-            parameter: "ParamMouthOpenY",
-            keyforms: [
-              { value: 0, offsets: FLAT },
-              { value: 1, offsets: STILL },
-            ],
-          },
-          {
-            parameter: "ParamAngleX",
-            keyforms: [
-              { value: 0, offsets: STILL },
-              { value: 30, offsets: [0, 0, -0.95, 0, 0, 0] },
-            ],
-          },
-        ]),
-      ],
-    );
-    const report = checkModelFolds(m);
-    const lip = byId(report, "lip_upper");
-
+    // shrinks to `base`, which only shows with the mouth open.
+    const folding = (base: number) =>
+      model(
+        [ANGLE_X, MOUTH],
+        [
+          triangle("lip_upper", [
+            {
+              parameter: "ParamMouthOpenY",
+              keyforms: [
+                { value: 0, offsets: FLAT },
+                { value: 1, offsets: STILL },
+              ],
+            },
+            {
+              parameter: "ParamAngleX",
+              keyforms: [
+                { value: 0, offsets: STILL },
+                { value: 30, offsets: [0, 0, base - 1, 0, 0, 0] },
+              ],
+            },
+          ]),
+        ],
+      );
+    const thin = checkModelFolds(folding(0.05));
+    const lip = byId(thin, "lip_upper");
     expect(lip.expected!.pose.name).toBe("rest");
     expect(lip.expected!.ratio).toBeCloseTo(0, 6);
-    expect(lip.kind).toBe("collapse");
-    expect(lip.worst!.pose.name).toBe("ParamAngleX=30 ParamMouthOpenY=1");
-    expect(lip.worst!.ratio).toBeCloseTo(0.05, 5);
-    expect(report.offenders).toEqual([lip]);
+    expect(lip.worst).toBeUndefined();
+    expect(thin.offenders).toEqual([]);
+
+    const over = checkModelFolds(folding(-0.2));
+    const turned = byId(over, "lip_upper");
+    expect(turned.kind).toBe("flip");
+    expect(turned.worst!.pose.name).toBe("ParamAngleX=30 ParamMouthOpenY=1");
+    expect(turned.worst!.ratio).toBeCloseTo(-0.2, 5);
+    expect(over.offenders).toEqual([turned]);
   });
 
   it("keys each eye part to its own side: a closed left eye is expected, a right eye folding with it is not", () => {

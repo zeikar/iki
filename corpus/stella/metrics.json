@@ -4,10 +4,10 @@
     "height": 1100
   },
   "partCount": 41,
-  "parameterCount": 34,
-  "atlasBytes": 1045278,
-  "modelBytes": 2785117,
-  "modelSha256": "0f032c3a67e61c32a46dfa23a7148c1186d5d6cf0405ded02290335a222953d2",
+  "parameterCount": 37,
+  "atlasBytes": 1061146,
+  "modelBytes": 3052342,
+  "modelSha256": "89769ffab847b86c6eeef1418980d465bc465976b95d65bb0466e9abc0edb917",
   "turn": {
     "achieved": {
       "eyeShift": 0.2429,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 826,
+    "poses": 870,
     "offenders": []
   },
   "physics": [
@@ -339,7 +339,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 856,
+    "poses": 900,
     "parts": [
       {
         "id": "star",

@@ -104,6 +104,7 @@ export {
   forearmPoseGeometry,
   generateIkiFromLayerSet,
   isLipInsideRole,
+  lipsPartAt,
   mouthFold,
   mouthOpening,
   mouthRestShift,

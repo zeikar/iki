@@ -17,12 +17,7 @@ import {
   meshPoints,
   unionBoxes,
 } from "../src/auto-rig/layout";
-import {
-  FROWN_DROP,
-  mouthForm,
-  mouthFrameOf,
-  mouthWiden,
-} from "../src/auto-rig/drivers";
+import { FROWN_DROP, mouthForm, mouthWiden } from "../src/auto-rig/drivers";
 import {
   CLOSED_MOUTH_EASE,
   CLOSED_SAG_MAX,
@@ -40,14 +35,13 @@ import {
   columnOfKnot,
   mouthAnchor,
   mouthFold,
-  mouthFoldWarp,
   mouthKnots,
   mouthMesh,
   mouthOpening,
   mouthRestShift,
   mouthRestLanding,
-  teethLift,
 } from "../src/auto-rig/mouth";
+import { MOUTH_OPENS, mouthPart } from "../src/auto-rig/mouth-shape";
 import {
   ClosedMouthError,
   LayerGeometryError,
@@ -330,7 +324,7 @@ describe("mouth.ts: the fold", () => {
     { vLine: 12, vStroke: true },
   ] as LipOptions[]) {
     const label = JSON.stringify(o);
-    it(`lands every part on the seam at v 0 ${label}`, () => {
+    it(`lands every part on the seam ${label}`, () => {
       const op = mouthOpening(lips(o));
       const upper = mouthFold("lip_upper", op);
       const lower = mouthFold("lip_lower", op);
@@ -340,10 +334,10 @@ describe("mouth.ts: the fold", () => {
         // Before the taper's ramp; past it the closed line's bottom rises
         // toward its centre row.
         if (op.line(x)!.squash === 1)
-          expect(c.Tu + upper(x, c.Tu, 0)[1]).toBeCloseTo(c.seam, 9);
-        expect(c.Bl + lower(x, c.Bl, 0)[1]).toBeCloseTo(c.seam + c.overlap, 9);
-        const top = c.T + inner(x, c.T, 0)[1];
-        const bottom = c.Bb + inner(x, c.Bb, 0)[1];
+          expect(c.Tu + upper(x, c.Tu)[1]).toBeCloseTo(c.seam, 9);
+        expect(c.Bl + lower(x, c.Bl)[1]).toBeCloseTo(c.seam + c.overlap, 9);
+        const top = c.T + inner(x, c.T)[1];
+        const bottom = c.Bb + inner(x, c.Bb)[1];
         // Shut the interior has no height, on the skin's top edge.
         expect(top).toBeCloseTo(c.seam + c.overlap, 9);
         expect(bottom).toBeCloseTo(c.seam + c.overlap, 9);
@@ -353,10 +347,10 @@ describe("mouth.ts: the fold", () => {
       // opening, its walls and the taper's ramp included.
       for (let x = op.x0; x <= op.x1; x++) {
         const c = op.at(x);
-        const skin = c.Bl + lower(x, c.Bl, 0)[1];
-        expect(skin).toBeGreaterThanOrEqual(c.Tu + upper(x, c.Tu, 0)[1] - 1e-9);
+        const skin = c.Bl + lower(x, c.Bl)[1];
+        expect(skin).toBeGreaterThanOrEqual(c.Tu + upper(x, c.Tu)[1] - 1e-9);
         expect(skin).toBeLessThanOrEqual(
-          c.lineTop + upper(x, c.lineTop, 0)[1] + 1e-9,
+          c.lineTop + upper(x, c.lineTop)[1] + 1e-9,
         );
       }
     });
@@ -370,77 +364,16 @@ describe("mouth.ts: the fold", () => {
     for (const x of [469, 530]) {
       const c = op.at(x);
       const { squash } = op.line(x)!;
-      for (const v of [0, 0.3, 0.7, 1]) {
-        // The bottom edge moves by the closed taper alone, toward the
-        // thinned line's centre row.
-        expect(upper(x, c.Tu, v)[1]).toBeCloseTo(
-          ((1 - v) * (1 - squash) * UPPER_THIN * c.lineH) / 2,
-          9,
-        );
-      }
-      // The skin lands under the line (the landing contract, not stillness).
-      expect(c.Bl + lower(x, c.Bl, 0)[1]).toBeCloseTo(c.seam + c.overlap, 9);
-      expect(c.T + inner(x, c.T, 0)[1]).toBeCloseTo(c.seam + c.overlap, 9);
-      expect(c.Bb + inner(x, c.Bb, 0)[1]).toBeCloseTo(c.seam + c.overlap, 9);
-      expect(c.T + inner(x, c.T, 0.05)[1]).toBeLessThanOrEqual(c.lineTop);
-    }
-  });
-
-  it("is the art as drawn at v 1 but for the thin", () => {
-    for (const o of [{}, { underLine: true }] as LipOptions[]) {
-      const op = mouthOpening(lips(o));
-      const [upper, lower, inner] = (
-        ["lip_upper", "lip_lower", "mouth_inner"] as const
-      ).map((r) => mouthFold(r, op));
-      for (const x of COLS) {
-        const { T, Tu } = op.at(x);
-        for (const y of [T, Tu, Tu - 2]) {
-          const thin = -(1 - UPPER_THIN) * Math.max(0, y - Tu);
-          // The interior: zero at and below the line's bottom, the thin above
-          // it (its top on `underLine`, up inside the line's ink).
-          expect(inner(x, y, 1)[0]).toBe(0);
-          expect(inner(x, y, 1)[1]).toBeCloseTo(thin, 9);
-          expect(lower(x, y, 1)[0]).toBe(0);
-          expect(lower(x, y, 1)[1]).toBeCloseTo(0, 9);
-          // The line's column is squashed toward its bottom as a whole.
-          expect(upper(x, y, 1)[0]).toBe(0);
-          expect(upper(x, y, 1)[1]).toBeCloseTo(
-            -(1 - UPPER_THIN) * (y - Tu),
-            9,
-          );
-        }
-      }
-    }
-  });
-
-  it("thins the stack above the line's bottom at every key", () => {
-    const op = mouthOpening(lips());
-    const upper = mouthFold("lip_upper", op);
-    for (const x of COLS) {
-      const c = op.at(x);
-      expect(upper(x, c.Tu, 1)[1]).toBeCloseTo(0, 9);
-      expect(upper(x, c.lineTop, 1)[1]).toBeCloseTo(
-        -(1 - UPPER_THIN) * c.lineH,
+      // The bottom edge moves by the taper alone, toward the thinned line's
+      // centre row.
+      expect(upper(x, c.Tu)[1]).toBeCloseTo(
+        ((1 - squash) * UPPER_THIN * c.lineH) / 2,
         9,
       );
-      // Where the closed key does not taper, the line keeps the thinned
-      // height at every key.
-      if (op.line(x)!.squash < 1) continue;
-      for (const v of [0, 0.5]) {
-        const height =
-          c.lineTop + upper(x, c.lineTop, v)[1] - (c.Tu + upper(x, c.Tu, v)[1]);
-        expect(height).toBeCloseTo(UPPER_THIN * c.lineH, 9);
-      }
-    }
-    // The interior tucked up inside the line's ink comes down with it.
-    const under = mouthOpening(lips({ underLine: true }));
-    const inner = mouthFold("mouth_inner", under);
-    const line = mouthFold("lip_upper", under);
-    for (const x of COLS) {
-      const c = under.at(x);
-      const top = c.T + inner(x, c.T, 1)[1];
-      expect(top - c.Tu).toBeCloseTo(UPPER_THIN * (c.T - c.Tu), 9);
-      expect(top).toBeLessThan(c.lineTop + line(x, c.lineTop, 1)[1]);
+      // The skin lands under the line (the landing contract, not stillness).
+      expect(c.Bl + lower(x, c.Bl)[1]).toBeCloseTo(c.seam + c.overlap, 9);
+      expect(c.T + inner(x, c.T)[1]).toBeCloseTo(c.seam + c.overlap, 9);
+      expect(c.Bb + inner(x, c.Bb)[1]).toBeCloseTo(c.seam + c.overlap, 9);
     }
   });
 
@@ -451,7 +384,7 @@ describe("mouth.ts: the fold", () => {
     for (const x of COLS) {
       if (Math.abs(x - op.centre) > from) continue;
       const c = op.at(x);
-      expect(c.Tu + upper(x, c.Tu, 0)[1]).toBeCloseTo(c.seam, 9);
+      expect(c.Tu + upper(x, c.Tu)[1]).toBeCloseTo(c.seam, 9);
     }
     // Without hooks the line's box edge is the opening's end column, where
     // the travel is pinned to zero.
@@ -459,8 +392,8 @@ describe("mouth.ts: the fold", () => {
     const shut = mouthFold("lip_upper", bare);
     for (const x of [470, 529]) {
       const c = bare.at(x);
-      const bottom = c.Tu + shut(x, c.Tu, 0)[1];
-      const top = c.lineTop + shut(x, c.lineTop, 0)[1];
+      const bottom = c.Tu + shut(x, c.Tu)[1];
+      const top = c.lineTop + shut(x, c.lineTop)[1];
       expect(top - bottom).toBeCloseTo(END_TAPER * UPPER_THIN * c.lineH, 9);
       expect((top + bottom) / 2).toBeCloseTo(
         c.Tu + (UPPER_THIN * c.lineH) / 2,
@@ -469,67 +402,13 @@ describe("mouth.ts: the fold", () => {
     }
   });
 
-  for (const o of [
-    {},
-    { skinOverlap: true },
-    { underLine: true },
-  ] as LipOptions[]) {
-    it(`keeps the interior between the lips at v 0.5 ${JSON.stringify(o)}`, () => {
-      const op = mouthOpening(lips(o));
-      const upper = mouthFold("lip_upper", op);
-      const lower = mouthFold("lip_lower", op);
-      const inner = mouthFold("mouth_inner", op);
-      for (const x of COLS) {
-        const c = op.at(x);
-        const top = c.T + inner(x, c.T, 0.5)[1];
-        const bottom = c.Bb + inner(x, c.Bb, 0.5)[1];
-        const lineBottom = c.Tu + upper(x, c.Tu, 0.5)[1];
-        const lineTop = c.lineTop + upper(x, c.lineTop, 0.5)[1];
-        const skinTop = c.Bl + lower(x, c.Bl, 0.5)[1];
-        // The top rides w'(1 - v) above the line's bottom, plus the thinned
-        // tuck on `underLine`, under its ink (past the taper's start the
-        // line's bottom rises toward its centre row, so only under its ink).
-        if (op.line(x)!.squash === 1)
-          expect(top - lineBottom).toBeCloseTo(
-            0.5 * c.overlap + 0.5 * UPPER_THIN * (c.T - c.Tu),
-            9,
-          );
-        expect(top).toBeLessThan(lineTop);
-        expect(skinTop - bottom).toBeCloseTo(o.skinOverlap ? 0.5 : 0, 9);
-        expect(top - bottom).toBeCloseTo(
-          (c.H - (1 - UPPER_THIN) * (c.T - c.Tu)) / 2,
-          9,
-        );
-      }
-    });
-  }
-
-  it("scales the interior's height by v, never inverted", () => {
-    for (const o of [{}, { thinLine: true }] as LipOptions[]) {
-      const op = mouthOpening(lips(o));
-      const inner = mouthFold("mouth_inner", op);
-      for (const x of COLS) {
-        const c = op.at(x);
-        for (const v of [0, 0.01, 0.3, 1]) {
-          const height =
-            c.T + inner(x, c.T, v)[1] - (c.Bb + inner(x, c.Bb, v)[1]);
-          expect(height).toBeCloseTo(v * c.H, 9);
-        }
-      }
-    }
-    const thin = mouthOpening(lips({ thinLine: true }));
-    expect(thin.at(499).overlap).toBeCloseTo(UPPER_THIN, 9);
-  });
-
   it("leaves the lower hook still, shapes the line's flick, reads the nearest column for the interior", () => {
     const op = mouthOpening(lips());
     const upper = mouthFold("lip_upper", op);
     const lower = mouthFold("lip_lower", op);
     const inner = mouthFold("mouth_inner", op);
-    for (const v of [0, 0.3, 0.7, 1]) {
-      expect(lower(466, -98, v)).toEqual([0, 0]);
-      expect(inner(466, op.at(470).T, v)).toEqual(inner(470, op.at(470).T, v));
-    }
+    expect(lower(466, -98)).toEqual([0, 0]);
+    expect(inner(466, op.at(470).T)).toEqual(inner(470, op.at(470).T));
     // The hooks' ink spans rows 590..596: model y −96 (bottom) to −90 (top).
     const [bottom, top] = [-96, -90];
     // Each hook column with its opening's end boundary, x0 or x1 + 1.
@@ -537,14 +416,9 @@ describe("mouth.ts: the fold", () => {
       [466, 470],
       [533, 530],
     ]) {
-      // At 1 the thin alone: the top comes down, the bottom stays, no pull.
-      const [b1, t1] = [upper(x, bottom, 1), upper(x, top, 1)];
-      for (const p of [b1, t1]) expect(p[0]).toBeCloseTo(0, 9);
-      expect(b1[1]).toBeCloseTo(0, 9);
-      expect(t1[1]).toBeCloseTo(-(1 - UPPER_THIN) * 6, 9);
-      // At 0 pulled toward the corner and squashed about its thinned centre
-      // row; no travel.
-      const [b0, t0] = [upper(x, bottom, 0), upper(x, top, 0)];
+      // Pulled toward the corner and squashed about its thinned centre row;
+      // no travel.
+      const [b0, t0] = [upper(x, bottom), upper(x, top)];
       for (const p of [b0, t0])
         expect(p[0]).toBeCloseTo((1 - FLICK_PULL) * (end - x), 9);
       expect(top + t0[1] - (bottom + b0[1])).toBeCloseTo(
@@ -561,7 +435,7 @@ describe("mouth.ts: the fold", () => {
     const margin = mouthOpening(lips({ grown: true }));
     const grownFold = mouthFold("lip_upper", margin);
     expect(margin.line(536)).toBeUndefined();
-    expect(grownFold(536, top, 0)[1]).toBeCloseTo(grownFold(535, top, 0)[1], 9);
+    expect(grownFold(536, top)[1]).toBeCloseTo(grownFold(535, top)[1], 9);
   });
 
   it("rides the teeth on the line and the tongue on the interior's bottom, rigid per column", () => {
@@ -571,64 +445,48 @@ describe("mouth.ts: the fold", () => {
     ).map((r) => mouthFold(r, op));
     for (const x of COLS) {
       const c = op.at(x);
-      for (const v of [0, 0.3, 0.7, 1]) {
-        // The line's travel alone at its bottom edge: lip_upper's own move
-        // there wherever the closed key does not taper it.
-        expect(teeth(x, c.Tu, v)[1]).toBeCloseTo((c.seam - c.Tu) * (1 - v), 9);
-        if (op.line(x)!.squash === 1)
-          expect(teeth(x, c.Tu, v)[1]).toBeCloseTo(upper(x, c.Tu, v)[1], 9);
-        // Rigid below the line's bottom: one number down the column.
-        for (const y of [c.Tu - 1, c.Tu - 5, c.Bb])
-          expect(teeth(x, y, v)).toEqual(teeth(x, c.Tu, v));
-        // The interior's bottom edge's travel, at any row.
-        expect(tongue(x, c.Bb, v)[1]).toBeCloseTo(inner(x, c.Bb, v)[1], 9);
-        expect(tongue(x, c.Tu - 3, v)).toEqual(tongue(x, c.Bb, v));
-        expect(teeth(x, c.Tu, v)[0]).toBe(0);
-        expect(tongue(x, c.Bb, v)[0]).toBe(0);
-      }
-      // At 1 nothing moves at or below the line's bottom; above it the
-      // stack's thin, which the tongue never reaches.
-      for (const y of [c.Tu, c.Tu - 2, c.Bb]) {
-        expect(teeth(x, y, 1)[1]).toBeCloseTo(0, 9);
-        expect(tongue(x, y, 1)[1]).toBeCloseTo(0, 9);
-      }
-      expect(teeth(x, c.Tu + 2, 1)[1]).toBeCloseTo(-(1 - UPPER_THIN) * 2, 9);
+      // The line's travel alone at its bottom edge: lip_upper's own move
+      // there wherever the taper leaves it.
+      expect(teeth(x, c.Tu)[1]).toBeCloseTo(c.seam - c.Tu, 9);
+      if (op.line(x)!.squash === 1)
+        expect(teeth(x, c.Tu)[1]).toBeCloseTo(upper(x, c.Tu)[1], 9);
+      // Rigid below the line's bottom: one number down the column.
+      for (const y of [c.Tu - 1, c.Tu - 5, c.Bb])
+        expect(teeth(x, y)[1]).toBeCloseTo(teeth(x, c.Tu)[1], 9);
+      // The interior's bottom edge's travel, at any row.
+      expect(tongue(x, c.Bb)[1]).toBeCloseTo(inner(x, c.Bb)[1], 9);
+      expect(tongue(x, c.Tu - 3)).toEqual(tongue(x, c.Bb));
+      expect(teeth(x, c.Tu)[0]).toBe(0);
+      expect(tongue(x, c.Bb)[0]).toBe(0);
     }
     // Off the opening, the nearest column.
-    for (const v of [0, 0.5, 1]) {
-      const [a, b] = [op.at(470), op.at(529)];
-      expect(teeth(466, a.Tu + 1, v)).toEqual(teeth(470, a.Tu + 1, v));
-      expect(teeth(533, b.Tu + 1, v)).toEqual(teeth(529, b.Tu + 1, v));
-      expect(tongue(466, a.Bb, v)).toEqual(tongue(470, a.Bb, v));
-      expect(tongue(533, b.Bb, v)).toEqual(tongue(529, b.Bb, v));
-    }
-    // The teeth from the interior's top, up inside the line's ink: their top
-    // lands where the interior's does at 1, and rides the line's bottom by
-    // that thinned height at every key.
+    const [a, b] = [op.at(470), op.at(529)];
+    expect(teeth(466, a.Tu + 1)).toEqual(teeth(470, a.Tu + 1));
+    expect(teeth(533, b.Tu + 1)).toEqual(teeth(529, b.Tu + 1));
+    expect(tongue(466, a.Bb)).toEqual(tongue(470, a.Bb));
+    expect(tongue(533, b.Bb)).toEqual(tongue(529, b.Bb));
+    // The teeth from the interior's top, up inside the line's ink, ride the
+    // line's bottom by that thinned height.
     const under = mouthOpening(lips({ underLine: true, inside: true }));
-    const [line, cavity, top] = (
-      ["lip_upper", "mouth_inner", "mouth_teeth"] as const
-    ).map((r) => mouthFold(r, under));
+    const [line, top] = (["lip_upper", "mouth_teeth"] as const).map((r) =>
+      mouthFold(r, under),
+    );
     for (const x of COLS) {
       const c = under.at(x);
       expect(c.T).toBe(c.Tu + 1);
-      expect(c.T + top(x, c.T, 1)[1]).toBeCloseTo(
-        c.T + cavity(x, c.T, 1)[1],
+      if (under.line(x)!.squash < 1) continue;
+      expect(c.T + top(x, c.T)[1] - (c.Tu + line(x, c.Tu)[1])).toBeCloseTo(
+        UPPER_THIN * (c.T - c.Tu),
         9,
       );
-      if (under.line(x)!.squash < 1) continue;
-      for (const v of [0, 0.5])
-        expect(
-          c.T + top(x, c.T, v)[1] - (c.Tu + line(x, c.Tu, v)[1]),
-        ).toBeCloseTo(UPPER_THIN * (c.T - c.Tu), 9);
     }
   });
 });
 
-describe("drivers.ts: the shared mouth frame", () => {
+describe("drivers.ts: the mouth without a lip set", () => {
   const box = { x0: -30, x1: 30, y0: -10, y1: 8 };
   const mesh = gridMesh(6, 2);
-  it("defaults to the part's own box, as the legacy mouth had it", () => {
+  it("bends and widens about its own box", () => {
     // The corner (x1, row 0) at Form 1 and at full open, from the formulas.
     const corner = 6;
     const form = mouthForm(mesh, box).keyforms.find((f) => f.value === 1)!;
@@ -642,28 +500,6 @@ describe("drivers.ts: the shared mouth frame", () => {
       (AMPLITUDE.mouthOpenWidth - 1) * 30,
       3,
     );
-    expect(mouthForm(mesh, box)).toEqual(
-      mouthForm(mesh, box, mouthFrameOf(box)),
-    );
-    expect(mouthWiden(mesh, box)).toEqual(
-      mouthWiden(mesh, box, mouthFrameOf(box)),
-    );
-  });
-
-  it("moves a vertex at the same x the same, whatever the box", () => {
-    const frame = { c: 5, half: 35, amp: 4 };
-    const other = { x0: -10, x1: 40, y0: -20, y1: 10 };
-    const offsets = (b: typeof box, m: typeof mesh, make: typeof mouthForm) => {
-      const i = meshPoints(m, b).findIndex(([x]) => Math.abs(x - 10) < 1e-3);
-      const k = make(m, b, frame).keyforms.find((f) => f.value === 1)!.offsets;
-      return [k[2 * i] * bw(b), k[2 * i + 1] * bh(b)];
-    };
-    for (const make of [mouthForm, mouthWiden]) {
-      const a = offsets(box, mesh, make);
-      const b = offsets(other, gridMesh(5, 2), make);
-      expect(a[0]).toBeCloseTo(b[0], 2);
-      expect(a[1]).toBeCloseTo(b[1], 2);
-    }
   });
 });
 
@@ -730,7 +566,7 @@ describe("mouth.ts: knots and meshes", () => {
       for (const role of ["lip_upper", "lip_lower"] as const) {
         const box = boxOfLayer(set.get(role)!);
         const { mesh, xs } = mouthMesh(box, r.knots);
-        const warp = mouthFoldWarp(role, mesh, xs, box, r.opening);
+        const [warp] = mouthPart(role, set.get(role)!, r).warps;
         const at = (j: number): [number, number] => {
           const o = warp.keyforms[0].offsets;
           return [o[2 * j] * bw(box), o[2 * j + 1] * bh(box)];
@@ -741,8 +577,8 @@ describe("mouth.ts: knots and meshes", () => {
           const col = x + 500;
           // The knots on x1 and x1 + 1 both sample the last column.
           const c = col === x1 + 1 ? x1 : col;
-          expect(at(j)[0]).toBeCloseTo(fold(c, y, 0)[0], 2);
-          expect(at(j)[1]).toBeCloseTo(fold(c, y, 0)[1], 2);
+          expect(at(j)[0]).toBeCloseTo(fold(c, y)[0], 2);
+          expect(at(j)[1]).toBeCloseTo(fold(c, y)[1], 2);
           if (role === "lip_lower" && (col < x0 || col > x1 + 1))
             expect(at(j)[1]).toBeCloseTo(0, 9);
         });
@@ -857,8 +693,9 @@ describe("mouth.ts: knots and meshes", () => {
   it("samples the same column on every part for one knot", () => {
     for (const role of LIP_ROLES) {
       const box = boxOfLayer(map.get(role)!);
-      const { mesh, xs } = mouthMesh(box, rig.knots);
-      const warp = mouthFoldWarp(role, mesh, xs, box, rig.opening);
+      const { xs } = mouthMesh(box, rig.knots);
+      const { mesh, warps } = mouthPart(role, map.get(role)!, rig);
+      const [warp] = warps;
       const n = xs.length;
       const j = xs.indexOf(-20);
       expect(j).toBeGreaterThanOrEqual(0);
@@ -866,8 +703,8 @@ describe("mouth.ts: knots and meshes", () => {
       const y = meshPoints(mesh, box)[i][1];
       const dy = warp.keyforms[0].offsets[2 * i + 1] * bh(box);
       const fold = mouthFold(role, rig.opening);
-      expect(dy).toBeCloseTo(fold(480, y, 0)[1], 1);
-      expect(Math.abs(dy - fold(479, y, 0)[1])).toBeGreaterThan(0.1);
+      expect(Math.abs(dy - fold(480, y)[1])).toBeLessThan(0.05);
+      expect(Math.abs(dy - fold(479, y)[1])).toBeGreaterThan(0.1);
     }
   });
 
@@ -934,57 +771,51 @@ describe("the lip set on the bust", () => {
     }
   });
 
-  it("declares MouthOpen and MouthForm and keeps the mouth expressions", () => {
-    const ids = model.parameters.map((p) => p.id);
-    expect(ids).toContain(P.MouthOpen);
-    expect(ids).toContain(P.MouthForm);
+  it("declares the mouth's five parameters, a legacy mouth its two, and keeps the open expressions", () => {
+    const declared = (m: typeof model) =>
+      m.parameters.map((p) => p.id).filter((id) => id.startsWith("ParamMouth"));
+    expect(declared(legacyModel)).toEqual([P.MouthOpen, P.MouthForm]);
+    expect(declared(model)).toEqual([
+      P.MouthOpen,
+      P.MouthForm,
+      P.MouthWidth,
+      P.MouthX,
+      P.MouthCorner,
+    ]);
     const terms = (m: typeof model, id: string) =>
       m.expressions!.find((e) => e.id === id)!.parameters;
     for (const id of ["laugh", "surprised"]) {
-      expect(terms(model, id)).toEqual(terms(legacyModel, id));
+      expect(
+        terms(model, id).filter((t) => t.parameter !== P.MouthWidth),
+      ).toEqual(terms(legacyModel, id));
       expect(terms(model, id).map((t) => t.parameter)).toContain(P.MouthOpen);
     }
   });
 
-  it("leaves the fold at 1 the thin alone, and the stack there the art thinned at its drawn width", () => {
+  it("is the art as drawn at 1 but for the thin", () => {
     const op = rig.opening;
-    /** A vertex's thin at its knot's column: the line's whole column toward
-     *  its bottom (the box's margin past the last hook reads the hook), the
-     *  interior's rows above `Tu`, the skin none. */
-    const thinOf = (role: string, x: number, y: number) => {
-      const col = Math.round(x + 500);
-      if (role === "lip_lower") return 0;
-      if (role === "mouth_inner") {
-        const { Tu } = op.at(col);
-        return -(1 - UPPER_THIN) * Math.max(0, y - Tu);
-      }
-      const line =
-        op.line(col === op.x1 + 1 ? op.x1 : col) ?? op.line(col - 1)!;
-      return -(1 - UPPER_THIN) * (y - line.bottom);
-    };
     for (const role of LIP_ROLES) {
-      const fold = part(role).warps!.find(
-        (w) =>
-          w.parameter === P.MouthOpen &&
-          w.keyforms[0].offsets.some((o) => o !== 0),
-      )!;
-      expect(fold.keyforms[1].value).toBe(1);
-      const box = boxOf(role);
-      const one = fold.keyforms[1].offsets;
       const at = landed(role, { [P.MouthOpen]: 1 });
       let moved = 0;
       rest(role).forEach(([x, y], i) => {
-        const thin = thinOf(role, x, y);
-        if (thin !== 0) moved++;
-        expect(one[2 * i]).toBe(0);
-        near(one[2 * i + 1] * bh(box), thin);
+        const col = columnOfKnot(x, op);
         near(at[i][0], x);
-        near(at[i][1], y + thin);
+        // The line's whole column comes down toward its bottom (the box's
+        // margin past the last hook reads the hook), and the interior's row
+        // under its ink with it; the skin stays.
+        if (role === "lip_lower") return near(at[i][1], y);
+        if (role === "lip_upper") {
+          const line = op.line(col) ?? op.line(col - 1)!;
+          near(at[i][1], y - (1 - UPPER_THIN) * (y - line.bottom));
+          return moved++;
+        }
+        // Its rows run along the smooth fit of its edges; where the opening
+        // closes up they keep a px of height at rest, which goes.
+        const thin = y - at[i][1];
+        expect(thin).toBeGreaterThan(-1);
+        expect(thin).toBeLessThan((1 - UPPER_THIN) * (op.at(col).lineH + 1));
       });
-      // The line's rows off its bottom, the interior's top row where it
-      // stands above a lower column's `Tu`; never the skin.
-      if (role === "lip_lower") expect(moved).toBe(0);
-      else expect(moved).toBeGreaterThan(0);
+      if (role === "lip_upper") expect(moved).toBeGreaterThan(0);
     }
   });
 
@@ -992,10 +823,12 @@ describe("the lip set on the bust", () => {
     const inner = column("mouth_inner");
     const shut = landed("mouth_inner", { [P.MouthOpen]: 0 });
     const r = rest("mouth_inner");
-    expect(r[inner[0]][1]).toBeCloseTo(col.T, 6);
-    expect(r[inner[inner.length - 1]][1]).toBeCloseTo(col.Bb, 6);
-    near(shut[inner[0]][1], col.seam + col.overlap);
-    near(shut[inner[inner.length - 1]][1], col.seam + col.overlap);
+    // From up under the line to past the opening's bottom, shut to a line: a
+    // hair apart per row, for the offsets' rounding.
+    expect(r[inner[0]][1]).toBeGreaterThanOrEqual(col.T);
+    expect(r[inner[inner.length - 1]][1]).toBeLessThanOrEqual(col.Bb);
+    for (const i of inner)
+      expect(Math.abs(shut[i][1] - (col.seam + col.overlap))).toBeLessThan(0.1);
     const upper = landed("lip_upper", { [P.MouthOpen]: 0 });
     const lower = landed("lip_lower", { [P.MouthOpen]: 0 });
     expect(column("lip_upper").length).toBeGreaterThan(1);
@@ -1019,25 +852,34 @@ describe("the lip set on the bust", () => {
     }
   });
 
-  it("keeps the skin's top on the interior's bottom half way open", () => {
-    const params = { [P.MouthOpen]: 0.5 };
-    const skin = landed("lip_lower", params);
+  it("keeps the skin's top on the interior's bottom at every opening", () => {
     const r = rest("lip_lower");
     const idx = column("lip_lower");
     const j = idx.findIndex((i, k) => k > 0 && r[i][1] <= col.Bl);
     const [a, b] = [idx[j - 1], idx[j]];
     const t = (r[a][1] - col.Bl) / (r[a][1] - r[b][1]);
-    const skinTop = skin[a][1] + t * (skin[b][1] - skin[a][1]);
-    const inner = landed("mouth_inner", params);
-    const bottom = column("mouth_inner").slice(-1)[0];
-    expect(Math.abs(skinTop - inner[bottom][1])).toBeLessThan(0.1);
+    // The interior's second row from the bottom is its lower outline's edge.
+    const edge = column("mouth_inner").slice(-2)[0];
+    for (const params of [0.1, 0.3, 0.5, 0.8, 1].flatMap((open) => [
+      { [P.MouthOpen]: open },
+      { [P.MouthOpen]: open, [P.MouthForm]: 1 },
+      { [P.MouthOpen]: open, [P.MouthWidth]: -1 },
+      { [P.MouthOpen]: open, [P.MouthWidth]: 1 },
+    ])) {
+      const skin = landed("lip_lower", params);
+      const skinTop = skin[a][1] + t * (skin[b][1] - skin[a][1]);
+      const inner = landed("mouth_inner", params);
+      // Over it, by the overlap of the drawing at most.
+      expect(skinTop - inner[edge][1]).toBeGreaterThan(-0.3);
+      expect(skinTop - inner[edge][1]).toBeLessThan(0.3);
+    }
   });
 
-  it("moves the three parts alike under MouthForm", () => {
+  it("moves the three parts alike under MouthForm on a shut mouth", () => {
     for (const form of [-1, 1]) {
       const deltas = LIP_ROLES.flatMap((role) => {
-        const a = landed(role, { [P.MouthOpen]: 1, [P.MouthForm]: form });
-        const b = landed(role, { [P.MouthOpen]: 1 });
+        const a = landed(role, { [P.MouthForm]: form });
+        const b = landed(role, {});
         return column(role).map((i) => [a[i][0] - b[i][0], a[i][1] - b[i][1]]);
       });
       expect(Math.abs(deltas[0][1])).toBeGreaterThan(0.1);
@@ -1103,116 +945,31 @@ describe("the lip set's inside parts on the bust", () => {
     expect(() => parseIkiModel(model)).not.toThrow();
   });
 
-  it("meshes them on the knots and moves them with the interior under MouthForm, the teeth's bottom edge held on a smile", () => {
-    const innerPts = meshPoints(
-      part("mouth_inner").mesh!,
-      boxOf("mouth_inner"),
-    );
-    // The bend at the mouth's centre, which every part takes whole.
-    const drop = -0.3 * rig.frame.amp;
-    for (const role of INSIDE) {
-      const { mesh, xs } = mouthMesh(boxOf(role), rig.knots);
-      expect(part(role).mesh).toEqual(mesh);
-      const pts = meshPoints(part(role).mesh!, boxOf(role));
-      for (const form of [-1, 1]) {
-        const mine = keyform(role, P.MouthForm, form);
-        const theirs = keyform("mouth_inner", P.MouthForm, form);
-        let shared = 0;
-        const shares = new Set<number>();
-        pts.forEach(([x, y], i) => {
-          const j = innerPts.findIndex(([ix]) => Math.abs(ix - x) < 1e-3);
-          if (j < 0) return;
-          shared++;
-          expect(Math.abs(mine[i][0] - theirs[j][0])).toBeLessThan(1e-2);
-          // The fixture's teeth: two rows under the opening's top.
-          const col = Math.min(
-            OPENING.x1,
-            Math.max(OPENING.x0, columnOfKnot(xs[i % xs.length], op)),
-          );
-          const bottom = 500 - (topRow(col) + 2);
-          const share =
-            role === "mouth_teeth" && form === 1
-              ? Math.min(1, Math.max(0, (y - bottom) / 2))
-              : 1;
-          shares.add(share);
-          const dy = drop * form + share * (theirs[j][1] - drop * form);
-          expect(Math.abs(mine[i][1] - dy)).toBeLessThan(1e-2);
-        });
-        expect(shared).toBeGreaterThan(0);
-        // Smiling, the teeth's top goes with the line and their bottom holds.
-        if (role === "mouth_teeth" && form === 1) {
-          expect(shares).toContain(0);
-          expect(shares).toContain(1);
-        } else expect([...shares]).toEqual([1]);
-      }
-    }
-    // In px, at the teeth's first column: on a smile the bottom vertex only
-    // drops with the centre while the top one rises; on a frown they move as
-    // one.
-    const cols = mouthMesh(boxOf("mouth_teeth"), rig.knots).xs.length;
-    const smile = keyform("mouth_teeth", P.MouthForm, 1);
-    const frown = keyform("mouth_teeth", P.MouthForm, -1);
-    const [top, bottom] = [0, smile.length - cols];
-    expect(smile[bottom][1]).toBeCloseTo(drop, 2);
-    expect(smile[top][1]).toBeGreaterThan(smile[bottom][1] + 1);
-    expect(frown[top][1]).toBeCloseTo(frown[bottom][1], 6);
+  it("meshes them on the knots", () => {
+    for (const role of INSIDE)
+      expect(part(role).mesh).toEqual(mouthMesh(boxOf(role), rig.knots).mesh);
   });
 
-  it("reads the teeth's share off their own paint: a column without any as its left neighbour, a layer without runs as its crop", () => {
-    const layer = byRole.get("mouth_teeth")!;
-    // One knot per call: the knot at model x samples canvas column x + 500.
-    const share = (l: LayerInput, col: number, y: number) =>
-      teethLift(l, [col - 500], op)([col - 500, y], 0);
-    // Two rows of paint under the opening's top: rows 592..594 at the centre
-    // (model y -92..-94), 594..596 at the ends.
-    expect([-92, -93, -94, -96].map((y) => share(layer, 500, y))).toEqual([
-      1, 0.5, 0, 0,
-    ]);
-    expect([-92, -94, -95, -96].map((y) => share(layer, 470, y))).toEqual([
-      1, 1, 0.5, 0,
-    ]);
-    // The paint steps down a row from column 514 to 515.
-    expect(share(layer, 514, -94)).toBe(0);
-    expect(share(layer, 515, -94)).toBe(0.5);
-    expect(
-      share(
-        cut(layer, 515, () => true),
-        515,
-        -94,
-      ),
-    ).toBe(0);
-    const { rowRuns: _runs, ...bare } = layer;
-    expect([-92, -94, -96].map((y) => share(bare, 500, y))).toEqual([
-      1, 0.5, 0,
-    ]);
-  });
-
-  it("leaves MouthOpen at 1 the thin alone and closes each column by one travel", () => {
+  it("leaves them as drawn at 1 and closes each column by one travel", () => {
     for (const role of INSIDE) {
       const { xs } = mouthMesh(boxOf(role), rig.knots);
       const pts = meshPoints(part(role).mesh!, boxOf(role));
       const one = keyform(role, P.MouthOpen, 1);
       const zero = keyform(role, P.MouthOpen, 0);
-      const box = boxOf(role);
-      let moved = 0;
       pts.forEach(([, y], i) => {
         const c = op.at(columnOfKnot(xs[i % xs.length], op));
-        const thin = -(1 - UPPER_THIN) * Math.max(0, y - c.Tu);
         expect(one[i][0]).toBe(0);
-        expect(Math.abs(one[i][1] - thin)).toBeLessThan(1e-2);
-        if (thin !== 0) {
-          moved++;
-          // Only the teeth's top row stands above a lower column's line.
-          expect(role).toBe("mouth_teeth");
-          expect(y).toBeCloseTo(box.y1, 6);
-        }
+        // Off the integer-row reads by the smooth fits' share of a row.
+        expect(Math.abs(one[i][1])).toBeLessThan(0.75);
+        const thin =
+          role === "mouth_teeth"
+            ? -(1 - UPPER_THIN) * Math.max(0, y - c.Tu)
+            : 0;
         const travel =
           role === "mouth_teeth" ? c.seam - c.Tu : c.seam + c.overlap - c.Bb;
         expect(zero[i][0]).toBe(0);
-        expect(Math.abs(zero[i][1] - one[i][1] - travel)).toBeLessThan(1e-2);
+        expect(Math.abs(zero[i][1] - thin - travel)).toBeLessThan(1e-2);
       });
-      if (role === "mouth_teeth") expect(moved).toBeGreaterThan(0);
-      else expect(moved).toBe(0);
     }
   });
 });
@@ -1290,7 +1047,15 @@ describe("the lip set on the bust: what the mouth shows composited", () => {
         }),
       );
     const opening = mouthOpening(byRole);
-    const upper = mouthFold("lip_upper", opening);
+    /** Where a rest point of `tris` lands: in the triangle that holds it. */
+    const land = (tris: Tri[], p: [number, number]): number => {
+      for (const t of tris) {
+        const w = bary(p, t.rest);
+        if (w !== undefined)
+          return w.reduce((sum, wi, i) => sum + wi * t.at[i][1], 0);
+      }
+      throw new Error(`no triangle holds ${p}`);
+    };
     /** Every sample (0.25 px grid, off the knots' lines) whose interior weight exceeds `eps`, with
      *  its column's landed line top. */
     return (v: number, eps: number) => {
@@ -1319,7 +1084,7 @@ describe("the lip set on the bust: what the mouth shows composited", () => {
           out.push({
             at: p,
             weight,
-            lineTop: c.lineTop + upper(col, c.lineTop, v)[1],
+            lineTop: land(tUp, [col + 0.5 - 500, c.lineTop]),
           });
         }
       return out;
@@ -1521,10 +1286,11 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
   ) => {
     const rig = buildMouthRig(set, cm);
     const box = boxOfLayer(set.get(role)!);
-    const { mesh, xs } = mouthMesh(box, rig.knots);
+    const { xs } = mouthMesh(box, rig.knots);
+    const { mesh, warps } = mouthPart(role, set.get(role)!, rig);
     return {
       box,
-      warp: mouthFoldWarp(role, mesh, xs, box, rig.opening, rig.shift),
+      warp: warps[0],
       at: meshPoints(mesh, box).map(
         ([, y], i) => [columnOfKnot(xs[i % xs.length], op), y] as const,
       ),
@@ -1596,49 +1362,51 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     }
   });
 
-  it("leaves stops 0 and 1 as they are for a line laid on the closed centre", () => {
+  it("leaves every stop as it is for a line laid on the closed centre", () => {
     const line = lineOf(() => 0);
     for (const role of ROLES) {
       const without = warpOf(role).warp;
       const withLine = warpOf(role, { line }).warp;
-      expect(without.keyforms.map((k) => k.value)).toEqual([0, 1]);
-      for (const [j, v] of [
-        [0, 0],
-        [1, 1],
-      ]) {
-        const k = withLine.keyforms.find((f) => f.value === v)!;
+      expect(withLine.keyforms.map((k) => k.value)).toEqual(MOUTH_OPENS);
+      withLine.keyforms.forEach((k, j) =>
         k.offsets.forEach((o, i) =>
+          // A step of the offsets' rounding at most.
           expect(Math.abs(o - without.keyforms[j].offsets[i])).toBeLessThan(
-            1e-6,
+            1.01e-4,
           ),
-        );
-      }
+        ),
+      );
     }
   });
+
+  /** The share of the curvature a MouthOpen stop keeps. */
+  const shareAt = (v: number) =>
+    CLOSED_MOUTH_EASE.find(([open]) => open === v)?.[1] ?? 0;
 
   it("adds the straight part at every stop and the stop's share of the curvature, the flick taking the nearest end's", () => {
     const line = lineOf(down);
     for (const role of ROLES) {
-      const fold = mouthFold(role, op);
+      const plain = warpOf(role).warp;
       const { box, warp, at } = warpOf(role, { line });
       expect(warp.parameter).toBe(P.MouthOpen);
-      expect(warp.keyforms.map((k) => k.value)).toEqual([0, 0.1, 0.2, 0.3, 1]);
+      expect(warp.keyforms.map((k) => k.value)).toEqual(MOUTH_OPENS);
       warp.keyforms.forEach((k, s) => {
-        const share = CLOSED_MOUTH_EASE[s][1];
-        at.forEach(([col, y], i) => {
+        const share = shareAt(k.value);
+        const added = (i: number, size: number) =>
+          (k.offsets[i] - plain.keyforms[s].offsets[i]) * size;
+        at.forEach(([col], i) => {
           const e = split(col);
-          const [dx, dy] = fold(col, y, k.value);
-          expect(k.offsets[2 * i] * bw(box)).toBeCloseTo(dx, 2);
-          expect(k.offsets[2 * i + 1] * bh(box)).toBeCloseTo(
-            dy - e.straight - share * e.curve,
-            2,
-          );
+          expect(added(2 * i, bw(box))).toBeCloseTo(0, 2);
+          expect(
+            Math.abs(added(2 * i + 1, bh(box)) + e.straight + share * e.curve),
+          ).toBeLessThan(0.01);
           // Past the opening (the hooks, the line's flick): the end's shift.
           if (col < op.x0 || col > op.x1)
-            expect(k.offsets[2 * i + 1] * bh(box)).toBeCloseTo(
-              dy - down(col < op.x0 ? op.x0 : op.x1),
-              2,
-            );
+            expect(
+              Math.abs(
+                added(2 * i + 1, bh(box)) + down(col < op.x0 ? op.x0 : op.x1),
+              ),
+            ).toBeLessThan(0.01);
         });
       });
     }
@@ -1647,17 +1415,18 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
   it("holds the corners: at the line's end columns the added shift is the same at every stop", () => {
     const line = lineOf(down);
     for (const role of ROLES) {
-      const fold = mouthFold(role, op);
+      const plain = warpOf(role).warp;
       const { box, warp, at } = warpOf(role, { line });
       let ends = 0;
-      at.forEach(([col, y], i) => {
+      at.forEach(([col], i) => {
         if (col !== op.x0 && col !== op.x1) return;
         ends++;
-        const added = warp.keyforms.map(
-          (k) => k.offsets[2 * i + 1] * bh(box) - fold(col, y, k.value)[1],
-        );
-        for (const a of added) expect(a).toBeCloseTo(added[0], 2);
-        expect(added[0]).toBeCloseTo(-down(col), 2);
+        warp.keyforms.forEach((k, s) => {
+          const added =
+            (k.offsets[2 * i + 1] - plain.keyforms[s].offsets[2 * i + 1]) *
+            bh(box);
+          expect(Math.abs(added + down(col))).toBeLessThan(0.01);
+        });
       });
       expect(ends).toBeGreaterThan(0);
     }
@@ -1681,30 +1450,35 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
   it("lifts a drooping stroke on a drawn smile without squeezing the tip", () => {
     for (const rise of [16, 0, -8]) {
       const { layers, x0, x1, line } = drooping(smile(rise));
-      const { knots, opening, shift } = buildMouthRig(layers, { line });
-      const box = boxOfLayer(layers.get("lip_upper")!);
+      const upper = layers.get("lip_upper")!;
+      const rig = buildMouthRig(layers, { line });
+      const { knots, opening, shift } = rig;
+      const box = boxOfLayer(upper);
       const { mesh, xs } = mouthMesh(box, knots);
-      const warp = mouthFoldWarp("lip_upper", mesh, xs, box, opening, shift);
-      const fold = mouthFold("lip_upper", opening);
-      const points = meshPoints(mesh, box);
+      const [warp] = mouthPart("lip_upper", upper, rig).warps;
+      const [plain] = mouthPart(
+        "lip_upper",
+        upper,
+        buildMouthRig(layers),
+      ).warps;
       for (const [edge, col] of [
         [x0, x0],
         [x1 + 1, x1],
       ]) {
         const i = xs.indexOf(edge - opening.canvasW / 2);
         expect(i).toBeGreaterThanOrEqual(0);
-        for (const k of warp.keyforms) {
-          // Every row gets the same lift.
-          const lift = rise > 0 && k.value < 1 ? 1.5 : 0;
-          for (let j = i; j < points.length; j += xs.length) {
-            const [dx, dy] = fold(col, points[j][1], k.value);
-            expect(k.offsets[2 * j] * bw(box)).toBeCloseTo(dx, 2);
-            expect(k.offsets[2 * j + 1] * bh(box)).toBeCloseTo(
-              dy + shift!.straight(col) + lift,
-              2,
+        warp.keyforms.forEach((k, s) => {
+          // Every row gets the same lift, released from 0.3 to full open.
+          const lift = rise > 0 ? 1.5 * Math.min(1, (1 - k.value) / 0.7) : 0;
+          for (let j = i; j < mesh.vertices.length / 2; j += xs.length) {
+            const added =
+              (k.offsets[2 * j + 1] - plain.keyforms[s].offsets[2 * j + 1]) *
+              bh(box);
+            expect(Math.abs(added - shift!.straight(col) - lift)).toBeLessThan(
+              0.01,
             );
           }
-        }
+        });
       }
     }
   });
@@ -1774,7 +1548,7 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     }
   });
 
-  it("frowns a shut mouth to one depth, whatever line it shuts on, and leaves every other mouth alone", () => {
+  it("frowns a shut mouth to one depth, whatever line it shuts on", () => {
     const { layers, options } = character({ lips: "inside" });
     const { frame } = buildMouthRig(mapOf(layers));
     const mid = (op.x0 + op.x1) / 2;
@@ -1815,22 +1589,6 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
       expect(Math.abs(drop({ [P.MouthForm]: -1 }) - FROWN_DROP)).toBeLessThan(
         0.03,
       );
-      // The bend is on that one corner of the lattice: open, at rest and in a
-      // smile the part's own warps are all there is.
-      const bare = structuredClone(m);
-      for (const p of bare.parts)
-        if (/^(mouth|lip)_/.test(p.id)) delete p.warp2d;
-      for (const params of [
-        {},
-        { [P.MouthForm]: 1 },
-        { [P.MouthOpen]: 1, [P.MouthForm]: -1 },
-      ]) {
-        for (const role of ROLES) {
-          expect(oracle.landVertices(m, role, params)).toEqual(
-            oracle.landVertices(bare, role, params),
-          );
-        }
-      }
     }
   });
 
@@ -1857,7 +1615,7 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     expect(depthOf(full * 0.3) - depthOf(full)).toBeLessThan(2);
   });
 
-  it("changes only the five lip parts' MouthOpen warps and frown on the bust, and the mouth grid as far as they reach, and reports the shift", () => {
+  it("changes only the five lip parts' warps of MouthOpen on the bust, and the mouth grid as far as they reach, and reports the shift", () => {
     const { layers, options } = character({ lips: "inside" });
     const reports: ClosedMouthReport[] = [];
     const rig = (line?: [number, number][]) =>
@@ -1882,8 +1640,9 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
           ? {
               ...p,
               warps: p.warps!.filter((w) => w.parameter !== P.MouthOpen),
-              // The frown is sized to the shut line it bends.
-              warp2d: undefined,
+              // Both are MouthOpen's too: the frown is sized to the shut line
+              // it bends, and a pursed or pulled mouth lies on its chord.
+              warps2d: undefined,
             }
           : p,
       ),
@@ -1899,14 +1658,13 @@ describe("closedMouth: the lip set shut on a drawn line", () => {
     expect(strip(shifted, true)).toEqual(strip(plain, true));
     expect(strip(shifted)).not.toEqual(strip(plain));
     for (const role of ROLES) {
-      const fold = (m: typeof plain) =>
-        m.parts
-          .find((p) => p.id === role)!
-          .warps!.find((w) => w.parameter === P.MouthOpen)!;
-      expect(fold(shifted).keyforms.map((k) => k.value)).toEqual([
-        0, 0.1, 0.2, 0.3, 1,
-      ]);
-      expect(fold(plain).keyforms.map((k) => k.value)).toEqual([0, 1]);
+      for (const m of [shifted, plain])
+        expect(
+          m.parts
+            .find((p) => p.id === role)!
+            .warps!.find((w) => w.parameter === P.MouthOpen)!
+            .keyforms.map((k) => k.value),
+        ).toEqual(MOUTH_OPENS);
     }
   });
 

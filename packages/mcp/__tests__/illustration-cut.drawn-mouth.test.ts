@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import { detectAlphaBbox } from "@ikijs/editor";
 import {
   cutLayersFromIllustration,
   formatCutReport,
@@ -394,5 +395,55 @@ describe("cutLayersFromIllustration keepDrawnLine", () => {
       expect(fs.readdirSync(outside)).toEqual(["mouth_ink.png"]);
       expect(fs.readFileSync(sentinel, "utf8")).toBe("not ours");
     }
+  });
+
+  it("writes the lip layers' crops at twice the pixels of a larger drawing, and drops them with the set", async () => {
+    const large = tmpDir();
+    for (const name of ["mouth_keyed.png", "mouth_interior.png"])
+      await sharp(path.join(lipDir, name))
+        .resize({ width: 480, kernel: "nearest" })
+        .toFile(path.join(large, name));
+    const outputDir = outDir();
+    const cut = (lips: object) =>
+      cutLayersFromIllustration({
+        imagePath: pink,
+        landmarks: landmarks(),
+        outputDir,
+        ...lips,
+      });
+    const r = await cut({
+      mouthKeyed: path.join(large, "mouth_keyed.png"),
+      mouthInterior: path.join(large, "mouth_interior.png"),
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.detailLayers!.map((d) => d.role)).toEqual([
+      "mouth_inner",
+      "mouth_tongue",
+      "mouth_teeth",
+      "lip_lower",
+      "lip_upper",
+    ]);
+    for (const { role, path: file } of r.detailLayers!) {
+      const box = await sharp(r.layers.find((l) => l.role === role)!.path)
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+        .then(({ data, info }) =>
+          detectAlphaBbox(data, info.width, info.height),
+        );
+      const crop = await sharp(file).metadata();
+      expect([crop.width, crop.height], role).toEqual([2 * box!.w, 2 * box!.h]);
+    }
+    const line = formatCutReport(r)
+      .split("\n")
+      .find((l) => l.startsWith("DETAILLAYERS "))!;
+    expect(JSON.parse(line.slice("DETAILLAYERS ".length))).toEqual(
+      r.detailLayers,
+    );
+
+    const without = await cut({});
+    if (!without.ok) throw new Error(without.error);
+    expect(without).not.toHaveProperty("detailLayers");
+    expect(formatCutReport(without)).not.toMatch(/DETAILLAYERS/);
+    expect(fs.readdirSync(path.join(outputDir, "detail"))).toEqual([]);
   });
 });

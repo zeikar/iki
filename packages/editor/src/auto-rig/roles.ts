@@ -52,7 +52,8 @@ export const isLipInsideRole = (role: string): role is LipInsideRole =>
  * shuts it at 0: an eye's sclera, lower lid and drawn upper lash as ITS OWN
  * lid closes (the shut lashes are what show then), and the lip set with its
  * tongue and teeth as the mouth shuts. A fold check exempts
- * these closures; a patch may not land on them.
+ * these closures (the lip set's at every opening: a mouth's cells flatten as
+ * it closes, purses or hides its teeth); a patch may not land on them.
  */
 export const SHUT_BY: ReadonlyMap<string, string> = new Map([
   ["eye_L", P.EyeOpenLeft],

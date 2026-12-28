@@ -19,7 +19,7 @@ import {
   type FoldReport,
   type FoldTarget,
 } from "@ikijs/engine";
-import type { IkiModel } from "@ikijs/format";
+import { StandardParameter, type IkiModel } from "@ikijs/format";
 
 /**
  * The least ratio a shut-pose hit may have and still be a by-design closure.
@@ -59,9 +59,11 @@ export function checkModelFolds(
         );
       }
       const shutBy = SHUT_BY.get(target.id);
-      return (
-        shutBy !== undefined && declared.has(shutBy) && value(shutBy) === 0
-      );
+      if (shutBy === undefined || !declared.has(shutBy)) return false;
+      // A mouth flattens some cell at most openings (its ends meet, a pursed
+      // one's flicks draw in, hidden teeth are a sliver), so only a cell turned
+      // over is a finding there (`CLOSURE_FLOOR`).
+      return shutBy === StandardParameter.MouthOpen || value(shutBy) === 0;
     },
   });
   return reclassInversions(report);
@@ -129,7 +131,7 @@ export function formatFoldReport(
           ? ` off ${raise.parameter}=${raise.drawnAt}`
           : shutBy === undefined
             ? ""
-            : ` at ${shutBy}=0`;
+            : ` at ${closedAt(shutBy, values)}`;
     return [`${t.target.id} ${ratioText(t.expected.ratio)}${at}`];
   });
   if (closures.length > 0) {
@@ -138,6 +140,16 @@ export function formatFoldReport(
     );
   }
   return lines;
+}
+
+/** The settings of a pose that shut a part: its own parameter's, at 0 unless
+ *  the pose says otherwise, and the rest of a mouth's shape. */
+function closedAt(shutBy: string, values: Record<string, number>): string {
+  const { MouthOpen, MouthForm, MouthWidth } = StandardParameter;
+  const shape = shutBy === MouthOpen ? [MouthForm, MouthWidth] : [];
+  return [shutBy, ...shape.filter((p) => values[p])]
+    .map((p) => `${p}=${values[p] ?? 0}`)
+    .join(" ");
 }
 
 /**

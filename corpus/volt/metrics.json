@@ -4,10 +4,10 @@
     "height": 3420
   },
   "partCount": 37,
-  "parameterCount": 35,
-  "atlasBytes": 1194606,
-  "modelBytes": 2651812,
-  "modelSha256": "e0372fd8f04191ecc9e07b423d0d3c53cf77641d1526416ef5531d08fe3acb60",
+  "parameterCount": 38,
+  "atlasBytes": 1214398,
+  "modelBytes": 2966909,
+  "modelSha256": "6ab5543895ebfff609ef53aee84a7a33b179571ae6758e4d854ed59747b1ffc0",
   "turn": {
     "achieved": {
       "eyeShift": 0.201,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2364,
+    "poses": 2408,
     "offenders": [
       {
         "id": "hair_side_L",
@@ -345,7 +345,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 2758,
+    "poses": 2802,
     "parts": [
       {
         "id": "clip",

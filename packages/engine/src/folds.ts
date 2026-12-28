@@ -94,7 +94,7 @@ const CROSSES = [
  * the angle corners: crossing every lattice stop with the 2⁶ corners would
  * swamp the sweep, and this is the corner where two folds of a part meet (the
  * shut line bending into the smile arch). The auto-rig's other lattices (the
- * lid's slant, the frown) are sampled at their own stop pairs alone.
+ * lid's slant, the mouth's shapes) are sampled at their own stop pairs alone.
  */
 const EYE_SMILES = [
   [P.EyeOpenLeft, P.EyeSmileLeft],

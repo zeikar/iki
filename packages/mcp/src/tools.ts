@@ -77,6 +77,7 @@ import { BUST_SIZE, bustPadY } from "./render-poses";
 import {
   LayerSetDecoder,
   cropToBuffer,
+  decodePng,
   renderAtlasToDataUri,
   type AtlasCrop,
 } from "./node-images";
@@ -352,6 +353,21 @@ const STANDARD_PARAMETER_INFO: StandardParameterInfo[] = [
     description: "Mouth form / smile (-1 .. 1).",
   },
   {
+    id: StandardParameter.MouthWidth,
+    description:
+      'Mouth width (-1 .. 1): -1 the lips pursed to a small round "o", +1 pulled apart for an "ee". With MouthOpen it makes the vowels\' shapes.',
+  },
+  {
+    id: StandardParameter.MouthX,
+    description:
+      "The mouth to one side (-1 .. 1). Positive toward the viewer's right.",
+  },
+  {
+    id: StandardParameter.MouthCorner,
+    description:
+      "One corner of the mouth up, a smirk (-1 .. 1): the character's left one above 0, the right one below.",
+  },
+  {
     id: StandardParameter.EyeOpenLeft,
     description:
       "Left eye open (0 closed .. 1 open). Drive with the right eye for a blink.",
@@ -573,6 +589,12 @@ export interface AutoRigLayerInput {
 
 export interface AutoRigInput {
   layers: AutoRigLayerInput[];
+  /** Crops with more pixels than the layers of their roles have
+   *  (`cut_layers_from_illustration`'s and `compose_layers_from_parts`'
+   *  `detailLayers`): each a PNG exactly 2, 3 or 4 times its layer's own alpha
+   *  box, whose pixels go on the atlas in the layer's place. The rig is
+   *  measured off the layers alone. */
+  detailLayers?: AutoRigLayerInput[];
   /** Written as the model's `generator`. The MCP tool passes its own
    *  (`toolGenerator`) and takes none from its caller; absent, the model
    *  carries none, so the same layers give the same bytes across releases. */
@@ -991,7 +1013,23 @@ export async function autoRigFromLayers(
         }
       }
     });
-    const layerCount = layers.length + customEntries.length + eyeFiles.length;
+    const detailInputs: unknown = input.detailLayers;
+    if (detailInputs !== undefined && !Array.isArray(detailInputs)) {
+      throw new AutoRigInputError("detailLayers must be an array");
+    }
+    const detailEntries: AutoRigLayerInput[] = detailInputs ?? [];
+    detailEntries.forEach((entry: unknown, i) => {
+      if (!isPlainObject(entry)) {
+        throw new AutoRigInputError(
+          `detailLayers[${i}] must be a plain object`,
+        );
+      }
+    });
+    const layerCount =
+      layers.length +
+      customEntries.length +
+      eyeFiles.length +
+      detailEntries.length;
     if (layerCount > MAX_LAYERS) {
       throw new AutoRigInputError(
         `too many layers: ${layerCount} > ${MAX_LAYERS}`,
@@ -1066,6 +1104,10 @@ export async function autoRigFromLayers(
       const resolved = resolveInputPath(layer.path);
       return { resolved, fileName: layer.fileName ?? path.basename(resolved) };
     });
+    const detailFiles = detailEntries.map((entry, i) => {
+      const resolved = resolveInputPath(entry.path, `detailLayers[${i}].path`);
+      return { resolved, fileName: entry.fileName ?? path.basename(resolved) };
+    });
     const customPaths = customEntries.map((entry, i) =>
       resolveInputPath(entry.path, `customParts[${i}].path`),
     );
@@ -1132,6 +1174,33 @@ export async function autoRigFromLayers(
       // png.rgba (full-canvas) is dropped at the next iteration — GC reclaims it
       // before the next decode, so peak memory stays ~one canvas + the crops.
       crops.push({ id: role, buffer, width: bbox.w, height: bbox.h });
+    }
+
+    const detailed = new Set<string>();
+    for (const [i, { resolved, fileName }] of detailFiles.entries()) {
+      const at = `detailLayers[${i}] "${fileName}"`;
+      const role = path.basename(fileName, path.extname(fileName));
+      const k = crops.findIndex((c) => c.id === role);
+      if (k < 0) {
+        throw new AutoRigInputError(
+          `${at} names no layer of this set (roles: ${crops.map((c) => c.id).join(", ")})`,
+        );
+      }
+      if (detailed.has(role)) {
+        throw new AutoRigInputError(`${at}: role "${role}" is given twice`);
+      }
+      detailed.add(role);
+      const { width: w, height: h } = crops[k];
+      const { rgba, width, height } = await decodePng(resolved);
+      const scale = width / w;
+      if (![2, 3, 4].includes(scale) || height !== scale * h) {
+        throw new AutoRigInputError(
+          `${at} is ${width}x${height}, not 2, 3 or 4 times its layer's own box, ${w}x${h}: it is a crop of another drawing of the layer. Cut the layers again, or leave detailLayers out after changing a layer by hand`,
+        );
+      }
+      const all = { x: 0, y: 0, w: width, h: height };
+      const buffer = await cropToBuffer(rgba, width, height, all);
+      crops[k] = { id: role, buffer, width, height };
     }
 
     // The custom layers come after the role layers, on the canvas they gave,

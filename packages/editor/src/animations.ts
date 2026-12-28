@@ -75,10 +75,6 @@ function lids(form: number): IkiExpressionParameter[] {
   ];
 }
 
-function mouth(form: number): IkiExpressionParameter {
-  return { parameter: P.MouthForm, value: form, blend: "add" };
-}
-
 /** The terms of `[parameter, value]` pairs, those at 0 left out. */
 const adds = (
   ...pairs: [parameter: string, value: number][]
@@ -86,6 +82,21 @@ const adds = (
   pairs
     .filter(([, value]) => value !== 0)
     .map(([parameter, value]) => ({ parameter, value, blend: "add" }));
+
+/** The mouth's shape: `form` a smile (+) or a frown (−), and what a lip set
+ *  adds to it, `width` pursed (−) or pulled apart (+), `x` to the viewer's
+ *  right (+), `corner` the character's left corner up (+) or the right (−). A
+ *  model without those three keeps `form`, or `plainForm` where it is set. */
+const mouth = (
+  form: number,
+  { width = 0, x = 0, corner = 0 } = {},
+): IkiExpressionParameter[] =>
+  adds(
+    [P.MouthForm, form],
+    [P.MouthWidth, width],
+    [P.MouthX, x],
+    [P.MouthCorner, corner],
+  );
 
 /** Where the eyes look: + toward the viewer's right and up. */
 const gaze = (x: number, y: number): IkiExpressionParameter[] =>
@@ -126,6 +137,9 @@ interface DefaultExpression extends IkiExpression {
   /** The parameters its look rests on: a model that declares none of them
    *  could not show what the description promises, so it goes without. */
   needs?: string[];
+  /** MouthForm on a mouth without MouthWidth, MouthX and MouthCorner, where a
+   *  look those carry is all in the smile. */
+  plainForm?: number;
 }
 
 // A model declares the brows, the gaze, the lids' slant and Cheek only with the
@@ -142,7 +156,7 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...eyesOpen(0.85),
       ...eyesSmile(1),
       ...lids(0.3),
-      mouth(1),
+      ...mouth(0.75),
       ...browsY(0.25),
       cheek(0.5),
     ],
@@ -154,8 +168,8 @@ const EXPRESSIONS: DefaultExpression[] = [
     parameters: [
       ...eyesOpen(0),
       ...eyesSmile(1),
-      mouth(1),
-      { parameter: P.MouthOpen, value: 0.8, blend: "overwrite" },
+      ...mouth(1),
+      { parameter: P.MouthOpen, value: 0.95, blend: "overwrite" },
       ...browsY(0.4),
       cheek(0.65),
       ...head(0, 4, 0),
@@ -169,7 +183,7 @@ const EXPRESSIONS: DefaultExpression[] = [
     parameters: [
       { parameter: P.EyeOpenLeft, value: 0, blend: "multiply" },
       { parameter: P.EyeSmileLeft, value: 1, blend: "add" },
-      mouth(1),
+      ...mouth(0.65, { corner: 0.2 }),
       { parameter: P.BrowLeftY, value: -0.35, blend: "add" },
       { parameter: P.BrowRightY, value: 0.4, blend: "add" },
       cheek(0.5),
@@ -185,7 +199,7 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...eyesOpen(0.88),
       ...lids(-1),
       ...gaze(0, 0.35),
-      mouth(-0.75),
+      ...mouth(-0.7, { width: -0.2 }),
       ...browsY(-0.6),
       ...browsTilt(1),
       ...head(0, -9, 0),
@@ -199,7 +213,7 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...eyesOpen(0.78),
       ...lids(1),
       ...gaze(0, -0.55),
-      mouth(-1),
+      ...mouth(-0.8, { width: -0.3 }),
       ...browsY(0.35),
       ...browsTilt(-1),
       ...head(0, -10, 6),
@@ -211,9 +225,10 @@ const EXPRESSIONS: DefaultExpression[] = [
       "Surprised, mouth dropped open: startled, amazed. For shock, sudden news or disbelief.",
     parameters: [
       ...browsY(1),
-      // Rounder than a laugh's.
-      mouth(-0.3),
-      { parameter: P.MouthOpen, value: 0.9, blend: "overwrite" },
+      // A round "o"; without the width, a frown still makes it rounder than a
+      // laugh's.
+      ...mouth(-0.3, { width: -0.9 }),
+      { parameter: P.MouthOpen, value: 0.85, blend: "overwrite" },
       ...head(0, 6, 0),
     ],
   },
@@ -228,7 +243,7 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...eyesSmile(1),
       ...lids(0.4),
       ...gaze(-0.55, -0.5),
-      mouth(0.5),
+      ...mouth(0.45, { width: -0.4, x: -0.3 }),
       cheek(1),
       ...browsY(0.1),
       ...browsTilt(-0.4),
@@ -245,7 +260,7 @@ const EXPRESSIONS: DefaultExpression[] = [
       ...eyesOpen(0.95),
       ...lids(0.7),
       ...gaze(0.7, -0.15),
-      mouth(-0.6),
+      ...mouth(-0.6, { width: -0.35 }),
       ...browsY(0.4),
       ...browsTilt(-0.8),
       ...head(-8, 0, 0),
@@ -258,7 +273,7 @@ const EXPRESSIONS: DefaultExpression[] = [
     // Shut on the resting curve, not the laugh's arch.
     parameters: [
       ...eyesOpen(0),
-      mouth(0.7),
+      ...mouth(0.55),
       ...browsY(0.15),
       ...browsTilt(-0.6),
       cheek(0.3),
@@ -267,13 +282,14 @@ const EXPRESSIONS: DefaultExpression[] = [
   },
   {
     id: "smug",
+    plainForm: 1,
     description:
       "Smug, half-lidded with a knowing smile and the chin up: proud, teasing, told you so. For boasting, a win or friendly provocation.",
     parameters: [
       ...eyesOpen(0.65),
       ...lids(-0.35),
       ...gaze(0, -0.35),
-      mouth(1),
+      ...mouth(0.4, { x: 0.1, corner: 0.5 }),
       { parameter: P.BrowLeftY, value: 0.7, blend: "add" },
       { parameter: P.BrowRightY, value: -0.3, blend: "add" },
       ...browsTilt(0.4),
@@ -287,7 +303,7 @@ const EXPRESSIONS: DefaultExpression[] = [
     parameters: [
       ...eyesOpen(0.5),
       ...gaze(0.25, 0),
-      mouth(-0.6),
+      ...mouth(-0.5, { width: -0.15, x: 0.4 }),
       ...browsY(-0.4),
       ...browsTilt(0.2),
       ...head(-6, 0, 0),
@@ -298,7 +314,7 @@ const EXPRESSIONS: DefaultExpression[] = [
     description:
       "Eyes squeezed tightly shut, the (>_<) face: flustered, overwhelmed, bracing, 'ugh!'. For embarrassment, frustration and a cute wince.",
     // The old eye shuts as the drawn one fades in.
-    parameters: eyesOpen(0),
+    parameters: [...eyesOpen(0), ...mouth(-0.55, { width: -0.55 })],
   },
 ];
 
@@ -314,9 +330,17 @@ export function defaultExpressions(
     e.id === "squeeze"
       ? eyeSetExpressions.includes("squeeze")
       : e.needs === undefined || e.needs.some((id) => declared.has(id)),
-  ).map(({ needs: _needs, ...e }) => ({
+  ).map(({ needs: _needs, plainForm, ...e }) => ({
     ...e,
-    parameters: e.parameters.filter((t) => declared.has(t.parameter)),
+    parameters: e.parameters
+      .filter((t) => declared.has(t.parameter))
+      .map((t) =>
+        plainForm !== undefined &&
+        t.parameter === P.MouthForm &&
+        !declared.has(P.MouthWidth)
+          ? { ...t, value: plainForm }
+          : t,
+      ),
   }));
 }
 
@@ -474,6 +498,7 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
         ...both(BROWS, [0, 0], [0.12, 0.8], [0.55, 0.6], [0.95, 0]),
         ...browsTilted([0, 0], [0.14, -0.6], [0.55, -0.6], [0.95, 0]),
         curve(P.MouthForm, [0, 0], [0.12, -0.7], [0.6, -0.6], [0.95, 0]),
+        curve(P.MouthWidth, [0, 0], [0.12, -0.7], [0.6, -0.6], [0.95, 0]),
         ...both(ARMS, [0, 0], [0.16, 12], [0.36, 4], [0.6, 5], [0.95, 0]),
       ],
     },
@@ -509,7 +534,7 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
         curve(P.AngleZ, [0, 0], [0.32, 5], [0.64, -5], [1.25, 0]),
         ...both(EYES_SMILE, [0, 0], [0.1, 1], [1.05, 1], [1.25, 0]),
         ...both(BROWS, [0, 0], [0.16, 0.5], [0.9, 0.5], [1.25, 0]),
-        curve(P.MouthForm, [0, 0], [0.15, 1], [0.95, 1], [1.25, 0]),
+        curve(P.MouthForm, [0, 0], [0.15, 0.8], [0.95, 0.8], [1.25, 0]),
         curve(P.Cheek, [0, 0], [0.2, 0.5], [0.95, 0.5], [1.25, 0]),
         ...both(
           ARMS,
@@ -581,7 +606,8 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
         curve(P.EyeOpenRight, [0, 1], [1.2, 1]),
         curve(P.EyeSmileLeft, [0, 0], [0.08, 1], [0.92, 1], [1.2, 0]),
         curve(P.AngleZ, [0, 0], [0.1, -2], [0.34, 11], [0.76, 9], [1.2, 0]),
-        curve(P.MouthForm, [0, 0], [0.16, 0.9], [0.8, 0.9], [1.2, 0]),
+        curve(P.MouthForm, [0, 0], [0.16, 0.65], [0.8, 0.65], [1.2, 0]),
+        curve(P.MouthCorner, [0, 0], [0.16, 0.2], [0.8, 0.2], [1.2, 0]),
         curve(P.BrowLeftY, [0, 0], [0.12, -0.35], [0.72, -0.35], [1.2, 0]),
         curve(P.BrowRightY, [0, 0], [0.16, 0.4], [0.72, 0.4], [1.2, 0]),
         curve(P.Cheek, [0, 0], [0.2, 0.5], [0.8, 0.5], [1.2, 0]),
@@ -630,7 +656,7 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
         curve(P.AngleZ, [0, 0], [0.45, 7], [1, 6], [1.5, 0]),
         ...both(EYES_OPEN, [0, 1], [0.18, 0], [1.05, 0], [1.25, 1], [1.5, 1]),
         ...both(EYES_SMILE, [0, 0], [0.1, 1], [1.25, 1], [1.5, 0]),
-        curve(P.MouthForm, [0, 0], [0.18, 0.9], [1.1, 0.9], [1.5, 0]),
+        curve(P.MouthForm, [0, 0], [0.18, 0.8], [1.1, 0.8], [1.5, 0]),
         curve(P.Cheek, [0, 0], [0.25, 0.5], [1.1, 0.5], [1.5, 0]),
       ],
     },
@@ -703,7 +729,8 @@ const MOTIONS: Record<string, IkiMotionClip[]> = {
           [1.8, 0.3],
           [2.4, 0],
         ),
-        curve(P.MouthForm, [0, 0], [0.32, -1], [1.75, -1], [2.4, 0]),
+        curve(P.MouthForm, [0, 0], [0.32, -0.8], [1.75, -0.8], [2.4, 0]),
+        curve(P.MouthWidth, [0, 0], [0.32, -0.6], [1.75, -0.6], [2.4, 0]),
         curve(P.Cheek, [0, 0], [0.5, 0.6], [1.8, 0.6], [2.4, 0]),
         curve(
           P.AngleX,

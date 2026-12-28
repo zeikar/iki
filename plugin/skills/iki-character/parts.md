@@ -127,9 +127,10 @@ picture onto a transparent canvas of the layers' size, where they were), `anchor
 an `occlusion` by `face` on `ParamMouthOpenY` (amount 0 at 0 and
 0.03, 1 at 0.12). The character
 then rests on its own mouth and talks with the lips. Bake it to follow
-`lip_upper` on `ParamAngleX`, `ParamAngleY`, `ParamMouthForm` and
-`ParamMouthOpenY` (a stop at 0.1: it is still partly shown there, and without that stop
-the gate fails its `TIE`).
+`lip_upper` on `ParamAngleX`, `ParamAngleY`, `ParamMouthForm`, `ParamMouthWidth`,
+`ParamMouthX`, `ParamMouthCorner` and `ParamMouthOpenY` (a stop at 0.1: it is still
+partly shown there, and without that stop the gate fails its `TIE`; Width,
+X and Corner are `@ikijs/mcp` 0.65.0's, and an older rig has none).
 
 Where that is more than the user wants, keep the picture's mouth as the only one (the
 import skill's Step 5): exact at rest, stretched when it talks.

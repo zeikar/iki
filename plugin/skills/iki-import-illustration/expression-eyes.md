@@ -159,7 +159,7 @@ eyes. The rig gains the parameters `ParamEyeSetSqueeze`, `ParamEyeSetLaugh` and
 only plays the expression.
 
 **Rig a candidate and look at it.** Rig again with Step 8's arguments as they
-stand (the `customParts`, `bakes`, `closedMouth` and `drawnArms` of the final
+stand (the `customParts`, `bakes`, `closedMouth`, `detailLayers` and `drawnArms` of the final
 rig included) plus `eyeSets`, the `entry` of every lift that passed (the JSON
 after `EYESET` in its report, its paths as printed), and `"outputPath":
 "iki-char/character-eyes.iki"`: a candidate of its own, so the

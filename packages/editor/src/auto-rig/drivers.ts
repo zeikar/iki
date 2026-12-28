@@ -727,25 +727,18 @@ export const mouthFrameOf = (box: Box): MouthFrame => ({
   amp: 0.3 * bh(box),
 });
 
-/** Smile lifts the corners and widens the mouth a little; frown the reverse.
- *  `lift` is the share of a smile's corner lift (the bend's `u²` term) a
- *  vertex takes, 1 everywhere by default: the teeth hold their bottom edge
- *  with it (`teethLift`). The drop at the centre and the frown are not
- *  shared out. */
-export function mouthForm(
-  mesh: IkiMesh,
-  box: Box,
-  frame: MouthFrame = mouthFrameOf(box),
-  lift: (p: Vec, i: number) => number = () => 1,
-): IkiWarp {
-  const { c, half, amp: a } = frame;
-  return localWarp(P.MouthForm, mesh, box, [-1, 0, 1], (p, v, i) => {
+/** The share of its width a mouth gains smiling and loses frowning. */
+export const SMILE_WIDEN = 0.05;
+export const FROWN_WIDEN = 0.03;
+
+/** Smile lifts the corners and widens the mouth a little; frown the reverse. */
+export function mouthForm(mesh: IkiMesh, box: Box): IkiWarp {
+  const { c, half, amp } = mouthFrameOf(box);
+  return localWarp(P.MouthForm, mesh, box, [-1, 0, 1], ([x], v) => {
     if (v === 0) return [0, 0];
-    const x = p[0];
     const u = (x - c) / half;
-    const widen = v > 0 ? 0.05 : 0.03;
-    const share = v > 0 ? lift(p, i) : 1;
-    return [v * widen * (x - c), v * a * (share * u * u - 0.3)];
+    const widen = v > 0 ? SMILE_WIDEN : FROWN_WIDEN;
+    return [v * widen * (x - c), v * amp * (u * u - 0.3)];
   });
 }
 
@@ -754,36 +747,6 @@ export function mouthForm(
  *  0.22). Under 0.15 it reads as a flat line at a face's size, and past 0.22
  *  the thinned line's tips break up. */
 export const FROWN_DROP = 0.2;
-
-/** What a frown lacks on a shut mouth. `mouthForm` bends every line by the
- *  same amount, and a lip set shuts on a line that smiles by itself, so a
- *  frown only straightened it. This adds, on the same bend, the `depth` that
- *  is missing (`frownDepth`), at mouth-open 0 and form -1 alone: the other
- *  three corners are exact zeros, so an open mouth, a smile and rest are the
- *  part's 1D warps alone. */
-export function frownBend(
-  mesh: IkiMesh,
-  box: Box,
-  { c, half }: MouthFrame,
-  depth: number,
-): IkiGrid2DWarp {
-  const pts = meshPoints(mesh, box);
-  return {
-    parameter: P.MouthOpen,
-    parameterY: P.MouthForm,
-    valuesX: [0, 1],
-    valuesY: [-1, 0],
-    keyforms2d: [0, 1, 2, 3].map((k) => ({
-      offsets: pts.flatMap(([x]) => {
-        const u = (x - c) / half;
-        return [
-          0,
-          k === 0 ? roundTo((-depth * (u * u - 0.3)) / bh(box), 1e-4) : 0,
-        ];
-      }),
-    })),
-  };
-}
 
 /** The open drawing grows out of the closed lips: shut, it is a line along
  *  its own top lip; open, it is as wide as the profile's mouth gets. */
@@ -797,12 +760,8 @@ export function mouthOpenGrow(mesh: IkiMesh, box: Box): IkiWarp {
 }
 
 /** The closed lips widen as they open (and fade). */
-export function mouthWiden(
-  mesh: IkiMesh,
-  box: Box,
-  frame: MouthFrame = mouthFrameOf(box),
-): IkiWarp {
-  const c = frame.c;
+export function mouthWiden(mesh: IkiMesh, box: Box): IkiWarp {
+  const c = cx(box);
   return localWarp(P.MouthOpen, mesh, box, [0, 1], ([x], v) => [
     v * (AMPLITUDE.mouthOpenWidth - 1) * (x - c),
     0,
