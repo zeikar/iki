@@ -6,8 +6,8 @@
   "partCount": 41,
   "parameterCount": 38,
   "atlasBytes": 1280950,
-  "modelBytes": 3790051,
-  "modelSha256": "5aa5fb1943f50c58823f300d366b076bc69ba64267b5659585088a7c62f9ded6",
+  "modelBytes": 3791484,
+  "modelSha256": "35ffcda7433c80aa01751316a6dcd42b3b315f3f27f3d0b3a6505133eb46cfc7",
   "turn": {
     "achieved": {
       "eyeShift": 0.2711,
@@ -67,6 +67,156 @@
       "moved": 8,
       "of": 1190,
       "maxPx": 9.8
+    },
+    {
+      "index": 5,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 75,
+      "of": 85,
+      "maxPx": 8.9
+    },
+    {
+      "index": 6,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 40,
+      "of": 40,
+      "maxPx": 8
+    },
+    {
+      "index": 7,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 120,
+      "of": 136,
+      "maxPx": 8.9
+    },
+    {
+      "index": 8,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 8.8
+    },
+    {
+      "index": 9,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 8.6
+    },
+    {
+      "index": 10,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 75,
+      "of": 85,
+      "maxPx": 6
+    },
+    {
+      "index": 11,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 40,
+      "of": 40,
+      "maxPx": 5.4
+    },
+    {
+      "index": 12,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 120,
+      "of": 136,
+      "maxPx": 6
+    },
+    {
+      "index": 13,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 5.9
+    },
+    {
+      "index": 14,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 5.8
+    },
+    {
+      "index": 15,
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 75,
+      "of": 85,
+      "maxPx": 3
+    },
+    {
+      "index": 16,
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 40,
+      "of": 40,
+      "maxPx": 2.7
+    },
+    {
+      "index": 17,
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 120,
+      "of": 136,
+      "maxPx": 3
+    },
+    {
+      "index": 18,
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 52,
+      "of": 52,
+      "maxPx": 2.9
+    },
+    {
+      "index": 19,
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "moved": 72,
+      "of": 72,
+      "maxPx": 2.9
     }
   ],
   "folds": {
@@ -355,7 +505,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 1143,
+    "poses": 1126,
     "parts": [
       {
         "id": "ear_R",
@@ -465,13 +615,13 @@
         "id": "pout",
         "ok": false,
         "folds": {
-          "ratio": 0.488,
-          "pose": "ParamAngleX=-30 ParamMouthWidth=-1"
+          "ratio": 0.108,
+          "pose": "ParamMouthOpenY=0.1 ParamMouthWidth=-1"
         },
-        "tiePx": 3.008,
+        "tiePx": 5.729,
         "slide": {
-          "px": 2.107,
-          "onAnchorPx": 1.717
+          "px": 4.489,
+          "onAnchorPx": 3.901
         },
         "exposed": {
           "hiddenPx": 25,
@@ -511,9 +661,9 @@
             "param": "ParamMouthOpenY",
             "fromBare": [
               0,
-              2.059
+              6.189
             ],
-            "travel": 2.059
+            "travel": 6.189
           },
           {
             "param": "ParamMouthX",

@@ -120,17 +120,27 @@ Volt (`corpus/volt` in the Iki repo).
 
 ## A mouth that cannot fold
 
-A lip set opens a `:3` as an ordinary mouth and shuts it as a plain line. Done once,
-for Kuro (`corpus/kuro` in the Iki repo): rig the lip set as usual, and keep the
-picture's drawn mouth over it as a custom part (the mouth's own pixels lifted from the
-picture onto a transparent canvas of the layers' size, where they were), `anchor` and `after` `lip_upper`, with
-an `occlusion` by `face` on `ParamMouthOpenY` (amount 0 at 0 and
-0.03, 1 at 0.12). The character
-then rests on its own mouth and talks with the lips. Bake it to follow
+A lip set opens a `:3` as an ordinary mouth and shuts it as a plain line. Done once, for
+Kuro (`corpus/kuro` in the Iki repo): rig the lip set as usual, and keep the picture's
+drawn mouth over it as a custom part (the mouth's own pixels lifted from the picture
+onto a transparent canvas of the layers' size, where they were, on a soft-edged patch of
+the face's skin that covers the shut lip set), `anchor` and `after` `lip_upper`, with an
+`occlusion` by `face` on `ParamMouthOpenY` (amount 0 at 0 and 0.06, 1 at 0.1). The
+character then rests on its own mouth and talks with the lips. Bake it to follow
 `lip_upper` on `ParamAngleX`, `ParamAngleY`, `ParamMouthForm`, `ParamMouthWidth`,
-`ParamMouthX`, `ParamMouthCorner` and `ParamMouthOpenY` (a stop at 0.1: it is still
-partly shown there, and without that stop the gate fails its `TIE`; Width,
-X and Corner are `@ikijs/mcp` 0.65.0's, and an older rig has none).
+`ParamMouthX` and `ParamMouthCorner` (Width, X and Corner are `@ikijs/mcp` 0.65.0's, and
+an older rig has none).
+
+Faded as drawn, its strokes cross the opening lips. So bake it on `ParamMouthOpenY` too,
+one stop at 0.06 that lays its strokes on the lip line: a level stroke moved onto it
+column by column, an upright one folded to 0.15 of its height (much less fails the
+gate's `FOLDS`, which reads it on a pursed mouth too). Give the lattice enough rows to
+fold the stroke's band alone and stretch the skin over and under it to its old edges, or
+the lips show round it. Where the drawn mouth is much smaller than the lip set,
+`patches` on the five lip parts at `ParamMouthOpenY` 0.1, 0.2 and 0.3 pull the wide end
+in, less at each. The gate then fails the part's `TIE` near 0.06, which is the fold
+itself; with the mouth shut it must pass on each mouth parameter alone. Render
+`ParamMouthOpenY` 0 to 0.15 in steps of 0.02 to check.
 
 Where that is more than the user wants, keep the picture's mouth as the only one (the
 import skill's Step 5): exact at rest, stretched when it talks.

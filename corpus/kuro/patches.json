@@ -75,6 +75,246 @@
         "dx": 0,
         "dy": 0.0196
       }
+    },
+    {
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.0179,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.0179,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.0179,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.0179,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.1
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.0179,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.012,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.012,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.012,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.012,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.2
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.012,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "lip_upper",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.006,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "lip_lower",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.006,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_inner",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.006,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_teeth",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.006,
+        "dy": 0
+      },
+      "falloff": 0.1016
+    },
+    {
+      "target": "mouth_tongue",
+      "at": {
+        "ParamMouthOpenY": 0.3
+      },
+      "region": {
+        "role": "lip_upper",
+        "x": [-1, 0],
+        "y": [-5, 8]
+      },
+      "by": {
+        "dx": 0.006,
+        "dy": 0
+      },
+      "falloff": 0.1016
     }
   ]
 }
