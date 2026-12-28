@@ -264,21 +264,13 @@ same size, each part drawn where it sits on the character:
   <a href="https://x.com/Elyvsaya/status/2132863115691950364"><img src="./.github/assets/made-with-elyvsaya.gif" width="260" alt="A blonde, fox-eared girl laughing, then winking with her tongue out." /></a>
 </p>
 
-**[Yuzuki (@Elyvsaya)](https://x.com/Elyvsaya)** drew this fox-eared character,
-split her into parts with Nano Banana 3, rigged her with Iki and built a browser
-studio around the engine, with webcam face tracking, 14 expressions and a
-transparent background for OBS
-([how it was made](https://x.com/Elyvsaya/status/2132086354037375119)),
-starting from a workflow [@memuringo7544](https://x.com/memuringo7544) shared.
-Shown with the artist's permission; the character and the clip are theirs, not
-part of this repo's MIT license.
+<p align="center"><sub><a href="https://x.com/Elyvsaya">Yuzuki</a> drew her, split her into parts with Nano Banana 3 and rigged her with Iki, starting from a workflow <a href="https://x.com/memuringo7544">@memuringo7544</a> shared.<br />Shown with the artist's permission: the character and the clip are theirs, not part of this repo's MIT license.</sub></p>
 
-**[Hikari](https://github.com/JayDev-27/Hikari)** by
-[JayDev-27](https://github.com/JayDev-27): an anime companion for the macOS
-desktop, with five Iki characters that talk and gesture.
-
-**[Kanadeus](https://github.com/Linaqruf/kanadeus)** by [Linaqruf](https://github.com/Linaqruf):
-a studio for directing an animated character from one illustration.
+| Project                                          | Made by                                         | What it is                                                                                                                                                                                           |
+| ------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser studio                                   | [Yuzuki](https://x.com/Elyvsaya)                | Built on Iki's engine for the character above, with webcam face tracking, 14 expressions and a transparent background for OBS ([how it was made](https://x.com/Elyvsaya/status/2132086354037375119)) |
+| [Hikari](https://github.com/JayDev-27/Hikari)    | [JayDev&#8209;27](https://github.com/JayDev-27) | An anime companion for the macOS desktop, with five Iki characters that talk and gesture                                                                                                             |
+| [Kanadeus](https://github.com/Linaqruf/kanadeus) | [Linaqruf](https://github.com/Linaqruf)         | A studio for directing an animated character from one illustration                                                                                                                                   |
 
 Made something with Iki? [Show it in Discussions](https://github.com/zeikar/iki/discussions/categories/show-and-tell).
 

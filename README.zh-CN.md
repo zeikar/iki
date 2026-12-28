@@ -222,11 +222,13 @@ Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig m
   <a href="https://x.com/Elyvsaya/status/2132863115691950364"><img src="./.github/assets/made-with-elyvsaya.gif" width="260" alt="一个金发狐耳女孩先是大笑，然后吐着舌头眨起一只眼。" /></a>
 </p>
 
-**[Yuzuki（@Elyvsaya）](https://x.com/Elyvsaya)** 亲手画了这个狐耳角色，用 Nano Banana 3 拆分部件，用 Iki 完成绑定，并基于 Iki 引擎做了一个在浏览器里运行的虚拟主播工具，支持摄像头面部捕捉、14 种表情和供 OBS 使用的透明背景（[制作介绍](https://x.com/Elyvsaya/status/2132086354037375119)）。起点是 [@memuringo7544](https://x.com/memuringo7544) 公开的工作流程。经 Yuzuki 许可展示；角色和影片的版权归 Yuzuki 所有，不在本仓库的 MIT 许可范围内。
+<p align="center"><sub><a href="https://x.com/Elyvsaya">Yuzuki</a> 亲手绘制了这个角色，并从 <a href="https://x.com/memuringo7544">@memuringo7544</a> 公开的工作流程出发，用 Nano Banana 3 拆分部件，用 Iki 完成绑定。<br />经 Yuzuki 许可展示；角色和影片的版权归 Yuzuki 所有，不在本仓库的 MIT 许可范围内。</sub></p>
 
-**[Hikari](https://github.com/JayDev-27/Hikari)**（作者 [JayDev-27](https://github.com/JayDev-27)）：住在 macOS 桌面上的动漫风伙伴，内置五个会说话、会做手势的 Iki 角色。
-
-**[Kanadeus](https://github.com/Linaqruf/kanadeus)**（作者 [Linaqruf](https://github.com/Linaqruf)）：一个角色动画工作室，用一张插画做出会动的角色，并由你来编排表演。
+| 作品                                             | 作者                                            | 简介                                                                                                                                                   |
+| ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 浏览器虚拟主播工具                               | [Yuzuki](https://x.com/Elyvsaya)                | 基于 Iki 引擎，驱动上面这个角色，支持摄像头面部捕捉、14 种表情和供 OBS 使用的透明背景（[制作介绍](https://x.com/Elyvsaya/status/2132086354037375119)） |
+| [Hikari](https://github.com/JayDev-27/Hikari)    | [JayDev&#8209;27](https://github.com/JayDev-27) | 住在 macOS 桌面上的动漫风伙伴，内置五个会说话、会做手势的 Iki 角色                                                                                     |
+| [Kanadeus](https://github.com/Linaqruf/kanadeus) | [Linaqruf](https://github.com/Linaqruf)         | 一个角色动画工作室，用一张插画做出会动的角色，并由你来编排表演                                                                                         |
 
 你也用 Iki 做了作品吗？[欢迎到 Discussions 里展示](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
 
