@@ -226,6 +226,8 @@ Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig m
 
 **[Hikari](https://github.com/JayDev-27/Hikari)**（[JayDev-27](https://github.com/JayDev-27) さん作）：macOS のデスクトップで過ごすアニメ風のコンパニオンです。話したり身ぶりをしたりする Iki のキャラクターが 5 人入っています。
 
+**[Kanadeus](https://github.com/Linaqruf/kanadeus)**（[Linaqruf](https://github.com/Linaqruf) さん作）：1 枚のイラストから作ったキャラクターの動きを演出するスタジオです。
+
 Iki で何か作ったら、[Discussions で見せてください](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
 
 <a id="what-it-is-not-yet"></a>

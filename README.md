@@ -277,6 +277,9 @@ part of this repo's MIT license.
 [JayDev-27](https://github.com/JayDev-27): an anime companion for the macOS
 desktop, with five Iki characters that talk and gesture.
 
+**[Kanadeus](https://github.com/Linaqruf/kanadeus)** by [Linaqruf](https://github.com/Linaqruf):
+a studio for directing an animated character from one illustration.
+
 Made something with Iki? [Show it in Discussions](https://github.com/zeikar/iki/discussions/categories/show-and-tell).
 
 ## What it is not, yet

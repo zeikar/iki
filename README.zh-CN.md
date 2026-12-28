@@ -226,6 +226,8 @@ Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig m
 
 **[Hikari](https://github.com/JayDev-27/Hikari)**（作者 [JayDev-27](https://github.com/JayDev-27)）：住在 macOS 桌面上的动漫风伙伴，内置五个会说话、会做手势的 Iki 角色。
 
+**[Kanadeus](https://github.com/Linaqruf/kanadeus)**（作者 [Linaqruf](https://github.com/Linaqruf)）：一个角色动画工作室，用一张插画做出会动的角色，并由你来编排表演。
+
 你也用 Iki 做了作品吗？[欢迎到 Discussions 里展示](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
 
 <a id="what-it-is-not-yet"></a>
