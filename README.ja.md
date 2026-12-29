@@ -224,11 +224,12 @@ Read https://github.com/zeikar/iki/blob/main/packages/mcp/ANY-AGENT.md and rig m
 
 <p align="center"><sub><a href="https://x.com/Elyvsaya">Yuzuki さん</a>が自分で描いたキャラクターを、<a href="https://x.com/memuringo7544">@memuringo7544</a> さんが公開したワークフローを出発点に、Nano Banana 3 でパーツ分けし、Iki でリギングしました。<br />Yuzuki さんの許可を得て掲載しています。キャラクターと映像の権利は Yuzuki さんにあり、このリポジトリの MIT ライセンスの対象外です。</sub></p>
 
-| 作品                                             | 作者                                            | 内容                                                                                                                                                                                                       |
-| ------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ブラウザスタジオ                                 | [Yuzuki](https://x.com/Elyvsaya)                | 上のキャラクターを動かす、Iki のエンジンを組み込んだスタジオ。Web カメラによるフェイストラッキング、14 種類の表情、OBS 用の透過背景つき（[制作の紹介](https://x.com/Elyvsaya/status/2132086354037375119)） |
-| [Hikari](https://github.com/JayDev-27/Hikari)    | [JayDev&#8209;27](https://github.com/JayDev-27) | macOS のデスクトップで過ごすアニメ風のコンパニオン。話したり身ぶりをしたりする Iki のキャラクターが 5 人入り                                                                                               |
-| [Kanadeus](https://github.com/Linaqruf/kanadeus) | [Linaqruf](https://github.com/Linaqruf)         | 1 枚のイラストから作ったキャラクターの動きを演出するスタジオ                                                                                                                                               |
+| 作品                                               | 作者                                            | 内容                                                                                                                                                                                                       |
+| -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ブラウザスタジオ                                   | [Yuzuki](https://x.com/Elyvsaya)                | 上のキャラクターを動かす、Iki のエンジンを組み込んだスタジオ。Web カメラによるフェイストラッキング、14 種類の表情、OBS 用の透過背景つき（[制作の紹介](https://x.com/Elyvsaya/status/2132086354037375119)） |
+| [Hikari](https://github.com/JayDev-27/Hikari)      | [JayDev&#8209;27](https://github.com/JayDev-27) | macOS のデスクトップで過ごすアニメ風のコンパニオン。話したり身ぶりをしたりする Iki のキャラクターが 5 人入り                                                                                               |
+| [Rexclaw](https://github.com/Codemarchant/rexclaw) | [Codemarchant](https://github.com/Codemarchant) | Windows、macOS、Linux で動く、声で話せるコンパニオン。5 人のキャラクターが、3D と Iki の 2D モデルの両方で入っています                                                                                     |
+| [Kanadeus](https://github.com/Linaqruf/kanadeus)   | [Linaqruf](https://github.com/Linaqruf)         | 1 枚のイラストから作ったキャラクターの動きを演出するスタジオ                                                                                                                                               |
 
 Iki で何か作ったら、[Discussions で見せてください](https://github.com/zeikar/iki/discussions/categories/show-and-tell)。
 
