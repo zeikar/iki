@@ -383,7 +383,7 @@ describe("turn.angle", () => {
     const eared = (farEar: number) =>
       withEars(dome, {}, undefined, { turn: { angle: 28, farEar } });
     const { m, frame } = eared(0);
-    const { ears } = frame;
+    const ears = frame.earOn(1);
     const y = (ears!.top + ears!.bottom) / 2;
     const [root, rim] = [ears!.attachAt(y) + 2, ears!.outer - 1];
     const travels = (model: IkiModel, d: number) =>
@@ -1065,7 +1065,7 @@ describe("nod.angle", () => {
       turn: { angle: 28 },
       nod: { angle: 25 },
     });
-    const { ears } = frame;
+    const ears = frame.earOn(1);
     for (const ay of [-30, 30]) {
       for (const share of [0.2, 0.5, 0.8]) {
         const y = ears!.bottom + share * (ears!.top - ears!.bottom);

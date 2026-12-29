@@ -100,8 +100,8 @@ export function buildFaceMesh(
   };
   const pad = 3 + 0.1 * frame.wMax;
   // Whether the plate's paint reaches into [x0, x1] on any row between yTop
-  // and yBot (but for a lone ear its row spans are half-widths about the axis,
-  // so an off-centre row gets the pad).
+  // and yBot (but for a face read apart its row spans are half-widths about
+  // the axis, so an off-centre row gets the pad).
   const painted = (
     x0: number,
     x1: number,
@@ -152,25 +152,27 @@ export function buildFaceMesh(
     // The head's own widest reach (its ears left out): past it a column is
     // wholly outside the head, and the head island must still reach it.
     const at = [
-      frame.axisX - frame.headMax + 0.5,
-      frame.axisX + frame.headMax - 0.5,
+      frame.axisX - frame.headReach(-1) + 0.5,
+      frame.axisX + frame.headReach(1) - 0.5,
     ];
     // A level row ends short of a column whose cut lies far higher, so between
     // that column and the next the head island chords inside the cheek's line
     // beside an ear, and the turn breaks the line there: a column between them
     // keeps it on the island.
     if (level) {
-      const inner = frame.headMax - 0.5 - step / 2;
-      at.push(frame.axisX - inner, frame.axisX + inner);
+      const inner = (side: -1 | 1) => frame.headReach(side) - 0.5 - step / 2;
+      at.push(frame.axisX - inner(-1), frame.axisX + inner(1));
     }
     // Without a neck, where the head's edge under an ear ends: it is
     // straight from the head's widest reach (the column above) down to
     // there, so with a column at its end it follows the cheek's line rather
     // than chording across the bend into the jaw.
-    const ears = frame.ears;
-    if (ears !== undefined && neck === undefined) {
-      const d = ears.edgeAt(ears.bottom);
-      at.push(frame.axisX - d, frame.axisX + d);
+    if (neck === undefined) {
+      for (const side of [-1, 1] as const) {
+        const ear = frame.earOn(side) ?? frame.earOn(side < 0 ? 1 : -1);
+        if (ear !== undefined)
+          at.push(frame.axisX + side * ear.edgeAt(ear.bottom));
+      }
     }
     if (neck !== undefined) {
       at.push(
@@ -289,57 +291,55 @@ export function buildFaceMesh(
       ),
     );
   }
-  const ears = frame.ears;
-  if (ears !== undefined) {
+  for (const side of [-1, 1] as const) {
+    const ear = frame.earOn(side);
+    if (ear === undefined) continue;
     // Rows over the band, each running from under the head's outline (by
     // EAR_TUCK) out past the ear.
     const tuck = EAR_TUCK * frame.hh;
-    const yTop = Math.min(b.y1, ears.top + 2);
-    const yBot = Math.max(b.y0, ears.bottom - 2);
+    const yTop = Math.min(b.y1, ear.top + 2);
+    const yBot = Math.max(b.y0, ear.bottom - 2);
     const nr = cellsFor(yTop - yBot, 16, 3, 10);
-    const outer = ears.outer + pad;
+    const outer = ear.outer + pad;
     let inner = Infinity;
     for (let r = 0; r <= nr; r++)
-      inner = Math.min(inner, ears.attachAt(yTop - ((yTop - yBot) * r) / nr));
+      inner = Math.min(inner, ear.attachAt(yTop - ((yTop - yBot) * r) / nr));
     const nc = cellsFor(outer - (inner - tuck), 12, 2, 6);
-    for (const side of [-1, 1] as const) {
-      if (ears.side !== undefined && ears.side !== side) continue;
-      const ids: number[][] = [];
-      const xsOf: number[][] = [];
-      for (let r = 0; r <= nr; r++) {
-        const y = yTop - ((yTop - yBot) * r) / nr;
-        const d0 = Math.max(0, ears.attachAt(y) - tuck);
-        const row: number[] = [];
-        const xs: number[] = [];
-        for (let c = 0; c <= nc; c++) {
-          // Left to right whichever side, so the cells wind as the head's.
-          const k = side < 0 ? nc - c : c;
-          const x = clamp(
-            frame.axisX + side * (d0 + ((outer - d0) * k) / nc),
-            b.x0,
-            b.x1,
-          );
-          xs.push(x);
-          row.push(add(x, y, y, "ear"));
-        }
-        ids.push(row);
-        xsOf.push(xs);
+    const ids: number[][] = [];
+    const xsOf: number[][] = [];
+    for (let r = 0; r <= nr; r++) {
+      const y = yTop - ((yTop - yBot) * r) / nr;
+      const d0 = Math.max(0, ear.attachAt(y) - tuck);
+      const row: number[] = [];
+      const xs: number[] = [];
+      for (let c = 0; c <= nc; c++) {
+        // Left to right whichever side, so the cells wind as the head's.
+        const k = side < 0 ? nc - c : c;
+        const x = clamp(
+          frame.axisX + side * (d0 + ((outer - d0) * k) / nc),
+          b.x0,
+          b.x1,
+        );
+        xs.push(x);
+        row.push(add(x, y, y, "ear"));
       }
-      for (let r = 0; r < nr; r++) {
-        for (let c = 0; c < nc; c++) {
-          const x0 = Math.min(xsOf[r][c], xsOf[r + 1][c]);
-          const x1 = Math.max(xsOf[r][c + 1], xsOf[r + 1][c + 1]);
-          const yt = yTop - ((yTop - yBot) * r) / nr;
-          const yb = yTop - ((yTop - yBot) * (r + 1)) / nr;
-          if (!painted(x0, x1, yt, yb)) continue;
-          quad(
-            indices,
-            ids[r][c],
-            ids[r][c + 1],
-            ids[r + 1][c],
-            ids[r + 1][c + 1],
-          );
-        }
+      ids.push(row);
+      xsOf.push(xs);
+    }
+    for (let r = 0; r < nr; r++) {
+      for (let c = 0; c < nc; c++) {
+        const x0 = Math.min(xsOf[r][c], xsOf[r + 1][c]);
+        const x1 = Math.max(xsOf[r][c + 1], xsOf[r + 1][c + 1]);
+        const yt = yTop - ((yTop - yBot) * r) / nr;
+        const yb = yTop - ((yTop - yBot) * (r + 1)) / nr;
+        if (!painted(x0, x1, yt, yb)) continue;
+        quad(
+          indices,
+          ids[r][c],
+          ids[r][c + 1],
+          ids[r + 1][c],
+          ids[r + 1][c + 1],
+        );
       }
     }
   }

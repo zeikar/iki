@@ -272,8 +272,8 @@ describe("the ears", () => {
     const face = (ax: number) => landedXAt(m, "face", 0.5, 85, X30(ax)) - 0.5;
     for (const ax of [-30, 30]) {
       const s = Math.sign(ax);
-      const far = frame.axisX + s * (frame.ears!.outer - 0.5);
-      const near = frame.axisX - s * frame.ears!.outer;
+      const far = frame.axisX + s * (frame.earOn(1)!.outer - 0.5);
+      const near = frame.axisX - s * frame.earOn(1)!.outer;
       expect(ear(far, ax) / face(ax)).toBeCloseTo(TURN.earFar, 2);
       expect(ear(near, ax) / face(ax)).toBeCloseTo(TURN.earNear, 1);
     }
@@ -296,7 +296,7 @@ describe("the ears", () => {
       landedXAt(m, "face", x, 85, X30(ax)) - x;
     const face = (ax: number) => landedXAt(m, "face", 0.5, 85, X30(ax)) - 0.5;
     for (const ax of [-30, 30]) {
-      const far = frame.axisX + Math.sign(ax) * (frame.ears!.outer - 0.5);
+      const far = frame.axisX + Math.sign(ax) * (frame.earOn(1)!.outer - 0.5);
       expect(ear(far, ax) / face(ax)).toBeCloseTo(0.5, 2);
     }
   });
@@ -343,7 +343,7 @@ describe("the ears", () => {
         ),
       };
     });
-    const ears = frame.ears!;
+    const ears = frame.earOn(1)!;
     // The band reaches the step itself (crop row 261)...
     expect(ears.bottom).toBeLessThanOrEqual(500 - top - 261);
     // ... and the line under the ear ends there on the head's own outline,
@@ -374,7 +374,7 @@ describe("the ears", () => {
       };
     });
     expect(frame.neck).toBeUndefined();
-    const ears = frame.ears!;
+    const ears = frame.earOn(1)!;
     for (const s of [-1, 1]) {
       let widest = { y: 0, d: 0 };
       for (let y = ears.bottom + 6; y <= ears.top - 6; y += 4) {
@@ -396,7 +396,7 @@ describe("the ears", () => {
 
   it("moves the near ear's root, tucked under the head, as the head moves it", () => {
     const { m, frame } = withEars();
-    const ears = frame.ears!;
+    const ears = frame.earOn(1)!;
     const rest = landVertices(m, "face");
     for (const ax of [-30, 30]) {
       const pose = X30(ax);
@@ -426,7 +426,7 @@ describe("the ears", () => {
 
   it("narrows the far ear to the profile's width at a full turn", () => {
     const { m, frame } = withEars();
-    const ears = frame.ears!;
+    const ears = frame.earOn(1)!;
     // On row 85, from just outside the head's own outline to just inside the
     // ear's outer rim — read off the ear's island, which the head's edge
     // covers a few px past that line here.
@@ -460,7 +460,7 @@ describe("the ears", () => {
       withEars({ hair: false }, { silhouetteRatio: 0.9 }),
       withEars({ hair: false }, { silhouetteRatio: shellRatio(0.8) }),
     ]) {
-      const ears = frame.ears!;
+      const ears = frame.earOn(1)!;
       const ear = withoutHead(m);
       const rest = landVertices(m, "face");
       for (const ax of [-30, 30]) {
@@ -522,7 +522,7 @@ describe("the ears", () => {
       withEars({ hair: false }, { silhouetteRatio: shellRatio(0.94) }),
       withEars({ hair: false }, { silhouetteRatio: shellRatio(0.8) }),
     ]) {
-      const ears = frame.ears!;
+      const ears = frame.earOn(1)!;
       const ear = withoutHead(m);
       const tuck = 0.08 * frame.hh;
       // The keyforms round each offset to 1e-4 of the plate's box.
@@ -569,7 +569,7 @@ describe("the ears", () => {
     expect(report.achieved.silhouetteRatio).toBeGreaterThan(
       shellRatio(0.8) + 0.01,
     );
-    const ears = frame.ears!;
+    const ears = frame.earOn(1)!;
     const ear = withoutHead(m);
     for (const ax of [-30, 30]) {
       const s = Math.sign(ax);

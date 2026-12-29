@@ -23,18 +23,16 @@ export interface Neck {
   bandEnd?: number;
 }
 
-/** Ears the face layer paints on the plate's sides: a band of rows where the
+/** An ear the face layer paints on the plate's side: a band of rows where the
  *  outline juts out past the head's own and back in. */
-export interface Ears {
+export interface Ear {
   /** The band's top and bottom rows, model y. */
   top: number;
   bottom: number;
   /** The head's own half-width on row `y` of the band, under the ear. */
   attachAt(y: number): number;
-  /** The ears' widest half-width. */
+  /** The ear's widest half-width. */
   outer: number;
-  /** The one side an ear is painted on; without it, both. */
-  side?: -1 | 1;
   /** Where the head island of a face drawn without a neck ends on row `y`
    *  of the band, as a half-width: `attachAt` and `EAR_EDGE`. (With a neck
    *  the cut's low filter over three columns carries it about as far.) */
@@ -64,7 +62,7 @@ export interface HeadFrame {
   hh: number;
   /** Half the face plate's painted width on row `y`. Given a side, how far
    *  from the axis its paint reaches there, where the sides are read apart
-   *  (an ear on one side only). */
+   *  (`readApart`). */
   paintedHalfAt(y: number, side?: -1 | 1): number;
   /** Half the head's own width on row `y`: `paintedHalfAt` with the ears
    *  replaced by the head's outline under them. */
@@ -73,12 +71,14 @@ export interface HeadFrame {
   wMax: number;
   /** The head's own widest half-width, its ears left out. */
   headMax: number;
+  /** The head's own widest reach from the axis on `side`. */
+  headReach(side: -1 | 1): number;
   /** Whether the face carried a measured row profile. */
   hasProfile: boolean;
   /** The neck the face layer carries below its jaw, if any. */
   neck?: Neck;
-  /** The ears it paints on its sides, if any. */
-  ears?: Ears;
+  /** The ear it paints on `side`, if any. */
+  earOn(side: -1 | 1): Ear | undefined;
   /** The head's lower boundary at column x, model y: just under the jaw's
    *  outline across the neck, just under the plate's own edge elsewhere.
    *  What lies below it (the neck) stays with the body. */
@@ -202,35 +202,43 @@ function findEars(
 /** One value per side of the axis. */
 type Sides = Record<-1 | 1, number[]>;
 
-/** A face with an ear on one side only: its sides, read apart. */
-interface LoneEar {
-  side: -1 | 1;
+/** The crop rows an ear's outline steps out and back in on. */
+interface Band {
+  top: number;
+  bottom: number;
+}
+
+/** A face whose two sides are read apart. */
+interface Apart {
   axisX: number;
-  /** The ear's band, crop rows. */
-  band: { top: number; bottom: number };
+  /** Each side's ear, where it has one. */
+  bands: Partial<Record<-1 | 1, Band>>;
   /** Per crop row, how far the paint reaches from the axis on each side. */
   reach: Sides;
 }
 
 /**
- * An ear painted on one side only, read off the face's runs: it moves the
- * plate's centre off the head's, and half a row's span is then neither side's
- * reach. The axis is the middle of the head without it. `undefined` with an
- * ear on both sides or none, and without runs: such a plate is read as even.
+ * A face whose sides half a row's span describes neither of, read off its
+ * runs: an ear on one side only, or two that one band of rows (`pair`, found
+ * on the half spans) does not hold, as on a tilted head. `undefined` for any
+ * other plate, and without runs: it is read as even.
  *
- * One side's outline alone can miss an ear whose lobe slopes in too evenly to
- * step, so the head has to bear it out: a lone ear moves the middle by half
- * of what juts out, a pair hardly at all, and toward the eyes' (`eyesX`). An
- * ear also moves it by `least`, the step a half-width shows one by, or it is
- * some bump.
+ * A lone ear moves the plate's centre off the head's, so there the axis is the
+ * middle of the head without it. One side's outline alone can miss an ear
+ * whose lobe slopes in too evenly to step, so the head has to bear it out: a
+ * lone ear moves the middle by half of what juts out, a pair hardly at all,
+ * and toward the eyes' (`eyesX`). An ear also moves it by `least`, the step a
+ * half-width shows one by, or it is some bump; so do two.
  */
-function findLoneEar(
+function readApart(
   face: LayerInput,
   eyesX: number,
   least: number,
-  find: (reach: number[]) => { top: number; bottom: number } | undefined,
-): LoneEar | undefined {
+  pair: Band | undefined,
+  find: (reach: number[]) => Band | undefined,
+): Apart | undefined {
   const middle = face.bbox.x + face.cropW / 2;
+  const cropX = middle - face.canvasW / 2;
   const reachOf = (side: -1 | 1): number[] | undefined => {
     const rows = face.rowRuns?.map((runs) =>
       runs.length === 0
@@ -244,23 +252,32 @@ function findLoneEar(
   const left = reachOf(-1);
   const right = reachOf(1);
   if (left === undefined || right === undefined) return undefined;
-  const ears = { [-1]: find(left), [1]: find(right) };
-  if ((ears[-1] === undefined) === (ears[1] === undefined)) return undefined;
-  const side = ears[1] === undefined ? -1 : 1;
-  const band = ears[side]!;
+  const bands = { [-1]: find(left), [1]: find(right) };
+  const [l, r] = [bands[-1], bands[1]];
+  const juts = (rows: number[], band: Band) =>
+    Math.max(...underEar(rows, band).map((v, k) => rows[k] - v));
+  if (l !== undefined && r !== undefined) {
+    // One side's step shows half as wide in a half-width.
+    if (Math.min(juts(left, l), juts(right, r)) < 2 * least) return undefined;
+    const held = (b: Band) =>
+      pair !== undefined &&
+      b.top >= pair.top - EAR_ROWS &&
+      b.bottom <= pair.bottom + EAR_ROWS;
+    if (held(l) && held(r)) return undefined;
+    return { axisX: cropX, bands, reach: { [-1]: left, [1]: right } as Sides };
+  }
+  const band = l ?? r;
+  if (band === undefined) return undefined;
   // Both sides over the same rows, or a round skull bulges past the line.
   const widest = (rows: number[]) => Math.max(...underEar(rows, band));
   const shift = (widest(right) - widest(left)) / 2;
-  const own = side < 0 ? left : right;
-  const juts = Math.max(...underEar(own, band).map((v, r) => own[r] - v));
-  if (-side * shift < Math.max(least, juts / 4)) return undefined;
-  const cropX = middle - face.canvasW / 2;
+  const [side, own] = l === undefined ? [1, right] : [-1, left];
+  if (-side * shift < Math.max(least, juts(own, band) / 4)) return undefined;
   if (Math.abs(cropX + shift - eyesX) >= Math.abs(cropX - eyesX))
     return undefined;
   return {
-    side,
     axisX: cropX + shift,
-    band,
+    bands,
     reach: {
       [-1]: left.map((v) => v + shift),
       [1]: right.map((v) => v - shift),
@@ -270,10 +287,7 @@ function findLoneEar(
 
 /** `rows` with an ear's band replaced by the line under it, between the rows
  *  just outside the band. */
-function underEar(
-  rows: number[],
-  { top, bottom }: { top: number; bottom: number },
-): number[] {
+function underEar(rows: number[], { top, bottom }: Band): number[] {
   const [a, b] = [rows[top], rows[bottom]];
   return rows.map((v, r) =>
     r > top && r < bottom
@@ -366,9 +380,10 @@ export function buildHeadFrame(
   let wMax = plateHalf;
   let paintedHalfAt: HeadFrame["paintedHalfAt"] = () => plateHalf;
   let neck: Neck | undefined;
-  let ears: Ears | undefined;
+  let earOn: HeadFrame["earOn"] = () => undefined;
   let headHalfAt: (y: number) => number = (y) => paintedHalfAt(y);
   let headMax = plateHalf;
+  let headReach: HeadFrame["headReach"] = () => headMax;
   let chinY = face.y0;
   let cutAt: (x: number) => number = () => face.y0 - 1;
 
@@ -400,41 +415,36 @@ export function buildHeadFrame(
         Math.round(0.8 * span),
       );
     };
-    let lone: LoneEar | undefined;
+    let apart: Apart | undefined;
 
-    // Ears, looked for between the plate's top fifth and the chin: the
-    // plate's profile with their band replaced by the head's own outline
-    // under them (a line between the rows just outside the band), and each
-    // side's reach so.
-    const rawRows = raw;
-    let earRows: { top: number; bottom: number } | undefined;
-    const earless = (chin: number): { mean: number[]; of: Sides } => {
-      const found = lone?.band ?? earsIn(rawRows, chin);
-      if (found === undefined)
-        return { mean: profile, of: { [-1]: profile, [1]: profile } };
-      const rows = lone === undefined ? rawRows : lone.reach[lone.side];
-      const { top, bottom } = found;
-      const under = underEar(rows, found);
+    // Ears, looked for between the plate's top fifth and the chin: a side's
+    // rows with their band replaced by the head's own outline under them (a
+    // line between the rows just outside the band).
+    const sideOf = (rows: number[], band: Band | undefined) => {
+      if (band === undefined) return { head: smoothProfile(rows) };
+      const { top, bottom } = band;
+      const under = underEar(rows, band);
       const attach = readRows(under);
       const inBand = (y: number) => clamp(y, rowY(bottom), rowY(top));
-      ears = {
+      const ear: Ear = {
         top: rowY(top) + 0.5,
         bottom: rowY(bottom) - 0.5,
         attachAt: (y) => attach(inBand(y)),
         outer: Math.max(...rows.slice(top, bottom + 1)),
         edgeAt: (y) => attach(inBand(y)) + EAR_EDGE,
-        ...(lone && { side: lone.side }),
       };
-      earRows = found;
-      const head = smoothProfile(under);
-      if (lone === undefined)
-        return { mean: head, of: { [-1]: head, [1]: head } };
-      const other = smoothProfile(lone.reach[lone.side < 0 ? 1 : -1]);
+      return { head: smoothProfile(under), ear, band };
+    };
+    const rawRows = raw;
+    const earless = (chin: number) => {
+      const plate = sideOf(rawRows, earsIn(rawRows, chin));
+      const { reach, bands } = apart ?? {};
+      const left = reach ? sideOf(reach[-1], bands?.[-1]) : plate;
+      const right = reach ? sideOf(reach[1], bands?.[1]) : plate;
+      earOn = (side) => (side < 0 ? left : right).ear;
       return {
-        mean: head.map((v, r) => (v + other[r]) / 2),
-        of: (lone.side < 0
-          ? { [-1]: head, [1]: other }
-          : { [-1]: other, [1]: head }) as Sides,
+        mean: left.head.map((v, r) => (v + right.head[r]) / 2),
+        of: { [-1]: left, [1]: right } as Record<-1 | 1, typeof left>,
       };
     };
 
@@ -481,14 +491,13 @@ export function buildHeadFrame(
             neck.topY,
           );
     // The axis comes before the measured chin, which is looked for beside it.
-    lone = findLoneEar(faceLayer, eyesX, earStep(wMax), (rows) =>
-      earsIn(rows, plainChin),
-    );
-    if (lone !== undefined) axisX = lone.axisX;
+    const chinned = (rows: number[]) => earsIn(rows, plainChin);
+    apart = readApart(faceLayer, eyesX, earStep(wMax), chinned(raw), chinned);
+    if (apart !== undefined) axisX = apart.axisX;
     const even = readRows(profile);
-    const painted = lone && {
-      [-1]: readRows(smoothProfile(lone.reach[-1])),
-      [1]: readRows(smoothProfile(lone.reach[1])),
+    const painted = apart && {
+      [-1]: readRows(smoothProfile(apart.reach[-1])),
+      [1]: readRows(smoothProfile(apart.reach[1])),
     };
     paintedHalfAt = (y, side) =>
       side === undefined || painted === undefined ? even(y) : painted[side](y);
@@ -545,9 +554,19 @@ export function buildHeadFrame(
       const head = earless(chinY);
       headHalfAt = readRows(head.mean);
       headMax = Math.max(...head.mean);
+      headReach = (side) => Math.max(...head.of[side].head);
+      // Read apart, a side's jaw may run on below the row the span settles on.
+      const endOf = (side: -1 | 1): number => {
+        if (apart === undefined) return neckRow;
+        const rows = head.of[side].head;
+        let r = neckRow;
+        while (r + 1 < rows.length && rows[r + 1] < rows[r] - 0.05) r++;
+        return r;
+      };
+      const jawEnd = { [-1]: endOf(-1), [1]: endOf(1) };
       const outlineAt = (d: number, side: -1 | 1): number => {
-        for (let r = neckRow; r >= 0; r--) {
-          if (head.of[side][r] >= d) return rowY(r) - 0.5;
+        for (let r = jawEnd[side]; r >= 0; r--) {
+          if (head.of[side].head[r] >= d) return rowY(r) - 0.5;
         }
         // A column wholly outside the head (past its ears' reach, say)
         // collapses to its top.
@@ -617,18 +636,24 @@ export function buildHeadFrame(
       const head = earless(chinY);
       headHalfAt = readRows(head.mean);
       headMax = Math.max(...head.mean);
-      if (ears !== undefined) {
+      headReach = (side) => Math.max(...head.of[side].head);
+      if (earOn(-1) ?? earOn(1)) {
         // Under an ear the head runs EAR_EDGE past its own line.
-        const band = earRows!;
-        const edgeOf = (rows: number[]) =>
+        const edgeOf = ({ head: rows, band }: ReturnType<typeof sideOf>) =>
           rows.map((w, r) =>
-            r >= band.top && r <= band.bottom ? w + EAR_EDGE : w,
+            band !== undefined && r >= band.top && r <= band.bottom
+              ? w + EAR_EDGE
+              : w,
           );
         const edge = { [-1]: edgeOf(head.of[-1]), [1]: edgeOf(head.of[1]) };
         const bottomOf = (d: number, side: -1 | 1): number => {
           const rows = edge[side];
+          // Beside no ear the crop ends on the head itself: its last column
+          // is the head's, whatever the light filter took off the widest row.
+          const reach =
+            head.of[side].band === undefined ? Math.min(d, headReach(side)) : d;
           for (let r = rows.length - 1; r >= 0; r--) {
-            if (rows[r] >= d) return rowY(r) - 0.5;
+            if (rows[r] >= reach) return rowY(r) - 0.5;
           }
           return face.y1;
         };
@@ -697,9 +722,10 @@ export function buildHeadFrame(
     headHalfAt,
     wMax,
     headMax,
+    headReach,
     hasProfile: profile !== null,
     neck,
-    ears,
+    earOn,
     cutAt,
     cheekY: eyeY - 0.5 * (eyeY - chinY),
     jawY: eyeY - 0.8 * (eyeY - chinY),

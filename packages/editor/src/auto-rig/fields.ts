@@ -226,7 +226,8 @@ function foreheadFloor(m: TurnModel): number {
     (e): e is Box => e !== undefined,
   );
   const eyeTop = eyes.length > 0 ? Math.max(...eyes.map((e) => e.y1)) : f.eyeY;
-  return Math.max(eyeTop, f.ears === undefined ? -Infinity : f.ears.top + 2);
+  const earTops = ([-1, 1] as const).map((s) => f.earOn(s)?.top ?? -Infinity);
+  return Math.max(eyeTop, ...earTops.map((top) => top + 2));
 }
 
 /**
@@ -372,15 +373,15 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
  */
 export function earField(m: TurnModel): Field {
   const f = m.frame;
-  const ears = f.ears;
-  if (ears === undefined) return () => [0, 0];
   const face = faceField(m);
   return (x, y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
     const d = Math.abs(x - f.axisX);
-    const attach = ears.attachAt(y);
-    const span = Math.max(1, ears.outer - attach);
+    const ear = f.earOn(x < f.axisX ? -1 : 1);
+    if (ear === undefined) return [0, 0];
+    const attach = ear.attachAt(y);
+    const span = Math.max(1, ear.outer - attach);
     let dy = face(x, y, 0, ay)[1];
     if (m.nod !== undefined) {
       // The ear goes with the head's outline at its root, its outer edge less,
@@ -392,7 +393,7 @@ export function earField(m: TurnModel): Field {
     if (sideOf(m, x, s) === "far" && m.projection !== undefined) {
       // The ear turns out of sight behind the cheek, as deep under it as the
       // head's own side goes, or as far back out as the plan asks.
-      const under = (m.projection.cos - 1) * ears.outer;
+      const under = (m.projection.cos - 1) * ear.outer;
       const root = earRoot(m, face, y, s);
       return [s * a * (under + m.earFar * (root - under)), dy];
     }
@@ -407,7 +408,7 @@ export function earField(m: TurnModel): Field {
         0,
         Math.min((1 - m.earFarScale) * span, root - rim),
       );
-      let along = rim + (lead * (ears.outer - d)) / span;
+      let along = rim + (lead * (ear.outer - d)) / span;
       // The tucked strip, inside that line, no further than the head over
       // it: the narrowing's slope can outrun a head narrowing less there
       // (and should the head not cover the rim, this still keeps it).
@@ -429,7 +430,10 @@ export function earField(m: TurnModel): Field {
  *  at model y (the plate's `face` field), px. */
 function earRoot(m: TurnModel, face: Field, y: number, s: number): number {
   const f = m.frame;
-  return s * face(f.axisX + s * f.ears!.attachAt(y), y, 30 * s, 0)[0];
+  return (
+    s *
+    face(f.axisX + s * f.earOn(s < 0 ? -1 : 1)!.attachAt(y), y, 30 * s, 0)[0]
+  );
 }
 
 /**
@@ -440,18 +444,19 @@ function earRoot(m: TurnModel, face: Field, y: number, s: number): number {
  * True without ear islands.
  */
 export function farEarCovered(m: TurnModel): boolean {
-  const ears = m.frame.ears;
   // A projected turn takes the far ear in under the cheek.
-  if (ears === undefined || m.projection !== undefined) return true;
+  if (m.projection !== undefined) return true;
   const face = faceField(m);
   const rim = m.earFar * m.face;
-  const y0 = ears.bottom - 2;
-  const y1 = ears.top + 2;
-  const n = Math.max(1, Math.ceil(y1 - y0));
-  for (let i = 0; i <= n; i++) {
-    const y = y0 + ((y1 - y0) * i) / n;
-    for (const s of ears.side === undefined ? [-1, 1] : [ears.side])
-      if (earRoot(m, face, y, s) < rim) return false;
+  for (const s of [-1, 1] as const) {
+    const ear = m.frame.earOn(s);
+    if (ear === undefined) continue;
+    const y0 = ear.bottom - 2;
+    const y1 = ear.top + 2;
+    const n = Math.max(1, Math.ceil(y1 - y0));
+    for (let i = 0; i <= n; i++) {
+      if (earRoot(m, face, y0 + ((y1 - y0) * i) / n, s) < rim) return false;
+    }
   }
   return true;
 }

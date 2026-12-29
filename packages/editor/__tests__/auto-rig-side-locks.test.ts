@@ -365,7 +365,7 @@ describe("the side locks", () => {
             }
           : l,
       );
-      const { ears } = frame;
+      const ears = frame.earOn(1);
       expect(ears).toBeDefined();
       expect(eared.hairSide!.left!.cover!.px).toBeGreaterThan(0);
       for (const y of [ears!.bottom - 0.5, ears!.top + 0.5]) {

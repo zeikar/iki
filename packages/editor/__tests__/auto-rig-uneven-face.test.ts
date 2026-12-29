@@ -36,8 +36,12 @@ interface Head {
   ears: (-1 | 1)[];
   /** A neck below the jaw. */
   neck?: boolean;
+  /** Turned about the head's middle, degrees. */
+  tilt?: number;
   /** An oval skull instead of a straight-sided one. */
   oval?: boolean;
+  /** The jaw's sides meet in a point, this far off the middle column. */
+  point?: number;
   /** Half an ear's height. */
   earHalf?: number;
   /** How far the eyes lie off the middle column. */
@@ -51,12 +55,17 @@ interface Head {
 function headOf({
   ears,
   neck = false,
+  tilt = 0,
   oval = false,
+  point,
   earHalf = 36,
   extra,
 }: Head): Inside {
-  return (px, y) => {
-    const x = px - MID;
+  const a = (-tilt * Math.PI) / 180;
+  return (px, py) => {
+    const [dx, dy] = [px - MID, py - 260];
+    const x = dx * Math.cos(a) - dy * Math.sin(a);
+    const y = dx * Math.sin(a) + dy * Math.cos(a) + 260;
     if (neck && Math.abs(x) < 45 && y > 300 && y < 520) return true;
     if (
       ears.some(
@@ -68,6 +77,7 @@ function headOf({
     if (y < 120 || y > 424) return false;
     if (oval) return (x / 120) ** 2 + ((y - 262) / 162) ** 2 < 1;
     const t = Math.max(0, (y - 280) / 144);
+    if (point !== undefined) return Math.abs(x - point * t) < 120 * (1 - t * t);
     return Math.abs(x) < 120 * Math.sqrt(1 - t * t);
   };
 }
@@ -95,8 +105,12 @@ function rigOf(head: Head, rigPlan?: GenerateOptions["rigPlan"]) {
   return { model, face, layers };
 }
 
-/** The share of the face's paint no triangle of its mesh samples. */
-function lostShare({ model, face, layers }: ReturnType<typeof rigOf>): number {
+/** The share of the face's paint, from canvas row `from` down, no triangle
+ *  of its mesh samples. */
+function lostShare(
+  { model, face, layers }: ReturnType<typeof rigOf>,
+  from = 0,
+): number {
   const { x, y, w, h } = layers.find((l) => l.role === "face")!.bbox;
   const { uvs, indices } = model.parts.find((p) => p.id === "face")!.mesh!;
   const covered = new Uint8Array(W * H);
@@ -121,12 +135,21 @@ function lostShare({ model, face, layers }: ReturnType<typeof rigOf>): number {
   }
   let painted = 0;
   let lost = 0;
-  for (let i = 0; i < W * H; i++) {
+  for (let i = from * W; i < W * H; i++) {
     if (face[i * 4 + 3] < 128) continue;
     painted++;
     if (!covered[i]) lost++;
   }
   return lost / painted;
+}
+
+/** The face's triangles a turn to `ax` turns over, as their signed areas. */
+function foldsAt({ model }: ReturnType<typeof rigOf>, ax: number): number[] {
+  const { indices } = model.parts.find((p) => p.id === "face")!.mesh!;
+  const rest = signedAreas(landVertices(model, "face"), indices);
+  return signedAreas(landVertices(model, "face", X30(ax)), indices).filter(
+    (area, i) => area * rest[i] < 0,
+  );
 }
 
 const HEADS: [string, Head][] = [false, true].flatMap((neck) =>
@@ -143,22 +166,14 @@ const HEADS: [string, Head][] = [false, true].flatMap((neck) =>
   ]),
 );
 
-describe("a face with an ear on one side only", () => {
+describe("a face whose sides differ", () => {
   for (const [name, head] of HEADS) {
     for (const angle of [0, 30]) {
       it(`covers the paint and turns unfolded: ${name}, turn.angle ${angle}`, () => {
         const rig = rigOf(head, { turn: { angle } });
         expect(lostShare(rig)).toBeLessThan(0.005);
-        const { indices } = rig.model.parts.find((p) => p.id === "face")!.mesh!;
-        const rest = signedAreas(landVertices(rig.model, "face"), indices);
-        for (const ax of [-30, 30]) {
-          const turned = signedAreas(
-            landVertices(rig.model, "face", X30(ax)),
-            indices,
-          );
-          const folded = turned.filter((a, i) => a * rest[i] < 0);
-          expect(folded, `AngleX ${ax}`).toEqual([]);
-        }
+        for (const ax of [-30, 30])
+          expect(foldsAt(rig, ax), `AngleX ${ax}`).toEqual([]);
       });
     }
   }
@@ -176,12 +191,11 @@ describe("a face with an ear on one side only", () => {
     for (const side of [-1, 1] as const) {
       const { layers } = rigOf({ ears: [side] });
       const frame = buildHeadFrame(layers, {});
-      expect(frame.ears!.side).toBe(side);
-      expect(Math.abs(frame.ears!.outer - 170)).toBeLessThan(1);
+      expect(Math.abs(frame.earOn(side)!.outer - 170)).toBeLessThan(1);
+      expect(frame.earOn(side < 0 ? 1 : -1)).toBeUndefined();
     }
-    expect(
-      buildHeadFrame(rigOf({ ears: [-1, 1] }).layers, {}).ears!.side,
-    ).toBeUndefined();
+    const pair = buildHeadFrame(rigOf({ ears: [-1, 1] }).layers, {});
+    expect(pair.earOn(1)).toBe(pair.earOn(-1));
   });
 
   it("finds the middle of an oval head, and of one with a tall ear", () => {
@@ -197,7 +211,8 @@ describe("a face with an ear on one side only", () => {
         const rig = rigOf({ ears: [1], neck, oval, earHalf });
         const at = `oval ${oval}, ear ${2 * earHalf}, neck ${neck}`;
         const frame = buildHeadFrame(rig.layers, {});
-        expect.soft(frame.ears!.side, at).toBe(1);
+        expect.soft(frame.earOn(-1), at).toBeUndefined();
+        expect.soft(frame.earOn(1), at).toBeDefined();
         expect.soft(Math.abs(frame.axisX), at).toBeLessThan(1);
         expect.soft(lostShare(rig), at).toBeLessThan(0.005);
       }
@@ -219,7 +234,7 @@ describe("a face with an ear on one side only", () => {
             const { layers } = rigOf({ ears: [1], neck, extra: lobe, eyes });
             const frame = buildHeadFrame(layers, {});
             const at = `neck ${neck}, slope ${slope}, reach ${reach}, eyes ${eyes}`;
-            expect.soft(frame.ears?.side, at).toBeUndefined();
+            expect.soft(!frame.earOn(1) === !frame.earOn(-1), at).toBe(true);
             expect.soft(Math.abs(frame.axisX), at).toBeLessThan(4);
           }
   });
@@ -236,12 +251,46 @@ describe("a face with an ear on one side only", () => {
     }
   });
 
+  it("takes no two small bumps at different heights for ears", () => {
+    for (const px of [4, 5, 6]) {
+      const bumps: Inside = (x, y) =>
+        x > 0
+          ? x < 120 + px && y > 225 && y < 249
+          : x > -120 - px && y > 256 && y < 279;
+      const { layers } = rigOf({ ears: [], extra: bumps });
+      const frame = buildHeadFrame(layers, {});
+      expect
+        .soft(frame.earOn(-1) ?? frame.earOn(1), `${px} px`)
+        .toBeUndefined();
+    }
+  });
+
   it("takes no small bump on one side for an ear", () => {
     for (const px of [4, 5, 6]) {
       const bump: Inside = (x, y) =>
         x > 0 && x < 120 + px && y > 230 && y < 254;
       const { layers } = rigOf({ ears: [], extra: bump });
-      expect.soft(buildHeadFrame(layers, {}).ears, `${px} px`).toBeUndefined();
+      expect
+        .soft(buildHeadFrame(layers, {}).earOn(1), `${px} px`)
+        .toBeUndefined();
     }
+  });
+
+  it("covers a tilted head and turns it unfolded", () => {
+    for (const neck of [false, true])
+      for (const ears of [[-1, 1], [1]] as Head["ears"][])
+        for (const oval of [false, true])
+          for (const tilt of [-8, 8])
+            for (const angle of [0, 30]) {
+              const rig = rigOf(
+                { ears, neck, tilt, oval },
+                { turn: { angle } },
+              );
+              const at = `ears ${ears}, neck ${neck}, oval ${oval}, tilt ${tilt}, angle ${angle}`;
+              expect.soft(lostShare(rig), at).toBeLessThan(0.006);
+              if (ears.length === 2)
+                for (const ax of [-30, 30])
+                  expect.soft(foldsAt(rig, ax), `${at}, ${ax}`).toEqual([]);
+            }
   });
 });

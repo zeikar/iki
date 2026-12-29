@@ -230,8 +230,8 @@ row's alpha ≥ 128 runs as a flat list of canvas columns `[start, end, …]`, e
 end exclusive), measured for `face`, `hair_front`, `hair_back`, `hair_side_L`
 and `hair_side_R` so the turn and the nod can tell where back hair is painted
 behind the front hair, where the fringe ends and where a side lock first shows
-under the bangs, and so an ear drawn on one side of the face only does not move
-the head's axis. Without runs the front hair's outline turns only as the
+under the bangs, and so a face whose sides differ (one ear, a tilted head) is read
+side by side. Without runs the front hair's outline turns only as the
 back hair does, its crown turns as the cap's top row (graded like the rest of
 the front hair) and a side lock's root band ends a quarter of the way down
 its box. They are measured
