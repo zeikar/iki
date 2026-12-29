@@ -817,7 +817,8 @@ first, then ears, then head:
   without a neck the head island ends 3 px past it (`EAR_EDGE`: a cheek's
   drawn outline bows a little off that line and has to stay whole on the
   head, which then carries a few px of the ear's root), with a mesh column
-  where that edge ends; with a neck, the cut's low filter over three columns
+  where that edge ends and, under the default turn, one at the chin's tip, which
+  the cells either side of it would chord off; with a neck, the cut's low filter over three columns
   carries the head about as far. Each ear island runs from 0.08 hh inside the
   line (tucked
   under the head, so an ear opens no gap beside it) out past the ear. The
@@ -2843,6 +2844,9 @@ Keys are `[t s, value]`.
   an upright axis, and a steep ear no longer steps out of its side. Over a neck
   a tilted face can also fold a triangle or two beside the head's edge on the
   turn, from about 4°.
+- A pair of ears cuts the jaw alike on both sides of the axis, so a pointed chin
+  drawn off the axis loses the tip's paint on its own side. A projected turn
+  (`turn.angle`) has no column at the tip and drops 1 to 3 px of it.
 - An ear on one side only is missed, and a strip of the other side lost, where
   a bump on the other side steps out as an ear does, where the ear starts
   in the plate's top fifth, or where its lobe slopes back to the cheek by less

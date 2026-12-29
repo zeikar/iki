@@ -58,6 +58,9 @@ export interface HeadFrame {
   mouthY: number;
   /** The chin tip — the jaw outline's lowest point — model y. */
   chinY: number;
+  /** The column of the plate's lowest paint, model x: the chin's tip on a
+   *  face drawn without a neck. */
+  tipX: number;
   /** The profile's head unit `hh`, px: the eye row → the chin tip. */
   hh: number;
   /** Half the face plate's painted width on row `y`. Given a side, how far
@@ -666,6 +669,11 @@ export function buildHeadFrame(
   }
 
   const hh = Math.max(1, eyeY - chinY);
+  const lowest = faceLayer.rowRuns?.filter((runs) => runs.length > 0).at(-1);
+  const tipX =
+    lowest === undefined
+      ? axisX
+      : (lowest[0] + lowest[lowest.length - 1]) / 2 - canvasW / 2;
 
   const headHalf = opts.headHalfWidth;
   const hairShell = headHalf !== undefined;
@@ -717,6 +725,7 @@ export function buildHeadFrame(
     eyeY,
     mouthY,
     chinY,
+    tipX,
     hh,
     paintedHalfAt,
     headHalfAt,

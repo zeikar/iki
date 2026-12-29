@@ -141,7 +141,8 @@ export function buildFaceMesh(
   // Columns at even steps, plus the chin's and the jaw corners' own, so the
   // cut's V runs through vertices rather than chording off its tip, the
   // chin's shade band's ends, so no cell chords the band on past them, and
-  // on a face without a neck the end of the head's edge under an ear.
+  // on a face without a neck the end of the head's edge under an ear and the
+  // chin's tip.
   const columns = (x0: number, x1: number, n: number): number[] => {
     const xs = Array.from(
       { length: n + 1 },
@@ -168,6 +169,8 @@ export function buildFaceMesh(
     // there, so with a column at its end it follows the cheek's line rather
     // than chording across the bend into the jaw.
     if (neck === undefined) {
+      // And the chin's tip, or the cells either side of it chord it off.
+      if (!level && (frame.earOn(-1) ?? frame.earOn(1))) at.push(frame.tipX);
       for (const side of [-1, 1] as const) {
         const ear = frame.earOn(side) ?? frame.earOn(side < 0 ? 1 : -1);
         if (ear !== undefined)

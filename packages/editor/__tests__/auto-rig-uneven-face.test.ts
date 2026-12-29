@@ -294,3 +294,21 @@ describe("a face whose sides differ", () => {
             }
   });
 });
+
+describe("the chin's tip", () => {
+  it("keeps the tip of a pointed chin, on the axis or beside it", () => {
+    // Off the axis only where the sides are read apart: a pair's cut is
+    // mirrored about it.
+    for (const [ears, point] of [
+      [[-1, 1], 0],
+      [[1], 0],
+      [[1], 7],
+      [[1], -13],
+    ] as [Head["ears"], number][]) {
+      const rig = rigOf({ ears, point });
+      expect
+        .soft(lostShare(rig, 412), `ears ${ears}, point ${point}`)
+        .toBeLessThan(0.02);
+    }
+  });
+});
