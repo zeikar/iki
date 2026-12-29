@@ -1,5 +1,13 @@
 # @ikijs/editor
 
+## 0.61.1
+
+### Patch Changes
+
+- d1cb62a: The tip of the chin keeps its outline under the default turn: on a face drawn with ears and no neck, the face mesh cut a pixel or so off it.
+- c4310bd: A face drawn with one ear keeps its paint: the head's axis is the middle of the head without that ear, and the face mesh follows each side's own edge, where it cut a strip off the temple and the jaw on the other side.
+- bc325ee: A face drawn with its head tilted keeps its jaw and both ears: where the two ears lie on different rows, each side of the face mesh follows its own edge. Covers heads tilted by up to about 8° with their ears drawn; steeper ones still lose some.
+
 ## 0.61.0
 
 ### Minor Changes
