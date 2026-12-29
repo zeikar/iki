@@ -41,6 +41,7 @@ export interface LayerInput {
    *  row with none). The actual pixels, so a gap in the hair is a gap here:
    *  the turn and the nod read off it where back hair is painted behind the
    *  front hair, and the crown's turn reads the face's so it never bares skin.
+   *  The face's also tell an ear drawn on one side only.
    *  A side lock's place where it leaves the bangs, and its edges for the
    *  report. The body's place the hips (where it splits into legs), and an
    *  arm's place its shoulder and elbow pivots, a pose forearm's its

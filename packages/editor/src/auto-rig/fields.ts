@@ -450,7 +450,8 @@ export function farEarCovered(m: TurnModel): boolean {
   const n = Math.max(1, Math.ceil(y1 - y0));
   for (let i = 0; i <= n; i++) {
     const y = y0 + ((y1 - y0) * i) / n;
-    for (const s of [-1, 1]) if (earRoot(m, face, y, s) < rim) return false;
+    for (const s of ears.side === undefined ? [-1, 1] : [ears.side])
+      if (earRoot(m, face, y, s) < rim) return false;
   }
   return true;
 }

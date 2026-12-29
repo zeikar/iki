@@ -581,7 +581,7 @@ export function plateEdge(
   side: -1 | 1,
   ax: number,
 ): number {
-  const w = ctx.frame.paintedHalfAt(y);
+  const w = ctx.frame.paintedHalfAt(y, side);
   return land("face", ctx.frame.axisX + side * w, y, ax);
 }
 
@@ -604,7 +604,7 @@ function eyesInPlate(ctx: SolveContext, m: TurnModel): boolean {
     const restIn =
       side *
       (ctx.frame.axisX +
-        side * ctx.frame.paintedHalfAt(y) -
+        side * ctx.frame.paintedHalfAt(y, side) -
         (side < 0 ? box.x0 : box.x1));
     // An eye painted past the plate's outline may not go further past it.
     if (side * (edge - corner) < Math.min(EYE_ROOM, restIn)) return false;

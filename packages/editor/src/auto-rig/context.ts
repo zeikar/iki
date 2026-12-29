@@ -112,10 +112,10 @@ export function solveContext(
       right: [{ role: "hair_back", x: frame.shellRight }],
     };
   } else {
-    const w = frame.paintedHalfAt(frame.eyeY);
+    const w = (side: -1 | 1) => frame.paintedHalfAt(frame.eyeY, side);
     candidates = {
-      left: [{ role: "face", x: frame.axisX - w }],
-      right: [{ role: "face", x: frame.axisX + w }],
+      left: [{ role: "face", x: frame.axisX - w(-1) }],
+      right: [{ role: "face", x: frame.axisX + w(1) }],
     };
   }
   const restHalf =

@@ -100,8 +100,8 @@ export function buildFaceMesh(
   };
   const pad = 3 + 0.1 * frame.wMax;
   // Whether the plate's paint reaches into [x0, x1] on any row between yTop
-  // and yBot (its row spans are half-widths about the axis, so an off-centre
-  // row gets the pad).
+  // and yBot (but for a lone ear its row spans are half-widths about the axis,
+  // so an off-centre row gets the pad).
   const painted = (
     x0: number,
     x1: number,
@@ -110,8 +110,9 @@ export function buildFaceMesh(
   ): boolean => {
     for (let i = 0; i <= 8; i++) {
       const y = yTop + ((yBot - yTop) * i) / 8;
-      const w = frame.paintedHalfAt(y) + pad;
-      if (x1 >= frame.axisX - w && x0 <= frame.axisX + w) return true;
+      const left = frame.paintedHalfAt(y, -1) + pad;
+      const right = frame.paintedHalfAt(y, 1) + pad;
+      if (x1 >= frame.axisX - left && x0 <= frame.axisX + right) return true;
     }
     return false;
   };
@@ -302,6 +303,7 @@ export function buildFaceMesh(
       inner = Math.min(inner, ears.attachAt(yTop - ((yTop - yBot) * r) / nr));
     const nc = cellsFor(outer - (inner - tuck), 12, 2, 6);
     for (const side of [-1, 1] as const) {
+      if (ears.side !== undefined && ears.side !== side) continue;
       const ids: number[][] = [];
       const xsOf: number[][] = [];
       for (let r = 0; r <= nr; r++) {

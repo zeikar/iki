@@ -838,6 +838,17 @@ first, then ears, then head:
   out from under it, so its tuck never shows. Both nod with the face (under
   `nod.angle` their outer edges less than their roots). A column of the head island
   that lies wholly outside the head collapses and fans no cells.
+- **An ear on one side only** moves the middle of the face's crop off the
+  head's, and half a row's span is then neither side's reach. So each side's
+  edge is searched for an ear on its own (the face's `rowRuns`). Where just one
+  side has one (`findLoneEar`), the axis is the middle of the head without it,
+  the cut and the kept cells follow each side's own edge, and only that side
+  gets an ear island. One side's search can miss an ear whose lobe slopes in
+  too evenly, so the head has to bear it out: the middle moves nearer to half
+  of what the ear juts out by than to nothing, toward the eyes' middle, and by
+  at least the step an ear is known by (less is some bump). A face with both
+  ears or none keeps its crop's middle and half-spans, and so does one measured
+  without runs.
 
 **The forehead under the bangs.** The front hair's outer edge holds the
 head's outline while the plate slides under it, so bangs that only just cover
@@ -2824,6 +2835,17 @@ Keys are `[t s, value]`.
   a plateau, and the rig then holds the chin's tip still as a neck island. Nothing
   bounds the turn by a neck drawn on the torso either: the chin may slide past it,
   and only a render of the turned head shows whether its top stays hidden.
+- A face drawn with its head tilted is still read as even about its axis: the
+  cut mirrors a jaw that is not, and one band of rows holds both ears. A head
+  tilted 8° loses about 2 % of its paint at rest, along the jaw and at an ear.
+  With one ear it can fold a triangle or two on the turn, or, tilted 12° or
+  more, have that ear read as a pair's.
+- An ear on one side only is missed, and a strip of the other side lost, where
+  a bump on the other side steps out as an ear does, where the ear starts
+  in the plate's top fifth, or where its lobe slopes back to the cheek by less
+  than an ear's step.
+  The other way round, a pair whose one ear is much the shorter, its
+  lobe a long even slope, can be read as one ear over a neck, and fold.
 - An ear's island is cut along a chord under it, not along the drawn
   outline where the ear meets the cheek (which the alpha does not show). The
   head island runs about 3 px past the chord, which keeps a nearly straight
