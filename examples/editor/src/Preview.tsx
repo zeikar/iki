@@ -1,7 +1,6 @@
 import { IkiMotion, IkiPlayer } from "@ikijs/engine";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
-import { GridOverlay } from "./GridOverlay";
 import { PivotOverlay } from "./PivotOverlay";
 import { sampleRequested } from "./sample-layers";
 import { useEditorStore } from "./store";
@@ -18,13 +17,11 @@ interface PreviewProps {
  */
 export function Preview({ playerRef }: PreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const gridEditMode = useEditorStore((s) => s.gridEditMode);
-  const setGridEditMode = useEditorStore((s) => s.setGridEditMode);
   const selectedDeformerId = useEditorStore((s) => s.selectedDeformerId);
   const doc = useEditorStore((s) => s.doc);
   // revision bumps on every in-place doc mutation (undo/redo/add/delete).
   // Subscribing here ensures idleBlocked recomputes from the live model after
-  // any mutation — mirrors the pattern used by Inspector.tsx and GridOverlay.tsx.
+  // any mutation — mirrors the pattern used by Inspector.tsx.
   const revision = useEditorStore((s) => s.revision);
   void revision;
   const loadGeneration = useEditorStore((s) => s.loadGeneration);
@@ -33,17 +30,15 @@ export function Preview({ playerRef }: PreviewProps) {
   // It starts on for `?sample`, so the sample is seen moving, not posed.
   const [idleOn, setIdleOn] = useState(sampleRequested);
 
-  // True when idle must be blocked: grid-edit mode OR a matrix deformer is
-  // selected (matrix deformer needs stable pose for the pivot gizmo; warp does
-  // not — PivotOverlay no-ops for warp, so idle stays allowed there).
+  // True when idle must be blocked: a matrix deformer is selected (it needs a
+  // stable pose for the pivot gizmo; warp does not — PivotOverlay no-ops for
+  // warp, so idle stays allowed there).
   const selectedDeformer = doc
     .getModel()
     .deformers?.find((x) => x.id === selectedDeformerId);
   const idleBlocked =
-    gridEditMode ||
-    (selectedDeformer !== undefined &&
-      (selectedDeformer.kind === "matrix" ||
-        selectedDeformer.kind === undefined));
+    selectedDeformer !== undefined &&
+    (selectedDeformer.kind === "matrix" || selectedDeformer.kind === undefined);
 
   useEffect(() => {
     // Exactly ONE player per effect run, destroyed in this run's cleanup.
@@ -61,9 +56,9 @@ export function Preview({ playerRef }: PreviewProps) {
     };
   }, [playerRef]);
 
-  // Force idle off whenever the stable-pose requirement kicks in (grid-edit or
-  // matrix deformer selected). Mirrors the grid-edit precedent: idle is forced
-  // off AND the checkbox is disabled so the user can't re-enable it.
+  // Force idle off whenever the stable-pose requirement kicks in (matrix
+  // deformer selected): idle is forced off AND the checkbox is disabled so the
+  // user can't re-enable it.
   // revision is included so this re-evaluates after in-place doc mutations
   // (e.g. a selected deformer removed via undo must stop holding idle off).
   useEffect(() => {
@@ -76,7 +71,7 @@ export function Preview({ playerRef }: PreviewProps) {
   // edits don't re-arm this effect).
   useEffect(() => {
     const player = playerRef.current;
-    if (!idleOn || gridEditMode || !player) return;
+    if (!idleOn || !player) return;
 
     const byId = new Map(player.getParameters().map((p) => [p.id, p]));
 
@@ -114,7 +109,7 @@ export function Preview({ playerRef }: PreviewProps) {
     // FixedStepClock, whose seed frame snaps both integrators back to rest.
     // The effect reads the model imperatively, so rebuilding when the reload
     // lands is both sufficient and the only moment the new descriptors exist.
-  }, [idleOn, gridEditMode, playerRef, loadGeneration]);
+  }, [idleOn, playerRef, loadGeneration]);
 
   return (
     <main
@@ -136,21 +131,6 @@ export function Preview({ playerRef }: PreviewProps) {
           gap: 8,
         }}
       >
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            cursor: "pointer",
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={gridEditMode}
-            onChange={(e) => setGridEditMode(e.currentTarget.checked)}
-          />
-          <span style={{ fontSize: 12, color: "#9a9aa5" }}>Edit grid</span>
-        </label>
         <label
           style={{
             display: "flex",
@@ -185,8 +165,7 @@ export function Preview({ playerRef }: PreviewProps) {
               display: "block",
             }}
           />
-          {gridEditMode && <GridOverlay canvasRef={canvasRef} />}
-          {!gridEditMode && !idleOn && selectedDeformerId !== null && (
+          {!idleOn && selectedDeformerId !== null && (
             <PivotOverlay canvasRef={canvasRef} />
           )}
         </div>

@@ -184,7 +184,7 @@ export function Inspector() {
     return s.doc.canRedo();
   });
   const importLayerSet = useEditorStore((s) => s.importLayerSet);
-  const importSampleLayers = useEditorStore((s) => s.importSampleLayers);
+  const importBundledLayers = useEditorStore((s) => s.importBundledLayers);
   const generatorError = useEditorStore((s) => s.generatorError);
   const importing = useEditorStore((s) => s.importing);
   const layerSetInputRef = useRef<HTMLInputElement>(null);
@@ -242,7 +242,7 @@ export function Inspector() {
         </button>
         <button
           type="button"
-          onClick={() => void importSampleLayers()}
+          onClick={() => void importBundledLayers("sample")}
           disabled={importing}
           style={smallBtnStyle}
         >
@@ -695,10 +695,10 @@ function PartFields({
 }
 
 /**
- * Property panel for the selected deformer. A WARP deformer is read-only here
- * (its grid is authored via the grid-edit overlay) so it shows only its kind +
- * parent. A MATRIX deformer exposes its pivot, base transform, bindings, and
- * parent as live editable fields.
+ * Property panel for the selected deformer. A WARP deformer is read-only (the
+ * app has no way to edit its grid) so it shows only its kind + parent. A MATRIX
+ * deformer exposes its pivot, base transform, bindings, and parent as live
+ * editable fields.
  */
 function DeformerPanel({
   deformer,

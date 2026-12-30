@@ -1,5 +1,5 @@
-// Second canvas gizmo: pivot handle for the selected matrix deformer.
-// Distinct from GridOverlay (warp grid). Reuses overlay-math for coordinate math.
+// Canvas gizmo: pivot handle for the selected matrix deformer.
+// Uses overlay-math for coordinate math.
 
 import { SetDeformerPivot } from "@ikijs/editor";
 import type { IkiMatrixDeformer } from "@ikijs/format";
@@ -48,7 +48,6 @@ export function PivotOverlay({ canvasRef }: PivotOverlayProps) {
   const [drag, setDrag] = useState<{ sx: number; sy: number } | null>(null);
   // Ref-based liveness flag set synchronously in onPointerDown so onPointerMove
   // and onPointerUp never depend on possibly-stale React state.
-  // Boolean suffices here (single handle); GridOverlay uses `{ index } | null` because it tracks which of many grid handles is active.
   const draggingRef = useRef<boolean>(false);
 
   useEffect(() => {

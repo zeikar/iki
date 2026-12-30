@@ -20,11 +20,11 @@ function downloadIki(filename: string, json: string): void {
   URL.revokeObjectURL(url);
 }
 
-// Opened as `?sample`, the sample layer set is imported before the editor is
-// shown: mounted first, it would flash its start model and then swap it. If the
-// import fails the editor opens on that start model, with the error shown.
+// The layer set the editor opens on (the sample's, for `?sample`) is imported
+// before the editor is shown: mounted first, it would flash an empty stage. If
+// the import fails the editor opens on an empty document, with the error shown.
 export function App() {
-  const [ready, setReady] = useState(() => !sampleRequested());
+  const [ready, setReady] = useState(false);
   // StrictMode runs the effect twice, and a second import returns at once
   // while the first is in flight, which would open the editor early.
   const started = useRef(false);
@@ -33,14 +33,14 @@ export function App() {
     started.current = true;
     void useEditorStore
       .getState()
-      .importSampleLayers()
+      .importBundledLayers(sampleRequested() ? "sample" : "default")
       .then(() => setReady(true));
   }, [ready]);
 
   if (ready) return <Editor />;
   return (
     <p role="status" style={{ margin: "auto", color: "#9a9aa5" }}>
-      Rigging a sample from its layers…
+      Rigging a character from its layers…
     </p>
   );
 }

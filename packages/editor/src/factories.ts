@@ -122,7 +122,7 @@ export function createDefaultMatrixDeformer(
  * The UV-to-texture remap (atlas rect) is applied later in SetPartMesh, not here.
  *
  * Index winding per cell: [BL, BR, TL] then [TL, BR, TR], matching the engine's
- * implicit-quad convention (see examples/editor/src/mesh-generator.ts).
+ * implicit-quad convention.
  *
  * Bounds are validated BEFORE any array allocation because this factory runs
  * before SetPartMesh's parseIkiModel — an unbounded count would freeze the

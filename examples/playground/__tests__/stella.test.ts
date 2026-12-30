@@ -17,7 +17,7 @@ function nearest(points: Float32Array, x: number, y: number) {
 }
 
 // A format change that rejects Stella would otherwise show only as the page
-// falling back to the vector sample.
+// falling back to Viola.
 describe("playground's starting model", () => {
   const raw: unknown = JSON.parse(
     readFileSync(new URL("../public/stella.iki", import.meta.url), "utf8"),

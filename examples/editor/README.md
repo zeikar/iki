@@ -3,7 +3,8 @@
 The browser editor at <https://zeikar.dev/iki/editor/>: import layers and the
 auto-rigger rigs them, edit parts, deformers and physics, and export a `.iki`. It
 is built on [`@ikijs/editor`](../../packages/editor), and the files you open never
-leave the browser. From the repo root,
+leave the browser. It opens on Viola, rigged on the spot from
+[her layers](../../corpus/viola/layers). From the repo root,
 `pnpm --filter @ikijs/editor-app dev` runs it locally.
 
 **Import layer set** takes one PNG per part, or a PSD of the same layers: all at

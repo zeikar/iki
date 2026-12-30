@@ -217,8 +217,8 @@ describe("applyAtlas mesh — atomicity", () => {
 // ── Shared-mesh aliasing regression ──────────────────────────────────────────
 
 describe("applyAtlas mesh — shared mesh object de-aliasing", () => {
-  /** Two mesh parts that share the EXACT SAME mesh object reference, mirroring
-   *  the sample-model pattern where eyeL and eyeR both set `mesh: eyeMesh`. */
+  /** Two mesh parts that share the EXACT SAME mesh object reference, as a
+   *  hand-written model's eyeL and eyeR may both set `mesh: eyeMesh`. */
   function sharedMeshModel(): IkiModel {
     const shared = {
       vertices: [-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5],

@@ -31,7 +31,9 @@ import type {
   IkiTransformChannel,
   IkiBinding,
   IkiDeformerBinding,
+  IkiModel,
 } from "@ikijs/format";
+import { IKI_FORMAT_VERSION } from "@ikijs/format";
 import { create } from "zustand";
 
 import {
@@ -39,7 +41,12 @@ import {
   renderAtlas,
   type DecodedSource,
 } from "./atlas-image";
-import { fetchSampleLayers } from "./sample-layers";
+import {
+  DEFAULT_RIG,
+  fetchDefaultLayers,
+  fetchSampleLayers,
+  type LayerSetRig,
+} from "./sample-layers";
 import {
   buildLayerInputs,
   cropBitmap,
@@ -48,7 +55,15 @@ import {
   MAX_PNG_TOTAL_MEGAPIXELS,
 } from "./auto-rig-image";
 import { decodePsdLayers } from "./psd-import";
-import { sampleModel } from "./sample-model";
+
+// The document until App's first import lands, and after it if that fails.
+const EMPTY_MODEL: IkiModel = {
+  version: IKI_FORMAT_VERSION,
+  name: "untitled",
+  canvas: { width: 1100, height: 1100 },
+  parameters: [],
+  parts: [],
+};
 
 function toAtlasSource(s: DecodedSource): AtlasSource {
   return { id: s.id, width: s.width, height: s.height };
@@ -111,8 +126,6 @@ interface EditorState {
   revision: number;
   /** Count of completed `player.load()` calls (bumped by useReloadPreview); 0 = never loaded. */
   loadGeneration: number;
-  /** Editor-only UI toggle: when true, the grid-edit overlay mounts over the preview. */
-  gridEditMode: boolean;
 
   /**
    * Editor-only per-part texture side-table — NEVER serialized. One optional
@@ -140,7 +153,7 @@ interface EditorState {
   atlasError: string | null;
   /** Visible banner for auto-rig import failures. */
   generatorError: string | null;
-  /** True while importLayerSet is in flight, or importSampleLayers is fetching
+  /** True while importLayerSet is in flight, or a bundled set is being fetched
    *  — used to disable the import buttons. */
   importing: boolean;
   /**
@@ -187,7 +200,6 @@ interface EditorState {
   setAtlasError: (msg: string | null) => void;
   setGeneratorError: (msg: string | null) => void;
   setLoaded: () => void;
-  setGridEditMode: (on: boolean) => void;
 
   /** Add a new default part and select it. */
   addPart: () => void;
@@ -216,20 +228,21 @@ interface EditorState {
 
   /**
    * Import a set of PNG layer files as a new auto-rigged EditorDocument.
+   * `rig` holds the rig options of a set that has its own; a picked one has none.
    * Fail-fast: sets generatorError and returns on empty input or non-PNG files.
    * On success atomically replaces doc + partTextures and resets all banners.
    * On failure sets generatorError; existing doc is untouched.
    * A generation guard (importSeq) ensures a stale import never overwrites a
    * newer one when multiple imports are initiated before the first completes.
    */
-  importLayerSet: (files: File[]) => Promise<void>;
+  importLayerSet: (files: File[], rig?: LayerSetRig) => Promise<void>;
 
   /**
-   * Import the bundled sample layer set (`sample-layers.ts`) the same way a
-   * picked one is. A no-op while an import is in flight; a failed fetch sets
-   * generatorError and leaves the doc untouched.
+   * Import a bundled layer set (`sample-layers.ts`), the one the editor opens
+   * on or the sample, the same way a picked one is. A no-op while an import is
+   * in flight; a failed fetch sets generatorError and leaves the doc untouched.
    */
-  importSampleLayers: () => Promise<void>;
+  importBundledLayers: (which: "default" | "sample") => Promise<void>;
 
   /** Abandon any active capture session, restoring the ephemeral base. */
   abandonCapture: () => void;
@@ -416,7 +429,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
   };
 
   return {
-    doc: new EditorDocument(sampleModel),
+    doc: new EditorDocument(EMPTY_MODEL),
     selectedPartId: null,
     selectedDeformerId: null,
     params: {},
@@ -424,7 +437,6 @@ export const useEditorStore = create<EditorState>((set, get) => {
     editError: null,
     revision: 0,
     loadGeneration: 0,
-    gridEditMode: false,
     partTextures: {},
     atlasError: null,
     generatorError: null,
@@ -491,7 +503,6 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setAtlasError: (msg) => set({ atlasError: msg }),
     setGeneratorError: (msg) => set({ generatorError: msg }),
     setLoaded: () => set((s) => ({ loadGeneration: s.loadGeneration + 1 })),
-    setGridEditMode: (on) => set({ gridEditMode: on }),
 
     addPart: () => {
       clearCapture();
@@ -656,13 +667,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
       }
     },
 
-    importSampleLayers: async () => {
+    importBundledLayers: async (which) => {
       if (get().importing) return;
       // Held across the fetch, so the buttons stay disabled meanwhile.
       set({ importing: true, generatorError: null });
       let files: File[];
       try {
-        files = await fetchSampleLayers();
+        files = await (which === "default"
+          ? fetchDefaultLayers()
+          : fetchSampleLayers());
       } catch (e) {
         set({
           importing: false,
@@ -673,10 +686,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
       // Handed back before the handoff, in the same task: importLayerSet
       // claims the flag itself, and its early refusals return without it.
       set({ importing: false });
-      await get().importLayerSet(files);
+      await get().importLayerSet(
+        files,
+        which === "default" ? DEFAULT_RIG : undefined,
+      );
     },
 
-    importLayerSet: async (files) => {
+    importLayerSet: async (files, rig) => {
       // Fail-fast: boundary checks before any decode.
       if (files.length === 0) {
         set({
@@ -828,7 +844,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const model = generateIkiFromLayerSet(
           layers,
           { width: layers[0].canvasW, height: layers[0].canvasH },
-          turnOptions,
+          { ...turnOptions, ...rig },
         );
         // Kept through every later edit and export: which rigger built it.
         model.generator = {

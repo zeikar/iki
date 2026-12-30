@@ -8,7 +8,7 @@ import type {
 
 // ---------------------------------------------------------------------------
 // Overlay coordinate math — affine composition + model↔screen mapping.
-// Shared DOM-free helpers used by GridOverlay and PivotOverlay.
+// DOM-free helpers used by PivotOverlay.
 // ---------------------------------------------------------------------------
 
 /**
@@ -177,7 +177,7 @@ export function screenToModel(
 
 /**
  * Invert the parent-affine transform, mapping a model-space point back to
- * the space BEFORE the affine (the warp-deformer's local rest space).
+ * the space BEFORE the affine (the parent's own space).
  * Exported for drag capture.
  * Throws on near-zero determinant (non-invertible affine — degenerate scale).
  */

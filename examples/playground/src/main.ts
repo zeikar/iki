@@ -7,9 +7,6 @@ import {
   parseIkiModel,
   StandardParameter,
 } from "@ikijs/format";
-// The editor's default model, shared rather than copied: it has no textures, so
-// it is bundled with the page and needs no fetch.
-import { sampleModel } from "../../editor/src/sample-model";
 import { faceIn, gazeAt } from "./gaze";
 import { linesFor, Voice, type VoiceLine } from "./voice";
 
@@ -296,8 +293,8 @@ idleCheckbox.addEventListener("change", () => {
 });
 
 // Model picker for the models in public/: the four current ones first, then
-// the older ones, marked Legacy as they fall well short of those; the vector
-// sample, and a local .iki file. They are the regression corpus's
+// the older ones, marked Legacy as they fall well short of those; the editor's
+// default model, and a local .iki file. They are the regression corpus's
 // (corpus/README.md says what each one guards).
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
@@ -355,7 +352,7 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       file: "silver-hood.iki",
     },
     { value: "bob", text: "Legacy: Bob — bust", file: "bob.iki" },
-    { value: "vector", text: "Vector sample" },
+    { value: "viola", text: "Viola — the editor's model", file: "viola.iki" },
     { value: "file", text: "Load a .iki file…" },
   ];
 // "file" is the trigger entry (always re-selectable, opens the file dialog);
@@ -413,8 +410,9 @@ window.addEventListener("drop", (event) => {
 // most recent switchModel call is allowed to load and restart the drivers.
 let modelSwitchSeq = 0;
 // The picker value of the model actually loaded — the failure path rolls the
-// select back to this so the UI never claims a model that didn't load.
-let loadedModelValue = "stella";
+// select back to this so the UI never claims a model that didn't load. Empty
+// until one has: the picker then shows nothing, and any entry can be picked.
+let loadedModelValue = "";
 // The raw model of the last successfully loaded local file, so re-selecting
 // "local" (e.g. after switching away and back) doesn't need to reopen the
 // file dialog.
@@ -436,7 +434,7 @@ async function switchModel(which: string, file?: File): Promise<void> {
   loading.hidden = false;
   modelError.hidden = true;
   try {
-    let raw: unknown = sampleModel;
+    let raw: unknown;
     const fetched = modelEntries.find((e) => e.value === which)?.file;
     if (fetched) raw = await fetchModel(fetched);
     if (which === "local")
@@ -472,15 +470,18 @@ async function switchModel(which: string, file?: File): Promise<void> {
     if (seq !== modelSwitchSeq) return; // a newer switch owns the picker now
     modelSelect.value = loadedModelValue;
     const reason = err instanceof Error ? err.message : String(err);
-    modelError.textContent = `Could not load ${file?.name ?? which}: ${reason}`;
+    const message = `Could not load ${file?.name ?? which}: ${reason}`;
+    modelError.textContent = message;
     modelError.hidden = false;
-    // A failed first load has no previous model to keep on screen.
-    if (!parsedModel && which !== "vector") {
-      await loadModel(sampleModel);
-      if (seq !== modelSwitchSeq) return;
-      loadedModelValue = "vector";
-      modelSelect.value = "vector";
-      if (idleCheckbox.checked) startIdle();
+    // A failed first load has no previous model to keep on screen: try another,
+    // and keep saying why the first one is not there.
+    if (!parsedModel && which !== "viola") {
+      const fallback = switchModel("viola");
+      const fallbackSeq = modelSwitchSeq;
+      await fallback;
+      if (fallbackSeq !== modelSwitchSeq) return;
+      modelError.textContent = message;
+      modelError.hidden = false;
     }
   } finally {
     if (seq === modelSwitchSeq) loading.hidden = true;
@@ -667,9 +668,8 @@ if (ground)
   (document.getElementById(ground) as HTMLInputElement).checked = true;
 // Share the sequence guard with file opens during the initial fetch.
 await switchModel(
-  modelEntries.find(
-    (e) => e.value === query.get("model") && (e.file || e.value === "vector"),
-  )?.value ?? "stella",
+  modelEntries.find((e) => e.value === query.get("model") && e.file)?.value ??
+    "stella",
 );
 
 // Dev-only injection API for Playwright visual tests (see
