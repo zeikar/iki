@@ -38,6 +38,7 @@ fail-fast and throw one path-qualified message at a time, e.g.
 | `parseIkiModel(value: unknown)`     | Validate a plain object, returning a typed `IkiModel` or throwing |
 | `loadIkiModel(json: string)`        | `JSON.parse` + `parseIkiModel`                                    |
 | `parseIkiGenerator(value, path?)`   | Validate a model's `generator` on its own                         |
+| `parseIkiMeta(value, path?)`        | Validate a model's `meta` on its own                              |
 | `IkiFormatError`                    | The only error either loader throws                               |
 | `IKI_FORMAT_VERSION`                | The format version this package implements (`1`)                  |
 | `StandardParameter`                 | Recommended parameter ids so any host can drive any model         |
@@ -83,9 +84,14 @@ part's mesh takes 1D keyforms and one two-parameter keyform grid, summed),
 matrix and warp deformer hierarchies, clipping masks, occlusion (a part hidden
 where other parts cover it, by an amount keyed on a parameter), spring/chain
 physics rigs, and named expressions and motion clips for a host to play. A
-model may also say what generated it: `generator` is `{ tool, rigger?, plugin? }`,
-each a short label such as `@ikijs/mcp@0.39.0`, written once, kept through a
-load and a save, and read by nothing that draws. See [`src/types.ts`](https://github.com/zeikar/iki/tree/main/packages/format/src/types.ts) and [`src/animations.ts`](https://github.com/zeikar/iki/tree/main/packages/format/src/animations.ts) — every field is documented there.
+model may also say what generated it: `generator` is
+`{ tool, rigger?, plugin?, models? }`, each a short label such as
+`@ikijs/mcp@0.39.0`, and `models` (`{ picture?, layers?, agent? }`) the AI models
+that drew the picture, split it into layers and did the rigging. And its owner may
+say more in `meta`, `{ author?, license?, source?, created? }`: `source` an http(s)
+address, `created` a day as `YYYY-MM-DD`. Both are kept through a load and a save
+and read by nothing that draws; any other key is dropped, and a version before
+0.19.0 drops `models` and `meta`. See [`src/types.ts`](https://github.com/zeikar/iki/tree/main/packages/format/src/types.ts) and [`src/animations.ts`](https://github.com/zeikar/iki/tree/main/packages/format/src/animations.ts) — every field is documented there.
 
 ### Expressions and motions
 

@@ -13,6 +13,7 @@ import {
   type IkiMatrixChannel,
   type IkiMatrixDeformer,
   type IkiMesh,
+  type IkiMeta,
   type IkiModel,
   type IkiOcclusion,
   type IkiParameter,
@@ -1072,11 +1073,37 @@ function parsePart(
 }
 
 /**
+ * A label shown to people: not blank, at most `max` characters (UTF-16 code
+ * units) long and free of control characters (line separators and direction
+ * overrides among them).
+ */
+function label(
+  value: unknown,
+  path: string,
+  max = IKI_GENERATOR_LABEL_MAX,
+): string {
+  const text = str(value, path);
+  if (text.length > max) {
+    throw new IkiFormatError(`${path} must be at most ${max} characters`);
+  }
+  if (text.trim() === "") {
+    throw new IkiFormatError(`${path} must not be blank`);
+  }
+  // C0 and C1 controls, the line and paragraph separators, and the
+  // direction overrides and isolates.
+  if (
+    /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(
+      text,
+    )
+  ) {
+    throw new IkiFormatError(`${path} must not contain a control character`);
+  }
+  return text;
+}
+
+/**
  * Validates a model's `generator` (see {@link IkiGenerator}): `tool`, and
- * `rigger` and `plugin` where present, each a label that is not blank, at
- * most {@link IKI_GENERATOR_LABEL_MAX} characters (UTF-16 code units) long and
- * free of control characters (line separators and direction overrides
- * among them). Throws
+ * `rigger`, `plugin` and each of `models` where present, all labels. Throws
  * {@link IkiFormatError} naming the field under `path`.
  */
 export function parseIkiGenerator(
@@ -1084,33 +1111,71 @@ export function parseIkiGenerator(
   path = "generator",
 ): IkiGenerator {
   if (!isObject(input)) throw new IkiFormatError(`${path} must be an object`);
-  const label = (key: "tool" | "rigger" | "plugin") => {
-    const value = str(input[key], `${path}.${key}`);
-    if (value.length > IKI_GENERATOR_LABEL_MAX) {
-      throw new IkiFormatError(
-        `${path}.${key} must be at most ${IKI_GENERATOR_LABEL_MAX} characters`,
-      );
+  const generator: IkiGenerator = { tool: label(input.tool, `${path}.tool`) };
+  for (const key of ["rigger", "plugin"] as const) {
+    if (input[key] !== undefined) {
+      generator[key] = label(input[key], `${path}.${key}`);
     }
-    if (value.trim() === "") {
-      throw new IkiFormatError(`${path}.${key} must not be blank`);
+  }
+  const { models } = input;
+  if (models !== undefined) {
+    if (!isObject(models)) {
+      throw new IkiFormatError(`${path}.models must be an object`);
     }
-    // C0 and C1 controls, the line and paragraph separators, and the
-    // direction overrides and isolates: a label is shown to people.
-    if (
-      /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(
-        value,
-      )
-    ) {
-      throw new IkiFormatError(
-        `${path}.${key} must not contain a control character`,
-      );
+    generator.models = {};
+    for (const key of ["picture", "layers", "agent"] as const) {
+      if (models[key] !== undefined) {
+        generator.models[key] = label(models[key], `${path}.models.${key}`);
+      }
     }
-    return value;
-  };
-  const generator: IkiGenerator = { tool: label("tool") };
-  if (input.rigger !== undefined) generator.rigger = label("rigger");
-  if (input.plugin !== undefined) generator.plugin = label("plugin");
+  }
   return generator;
+}
+
+/** Whether a host may show `text` as a link: no `javascript:`, no `data:`,
+ *  nothing the URL parser throws on, and no credentials to publish. */
+function isWebAddress(text: string): boolean {
+  if (!/^https?:\/\/\S+$/i.test(text)) return false;
+  try {
+    const url = new URL(text);
+    return url.username === "" && url.password === "";
+  } catch {
+    return false;
+  }
+}
+
+/** Validates a model's `meta` (see {@link IkiMeta}). Throws
+ *  {@link IkiFormatError} naming the field under `path`. */
+export function parseIkiMeta(input: unknown, path = "meta"): IkiMeta {
+  if (!isObject(input)) throw new IkiFormatError(`${path} must be an object`);
+  const meta: IkiMeta = {};
+  for (const key of ["author", "license"] as const) {
+    if (input[key] !== undefined) {
+      meta[key] = label(input[key], `${path}.${key}`);
+    }
+  }
+  if (input.source !== undefined) {
+    meta.source = label(input.source, `${path}.source`, 2048);
+    if (!isWebAddress(meta.source)) {
+      throw new IkiFormatError(
+        `${path}.source must be an http or https address, with no user name or password`,
+      );
+    }
+  }
+  if (input.created !== undefined) {
+    meta.created = str(input.created, `${path}.created`);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(meta.created)
+      ? new Date(`${meta.created}T00:00:00Z`)
+      : new Date(NaN);
+    // A day no calendar has either fails to parse or rolls over.
+    if (
+      Number.isNaN(day.getTime()) ||
+      day.toISOString().slice(0, 10) !== meta.created
+    ) {
+      throw new IkiFormatError(`${path}.created must be a date, YYYY-MM-DD`);
+    }
+  }
+  return meta;
 }
 
 /**
@@ -1591,6 +1656,7 @@ export function parseIkiModel(input: unknown): IkiModel {
     ...(input.generator !== undefined
       ? { generator: parseIkiGenerator(input.generator) }
       : {}),
+    ...(input.meta !== undefined ? { meta: parseIkiMeta(input.meta) } : {}),
     canvas: { width: canvasWidth, height: canvasHeight },
     parameters,
     textures,

@@ -5,6 +5,7 @@ import {
   IkiFormatError,
   loadIkiModel,
   parseIkiGenerator,
+  parseIkiMeta,
   parseIkiModel,
   partWarps2d,
 } from "@ikijs/format";
@@ -74,6 +75,7 @@ describe("generator", () => {
       tool,
       rigger: "@ikijs/editor@0.36.0",
       plugin: "iki@0.59.4",
+      models: { layers: "gemini-nano-banana-3", agent: "claude-opus-5-6" },
     };
     const parsed = parseIkiModel({
       ...validModel(),
@@ -118,6 +120,16 @@ describe("generator", () => {
       "generator.plugin must not contain a control character",
     ],
     ["a label of spaces", { tool: "  " }, "generator.tool must not be blank"],
+    [
+      "models that are not an object",
+      { tool: "x", models: "gemini" },
+      "generator.models must be an object",
+    ],
+    [
+      "a blank model",
+      { tool: "x", models: { agent: " " } },
+      "generator.models.agent must not be blank",
+    ],
   ])("refuses %s", (_name, generator, message) => {
     expect(() => parseIkiModel({ ...validModel(), generator })).toThrow(
       new IkiFormatError(message),
@@ -128,6 +140,60 @@ describe("generator", () => {
     expect(parseIkiGenerator({ tool: "a@1" })).toEqual({ tool: "a@1" });
     expect(() => parseIkiGenerator({ tool: "" }, "IKI_PLUGIN")).toThrow(
       "IKI_PLUGIN.tool must be a non-empty string",
+    );
+  });
+});
+
+describe("meta", () => {
+  it("keeps what the owner said, after the generator, and drops other keys", () => {
+    const meta = {
+      author: "Someone",
+      license: "CC-BY-4.0",
+      source: "https://example.com/a?b=1",
+      created: "2028-02-29",
+    };
+    const parsed = parseIkiModel({
+      ...validModel(),
+      generator: { tool: "a@1" },
+      meta: { ...meta, mood: "good" },
+    });
+    expect(parsed.meta).toEqual(meta);
+    expect(Object.keys(parsed).slice(2, 4)).toEqual(["generator", "meta"]);
+    expect(parseIkiModel(validModel())).not.toHaveProperty("meta");
+    expect(parseIkiMeta({})).toEqual({});
+  });
+
+  it.each([
+    ["a string", "me", "meta must be an object"],
+    ["a blank author", { author: " " }, "meta.author must not be blank"],
+    [
+      "a license over the limit",
+      { license: "x".repeat(IKI_GENERATOR_LABEL_MAX + 1) },
+      `meta.license must be at most ${IKI_GENERATOR_LABEL_MAX} characters`,
+    ],
+    ...[
+      ["a source of another scheme", "javascript:alert(1)"],
+      ["a source with no host", "https:///"],
+      ["a source the URL parser throws on", 'https://"><img/src=x>'],
+      ["a source with a password", "https://user:pw@example.com"],
+    ].map(([name, source]) => [
+      name,
+      { source },
+      "meta.source must be an http or https address, with no user name or password",
+    ]),
+    [
+      "a day no calendar has",
+      { created: "2026-02-30" },
+      "meta.created must be a date, YYYY-MM-DD",
+    ],
+    [
+      "a time with the day",
+      { created: "2026-12-31T00:00:00Z" },
+      "meta.created must be a date, YYYY-MM-DD",
+    ],
+  ] as [string, unknown, string][])("refuses %s", (_name, meta, message) => {
+    expect(() => parseIkiModel({ ...validModel(), meta })).toThrow(
+      new IkiFormatError(message),
     );
   });
 });

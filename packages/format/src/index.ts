@@ -16,6 +16,7 @@ export {
   type IkiDeformerBinding,
   type IkiDeformerTransform,
   type IkiGenerator,
+  type IkiGeneratorModels,
   type IkiGrid2DKeyform,
   type IkiGrid2DWarp,
   type IkiGridKeyform,
@@ -24,6 +25,7 @@ export {
   type IkiMatrixChannel,
   type IkiMatrixDeformer,
   type IkiMesh,
+  type IkiMeta,
   type IkiModel,
   type IkiOcclusion,
   type IkiOcclusionStop,
@@ -45,4 +47,9 @@ export { StandardParameter, type StandardParameterId } from "./parameters";
 export { partWarps2d } from "./part";
 export { physicsInputs } from "./physics";
 export { IkiFormatError } from "./validate-primitives";
-export { loadIkiModel, parseIkiGenerator, parseIkiModel } from "./validate";
+export {
+  loadIkiModel,
+  parseIkiGenerator,
+  parseIkiMeta,
+  parseIkiModel,
+} from "./validate";

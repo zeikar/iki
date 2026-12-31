@@ -372,6 +372,59 @@ describe("MCP server integration", () => {
     });
   }, 120_000);
 
+  it("auto_rig_from_layers writes the name, the AI models and the owner's notes it is given, and refuses a bad one", async () => {
+    pair = await createPair();
+    const dir = tmpDir();
+    const layers = (await writeRequiredLayers(dir)).map((p) => ({ path: p }));
+    const outputPath = path.join(dir, "said.iki");
+    const call = (inputs: Record<string, unknown>) =>
+      pair!.client.callTool({
+        name: "auto_rig_from_layers",
+        arguments: { layers, outputPath, ...inputs },
+      });
+    const textOf = (r: Awaited<ReturnType<typeof call>>) =>
+      (r.content as { text: string }[])[0].text;
+
+    for (const [inputs, message] of [
+      [{ name: " " }, "INVALID: name must be a non-blank string"],
+      [
+        { models: { agent: "" } },
+        "INVALID: generator.models.agent must be a non-empty string",
+      ],
+      [
+        { meta: { source: "example.com" } },
+        "INVALID: meta.source must be an http or https address, with no user name or password",
+      ],
+    ] as const) {
+      expect(textOf(await call(inputs))).toBe(message);
+    }
+    // A misspelt key is refused, not dropped.
+    for (const inputs of [{ models: { image: "x" } }, { meta: { by: "x" } }]) {
+      expect((await call(inputs)).isError).toBe(true);
+    }
+    expect(fs.existsSync(outputPath)).toBe(false);
+
+    const models = { layers: "gemini-nano-banana-3", agent: "claude-opus-5-6" };
+    const meta = { author: "Someone", created: "2026-12-31" };
+    expect((await call({ name: "Ash", models, meta })).isError).toBeFalsy();
+    const model = JSON.parse(fs.readFileSync(outputPath, "utf8")) as IkiModel;
+    expect(Object.keys(model).slice(0, 4)).toEqual([
+      "version",
+      "name",
+      "generator",
+      "meta",
+    ]);
+    expect(model.name).toBe("Ash");
+    expect(model.generator).toEqual({ ...toolGenerator(), models });
+    const described = await pair.client.callTool({
+      name: "describe_iki",
+      arguments: { modelPath: outputPath },
+    });
+    expect(described.structuredContent).toMatchObject({
+      summary: { name: "Ash", generator: { models }, meta },
+    });
+  }, 120_000);
+
   it("auto_rig_from_layers prints the HAIRSIDE lines of a set with side locks after the fold and physics lines", async () => {
     pair = await createPair();
     const partsDir = tmpDir();
@@ -2386,7 +2439,7 @@ describe("MCP server integration", () => {
     expect(texts[0].text).toMatch(/^INVALID:/);
   });
 
-  it("registers render_rig_plan_ladder with auto_rig_from_layers' inputs but outputPath, plus field, values, outDir and sweep", async () => {
+  it("registers render_rig_plan_ladder with auto_rig_from_layers' inputs but the path and what a kept model says about itself, plus field, values, outDir and sweep", async () => {
     pair = await createPair();
     const { tools } = await pair.client.listTools();
     const keys = (name: string) =>
@@ -2399,7 +2452,9 @@ describe("MCP server integration", () => {
       ).sort();
     expect(keys("render_rig_plan_ladder")).toEqual(
       [
-        ...keys("auto_rig_from_layers").filter((k) => k !== "outputPath"),
+        ...keys("auto_rig_from_layers").filter(
+          (k) => !["outputPath", "name", "models", "meta"].includes(k),
+        ),
         "field",
         "values",
         "outDir",

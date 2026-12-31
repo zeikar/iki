@@ -669,6 +669,15 @@ the original corner ink. For a custom set see `custom-mouth.md`. Without
     { "path": "iki-char/layers/hair_front.png" },
   ],
   "outputPath": "iki-char/character.iki",
+  // The record of what made it: the iki-character skill's rig-options.md,
+  // "What the result says". Leave out what you do not know, and a step no AI
+  // model did: an artist's picture, a cut without a split.
+  "name": "<the character's name>",
+  "models": {
+    "picture": "<the AI model that drew it>",
+    "layers": "<the AI model that split it>",
+    "agent": "<your model id>",
+  },
   "quantizeColors": 256,
   // custom parts: "customParts" and "bakes", as custom-parts.md says
   // Only when the latest cut returned CLOSEDMOUTH (Step 7).

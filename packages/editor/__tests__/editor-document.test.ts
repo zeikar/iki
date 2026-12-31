@@ -116,17 +116,17 @@ function fixtureModelWithDeformers(): IkiModel {
 // ── Round-trip ────────────────────────────────────────────────────────────────
 
 describe("round-trip", () => {
-  it("keeps the model's generator through a load, an edit and a save, and names this package's version", () => {
+  it("keeps the model's generator and meta through a load, an edit and a save, and names this package's version", () => {
     const generator = {
       tool: "@ikijs/editor-app",
       rigger: `@ikijs/editor@${EDITOR_VERSION}`,
+      models: { layers: "gemini-nano-banana-3" },
     };
-    const doc = new EditorDocument({ ...fixtureModel(), generator });
+    const meta = { author: "Someone" };
+    const doc = new EditorDocument({ ...fixtureModel(), generator, meta });
     const part = doc.getModel().parts[0];
     doc.execute(new SetPartWidth(part.id, part.width + 1));
-    expect((JSON.parse(doc.serialize()) as IkiModel).generator).toEqual(
-      generator,
-    );
+    expect(JSON.parse(doc.serialize())).toMatchObject({ generator, meta });
     const pkg = JSON.parse(
       readFileSync(new URL("../package.json", import.meta.url), "utf8"),
     ) as { version: string };

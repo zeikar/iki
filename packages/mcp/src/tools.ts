@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   parseIkiGenerator,
+  parseIkiMeta,
   parseIkiModel,
   loadIkiModel,
   IkiFormatError,
   type IkiGenerator,
+  type IkiMeta,
   StandardParameter,
   type IkiModel,
   type IkiDeformer,
@@ -99,6 +101,8 @@ export interface IkiSummary {
   name: string;
   /** What wrote the model, when it says. */
   generator?: IkiGenerator;
+  /** What its owner says about it, when they do. */
+  meta?: IkiMeta;
   canvas: { width: number; height: number };
   parameters: { id: string; min: number; max: number; default: number }[];
   parts: PartSummary[];
@@ -316,6 +320,7 @@ export function describeIki(model: unknown): DescribeResult {
     bustScale,
   };
   if (m.generator !== undefined) summary.generator = m.generator;
+  if (m.meta !== undefined) summary.meta = m.meta;
   const face = m.parts.find((p) => p.id === "face");
   if (face !== undefined) summary.faceWidth = face.width;
 
@@ -596,10 +601,15 @@ export interface AutoRigInput {
    *  box, whose pixels go on the atlas in the layer's place. The rig is
    *  measured off the layers alone. */
   detailLayers?: AutoRigLayerInput[];
+  /** The model's name; absent, `auto-rigged`. */
+  name?: string;
   /** Written as the model's `generator`. The MCP tool passes its own
-   *  (`toolGenerator`) and takes none from its caller; absent, the model
-   *  carries none, so the same layers give the same bytes across releases. */
+   *  (`toolGenerator`) and takes only its `models` from its caller; absent,
+   *  the model carries none, so the same layers give the same bytes across
+   *  releases. */
   generator?: IkiGenerator;
+  /** Written as the model's `meta`; absent, the model carries none. */
+  meta?: IkiMeta;
   /** Output `.iki` path (relative paths resolve against the process cwd). */
   outputPath?: string;
   /** Palette-quantize the atlas to this many colours (integer, 2..256).
@@ -960,13 +970,18 @@ export async function writeLayerRig(
   output: "editable" | "compact",
 ): Promise<AutoRigResult> {
   try {
-    if (input.generator !== undefined) {
-      try {
-        parseIkiGenerator(input.generator);
-      } catch (e) {
-        if (e instanceof IkiFormatError) throw new AutoRigInputError(e.message);
-        throw e;
-      }
+    if (
+      input.name !== undefined &&
+      (typeof input.name !== "string" || input.name.trim() === "")
+    ) {
+      throw new AutoRigInputError("name must be a non-blank string");
+    }
+    try {
+      if (input.generator !== undefined) parseIkiGenerator(input.generator);
+      if (input.meta !== undefined) parseIkiMeta(input.meta);
+    } catch (e) {
+      if (e instanceof IkiFormatError) throw new AutoRigInputError(e.message);
+      throw e;
     }
     const layers = input.layers;
     if (!Array.isArray(layers) || layers.length === 0) {
@@ -1575,11 +1590,12 @@ export async function writeLayerRig(
     if (compact)
       await compactProjection(patched, customEntries, patches, bakeReports);
     // Validate the patched model before writing — never persist an invalid model.
-    const finalModel = parseIkiModel(
-      input.generator === undefined
-        ? patched
-        : { ...patched, generator: input.generator },
-    );
+    const finalModel = parseIkiModel({
+      ...patched,
+      name: input.name ?? patched.name,
+      generator: input.generator,
+      meta: input.meta,
+    });
     // Landed through the engine before the write: a bake the player does not
     // reproduce is refused, not shipped.
     const bakes =

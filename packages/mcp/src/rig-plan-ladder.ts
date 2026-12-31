@@ -518,7 +518,10 @@ export function formatLadderReport(r: LadderReport): string {
 
 // ── the ladder ───────────────────────────────────────────────────────────────
 
-export interface LadderInput extends Omit<AutoRigInput, "outputPath"> {
+export interface LadderInput extends Omit<
+  AutoRigInput,
+  "outputPath" | "name" | "meta"
+> {
   /** A catalog path, `describe_rig_plan`'s. */
   field: string;
   /** Else the recommended span in catalog steps; the current value is added. */

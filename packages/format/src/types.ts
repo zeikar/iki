@@ -471,10 +471,42 @@ export interface IkiGenerator {
   rigger?: string;
   /** The plugin that drove the tool, when it said so, e.g. `iki@0.59.4`. */
   plugin?: string;
+  /** The AI models that took part, as whoever called the tool named them: the
+   *  tool cannot check them, as it can its own versions. */
+  models?: IkiGeneratorModels;
 }
 
-/** The longest label an {@link IkiGenerator} field may hold. */
+/** The AI models behind a model, each a label as {@link IkiGenerator}'s are. */
+export interface IkiGeneratorModels {
+  /** What drew the character's picture. */
+  picture?: string;
+  /** What split the picture into layers, e.g. `gemini-nano-banana-3`. */
+  layers?: string;
+  /** The agent that did the rigging, e.g. `claude-opus-5-6`. */
+  agent?: string;
+}
+
+/** The longest label an {@link IkiGenerator} or {@link IkiMeta} field may
+ *  hold. */
 export const IKI_GENERATOR_LABEL_MAX = 128;
+
+/**
+ * What a model's owner says about it, for the people it is passed on to:
+ * nothing reads it to draw, and no tool fills it in by itself, since it is
+ * published with the file. `author` and `license` are labels as
+ * {@link IkiGenerator}'s are.
+ */
+export interface IkiMeta {
+  /** Who made the character, as they want to be named. */
+  author?: string;
+  /** The terms it is shared under, e.g. `CC-BY-4.0`. */
+  license?: string;
+  /** Where it comes from: an `http` or `https` address, at most 2048
+   *  characters, with no user name or password in it. */
+  source?: string;
+  /** The day it was made, `YYYY-MM-DD`. */
+  created?: string;
+}
 
 /** A complete `.iki` puppet model. */
 export interface IkiModel {
@@ -484,6 +516,8 @@ export interface IkiModel {
   /** What generated the model; absent on one written by hand or by a host
    *  that does not say. A model keeps it through a load and a save. */
   generator?: IkiGenerator;
+  /** What its owner says about it; kept like `generator`. */
+  meta?: IkiMeta;
   /** Logical model-space canvas the parts are laid out in. */
   canvas: { width: number; height: number };
   parameters: IkiParameter[];
