@@ -193,7 +193,7 @@ travels with its eye. The mouth takes the mean of the two shifts. The
 chin's lead eases in from the cheek row (halfway from eyes to chin),
 so the jaw starts turning above the lip even on a short chin.
 
-Between the two full turns, `turnArc` fits a quadratic through the left,
+Between the two full turns, `angleArc` fits a quadratic through the left,
 rest and right displacements of each eye and brow point. With `t = AngleX / 30`
 and signed end displacements `L` and `R`, the displacement is
 `t × (R − L) / 2 + t² × (R + L) / 2`. The pair slides evenly. Its spacing
@@ -867,7 +867,14 @@ first, then ears, then head:
   keeps its width — so the ear never widens. The near ear's root — what lies inside that line —
   moves as the head moves it there, and the ear eases evenly out to the
   plate's slide at its widest reach: it rides the head rather than sliding
-  out from under it, so its tuck never shows. Both nod with the face (under
+  out from under it, so its tuck never shows. Between the ends a projected turn
+  is a quadratic (`angleArc`), and one curve through a near end and a far
+  one, which goes the other way under the cheek, left the near root up to
+  10 px behind the cheek at half a turn, open to the hair behind it. So
+  `turnWarps` keeps the near ear's own arc both ways and adds what the far end
+  goes further by, growing with the square of the angle: the near root is on
+  the cheek at every angle, the far one leaves it only inward, and the ear
+  passes through the front view without a jump. Both nod with the face (under
   `nod.angle` their outer edges less than their roots). A column of the head island
   that lies wholly outside the head collapses and fans no cells.
 - **Ears on layers of their own** (`ear_L`, `ear_R`, family `ear`, either or

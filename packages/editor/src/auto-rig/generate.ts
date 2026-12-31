@@ -814,22 +814,25 @@ export function generateIkiFromLayerSet(
       continue;
     part.deformer = "headDeformer";
     if (part.mesh === undefined) continue;
-    const own =
-      part.id === "blush_L" || part.id === "blush_R"
-        ? blushField(turn, box(part.id))
-        : family === "ear"
-          ? earField(turn, plate, headStart)
-          : familyField(turn, family);
-    const fieldOf: (i: number) => Field =
-      part.id === "face"
-        ? plateFields(turn, regionOf, own, part.mesh, headStart)
+    const mesh = part.mesh;
+    const fieldsOf = (asNear: boolean): ((i: number) => Field) => {
+      const own =
+        part.id === "blush_L" || part.id === "blush_R"
+          ? blushField(turn, box(part.id))
+          : family === "ear"
+            ? earField(turn, plate, headStart, asNear)
+            : familyField(turn, family);
+      return part.id === "face"
+        ? plateFields(turn, regionOf, own, mesh, headStart, asNear)
         : () => own;
+    };
     part.warps = [
       ...turnWarps(
-        part.mesh,
+        mesh,
         box(part.id),
-        fieldOf,
+        fieldsOf(false),
         turn.projection !== undefined,
+        part.id === "face" || family === "ear" ? fieldsOf(true) : undefined,
       ),
       ...(part.warps ?? []),
     ];
@@ -1021,28 +1024,45 @@ function growth(rest: Box, held: Box) {
 }
 
 /** A part's own turn and nod keyforms off its vertices' fields — split into
- *  AngleX and AngleY, which add as the fields do. */
+ *  AngleX and AngleY, which add as the fields do. `leadOf` is the field whose
+ *  way through the front view a vertex takes, when it is not its own. */
 function turnWarps(
   mesh: IkiMesh,
   b: Box,
   fieldOf: (i: number) => Field,
   projected: boolean,
+  leadOf?: (i: number) => Field,
 ): IkiWarp[] {
-  const turn = localWarp(P.AngleX, mesh, b, X_STOPS, ([x, y], v, i) => {
-    if (v === 0) return [0, 0];
-    return fieldOf(i)(x, y, v, 0);
-  });
+  const ends = (of: (i: number) => Field) =>
+    localWarp(P.AngleX, mesh, b, X_STOPS, ([x, y], v, i) => {
+      if (v === 0) return [0, 0];
+      return of(i)(x, y, v, 0);
+    });
+  const turn = ends(fieldOf);
   // The two sides travel different distances. Like the eyes, carry the
   // narrowing on the square of the angle, so the skin, ears and hair don't
   // change speed abruptly as they pass through the front view.
+  // An ear is two different things on the two sides: on the cheek when near,
+  // going in under it when far. One arc through both ends would pull the near
+  // ear off the cheek between them, so it keeps the near ear's arc both ways,
+  // and what the far one goes further than that grows with the square too.
   if (projected) {
     const [left, , right] = turn.keyforms;
-    turn.keyforms = GRID_X.map((value) => ({
-      value,
-      offsets: left.offsets.map((v, i) =>
-        roundTo(angleArc(v, right.offsets[i], value), 1e-4),
-      ),
-    }));
+    const [from, , to] = (leadOf ? ends(leadOf) : turn).keyforms;
+    turn.keyforms = GRID_X.map((value) => {
+      const [own, led] = value < 0 ? [left, from] : [right, to];
+      const square = (value / 30) ** 2;
+      return {
+        value,
+        offsets: left.offsets.map((_, i) =>
+          roundTo(
+            angleArc(from.offsets[i], to.offsets[i], value) +
+              (own.offsets[i] - led.offsets[i]) * square,
+            1e-4,
+          ),
+        ),
+      };
+    });
   }
   return [
     turn,
@@ -1060,8 +1080,9 @@ function plateFields(
   head: Field,
   mesh: IkiMesh,
   headStart: number,
+  asNear: boolean,
 ): (i: number) => Field {
-  const ear = earField(turn, mesh, headStart);
+  const ear = earField(turn, mesh, headStart, asNear);
   const neck = neckField(turn);
   return (i) =>
     region[i] === "ear" ? ear : region[i] === "neck" ? neck : head;

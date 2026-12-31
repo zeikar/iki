@@ -587,7 +587,7 @@ describe("the ears", () => {
     const ears = frame.earOn(1)!;
     const neck = hiddenNeck(m);
     const rest = landVertices(m, "face");
-    for (const ax of [-30, 30]) {
+    for (const ax of [-30, -20, -10, 10, 20, 30]) {
       const pose = X30(ax);
       const v = landVertices(m, "face", pose);
       let tucked = 0;

@@ -45,7 +45,7 @@ Since 2026-12-28 the layered entries, `viola` apart, carry their lip layers a se
 Since 2026-12-31 nine of the layered entries, `kuro` apart, have their ears on `ear_L`/`ear_R` (Kuro shows no human ear). Painted on the face, the near ear took a strip of the cheek along on a half turn, and the jaw's line showed twice under it. One request each to `gemini-nano-banana-3` for eight of them, through the plugin's `decompose-layers.mjs`, split an enlarged picture of the face layer alone into the backdrop, the ears and the bare face; `mint-locks` has Mint's three files. A one-off script joined them:
 
 - The visible ear and the face keep their own pixels. The answer's are used for the line of the temple, cheek and jaw beside the ear, up to 11 px in, shifted to the face's colour, and for the ear under and beside that line. Where Mint's and Bob's cheek ran into the ear without a line there is now a drawn one; Volt's reddish and Ember's brownish line there is black, and Twin-tails' is darker.
-- Each root was carried about 20 px in under the cheek. On a half turn the near ear trails the cheek by up to 10 px, and the answers' own roots, most of them cut at the cheek's line, left a gap there.
+- Each root was carried about 20 px in under the cheek: most of the answers' own were cut at the cheek's line.
 - `patches.json` of `volt` and `twin-tails` count in face widths, so their moves and falloffs were multiplied by how much narrower the face reads without its ears (1.146 and 1.149): the same pixels as before.
 
 `twin-picture`, `twin-decomposed` and `wave-arms` keep the ears painted on, as the guard for such a face.

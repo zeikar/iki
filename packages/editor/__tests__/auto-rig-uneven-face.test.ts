@@ -501,6 +501,41 @@ describe("ears on layers of their own", () => {
     }
   });
 
+  it("keeps each root on the cheek all through the turn", () => {
+    for (const [motion, plan] of MOTIONS) {
+      const { model } = rigOf({ ears: [-1, 1], layered: true }, plan);
+      for (const ax of [-30, -25, -15, -5, 5, 15, 25, 30]) {
+        const face = landerFor(model, "face", X30(ax));
+        for (const side of [-1, 1]) {
+          const ear = landerFor(model, side < 0 ? "ear_R" : "ear_L", X30(ax));
+          for (const y of [128, 136, 146]) {
+            const [a, b] = [face, ear].map((land) => land(side * 116, y));
+            const out = side * (b.x - a.x);
+            const at = `${motion}, ${ax}, ear ${side}: ${y}`;
+            // The far one goes in under the cheek; neither comes off it.
+            expect.soft(out, at).toBeLessThan(0.5);
+            if (side * ax < 0) expect.soft(out, at).toBeGreaterThan(-0.5);
+          }
+        }
+      }
+    }
+  });
+
+  it("takes the far ear under the cheek by the square of the angle", () => {
+    const { model } = rigOf({ ears: [-1, 1], layered: true });
+    for (const side of [-1, 1]) {
+      const under = (angle: number) => {
+        const [a, b] = ["face", side < 0 ? "ear_R" : "ear_L"].map(
+          (id) => landerFor(model, id, X30(side * angle))(side * 116, 136).x,
+        );
+        return side * (a - b);
+      };
+      expect(under(30)).toBeGreaterThan(20);
+      expect(under(15) / under(30)).toBeCloseTo(0.25, 2);
+      expect(under(5) / under(30)).toBeCloseTo(1 / 36, 2);
+    }
+  });
+
   it("takes an ear layer the face covers along with the face", () => {
     for (const [motion, plan] of MOTIONS) {
       // The face kept its ears, so no row of a layer reaches past it.

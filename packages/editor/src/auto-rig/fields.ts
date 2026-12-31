@@ -385,12 +385,14 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
  * one's root — what lies inside the head's own outline, tucked under it —
  * moves as the head moves it there, and the ear eases evenly out to its own
  * lag at its widest reach: it widens a little rather than sliding out from
- * under the head, so its tucked strip never shows.
+ * under the head, so its tucked strip never shows. `asNear` moves the ear as
+ * the near one on a turn either way (`turnWarps`' `leadOf`).
  */
 export function earField(
   m: TurnModel,
   mesh: IkiMesh,
   headStart: number,
+  asNear = false,
 ): Field {
   const f = m.frame;
   const face = faceField(m);
@@ -413,14 +415,15 @@ export function earField(
       const out = clamp((d - attach) / span, 0, 1);
       dy = m.nod.skin(root, y, ay) * (1 - 0.4 * out);
     }
-    if (sideOf(m, x, s) === "far" && m.projection !== undefined) {
+    const far = !asNear && sideOf(m, x, s) === "far";
+    if (far && m.projection !== undefined) {
       // The ear turns out of sight behind the cheek, as deep under it as the
       // head's own side goes, or as far back out as the plan asks.
       const under = (m.projection.cos - 1) * ear.outer;
       const root = earRoot(m, face, y, s);
       return [s * a * (under + m.earFar * (root - under)), dy];
     }
-    if (sideOf(m, x, s) === "far") {
+    if (far) {
       const rim = m.earFar * m.face;
       // How much further than the rim the root goes at a full turn: as far
       // as the ear's narrowing takes it, but no further than the head there
