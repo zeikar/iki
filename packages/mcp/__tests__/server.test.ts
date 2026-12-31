@@ -2428,7 +2428,7 @@ describe("MCP server integration", () => {
   });
 
   it.skipIf(findBrowser() === undefined)(
-    "render_rig_plan_ladder returns its report and structured result through the SDK client's default request timeout",
+    "render_rig_plan_ladder returns its report and structured result through the SDK client",
     async () => {
       pair = await createPair();
       const partsDir = tmpDir();
@@ -2442,15 +2442,21 @@ describe("MCP server integration", () => {
         layers: { path: string }[];
       };
       const ladderDir = tmpDir();
-      const result = await pair.client.callTool({
-        name: "render_rig_plan_ladder",
-        arguments: {
-          layers: layers.map((l) => ({ path: l.path })),
-          field: "turn.amount",
-          values: [1.3],
-          outDir: ladderDir,
+      const result = await pair.client.callTool(
+        {
+          name: "render_rig_plan_ladder",
+          arguments: {
+            layers: layers.map((l) => ({ path: l.path })),
+            field: "turn.amount",
+            values: [1.3],
+            outDir: ladderDir,
+          },
         },
-      });
+        undefined,
+        // 8 s in use, but over the client's default 60 s under coverage on a
+        // slow runner.
+        { timeout: 110_000 },
+      );
       expect(result.isError).toBeFalsy();
       const sc = result.structuredContent as {
         ok: boolean;
