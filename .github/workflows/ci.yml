@@ -154,8 +154,8 @@ jobs:
   # Apart from the coverage run: block coverage slows the cut's pixel loops
   # many times over, and one cut then outlasts the test timeout. Its tests are
   # split across illustration-cut.*.test.ts so vitest runs them a worker each,
-  # and over four jobs here. A shard is a quarter of the files, whatever they
-  # take: split a file that outlasts the others.
+  # and over six jobs here: three files each, one per worker, so none waits
+  # for another. Split a file that outlasts the others.
   cut:
     needs: scope
     if: needs.scope.outputs.full != 'false'
@@ -163,7 +163,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
 
     steps:
       - name: Checkout repository
@@ -184,5 +184,5 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Test the illustration cut, shard ${{ matrix.shard }} of 4
-        run: pnpm test:cut --shard=${{ matrix.shard }}/4
+      - name: Test the illustration cut, shard ${{ matrix.shard }} of 6
+        run: pnpm test:cut --shard=${{ matrix.shard }}/6
