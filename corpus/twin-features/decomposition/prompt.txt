@@ -1,0 +1,48 @@
+Decompose this character illustration into exactly 7 full-canvas layers for
+an animation rig, in this order from bottom to top. Every layer keeps the
+original position, scale and framing: do not re-center, enlarge, shrink, crop
+or restyle anything, and keep the original line art and colours exactly where
+a part is visible. Layers 1 to 6 are on a fully transparent background.
+When the rig turns the head, the layers slide over each other and what a layer
+hides becomes visible, so every layer must be painted complete underneath the
+layers above it.
+
+Layer 0 - background: the flat backdrop only, with the character removed.
+Layer 1 - back hair of the head: the hair on the back of the head, WITHOUT the
+two long twin tails and without their red ribbons. This layer must be ONE SOLID
+SHAPE WITH NO HOLE: the area where the face, the ears, the bangs and the neck
+are in the picture is filled with hair too, as if the bangs had been combed
+away: from the crown the strands sweep down over BOTH SIDES of the skull,
+covering the temples and the ears, as fully painted, evenly lit hair with the
+same highlights as the picture, painted continuously from the outer outline
+INWARD until close to the vertical middle of the head; only a narrow soft strip
+in the middle is a slightly deeper tone. NO dark hollow, NO helmet edge. It goes
+from the top of the head down to the nape at about chin level. Do not cut the
+face's or the neck's silhouette out of it. Do not invent longer or wider hair:
+nothing of this layer hangs below the chin, and its outer outline is the head's
+hair outline of the picture.
+Layer 2 - twin tails: the two long twin tails, each complete from its tie at the
+top to its tips, with its red ribbon, and nothing else. Draw each complete,
+including what the head's hair, the body and the shoulders hide.
+Layer 3 - body: the neck, shoulders and clothes, everything from the neck down.
+Draw it complete: also paint what the hair and the twin tails hide. The head is
+not in this layer. Keep the collar and the visible neck exactly as drawn. Carry
+both neck outlines up behind the missing face to EYE HEIGHT. Only in this hidden
+area, curve both sides gently out to a wider, flat top. Continue the shade under
+the chin across the entire hidden neck. Keep the stroke width even. No jaw line,
+V-shaped notch or chin outline on the neck. No head, no hair.
+Layer 4 - ears: the two human ears, and nothing else. Each ear is one closed
+shape drawn complete with its inner lines, also where the hair hides it, in
+exactly the position and size of the picture. Its root continues inward under
+the cheek as plain skin, a little further than the face's outline, so the face
+can slide over it without opening a gap. No face, no hair, no jaw line.
+Layer 5 - bare face plate: the skin of the head WITHOUT the ears, complete,
+including the forehead and temples that the bangs hide. Where an ear was
+attached, the outline of the temple, the cheek and the jaw runs on as one smooth
+unbroken line in the same ink as the rest of the jaw, with nothing sticking out
+past it. Keep the cheek blush. No ears, no eyes, no eyebrows, no nose, no mouth,
+no hair, no neck.
+Layer 6 - front hair: the bangs and the strands that fall in front of the face
+and in front of the ears. Include their roots up to and including the junction
+at the parting near the crown. Keep each strand and its highlights whole. Leave
+the outer contour of the head to the back hair. No twin tails.

@@ -60,6 +60,8 @@ interface Parts {
   hairBack?: Rect[] | null;
   hairFront?: Rect[] | null;
   lock?: Rect[] | null;
+  /** The ear on the screen left on a layer of its own; absent unless given. */
+  ear?: Rect[];
   /** The lock on the screen right (`hair_side_L`, the mirror); absent unless
    *  given. */
   lockL?: Rect[];
@@ -71,6 +73,7 @@ async function writeSet(parts: Parts = {}): Promise<string> {
   // The screen-left eye is eye_R, beside hair_side_R.
   await writeRects(dir, "eye_R", [[68, 85, 24, 10]], WHITE);
   await writeRects(dir, "eye_L", [[108, 85, 24, 10]], WHITE);
+  if (parts.ear) await writeRects(dir, "ear_R", parts.ear);
   if (parts.hairFront !== null) {
     await writeRects(dir, "hair_front", parts.hairFront ?? [[30, 20, 140, 30]]);
   }
@@ -184,6 +187,17 @@ describe("measure_layers side-lock checks", () => {
     expect(w[0]).toMatch(
       /widen hair_back there \(layout\.hair_back\.w\) \(free\), or regenerate it fuller behind the locks\. Billed\.$/,
     );
+  });
+
+  it("counts an ear on a layer of its own as paint behind the near lean", async () => {
+    const hairBack: Rect[] = [[50, 30, 110, 120]];
+    const [bare] = await lockWarnings(
+      await writeSet({ hairBack, ear: [[45, 80, 15, 40]] }),
+    );
+    expect(bare).toMatch(/columns 45–49, rows 30–79, where neither/);
+    expect(
+      await lockWarnings(await writeSet({ hairBack, ear: [[45, 30, 15, 90]] })),
+    ).toEqual([]);
   });
 
   it("reads the right-hand lock against eye_L's outer corner", async () => {

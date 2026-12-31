@@ -109,7 +109,7 @@ export async function hairSideWarnings(
   // shape but the same area would be read with the wrong stride.
   const ref = layers.hair_front;
   let mismatched = false;
-  for (const r of [...present, "hair_back", "face"]) {
+  for (const r of [...present, "hair_back", "face", "ear_L", "ear_R"]) {
     const stats = layers[r];
     if (stats === undefined) continue;
     if (stats.canvasW !== ref.canvasW || stats.canvasH !== ref.canvasH) {
@@ -132,6 +132,7 @@ export async function hairSideWarnings(
   const front = await read("hair_front");
   const back = await read("hair_back");
   const face = await read("face");
+  const ears = [await read("ear_L"), await read("ear_R")];
 
   // Each lock's side comes from where it sits against the face's centre, not
   // from its name, so a swapped layout still reads the right edge.
@@ -160,7 +161,15 @@ export async function hairSideWarnings(
     // The lean needs only an eye row, so the other eye's serves.
     const rowEye = eye ?? layers.eye_L ?? layers.eye_R;
     if (face !== undefined && rowEye !== undefined) {
-      const w = leanWarning(role, lock, side, face, back, rowEye, inPlace);
+      const w = leanWarning(
+        role,
+        lock,
+        side,
+        face,
+        [back, ...ears],
+        rowEye,
+        inPlace,
+      );
       if (w !== undefined) warnings.push(w);
     }
   }
@@ -267,8 +276,8 @@ function eyeCornerWarning(
  * toward. Turned away from a lock's side, that lock is the near one: its body
  * follows the plate, moving INWARD by about `LEAN_HH` of the head unit (the
  * eye row to the chin), and baring a strip that wide just inside its rest
- * outer edge. Behind that strip `hair_back` or the face (which carries the
- * ear) must be painted. The face's last opaque row stands for the chin; a
+ * outer edge. Behind that strip `hair_back`, the face or an ear on a layer of
+ * its own (`behind`, the back hair first) must be painted. The face's last opaque row stands for the chin; a
  * painted neck only widens the strip. Only the root blend's lower part leans
  * fully; the full width on every lock row from its top to the face's last row
  * is the conservative reading. Below that row the plate is the neck and is
@@ -279,7 +288,7 @@ function leanWarning(
   lock: LayerInput,
   side: -1 | 1,
   face: LayerInput,
-  back: LayerInput | undefined,
+  behind: (LayerInput | undefined)[],
   eye: LayerStats,
   inPlace: boolean,
 ): string | undefined {
@@ -302,9 +311,9 @@ function leanWarning(
     const start = side < 0 ? from : Math.max(from, to - lean);
     const end = side < 0 ? Math.min(to, from + lean) : to;
     const faceRuns = runsAt(face, y);
-    const backRuns = runsAt(back, y);
+    const behindRuns = behind.map((layer) => runsAt(layer, y));
     for (let x = start; x < end; x++) {
-      if (covers(faceRuns, x) || covers(backRuns, x)) continue;
+      if ([faceRuns, ...behindRuns].some((runs) => covers(runs, x))) continue;
       bare.add(x);
       rows.add(y);
     }
@@ -325,7 +334,7 @@ function leanWarning(
       `the lock above it).`
     );
   }
-  if (back === undefined) {
+  if (behind[0] === undefined) {
     // No layout move clears this: the strip is measured from the lock's own
     // edge, so it moves with the lock, and rows above the face are bare
     // whatever the lock's cx.

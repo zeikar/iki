@@ -62,10 +62,13 @@ export const DECOMPOSITION_ROLES = [
   "hair_front",
 ] as const;
 export type DecompositionRole = (typeof DECOMPOSITION_ROLES)[number];
-/** The entry's role: the four above, and `arms`, one layer that holds both
- *  arms (told apart by connected piece after the read, each rigged as a part
- *  of its own). Optional, unlike the four. */
-export type EntryRole = DecompositionRole | "arms";
+/** The roles an entry may add to the four, each one layer that holds a pair,
+ *  told apart by connected piece after the read and rigged as parts of their
+ *  own: `arms`, both arms; `ears`, the ears the picture shows, one or both,
+ *  drawn apart from a face that then has none. */
+export const OPTIONAL_ROLES = ["arms", "ears"] as const;
+/** The entry's role: the four above, or an optional one. */
+export type EntryRole = DecompositionRole | (typeof OPTIONAL_ROLES)[number];
 
 /** One layer file: a role's whole layer, or the paint of the custom parts
  *  that share it (told apart by connected piece after the read). */
@@ -141,8 +144,10 @@ export function validateDecomposition(
   if (!Array.isArray(list) || list.length === 0) {
     return fail(`${at}.layers must be a non-empty list`);
   }
-  // The four roles, the optional arms entry, the custom parts.
-  const most = DECOMPOSITION_ROLES.length + 1 + MAX_LANDMARK_CUSTOM_PARTS;
+  const most =
+    DECOMPOSITION_ROLES.length +
+    OPTIONAL_ROLES.length +
+    MAX_LANDMARK_CUSTOM_PARTS;
   if (list.length > most) {
     return fail(
       `${at}.layers has ${list.length} entries, over the ${most} one picture may hold`,
@@ -178,11 +183,12 @@ export function validateDecomposition(
     }
     if (e.role !== undefined) {
       if (
-        e.role !== "arms" &&
-        !(DECOMPOSITION_ROLES as readonly unknown[]).includes(e.role)
+        ![...DECOMPOSITION_ROLES, ...OPTIONAL_ROLES].includes(
+          e.role as EntryRole,
+        )
       ) {
         fail(
-          `${where}.role must be one of ${DECOMPOSITION_ROLES.join(", ")}, or the optional arms, got ${JSON.stringify(e.role)}`,
+          `${where}.role must be one of ${DECOMPOSITION_ROLES.join(", ")}, or the optional ${OPTIONAL_ROLES.join(" or ")}, got ${JSON.stringify(e.role)}`,
         );
       }
       const role = e.role as EntryRole;
@@ -416,7 +422,7 @@ export interface DecompositionRegistration {
 
 /** The layers in the rig's draw order: a `parts` entry right after
  *  `hair_back`, or right after `body` when its parts are cut over it, the
- *  arms after those. */
+ *  arms after those, and the ears right under the face. */
 function drawOrder(layers: DecompositionLayer[]): DecompositionLayer[] {
   const role = (r: EntryRole) =>
     layers.filter((l) => "role" in l.entry && l.entry.role === r);
@@ -428,6 +434,7 @@ function drawOrder(layers: DecompositionLayer[]): DecompositionLayer[] {
     ...role("body"),
     ...parts(true),
     ...role("arms"),
+    ...role("ears"),
     ...role("face"),
     ...role("hair_front"),
   ];
@@ -501,22 +508,13 @@ export function registerDecomposition(
 const PARTS_JOINED =
   "the parts were drawn joined, or a piece lies nearer another part's tie; ask for each part drawn apart, and check landmarks.customParts' tie points";
 
-/**
- * Split one `parts` entry's layer among its parts: the connected pieces of
- * its paint (alpha at LAYER_OPAQUE or over), each to the part whose `tie` is
- * nearest the piece, a softer edge pixel with the piece it touches. A part no
- * piece goes to is refused (the model drew the parts joined, or a piece lies
- * nearer another part's tie, or the piece nearest its tie is another's);
- * `where` starts the message, `why` ends it.
- */
-export function splitByPiece(
+/** The connected pieces of a layer's paint (alpha at LAYER_OPAQUE or over),
+ *  numbered from 1, a softer edge pixel with the piece it touches; 0 is no
+ *  piece's. */
+function paintPieces(
   rgba: Buffer,
-  canvas: CanvasSize,
-  parts: { id: string; tie: Point }[],
-  where: string,
-  why = PARTS_JOINED,
-): Map<string, Buffer> {
-  const { width, height } = canvas;
+  { width, height }: CanvasSize,
+): { piece: Int32Array; pieces: number } {
   const n = width * height;
   const piece = new Int32Array(n);
   let pieces = 0;
@@ -556,6 +554,27 @@ export function splitByPiece(
     }
     ring = next;
   }
+  return { piece, pieces };
+}
+
+/**
+ * Split one `parts` entry's layer among its parts: the connected pieces of
+ * its paint ({@link paintPieces}), each to the part whose `tie` is
+ * nearest the piece. A part no
+ * piece goes to is refused (the model drew the parts joined, or a piece lies
+ * nearer another part's tie, or the piece nearest its tie is another's);
+ * `where` starts the message, `why` ends it.
+ */
+export function splitByPiece(
+  rgba: Buffer,
+  canvas: CanvasSize,
+  parts: { id: string; tie: Point }[],
+  where: string,
+  why = PARTS_JOINED,
+): Map<string, Buffer> {
+  const { width, height } = canvas;
+  const n = width * height;
+  const { piece, pieces } = paintPieces(rgba, canvas);
 
   const nearest = new Float64Array((pieces + 1) * parts.length).fill(Infinity);
   for (let i = 0; i < n; i++) {
@@ -635,6 +654,71 @@ export function splitArms(
   );
 }
 
+/** The share of the layer's largest piece under which a piece of the ears'
+ *  layer is a speck the model left, and no ear. */
+const EAR_SPECK = 0.01;
+
+/**
+ * Split the ears entry's layer into `ear_L` and `ear_R`, the ones it holds:
+ * each connected piece to the side of the face's middle (the line midway
+ * between the irises and square to them, so a tilted head keeps its own) its
+ * paint lies on. A picture that shows one ear has a layer with one. A piece
+ * across the middle is refused: the ears were drawn joined, or something else
+ * was drawn with them. `where` starts the message.
+ */
+export function splitEars(
+  rgba: Buffer,
+  canvas: CanvasSize,
+  { L, R }: IllustrationLandmarks["eyes"],
+  where: string,
+): Map<string, Buffer> {
+  const { piece, pieces } = paintPieces(rgba, canvas);
+  const across = [L.iris.cx - R.iris.cx, L.iris.cy - R.iris.cy];
+  const mid = [(L.iris.cx + R.iris.cx) / 2, (L.iris.cy + R.iris.cy) / 2];
+  // Per piece, its pixels on each side of the middle: [R, L].
+  const on = Array.from({ length: pieces + 1 }, () => [0, 0]);
+  for (let i = 0; i < piece.length; i++) {
+    if (!piece[i]) continue;
+    const x = i % canvas.width;
+    const y = Math.floor(i / canvas.width);
+    const s = (x - mid[0]) * across[0] + (y - mid[1]) * across[1];
+    on[piece[i]][s > 0 ? 1 : 0]++;
+  }
+  const largest = Math.max(...on.map(([r, l]) => r + l));
+  const out = new Map<string, Buffer>();
+  on.forEach(([r, l], k) => {
+    if (r + l < EAR_SPECK * largest || k === 0) return;
+    if (r > 0 && l > 0) {
+      throw new AutoRigInputError(
+        `${where}: a piece of the ears' layer crosses the middle of the face (${r + l} px): the ears were drawn joined, or something else with them; ask for the two ears alone, each apart from the other`,
+      );
+    }
+    const id = l > 0 ? "ear_L" : "ear_R";
+    if (!out.has(id)) out.set(id, Buffer.alloc(rgba.length));
+  });
+  for (let i = 0; i < piece.length; i++) {
+    const [r, l] = on[piece[i]];
+    if (!piece[i] || r + l < EAR_SPECK * largest) continue;
+    out
+      .get(l > 0 ? "ear_L" : "ear_R")!
+      .set(rgba.subarray(i * 4, i * 4 + 4), i * 4);
+  }
+  return new Map([...out].sort(([p], [q]) => (p < q ? -1 : 1)));
+}
+
+/** Which of the pixels lie nearer to `a`'s than to `b`'s, up to 254 px. */
+function nearerTo(a: Mask, b: Mask, width: number): Mask {
+  const toA = distanceWithin(a, width, 254);
+  const toB = distanceWithin(b, width, 254);
+  return Uint8Array.from(toA, (d, i) => (d < toB[i] ? 1 : 0));
+}
+
+/** The pixels a layer paints at LAYER_OPAQUE or over. */
+const paintOf = (rgba: Buffer): Mask =>
+  Uint8Array.from({ length: rgba.length / 4 }, (_, i) =>
+    rgba[i * 4 + 3] >= LAYER_OPAQUE ? 1 : 0,
+  );
+
 /**
  * Take each custom part's share out of the back hair's layer: what `cutPart`
  * takes of the layer's paint (any alpha), moved into an image of the part's
@@ -677,9 +761,9 @@ export interface OwnerInput {
   generated: { id: string; rgba: Buffer }[];
   /** The landmark cut's own owners, for a pixel no layer covers. */
   landmark: { id: string; mask: Mask }[];
-  /** Ids whose layer owns its own edge, as an arm's does: an arm has no
-   *  landmark owner and no layer of the landmark cut's, so its outline left
-   *  to another layer would stay behind where the arm turns away. `width` is
+  /** Ids whose layer owns its own edge, as an arm's or an ear's does: it has
+   *  no layer of the landmark cut's, so its outline left
+   *  to another layer would stay behind where the part turns away. `width` is
    *  the canvas's; `edge` the figure's pixels the picture does not paint in
    *  full, its matte's soft edge. */
   soft?: { ids: string[]; width: number; edge: Mask };
@@ -1037,6 +1121,9 @@ export interface ComposedDecomposition {
   built: BuiltLayers;
   /** Each owner's pixels, by id (a role, a part, `FEATURES_OWNER`, a side lock). */
   owned: Map<string, Mask>;
+  /** Per ear layer (`ear_L`, `ear_R`), the share of its paint the face's
+   *  layer lies over. */
+  ears: Map<string, number>;
   /** Per composed layer, the pixels today's fills still supply. */
   kept: Map<string, Mask>;
   layers: DecompositionLayerReport[];
@@ -1078,9 +1165,18 @@ export function composeDecomposition(
 
   const generated = new Map<string, Buffer>();
   const ties = new Map(built.parts.map((p) => [p.id, p.tie]));
-  // The arms' ids, in the rig's order, when an entry holds them.
+  // The arms' and the ears' ids, in the rig's order, when an entry holds them.
   let armIds: string[] = [];
+  let earIds: string[] = [];
+  let earsAt = -1;
   layers.forEach(({ entry, rgba }, k) => {
+    if ("role" in entry && entry.role === "ears") {
+      const split = splitEars(rgba, size, ctx.lm.eyes, `${at}.layers[${k}]`);
+      earIds = [...split.keys()];
+      earsAt = k;
+      for (const [id, img] of split) generated.set(id, img);
+      return;
+    }
     if ("role" in entry && entry.role === "arms") {
       const split = splitArms(rgba, size, ctx.lm.arms!, `${at}.layers[${k}]`);
       armIds = [...split.keys()];
@@ -1122,6 +1218,7 @@ export function composeDecomposition(
     "body",
     ...partsAfter("body"),
     ...armIds,
+    ...earIds,
     "face",
     FEATURES_OWNER,
     "hair_side_L",
@@ -1161,23 +1258,35 @@ export function composeDecomposition(
     },
     { id: FEATURES_OWNER, mask: featuresOwn },
   ];
+  // The landmark cut's face has the ears on it: with the ears apart, what of
+  // it lies nearer an ear's paint than the face layer's is the ear's.
+  const face = paintOf(generated.get("face")!);
+  const ears = earIds.map((id) => {
+    const paint = paintOf(generated.get(id)!);
+    return { id, paint, beside: nearerTo(paint, face, size.width) };
+  });
+  const parted = [...armIds, ...earIds];
   const { owner, uncovered } = assignOwners({
     fg: labels.fg,
     order,
     fixed,
     generated: [...generated].map(([id, rgba]) => ({ id, rgba })),
     landmark: [
+      ...ears.map(({ id, beside }) => ({
+        id,
+        mask: and(labels.face, beside),
+      })),
       { id: "face", mask: labels.face },
       { id: "body", mask: labels.body },
       { id: "hair_front", mask: labels.hairFront },
       { id: "hair_back", mask: labels.hairBack },
       ...labels.parts.map((p) => ({ id: p.cut.id, mask: p.mask })),
     ],
-    // The arms' halo walks the whole canvas: only with arms.
+    // The halo walks the whole canvas: only with arms or ears.
     soft:
-      armIds.length > 0
+      parted.length > 0
         ? {
-            ids: armIds,
+            ids: parted,
             width: size.width,
             edge: andNot(labels.fg, built.opaque),
           }
@@ -1198,11 +1307,18 @@ export function composeDecomposition(
         n,
       )
     : undefined;
-  // An arm has no layer of the landmark cut's and no fill.
-  const empty: LayerPaint | undefined = hasArms
+  // Likewise its face the ears' paint, under a strand over an ear too.
+  const byEars = ears.length
+    ? union(
+        ears.flatMap(({ paint, beside }) => [paint, beside]),
+        n,
+      )
+    : undefined;
+  // An arm or an ear has no layer of the landmark cut's and no fill.
+  const empty: LayerPaint | undefined = parted.length
     ? { rgb: new Float32Array(n * 3), alpha: new Float32Array(n) }
     : undefined;
-  const noFill = hasArms ? new Uint8Array(n) : undefined;
+  const noFill = parted.length ? new Uint8Array(n) : undefined;
 
   const { below: behindHead } = headMasks(ctx);
   const composed = new Map<string, ComposedLayer>();
@@ -1211,7 +1327,7 @@ export function composeDecomposition(
     ...partsAfter("hair_back"),
     "body",
     ...partsAfter("body"),
-    ...armIds,
+    ...parted,
     "face",
     "hair_front",
   ];
@@ -1228,9 +1344,9 @@ export function composeDecomposition(
     }).map((v, i) => (v && backs[i] >= 1 ? 1 : 0));
   };
   for (const id of ids) {
-    const arm = armIds.includes(id);
+    const own = parted.includes(id);
     const seam = id === "face" ? faceSeam() : undefined;
-    const fills = arm
+    const fills = own
       ? noFill!
       : union(
           built.fills.filter((f) => f.layer === id).map((f) => f.region),
@@ -1241,7 +1357,7 @@ export function composeDecomposition(
       composeLayer(pic, built.opaque, owner, {
         index: order.indexOf(id),
         generated: generated.get(id)!,
-        today: arm
+        today: own
           ? empty!
           : (built.roles.get(id) ??
             built.parts.find((p) => p.id === id)!.paint),
@@ -1253,8 +1369,16 @@ export function composeDecomposition(
               ? or(built.features.holes, seam)
               : undefined,
         strand: id === "hair_front" ? strand : undefined,
-        todayOff: id === "body" ? underArms : undefined,
+        todayOff:
+          id === "body" ? underArms : id === "face" ? byEars : undefined,
       }),
+    );
+  }
+  for (const id of earIds) {
+    const { paint } = composed.get(id)!;
+    if (paint.alpha.some((_, i) => writtenPaint(paint, i))) continue;
+    throw new AutoRigInputError(
+      `${at}.layers[${earsAt}]: ${id} has no paint once composed: its paint in the layer lies off the picture's figure; ask for the layers of this picture`,
     );
   }
 
@@ -1266,7 +1390,7 @@ export function composeDecomposition(
           ([role, paint]) =>
             [role, composed.get(role)?.paint ?? paint] as const,
         ),
-        ...armIds.map((id) => [id, composed.get(id)!.paint] as const),
+        ...parted.map((id) => [id, composed.get(id)!.paint] as const),
       ]),
       parts: built.parts.map((p) => ({
         ...p,
@@ -1274,6 +1398,12 @@ export function composeDecomposition(
       })),
     },
     owned,
+    ears: new Map(
+      ears.map(({ id, paint }) => [
+        id,
+        count(and(paint, face)) / Math.max(1, count(paint)),
+      ]),
+    ),
     kept: new Map([...composed].map(([id, c]) => [id, c.kept])),
     layers: ids.map((id) => {
       const { picture, generated: gen, fill, offset } = composed.get(id)!;
@@ -1305,6 +1435,10 @@ const COVERAGE_MAX = 0.05;
  *  face layer's feature pixels: under 0.1 a layer's soft edges and seams, over
  *  it a fault a person sees. */
 const SHARE_MAX = 0.1;
+/** The share of an ear's paint the face's layer lies over: 0.01 and 0.19 on two
+ *  requests, 0.55 for a root drawn far in under the cheek, and all but 1 where
+ *  the face was drawn with its ears on. */
+const EAR_ROOT_MAX = 0.8;
 
 /** The ends of the search a registration came to rest on: a fit found there
  *  may lie beyond it. */
@@ -1412,7 +1546,8 @@ export function coverageCheck(
 /**
  * The decomposition's five checks, all warn-level: the registration, the
  * coverage, then what the back hair's and the face's layers show; with an
- * `arms` entry, the arms' three after them. The
+ * `ears` entry, one per ear after them, and with an `arms` entry, the arms'
+ * three. The
  * `layers` are the registered ones; `composed` the cut's composition.
  */
 export function decompositionChecks(
@@ -1506,10 +1641,29 @@ export function decompositionChecks(
       "the face's layer is bare under the features",
       `the face's layer is off the cut's skin on ${pct(marked)} of the pixels the features take off the face: the layer asked for as the bare face still carries features; the cut's skin is used under them, and look at face.png round them`,
     ),
+    ...[...composed.ears].map(([id, share]) => earRootCheck(id, share)),
     ...(hasArms
       ? [...shoulderChecks(ctx, composed), underArmsCheck(size, composed)]
       : []),
   ];
+}
+
+/** Whether an ear's root runs in under the face, and the face's layer is the
+ *  bare one: nearly all the ear under it is a face drawn with its ears. */
+function earRootCheck(id: string, share: number): CutCheck {
+  const pass = share > 0 && share <= EAR_ROOT_MAX;
+  return {
+    id: `decomposition.${id}.root`,
+    level: "warn",
+    pass,
+    value: fmt(share),
+    limit: EAR_ROOT_MAX,
+    hint: pass
+      ? `the face's layer lies over ${pct(share)} of ${id}, its root`
+      : share === 0
+        ? `${id}'s root does not reach under the face's layer: a turn may open a gap beside the cheek unless hair covers it, so look at the ear in the turned renders`
+        : `the face's layer lies over ${pct(share)} of ${id}: the face was drawn with its ears, which then stay on it and hide the ear's own layer; look at the face's layer as it came back, and if it shows the ears cut again without the ears entry`,
+  };
 }
 
 /** Paint as the layer's PNG writes it: alpha 128 or over. */

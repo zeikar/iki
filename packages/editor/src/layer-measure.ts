@@ -368,6 +368,8 @@ const STRAND_MIN_RUN_FRACTION = 0.5;
 /** The roles whose layers `add` records `rowRuns` for (see `LayerInput`). */
 const ROW_RUN_ROLES: ReadonlySet<string> = new Set([
   "face",
+  "ear_L",
+  "ear_R",
   "hair_front",
   "hair_back",
   "hair_side_L",
@@ -393,15 +395,18 @@ const ROW_RUN_ROLES: ReadonlySet<string> = new Set([
  *  over half its own strongest, and none under the crop's own floor. */
 const SOFT_RUN_ROLES: ReadonlySet<string> = new Set(["crease_L", "crease_R"]);
 
-/** The roles that stay out of the head's measured silhouette: a pose
- *  forearm's switch rests at 0 (`forearm-pose.ts`) and a bent one waits for
- *  its elbow (`forearm-bent.ts`), and an arm is not the
- *  head, a hand drawn raised beside it would be read as head. They join
+/** The roles that stay out of the head's measured silhouette: an ear lags the
+ *  head's turn, so it is no edge of it; a pose forearm's switch rests at 0
+ *  (`forearm-pose.ts`) and a bent one waits for its elbow (`forearm-bent.ts`),
+ *  and an arm is not the head, a hand drawn raised beside it would be read as
+ *  head. They join
  *  neither the opaque union nor the per-role edges. A longer forearm than the
  *  set's, a lower eye row, or a raised arm would otherwise widen the head and
  *  feed the solve a role it cannot land. A hanging arm never reaches the eye
  *  band, so leaving it out moves nothing there. */
 const OFF_HEAD_ROLES: ReadonlySet<string> = new Set([
+  "ear_L",
+  "ear_R",
   "arm_L",
   "arm_R",
   "forearm_bent_L",

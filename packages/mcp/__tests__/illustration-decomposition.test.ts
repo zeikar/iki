@@ -17,6 +17,7 @@ import {
   registrationCheck,
   splitArms,
   splitByPiece,
+  splitEars,
   splitOutParts,
   validateDecomposition,
   type CheckedDecomposition,
@@ -106,13 +107,13 @@ describe("validateDecomposition", () => {
     expect(refusal({ layers: "x" })).toMatch(/^decomposition\.layers must be/);
   });
 
-  it("refuses more entries than four roles, the arms and the custom parts' limit", () => {
-    const layers = Array.from({ length: 22 }, (_, i) => ({
+  it("refuses more entries than four roles, the arms, the ears and the custom parts' limit", () => {
+    const layers = Array.from({ length: 23 }, (_, i) => ({
       path: `${i}.png`,
       role: "body",
     }));
     expect(refusal({ layers })).toBe(
-      "decomposition.layers has 22 entries, over the 21 one picture may hold",
+      "decomposition.layers has 23 entries, over the 22 one picture may hold",
     );
   });
 
@@ -139,7 +140,7 @@ describe("validateDecomposition", () => {
 
   it("refuses an unknown role", () => {
     expect(refusal({ layers: [{ path: "a.png", role: "hat" }] })).toMatch(
-      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, or the optional arms, got "hat"/,
+      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, or the optional arms or ears, got "hat"/,
     );
   });
 
@@ -289,7 +290,7 @@ describe("validateDecomposition with an arms layer", () => {
     expect(
       refusal({ layers: [{ path: "a.png", role: "hat" }] }, ARMED),
     ).toMatch(
-      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, or the optional arms/,
+      /^decomposition\.layers\[0\]\.role must be one of hair_back, body, face, hair_front, or the optional arms or ears, got "hat"/,
     );
   });
 
@@ -297,6 +298,30 @@ describe("validateDecomposition with an arms layer", () => {
     expect(validateDecomposition({ layers: fourRoles() }, ARMED)).toEqual(
       validateDecomposition({ layers: fourRoles() }, landmarks()),
     );
+  });
+});
+
+describe("validateDecomposition with an ears layer", () => {
+  const ears = { path: "ears.png", role: "ears" };
+
+  it("accepts an optional ears entry, with no landmark of its own, beside an arms entry too", () => {
+    const layers = [...fourRoles(), ears];
+    expect(validateDecomposition({ layers }, landmarks()).layers).toEqual(
+      layers,
+    );
+    const both = [...layers, { path: "arms.png", role: "arms" }];
+    expect(
+      validateDecomposition({ layers: both }, { ...landmarks(), ...SHOULDERS })
+        .layers,
+    ).toEqual(both);
+  });
+
+  it("refuses it named twice", () => {
+    expect(
+      refusal({
+        layers: [...fourRoles(), ears, { path: "again.png", role: "ears" }],
+      }),
+    ).toMatch(/^decomposition\.layers\[5\]\.role ears is named twice/);
   });
 });
 
@@ -725,6 +750,65 @@ describe("splitArms", () => {
     expect(message).toMatch(/touch or cross are not cut apart/);
     expect(message).toMatch(/cut again without decomposition/);
     expect(message).not.toMatch(/customParts/);
+  });
+});
+
+describe("splitEars", () => {
+  const w = 60;
+  const h = 40;
+  const size = { width: w, height: h };
+  const eyesAt = (R: [number, number], L: [number, number]) => {
+    const eye = ([cx, cy]: [number, number]) => ({
+      box: [0, 0, 1, 1] as [number, number, number, number],
+      iris: { cx, cy, rx: 1, ry: 1 },
+    });
+    return { L: eye(L), R: eye(R) };
+  };
+  const level = eyesAt([22, 20], [38, 20]);
+  const LEFT: [number, number, number, number] = [4, 14, 12, 26];
+  const RIGHT: [number, number, number, number] = [48, 14, 56, 26];
+  const ink: [number, number, number, number] = [200, 0, 0, 255];
+
+  it("gives the ear on the viewer's right to ear_L, its soft edge with it, and the other to ear_R", () => {
+    const img = blank(w, h);
+    box(img, w, LEFT, ink);
+    box(img, w, RIGHT, ink);
+    box(img, w, [57, 14, 57, 26], [200, 0, 0, 60]);
+    const out = splitEars(img, size, level, "where");
+    expect([...out.keys()]).toEqual(["ear_L", "ear_R"]);
+    expect(alphaAt(out.get("ear_L")!, 50, 20, w)).toBe(255);
+    expect(alphaAt(out.get("ear_L")!, 57, 20, w)).toBe(60);
+    expect(alphaAt(out.get("ear_L")!, 8, 20, w)).toBe(0);
+    expect(alphaAt(out.get("ear_R")!, 8, 20, w)).toBe(255);
+  });
+
+  it("gives the one ear of a picture that shows one, a speck on the other side no ear", () => {
+    const img = blank(w, h);
+    box(img, w, LEFT, ink);
+    box(img, w, [50, 20, 50, 20], ink);
+    const out = splitEars(img, size, level, "where");
+    expect([...out.keys()]).toEqual(["ear_R"]);
+    expect(alphaAt(out.get("ear_R")!, 50, 20, w)).toBe(0);
+  });
+
+  it("takes the sides from the eyes' own line on a tilted head", () => {
+    // Tilted by 45 degrees: both ears lie right of the eyes' middle column.
+    const img = blank(w, h);
+    box(img, w, [22, 2, 26, 6], ink);
+    box(img, w, [32, 30, 36, 34], ink);
+    const out = splitEars(img, size, eyesAt([14, 14], [26, 26]), "where");
+    expect(alphaAt(out.get("ear_R")!, 24, 4, w)).toBe(255);
+    expect(alphaAt(out.get("ear_L")!, 34, 32, w)).toBe(255);
+  });
+
+  it("refuses a piece across the middle of the face, naming the entry", () => {
+    const img = blank(w, h);
+    box(img, w, [4, 14, 56, 26], ink);
+    expect(() =>
+      splitEars(img, size, level, "decomposition.layers[3]"),
+    ).toThrow(
+      /^decomposition\.layers\[3\]: a piece of the ears' layer crosses the middle of the face/,
+    );
   });
 });
 

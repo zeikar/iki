@@ -1130,6 +1130,10 @@ export interface DecompositionOptions {
    *  edge a pixel wide; the body layer stays the torso, drawn complete under
    *  the chest arm. Without it no layer holds an arm. */
   arms?: boolean;
+  /** The two ears drawn whole in a layer of their own, their roots running in
+   *  under the face; the face layer is drawn without them. "kept": the face
+   *  layer has them all the same. */
+  ears?: boolean | "kept";
   /** With `arms`: the two arms joined by a bridge of sleeve. */
   armsJoined?: boolean;
   /** With `arms`: a hole in the body layer under the chest arm; "forearm"
@@ -1298,10 +1302,13 @@ export async function writeDecomposition(
     const s = DECOMPOSITION_STRIP;
     clearWhere(body, rect(s.x0, s.y0, s.x1, s.y1));
   }
+  const ears: [Inside, RGB, boolean][] = [
+    [ellipse(345, 450, 32, 48), c.skin, true],
+    [ellipse(755, 450, 32, 48), c.skin, true],
+  ];
   const face = paintLayer(
     [
-      [ellipse(345, 450, 32, 48), c.skin, true],
-      [ellipse(755, 450, 32, 48), c.skin, true],
+      ...(options.ears === true ? [] : ears),
       [ellipse(550, 430, 200, 230), c.skin, true],
       ...(options.eyesOnFace ? features(c, {}) : []),
       ...(options.shortFront
@@ -1379,6 +1386,9 @@ export async function writeDecomposition(
     ...(options.tailsInBack ? [] : [["tails", tailsLayer] as [string, Buffer]]),
     ["body", body],
     ...(options.arms ? [["arms", armsLayer!] as [string, Buffer]] : []),
+    ...(options.ears
+      ? [["ears", paintLayer(ears, c.ink)] as [string, Buffer]]
+      : []),
     ["face", face],
     ["hair_front", front],
   ];
@@ -1400,6 +1410,7 @@ export async function writeDecomposition(
         : [{ path: named.tails, parts: ["tail_R", "tail_L"] }]),
       { path: named.body, role: "body" },
       ...(options.arms ? [{ path: named.arms, role: "arms" }] : []),
+      ...(options.ears ? [{ path: named.ears, role: "ears" }] : []),
       { path: named.face, role: "face" },
       { path: named.hair_front, role: "hair_front" },
     ],

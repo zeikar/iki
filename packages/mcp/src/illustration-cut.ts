@@ -145,10 +145,14 @@ import { VISIBLE_MIN_PX } from "./measure-hair-side";
 import type { LipFacts } from "./measure-lips";
 import { luma } from "./trim";
 
-/** Draw order of the roles a cut writes: the composer's, and under the eyes
- *  the lid creases, which the composer writes none of. */
+/** Draw order of the roles a cut writes: the composer's, and those it writes
+ *  none of, the ears under the face and the lid creases under the eyes. */
 const CUT_ORDER = ORDER.flatMap((role) =>
-  role === "eye_L" ? ["crease_L", "crease_R", role] : [role],
+  role === "face"
+    ? ["ear_L", "ear_R", role]
+    : role === "eye_L"
+      ? ["crease_L", "crease_R", role]
+      : [role],
 );
 
 export interface CutLayersFromIllustrationInput {
@@ -2040,11 +2044,15 @@ function pocketsCheck(ctx: CutContext): CutCheck {
 function frontHairWidthCheck(ctx: CutContext, built: BuiltLayers): CutCheck {
   const { pic, lm } = ctx;
   const row = Math.round((lm.eyes.L.iris.cy + lm.eyes.R.iris.cy) / 2);
-  const face = built.roles.get("face")!;
+  // With its ears, whichever layer holds them: the limit reads the same head
+  // either way.
+  const head = ["face", "ear_L", "ear_R"].flatMap(
+    (role) => built.roles.get(role) ?? [],
+  );
   let x0 = Infinity;
   let x1 = -Infinity;
   for (let x = 0; x < pic.width; x++) {
-    if (face.alpha[row * pic.width + x] > 0.5) {
+    if (head.some((l) => l.alpha[row * pic.width + x] > 0.5)) {
       x0 = Math.min(x0, x);
       x1 = x;
     }
@@ -2249,6 +2257,7 @@ const LABEL_COLOURS: Record<string, RGB> = {
   hair_back: [150, 60, 220],
   body: [40, 100, 240],
   arms: [190, 190, 190],
+  ears: [150, 90, 30],
 };
 const PART_COLOURS: RGB[] = [
   [30, 200, 220],
@@ -2292,6 +2301,7 @@ function labelsPreview(
     hair_front: of("hair_front", labels.hairFront),
     hair_back: of("hair_back", labels.hairBack),
     arms: ["arm_L", "arm_R"].map((id) => of(id, undefined)),
+    ears: ["ear_L", "ear_R"].map((id) => of(id, undefined)),
     hair_side: sides.map((side) =>
       of(`hair_side_${side}`, labels.hairSide[side]),
     ),
@@ -2304,6 +2314,7 @@ function labelsPreview(
   tint(masks.hair_back!, LABEL_COLOURS.hair_back);
   for (const m of masks.hair_side) if (m) tint(m, LABEL_COLOURS.hair_side);
   for (const m of masks.arms) if (m) tint(m, LABEL_COLOURS.arms);
+  for (const m of masks.ears) if (m) tint(m, LABEL_COLOURS.ears);
   masks.parts.forEach((m, k) =>
     tint(m!, PART_COLOURS[k % PART_COLOURS.length]),
   );

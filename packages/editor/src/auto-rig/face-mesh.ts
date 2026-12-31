@@ -393,7 +393,7 @@ export function buildFaceMesh(
   }
   for (const side of [-1, 1] as const) {
     const ear = frame.earOn(side);
-    if (ear === undefined) continue;
+    if (ear === undefined || ear.layered) continue;
     // Rows over the band, each running from under the head's outline (by
     // EAR_TUCK) out past the ear.
     const tuck = EAR_TUCK * frame.hh;

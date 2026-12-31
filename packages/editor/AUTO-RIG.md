@@ -869,6 +869,24 @@ first, then ears, then head:
   out from under it, so its tuck never shows. Both nod with the face (under
   `nod.angle` their outer edges less than their roots). A column of the head island
   that lies wholly outside the head collapses and fans no cells.
+- **Ears on layers of their own** (`ear_L`, `ear_R`, family `ear`, either or
+  both, drawn right under the face) take the guess out of it: with one in the
+  set nothing jutting from the plate is read as an ear, so a tip of paint on a
+  cheek is cheek, and each side of the plate follows its own painted edge. The
+  plate has no island for it. The ear is a part of its own on the island's
+  field (`earField`), with the same follow, narrowing and near-side ease; its
+  root runs in under the plate as drawn. The rows where it reaches past the
+  plate stand in for the island's band, so the plate keeps the cut, the column
+  and the head's own line an ear gives it. The turn solve's room for the far
+  eye counts the ear as skin beside the plate, as one painted there. Draw the
+  root a little way in under the cheek. The face layer must be drawn without
+  the ears: one left on it is plate, and only hides the layer at rest: on a turn a crescent of the layer shows round it. A layer that reaches
+  past the plate nowhere goes with the skin over it. The head's measured
+  half-width leaves the ears out, so on a set whose ears reach past the hair at
+  the eye row a `turnTargets` cue is a share of a narrower head than with the
+  ears painted on. What is read in face widths (`patches`, a rigid part's bend,
+  `@ikijs/mcp`'s custom-part gate) then takes the width without the ears, about
+  a sixth less on Twin.
 - **A face whose sides differ** is read side by side, off the face's `rowRuns`
   (`readApart`): each side's edge is searched for an ear on its own, the cut
   and the kept cells follow that side's own edge, and each side has its own
@@ -957,7 +975,7 @@ whole: bakes are measured on it, gaps between the strands included.
 | `browWarp_L/R`            | `brow_*`                                                                                                                  |
 | `noseWarp`                | `nose`                                                                                                                    |
 | `mouthWarp`               | `mouth`, `mouth_open`, `mouth_inner`, `mouth_tongue`, `mouth_teeth`, `lip_*`                                              |
-| — (own keyforms)          | `face`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                                               |
+| — (own keyforms)          | `face`, `ear_*`, `blush_*`, `hair_side_*`, `hair_front`, `hair_back`                                                      |
 | — (`bodyWarp`)            | `body`: breath, BodyAngleX/Y/Z, the follow                                                                                |
 | — (`armDeformer_L/R`)     | `arm_*`: the upper arm, about the shoulder (`ParamArmL/R`)                                                                |
 | — (`forearmDeformer_L/R`) | `forearm_*`, `elbow_*` and `forearm_bent_*`: the forearm, its cap and its bent drawing, about the elbow (`ParamElbowL/R`) |
@@ -1285,7 +1303,7 @@ front of the body: drive that pose with a little shoulder raise. Each pair is
 declared only with its arm layer, after Body Angle X/Y/Z.
 
 **Draw order:** hair_back < body < forearm_bent_L, elbow_L, forearm_L, arm_L,
-forearm_bent_R, elbow_R, forearm_R, arm_R < face … < brow_R < hair_side_L, hair_side_R < hair_front <
+forearm_bent_R, elbow_R, forearm_R, arm_R < ear_L, ear_R < face … < brow_R < hair_side_L, hair_side_R < hair_front <
 forearm_pose_L, forearm_pose_R. The upper arm draws over the forearm, which
 draws over the cap.
 
@@ -2015,6 +2033,7 @@ refusal rigs nothing.
   | Group                 | Parts                                                                                               | Verdict                                                                                                                                           |
   | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
   | Hair on the head      | `hair_back`, `hair_front`, `hair_side_L`, `hair_side_R`                                             | bakeable (on `headDeformer`)                                                                                                                      |
+  | Ears apart            | `ear_L`, `ear_R`                                                                                    | bakeable (on `headDeformer`); ears painted on the face are the plate's                                                                            |
   | Torso and legs        | `body`                                                                                              | bakeable, inside its room                                                                                                                         |
   | Custom parts          | any `customParts` id                                                                                | bakeable, as always; one on `bodyWarp` on a declared parameter only                                                                               |
   | Face plate            | `face`, `blush_*`                                                                                   | refused: the features over the plate ride their own lattices and would not follow it; the plate masks a brow and carries the neck and ear islands |
@@ -2899,7 +2918,8 @@ Keys are `[t s, value]`.
   a bump on the other side steps out as an ear does, where the ear starts
   in the plate's top fifth (in projection, there and more than 0.4 hh above the
   eyes), or where its lobe slopes back to the cheek by less
-  than an ear's step.
+  than an ear's step. The outline cannot say which bump is the ear: give such
+  a face its ears as layers (`ear_L` / `ear_R`), where nothing is guessed.
   The other way round, a pair whose one ear is much the shorter, its
   lobe a long even slope, can be read as one ear over a neck, and fold.
 - An ear's island is cut along a chord under it, not along the drawn

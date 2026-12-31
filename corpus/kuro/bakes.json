@@ -7,9 +7,9 @@
     },
     "targets": [
       {
-        "id": "ear_R-ParamAngleX",
+        "id": "cat_ear_R-ParamAngleX",
         "param": "ParamAngleX",
-        "parts": ["ear_R"],
+        "parts": ["cat_ear_R"],
         "grid": {
           "cols": 1,
           "rows": 6
@@ -88,9 +88,9 @@
         }
       },
       {
-        "id": "ear_L-ParamAngleX",
+        "id": "cat_ear_L-ParamAngleX",
         "param": "ParamAngleX",
-        "parts": ["ear_L"],
+        "parts": ["cat_ear_L"],
         "grid": {
           "cols": 1,
           "rows": 6
@@ -169,9 +169,9 @@
         }
       },
       {
-        "id": "ear_R-ParamAngleY",
+        "id": "cat_ear_R-ParamAngleY",
         "param": "ParamAngleY",
-        "parts": ["ear_R"],
+        "parts": ["cat_ear_R"],
         "grid": {
           "cols": 1,
           "rows": 6
@@ -212,9 +212,9 @@
         }
       },
       {
-        "id": "ear_L-ParamAngleY",
+        "id": "cat_ear_L-ParamAngleY",
         "param": "ParamAngleY",
-        "parts": ["ear_L"],
+        "parts": ["cat_ear_L"],
         "grid": {
           "cols": 1,
           "rows": 6

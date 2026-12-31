@@ -78,6 +78,8 @@ const BAKEABLE_ROLES = [
   "hair_front",
   "hair_side_L",
   "hair_side_R",
+  "ear_L",
+  "ear_R",
   "body",
 ] as const;
 

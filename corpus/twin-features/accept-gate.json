@@ -1,5 +1,6 @@
 {
   "acceptGate": {
-    "EXPOSED": "The back hair under each tail's root shows at a full roll with a nod or a sway (575 and 630 px² against 274). The tails hang plumb from their knots while the hair turns under their roots."
+    "EXPOSED": "The back hair under each tail's root shows at a full roll with a nod or a sway (408 and 393 px² against 188). The tails hang plumb from their knots while the hair turns under their roots.",
+    "TIE": "tail_R's tie parts from the back hair by 2.85 px against 2.29. The gate reads in face widths, and the face without its ears is 457 px wide where it was 552: with the ears on it the same tie read 2.71 px against 2.76. The tie lies under the tail's own ribbon."
   }
 }

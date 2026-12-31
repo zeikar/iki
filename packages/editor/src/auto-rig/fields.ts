@@ -370,7 +370,8 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
 }
 
 /**
- * The ears the plate paints: on the head, but behind the face, so they lag
+ * The ears, painted on the plate or on layers of their own (`mesh` is the
+ * plate's either way): on the head, but behind the face, so they lag
  * its slide, and nod with it (under `nod.angle` their outer edges less than
  * their roots). The far one's outer edge lags most (at the
  * plan's `turn.farEar` of 0 it holds, and the head slides over the ear), and
@@ -399,7 +400,9 @@ export function earField(
     const a = Math.abs(ax) / 30;
     const d = Math.abs(x - f.axisX);
     const ear = f.earOn(x < f.axisX ? -1 : 1);
-    if (ear === undefined) return [0, 0];
+    // An ear layer that reaches past the plate nowhere is all root: it goes
+    // with the skin over it.
+    if (ear === undefined) return face(x, y, ax, ay);
     const attach = ear.attachAt(y);
     const span = Math.max(1, ear.outer - attach);
     let dy = face(x, y, 0, ay)[1];
@@ -1979,11 +1982,13 @@ export function familyField(m: TurnModel, family: Family): Field {
       return hairSideField(m);
     case "hair_back":
       return hairBackField(m);
+    case "ear":
     case "body":
     case "arm":
     case "forearm_bent":
     case "forearm_pose":
-      // The torso and the arms have no turn field of their own: the body
+      // An ear follows the plate's mesh, which its own field takes
+      // (`earField`). The torso and the arms have no turn field: the body
       // warp (`body.ts`) moves them, and the other forearms ride their arm.
       return () => [0, 0];
   }

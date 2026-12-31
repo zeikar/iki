@@ -9,6 +9,7 @@ import type { LayerInput } from "./types";
 /** Which turn family a role rides: each family is baked on its own grid. */
 export type Family =
   | "face"
+  | "ear"
   | "eye_L"
   | "eye_R"
   | "brow_L"
@@ -138,6 +139,9 @@ export const ROLE_TABLE: readonly RoleSpec[] = [
   { role: "arm_L", family: "arm", parts: ["elbow_L", "forearm_L", "arm_L"] },
   { role: "forearm_bent_R", family: "forearm_bent" },
   { role: "arm_R", family: "arm", parts: ["elbow_R", "forearm_R", "arm_R"] },
+  // The ears drawn apart from the face, which hides their roots.
+  { role: "ear_L", family: "ear" },
+  { role: "ear_R", family: "ear" },
   { role: "face", family: "face", required: true },
   { role: "blush_L", family: "face" },
   { role: "blush_R", family: "face" },

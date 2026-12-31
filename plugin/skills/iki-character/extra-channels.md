@@ -98,8 +98,8 @@ line reads; this file does not restate them.
 ## Judgement
 
 - **Which parts.** On a declared parameter a target names `hair_back`,
-  `hair_front`, `hair_side_L`, `hair_side_R`, `body` and custom parts, and
-  nothing else. The face plate, the features and the arms are refused.
+  `hair_front`, `hair_side_L`, `hair_side_R`, `ear_L`, `ear_R` (only ears on
+  layers of their own), `body` and custom parts, and nothing else. The face plate, the features and the arms are refused.
   A role part's motion on the rig's own parameters stays the rig's: tune the
   hair with `rigPlan`, correct one stop with `patches`.
 - **A graded lag.** The tips of a lag move most, the roots hold: give the rows

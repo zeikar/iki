@@ -258,6 +258,9 @@ const MESH_CELLS: Record<string, Cells> = {
   hair_side_L: { px: 20, min: 3, max: 24 },
   hair_side_R: { px: 20, min: 3, max: 24 },
   hair_back: { px: 56, min: 3, max: 18 },
+  // As fine as an ear island's (`buildFaceMesh`): its field bends at the root.
+  ear_L: { px: 12, min: 3, max: 10 },
+  ear_R: { px: 12, min: 3, max: 10 },
 };
 /** The hair's cells under a projected turn (`projection.ts`): a row's motion
  *  bends near the hair's outline, which a coarser mesh draws as facets. */
@@ -787,6 +790,7 @@ export function generateIkiFromLayerSet(
   }
 
   // --- the plate, the blush and the hair: their own turn keyforms ---
+  const plate = parts.find((p) => p.id === "face")!.mesh!;
   for (const part of parts) {
     const family = roleSpec(roleOfPart(part.id)).family;
     if (isGridFamily(family)) {
@@ -813,7 +817,9 @@ export function generateIkiFromLayerSet(
     const own =
       part.id === "blush_L" || part.id === "blush_R"
         ? blushField(turn, box(part.id))
-        : familyField(turn, family);
+        : family === "ear"
+          ? earField(turn, plate, headStart)
+          : familyField(turn, family);
     const fieldOf: (i: number) => Field =
       part.id === "face"
         ? plateFields(turn, regionOf, own, part.mesh, headStart)

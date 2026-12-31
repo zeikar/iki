@@ -11,7 +11,8 @@
         "parts": ["tail_R", "tail_L"]
       },
       { "file": "../twin-decomposed/decomposition/body.png", "role": "body" },
-      { "file": "../twin-decomposed/decomposition/face.png", "role": "face" },
+      { "file": "decomposition/ears.png", "role": "ears" },
+      { "file": "decomposition/face.png", "role": "face" },
       {
         "file": "../twin-decomposed/decomposition/hair_front.png",
         "role": "hair_front"

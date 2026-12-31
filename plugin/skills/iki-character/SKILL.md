@@ -61,7 +61,7 @@ again for what was answered:
   with the user's own key, about US$0.40 each (measured 2026-12), one for the
   picture's layers and one for the eyes and brows. The picture goes to Google;
 - **the split by the user's own hand**, with no key or to spare the charge: they
-  paste one message of four prompts (five for a full body) with the picture into
+  paste one message of five prompts with the picture into
   the Gemini web app, and for the eyes and brows one of six with a close-up of
   the face, and download what comes back; both pictures go to Google under their
   own account (**iki-import-illustration** Steps 1b and 1c);

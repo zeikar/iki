@@ -23,8 +23,8 @@ export interface Neck {
   bandEnd?: number;
 }
 
-/** An ear the face layer paints on the plate's side: a band of rows where the
- *  outline juts out past the head's own and back in. */
+/** An ear on the plate's side: a band of rows where the outline juts out past
+ *  the head's own and back in, or a layer of its own reaches out past it. */
 export interface Ear {
   /** The band's top and bottom rows, model y. */
   top: number;
@@ -37,6 +37,8 @@ export interface Ear {
    *  of the band, as a half-width: `attachAt` and `EAR_EDGE`. (With a neck
    *  the cut's low filter over three columns carries it about as far.) */
   edgeAt(y: number): number;
+  /** True on a layer of its own (`ear_*`). */
+  layered: boolean;
 }
 
 /** How far outside the line under an ear the head island runs, px. That line
@@ -67,6 +69,9 @@ export interface HeadFrame {
    *  from the axis its paint reaches there, where the sides are read apart
    *  (`readApart`). */
   paintedHalfAt(y: number, side?: -1 | 1): number;
+  /** How far the skin the features turn over reaches from the axis on `side`
+   *  of row `y`: `paintedHalfAt`, or an ear's own layer past it. */
+  skinHalfAt(y: number, side: -1 | 1): number;
   /** Half the head's own width on row `y`: `paintedHalfAt` with the ears
    *  replaced by the head's outline under them. */
   headHalfAt(y: number): number;
@@ -80,7 +85,7 @@ export interface HeadFrame {
   hasProfile: boolean;
   /** The neck the face layer carries below its jaw, if any. */
   neck?: Neck;
-  /** The ear it paints on `side`, if any. */
+  /** The ear on `side`, if any. */
   earOn(side: -1 | 1): Ear | undefined;
   /** The head's lower boundary at column x, model y: just under the jaw's
    *  outline across the neck, just under the plate's own edge elsewhere.
@@ -247,7 +252,8 @@ function readApart(
   least: number,
   pair: Band | undefined,
   find: (reach: number[]) => Band | undefined,
-  eyeRow?: number,
+  eyeRow: number | undefined,
+  layered: boolean,
 ): Apart | undefined {
   const middle = face.bbox.x + face.cropW / 2;
   const cropX = middle - face.canvasW / 2;
@@ -264,6 +270,12 @@ function readApart(
   const left = reachOf(-1);
   const right = reachOf(1);
   if (left === undefined || right === undefined) return undefined;
+  if (layered)
+    return {
+      axisX: cropX,
+      bands: {},
+      reach: { [-1]: left, [1]: right } as Sides,
+    };
   const bands = { [-1]: find(left), [1]: find(right) };
   const [l, r] = [bands[-1], bands[1]];
   const juts = (rows: number[], band: Band) =>
@@ -452,6 +464,19 @@ export function buildHeadFrame(
     cx(boxOfLayer(byRole.get(r)!)),
   );
   const eyesX = (eyes[0] + eyes[1]) / 2;
+  const earLayers = [byRole.get("ear_L"), byRole.get("ear_R")].filter(
+    (l) => l !== undefined,
+  );
+  const earLayerOn = (side: -1 | 1) =>
+    earLayers.find((l) => side * (cx(boxOfLayer(l)) - axisX) > 0);
+  /** How far an ear's own layer reaches from the axis on canvas row `row`. */
+  const earReach = (side: -1 | 1, row: number): number => {
+    const l = earLayerOn(side);
+    const runs = l?.rowRuns?.[row - l.bbox.y];
+    if (!runs?.length) return -Infinity;
+    const x = side > 0 ? runs[runs.length - 1] : runs[0];
+    return side * (x - canvasW / 2 - axisX);
+  };
 
   // Model y of crop row r's centre, and of its lower boundary.
   const rowY = (r: number) => canvasH / 2 - (faceLayer.bbox.y + r + 0.5);
@@ -485,6 +510,8 @@ export function buildHeadFrame(
     const rowOf = (y: number) =>
       Math.round(canvasH / 2 - y - faceLayer.bbox.y - 0.5);
     const earsIn = (rows: number[], chin: number) => {
+      // With the ears on layers of their own, what juts out here is the head's.
+      if (earLayers.length > 0) return undefined;
       const span = Math.max(1, eyeY - chin);
       // A high crop can put the ear in the plate's top fifth. Projection
       // includes the temple, or its forehead narrows by an entire ear.
@@ -515,15 +542,44 @@ export function buildHeadFrame(
         attachAt: (y) => attach(inBand(y)),
         outer: Math.max(...rows.slice(top, bottom + 1)),
         edgeAt: (y) => attach(inBand(y)) + EAR_EDGE,
+        layered: false,
       };
       return { head: smoothProfile(under), ear, band };
+    };
+    // An ear on a layer of its own hides none of the head's outline: its band
+    // is the rows it reaches out past that on.
+    const layeredSide = (rows: number[], side: -1 | 1) => {
+      const past = rows.flatMap((w, r) =>
+        earReach(side, faceLayer.bbox.y + r) > w ? [r] : [],
+      );
+      if (past.length === 0) return { head: smoothProfile(rows) };
+      const band = { top: past[0], bottom: past[past.length - 1] };
+      const attach = readRows(rows);
+      const inBand = (y: number) => clamp(y, rowY(band.bottom), rowY(band.top));
+      const ear: Ear = {
+        top: rowY(band.top) + 0.5,
+        bottom: rowY(band.bottom) - 0.5,
+        attachAt: (y) => attach(inBand(y)),
+        outer: Math.max(
+          ...past.map((r) => earReach(side, faceLayer.bbox.y + r)),
+        ),
+        edgeAt: (y) => attach(inBand(y)) + EAR_EDGE,
+        layered: true,
+      };
+      return { head: smoothProfile(rows), ear, band };
     };
     const rawRows = raw;
     const earless = (chin: number) => {
       const plate = sideOf(rawRows, earsIn(rawRows, chin));
       const { reach, bands } = apart ?? {};
-      const left = reach ? sideOf(reach[-1], bands?.[-1]) : plate;
-      const right = reach ? sideOf(reach[1], bands?.[1]) : plate;
+      const read = (side: -1 | 1) =>
+        earLayers.length > 0
+          ? layeredSide(reach?.[side] ?? rawRows, side)
+          : reach
+            ? sideOf(reach[side], bands?.[side])
+            : plate;
+      const left = read(-1);
+      const right = read(1);
       earOn = (side) => (side < 0 ? left : right).ear;
       return {
         mean: left.head.map((v, r) => (v + right.head[r]) / 2),
@@ -597,6 +653,7 @@ export function buildHeadFrame(
       chinned(raw),
       chinned,
       opts.projected && !neck ? clamp(rowOf(eyeY), 0, n - 1) : undefined,
+      earLayers.length > 0,
     );
     if (apart !== undefined) axisX = apart.axisX;
     const even = readRows(profile);
@@ -753,10 +810,12 @@ export function buildHeadFrame(
         const edge = { [-1]: edgeOf(head.of[-1]), [1]: edgeOf(head.of[1]) };
         const bottomOf = (d: number, side: -1 | 1): number => {
           const rows = edge[side];
-          // Beside no ear the crop ends on the head itself: its last column
-          // is the head's, whatever the light filter took off the widest row.
+          // Beside no ear the plate paints, the crop ends on the head itself:
+          // its last column is the head's, whatever the light filter took off
+          // the widest row.
+          const { ear } = head.of[side];
           const reach =
-            head.of[side].band === undefined ? Math.min(d, headReach(side)) : d;
+            ear === undefined || ear.layered ? Math.min(d, headReach(side)) : d;
           for (let r = rows.length - 1; r >= 0; r--) {
             if (rows[r] >= reach) return rowY(r) - 0.5;
           }
@@ -844,6 +903,11 @@ export function buildHeadFrame(
     tipX,
     hh,
     paintedHalfAt,
+    skinHalfAt: (y, side) =>
+      Math.max(
+        paintedHalfAt(y, side),
+        earReach(side, Math.floor(canvasH / 2 - y)),
+      ),
     headHalfAt,
     wMax,
     headMax,

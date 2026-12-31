@@ -98,9 +98,9 @@
   ],
   "targets": [
     {
-      "id": "ear_R-pose",
+      "id": "cat_ear_R-pose",
       "param": "ParamEarPose",
-      "parts": ["ear_R"],
+      "parts": ["cat_ear_R"],
       "box": {
         "x": 194,
         "y": 2,
@@ -263,9 +263,9 @@
       }
     },
     {
-      "id": "ear_R-twitch",
+      "id": "cat_ear_R-twitch",
       "param": "ParamEarR",
-      "parts": ["ear_R"],
+      "parts": ["cat_ear_R"],
       "box": {
         "x": 194,
         "y": 2,
@@ -428,9 +428,9 @@
       }
     },
     {
-      "id": "ear_L-pose",
+      "id": "cat_ear_L-pose",
       "param": "ParamEarPose",
-      "parts": ["ear_L"],
+      "parts": ["cat_ear_L"],
       "box": {
         "x": 629,
         "y": 1,
@@ -593,9 +593,9 @@
       }
     },
     {
-      "id": "ear_L-twitch",
+      "id": "cat_ear_L-twitch",
       "param": "ParamEarL",
-      "parts": ["ear_L"],
+      "parts": ["cat_ear_L"],
       "box": {
         "x": 629,
         "y": 1,

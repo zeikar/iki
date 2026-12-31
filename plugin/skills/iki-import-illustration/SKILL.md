@@ -31,7 +31,7 @@ one when its row comes true, and not before:**
 | file                 | what it adds                                                                                                  | read it when                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `custom-parts.md`    | tails, a ponytail, a long braid cut and rigged as parts of their own                                          | the survey (Step 1) shows one, or `hidden-paint.md` sends you there  |
-| `layers.md`          | the picture's layers drawn by an image model, and its arms as parts that move                                 | the user said yes to Step 1b                                         |
+| `layers.md`          | the picture's layers drawn by an image model, its ears and arms as parts                                      | the user said yes to Step 1b                                         |
 | `face-features.md`   | the eyes and brows as layers drawn from a crop of the face, and what they change                              | the user said yes to Step 1c                                         |
 | `full-figure.md`     | the whole figure rigged: hips and knees over planted feet, arms that bend, a skirt or a ribbon that swings    | the picture shows the whole figure, unless the user asked for a bust |
 | `custom-mouth.md`    | a new lip set drawn to match this picture                                                                     | the user requests a custom mouth                                     |
@@ -185,10 +185,10 @@ An image model can split the picture into full-canvas layers and draw what each
 one hides (the hair behind the head, the clothes under the hair), where the cut
 otherwise fills it in from the paint around it. The decomposition only supplies hidden paint. Two ways, each open only when its needs are met:
 
-| way                                            | needs                                                                                                                                                                                                                         | costs                                                                                                    | gives                                                                                                                            |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **the Gemini web app**, by the user's own hand | `cut_layers_from_illustration`'s listed `landmarks` schema has an `arms` key (`@ikijs/mcp` **0.45.0** or later)                                                                                                               | nothing more, within their account's limits; four prompts to paste as one message (a whole figure: five) | back hair, body, face, front hair; a bust's arms stay on the body, a whole figure's come apart (`full-figure.md`); tails untried |
-| **one request to Google's Gemini API**         | its input schema has a `decomposition` property (**0.44.0** or later), and `GEMINI_API_KEY` is set (the **iki-create-image** skill's `decompose-layers.mjs --check` says so; never print the key or put it on a command line) | about US$0.40 on their own key (measured 2026-12-12), 2 to 3 minutes, beside Steps 2 to 4                | the same, plus a custom-parts layer or, from 0.45.0, the two arms apart so that each moves                                       |
+| way                                            | needs                                                                                                                                                                                                                         | costs                                                                                     | gives                                                                                                                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **the Gemini web app**, by the user's own hand | `cut_layers_from_illustration`'s listed `landmarks` schema has an `arms` key (`@ikijs/mcp` **0.45.0** or later)                                                                                                               | nothing more, within their account's limits; five prompts to paste as one message         | back hair, body, a bust's ears (from 0.68.0; before it four prompts, the ears on the face), face, front hair; a bust's arms stay on the body, a whole figure's come apart (`full-figure.md`); tails untried |
+| **one request to Google's Gemini API**         | its input schema has a `decomposition` property (**0.44.0** or later), and `GEMINI_API_KEY` is set (the **iki-create-image** skill's `decompose-layers.mjs --check` says so; never print the key or put it on a command line) | about US$0.40 on their own key (measured 2026-12-12), 2 to 3 minutes, beside Steps 2 to 4 | the same, plus a custom-parts layer or, from 0.45.0, the two arms apart so that each moves                                                                                                                  |
 
 Offer nothing, and go on to Step 1c, when neither way is open (say the option
 exists, and that the plugin's server needs updating when that is why), or when
@@ -196,7 +196,7 @@ the survey shows hair lying over the clothes that you will cut as a part of its
 own (Step 10's table): the layers cover parts behind the body only.
 
 With both open, name both and recommend the API request: one request in place of
-four or five pictures downloaded by hand, and it alone draws a bust's arms or the
+five pictures downloaded by hand, and it alone draws a bust's arms or the
 custom parts apart. To a user who would rather not pay Google, recommend the web
 app. Arms can be asked for when the survey
 shows both, apart from each other, neither behind the body, no hand over the
@@ -204,11 +204,11 @@ face or the hair, and no custom part is declared.
 
 Ask in plain words. For the web app: "You can have Gemini draw what your
 picture's layers hide, at no extra charge within your account's limits: I give
-you four prompts, you paste them into Gemini as one message with your picture,
-and download the four pictures one by one; I find them in your Downloads folder
+you five prompts, you paste them into Gemini as one message with your picture,
+and download the five pictures one by one; I find them in your Downloads folder
 and sort them. Your picture goes to Google under your own account. The arms stay
 still, painted on the body. Or I cut it from the landmarks alone." (For a whole
-figure, five prompts, and the arms move.) For the API: "I can have an image
+figure the arms move. A bust whose ears stay on the face takes four.) For the API: "I can have an image
 model split your picture into layers, which draws what the layers hide. That
 sends your picture to Google's Gemini API, a second service besides the image
 tool, with your own key: one request costs about US$0.40 and takes 2 to 3
@@ -566,7 +566,7 @@ Every round, do all three:
    names the landmark to move, often with the numbers.
 2. **Read `iki-char/layers/preview-labels.png`**: each label tinted over the
    picture at 60 %: peach = face, red = front hair, orange = a side lock,
-   purple = back hair, blue = body, light grey = an arm (both alike), green = the features lifted off the face (eyes, brows, nose, mouth),
+   purple = back hair, blue = body, light grey = an arm (both alike), brown = an ear on a layer of its own (Step 1b), green = the features lifted off the face (eyes, brows, nose, mouth),
    and the custom parts in order cyan, green, yellow, magenta (a second custom
    part's green is close to the features': tell them apart by where they are).
    Untinted means keyed as backdrop, in no layer. It is canvas-sized, so look
@@ -856,7 +856,8 @@ the neck (the neck's top showing: move `neckTopY` up), a line left behind on
 the shoulders (Step 5's table), hair coming apart from the head; at each ear
 with a side lock, the near ear whole with the lock riding over it, and on the
 far side the part of the ear the lock covered at rest filled in without the
-ear's drawn lines (a known limit: report it, no landmark fixes it); **eyes shut**, the lid folded down onto a line that curves down at its middle, with no white, iris
+ear's drawn lines (a known limit: report it, no landmark fixes it; an ear on a
+layer of its own, Step 1b, has them); **eyes shut**, the lid folded down onto a line that curves down at its middle, with no white, iris
 colour or lash left above or below it; **brows up**, the brow moved whole,
 with no trace of it left on the skin or in the hair where it was; **mouth
 open**, the mouth opening without a smear round it; with `closedMouth`,
@@ -1295,7 +1296,7 @@ A limit of `none` means the check only reports.
 - `fills.body.neck` (warn; limit none): the shaded neck carried out and up to `neckTopY`, filled by construction.
 - `fills.hair_front.strands` (warn; limit 0.25): the share of a strand refilled through a brow's band made up over 40 px from its own hair. Fix: narrow `brows.<side>.halfWidth` to the brow.
 - `fills.hair_side_<side>.root` (warn; limit 0.25): the share of the lock's root, carried up under the bangs, made up over 40 px from the lock's own hair (a lock of strands thinner than about 5 px has none clear of its lines). Fix: it never shows at rest; check on `preview-labels.png` that the polygon holds the lock.
-- `frontHairWidth` (warn; limit 1): `hair_front`'s whole width (its widest extent on any row) over the face layer's width on the eye row (the irises' mean `cy`); side locks not counted. Fix: move a side edge of `frontHair` in to the next strand's edge; with no value, put `skinSeeds` on the cheeks.
+- `frontHairWidth` (warn; limit 1): `hair_front`'s whole width (its widest extent on any row) over the width of the face with its ears on the eye row (the irises' mean `cy`); side locks not counted. Fix: move a side edge of `frontHair` in to the next strand's edge; with no value, put `skinSeeds` on the cheeks.
 - `sideHair.L`, `sideHair.R` (warn (one per polygon given); limit 0): the number of problems with the lock. Fix: a polygon holding no hair: move it onto the lock, or add `samples.hair` points on the lock's tones if the preview shows it not as hair; a top row with no front hair right above it (the root shows at rest): move the polygon's top up into `frontHair`, or bring `frontHair` down over it; the lock over its eye's outer corner at rest: move the polygon's inner edge outward and widen `frontHair` over the hair it leaves.
 - `pockets` (warn; limit 0): the pockets it keyed as backdrop by itself, the backdrop-coloured regions the border's flood cannot reach, the likely gaps under 200 px (each at a point for `backgroundSeeds`), the other regions it left beside clear backdrop, the regions held by a declared paint point (no point to seed) and the regions too thin to seed, all counted; pale paint near the backdrop's colour is named, not counted. Fix: a region named for `backgroundSeeds`, a likely gap or a region listed as left, that is backdrop: its point there; a keyed point that is really paint: `paintSeeds`; pale paint: nothing.
 - `rim.green`, `rim.pale` (warn (a transparent picture only); limit 0.2): the share of the silhouette's edge px greener, or paler, than the paint just inside them, with their median colour and the place they are thickest. Fix: Step 5.

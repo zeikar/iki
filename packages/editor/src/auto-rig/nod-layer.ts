@@ -223,7 +223,8 @@ function tipShare(
 ): (x: number, y: number) => number {
   if (role === "hair_back") return nod.tipBack;
   if (role.startsWith("hair_")) return nod.tipFront;
-  if (role === "face" || role.includes("_cover_")) return nod.tipSkin;
+  if (role === "face" || role.startsWith("ear_") || role.includes("_cover_"))
+    return nod.tipSkin;
   return () => 1;
 }
 

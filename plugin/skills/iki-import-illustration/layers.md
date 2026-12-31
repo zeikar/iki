@@ -1,10 +1,20 @@
-# Iki Import Illustration — the picture's layers, and its arms
+# Iki Import Illustration — the picture's layers, its ears and its arms
 
 What Step 1b's yes adds to `SKILL.md`: the layers drawn by hand in the Gemini
 web app or by one request to Google's Gemini API, what they change in the cut,
 and the picture's arms as parts that move. Every step of `SKILL.md` still runs.
 "Step N", "The checks", "Landmark reference" and "Pitfalls" without a file name
 are `SKILL.md`'s.
+
+**The ears come apart from the face** (`@ikijs/mcp` 0.68.0: the listed
+`decomposition` description names `ears`), on both ways, whenever the picture
+shows one: each is then a part of its own and the rig need not guess it from the
+face's outline, where any other bump on a cheek can pass for one. Ask
+for the ears' layer and the face without them, the forms marked 1 below. On an
+older server, or where the hair hides both ears, ask for the face with its ears,
+marked 2, and no ears' layer. A face drawn without its ears never goes to the cut
+without the ears' layer. A face that kept them although asked not to is no fault:
+pass that attempt without its `ears` entry, and the ears stay on the face.
 
 ## Getting the layers: the web app, by hand
 
@@ -17,13 +27,14 @@ that is at risk.
 Tried on two pictures: a square bust (2026-12-13, the four prompts one at a
 time, 2048 px square back) and a whole figure at 1:3 (2026-12-26, five prompts
 in one message, five pictures of 1152 x 3456 back; `full-figure.md` has what it
-changes in the prompts). A bust's four in one message were not tried yet. Every
-layer had real alpha and lay in place, and no limit was met. For a bust, four
-layers only: the arms stay on the body, and tails behind the body stay in the
-back hair's layer, where the cut splits them off by their `polygon` / `line`
+changes in the prompts). A bust's prompts in one message were not
+tried yet, nor the ears apart on this way (say so). Every layer had real alpha
+and lay in place, and no limit was met. For a bust, five layers only (four
+without the ears'): the arms stay on the body, and tails behind the body stay in
+the back hair's layer, where the cut splits them off by their `polygon` / `line`
 (untried on this route: say so).
 
-Save the four prompts, each complete with the layer's two entries filled in, to
+Save the prompts, each complete with the layer's two entries filled in, to
 `iki-char/decomp/web-prompts.md`, each under a heading that names its file
 (`## 1. hair_back.png`):
 
@@ -34,12 +45,14 @@ Keep the exact canvas size, position and scale of the original picture. Do not r
 Output a PNG with a real transparent background.
 ```
 
-| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. Paint it as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. No face, no body, no bangs.         |
-| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it. Keep the visible neck as drawn. Continue both outlines up behind the face, curving out to a wider flat top at eye height. Fill the hidden neck with the shade from under the chin. No jaw line or notch. No head, no hair. |
-| `face.png`       | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                           |
-| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                       |
+| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. Paint it as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. No face, no body, no bangs.                                           |
+| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it. Keep the visible neck as drawn. Continue both outlines up behind the face, curving out to a wider flat top at eye height. Fill the hidden neck with the shade from under the chin. No jaw line or notch. No head, no hair.                                   |
+| `ears.png`       | the two ears                                                             | Draw each ear as one closed shape with its inner lines, also where the hair hides it. Its root continues inward under the cheek as plain skin, a little further than the face's outline. No face, no hair, no jaw line.                                                                                             |
+| `face.png` (1)   | the bare face without the ears                                           | Paint the skin complete, also the forehead and temples the bangs hide. Where an ear was attached, run the outline of the temple, the cheek and the jaw on as one smooth unbroken line, with nothing sticking out past it. Keep the cheek blush. No ears, no eyes, no eyebrows, no nose, no mouth, no hair, no neck. |
+| `face.png` (2)   | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                                                             |
+| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                                                         |
 
 Give the user the picture's path and the prompts as one block to copy, and tell
 them:
@@ -71,11 +84,12 @@ pixels.
 ## Getting the layers: one API request
 
 **The layers asked for**, bottom to top: the background (flat backdrop only,
-never passed to the cut), then at most five, since a request holds six layers at
-most: **hair_back** (the back hair of the head), one layer holding every custom
-part drawn behind the body when there are any (all tails in one layer),
-**body**, **face** (the bare face with the ears) and **hair_front**. That is
-five layers with the background, six with a custom-parts layer.
+never passed to the cut), then at most six, since seven layers are the most a
+request has been seen to return: **hair_back** (the back hair of the head), one
+layer holding every custom part drawn behind the body when there are any (all
+tails in one layer), **body**, **ears** (both, in one layer), **face** (the bare
+face without them) and **hair_front**. That is six layers with the background,
+seven with a custom-parts layer; one fewer where the face keeps its ears.
 
 **With the arms** (`@ikijs/mcp` 0.45.0: the listed `landmarks` schema has an
 `arms` key; on an older server ask for today's layers and tell the user the arms
@@ -85,11 +99,12 @@ full figure's hanging arms bend: `full-figure.md`).
 Ask for them only when the survey shows the two arms apart from each other
 (neither crossing the other, nor lying behind the body, nor a hand over the face
 or the hair; a picture with one arm to separate takes today's layers), and no
-custom part is declared: the arms layer takes the sixth place, so a picture with
-custom parts (twin tails, say) asks for today's layers and its arms stay on the
-body. The layers are then the background, **hair_back**, **body** (drawn without
-the arms), **arms** (both, in one layer), **face** and **hair_front**: six with
-the background, so `<N>` is 6.
+custom part is declared: the arms layer takes the seventh place, so a picture
+with custom parts (twin tails, say) asks for today's layers and its arms stay on
+the body. The layers are then the background, **hair_back**, **body** (drawn
+without the arms), **arms** (both, in one layer), **ears**, **face** and
+**hair_front**: seven with the background, so `<N>` is 7 (6 where the face keeps
+its ears).
 
 **The prompt**, filled in for this picture, saved to
 `iki-char/decomp/prompt.txt` (outside the attempt's directory). Keep the rest
@@ -140,18 +155,30 @@ picture, and nothing else. Each arm's upper end is a rounded shoulder cap that
 continues a little under the body's shoulder line, so the arm can rotate about
 the shoulder without opening a gap. Draw each complete, including what the
 body, the hair or the other arm hide.]
-Layer <F> - bare face plate: the skin of the head with both ears, complete,
-including the forehead and temples that the bangs hide. Keep the cheek blush.
-No eyes, no eyebrows, no nose, no mouth, no hair, no neck.
+[Layer <F-1> - ears: the two human ears, and nothing else. Each ear is one closed
+shape drawn complete with its inner lines, also where the hair hides it, in
+exactly the position and size of the picture. Its root continues inward under
+the cheek as plain skin, a little further than the face's outline, so the face
+can slide over it without opening a gap. No face, no hair, no jaw line.]
+Layer <F> - bare face plate: the skin of the head <1: WITHOUT the ears, complete,
+including the forehead and temples that the bangs hide. Where an ear was
+attached, the outline of the temple, the cheek and the jaw runs on as one smooth
+unbroken line in the same ink as the rest of the jaw, with nothing sticking out
+past it. Keep the cheek blush. No ears, no eyes, no eyebrows, no nose, no mouth,
+no hair, no neck.> <2: with both ears, complete, including the forehead and
+temples that the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no
+nose, no mouth, no hair, no neck.>
 Layer <N-1> - front hair: the bangs and the strands that fall in front of the
 face and in front of the ears. Include their roots up to and including the
 junction at the parting near the crown. Keep each strand and its highlights
 whole. Leave the outer contour of the head to the back hair.[ No <CUSTOM PARTS>.]
 ```
 
-`<K>` is 2, or 3 with a custom-parts layer; `<F>` is `<K>`+1, or `<K>`+2 with
-the arms layer (a request holds no custom-parts layer then). `<WHERE THE HEAD'S
-HAIR ENDS>` is where the picture's own hair on the head ends ("the nape at about
+`<K>` is 2, or 3 with a custom-parts layer; `<F>` is `<K>`+1, one more with the
+ears' layer and one more with the arms' (a request holds no custom-parts layer
+then). For the face keep `<1: …>` with the ears' layer and `<2: …>` without it.
+For a picture that shows one ear write "the one human ear the picture shows".
+`<WHERE THE HEAD'S HAIR ENDS>` is where the picture's own hair on the head ends ("the nape at about
 chin level"; for hair that hangs behind the neck, say so): a request that was
 not told invented a wig below the head. The sides are asked for lit because a
 head on the default projected turn shows them beside the bangs (`SKILL.md`,
@@ -181,7 +208,11 @@ drop a file that is the same, byte for byte, as another: one request returned it
 last layer twice, and that is no fault), and
 each file, viewed, shows the role or the parts it was asked for rather than the
 one its position suggests (a layer holding the face with its features, or two of
-the asked layers drawn as one, is a fault). With the arms layer: the arms layer
+the asked layers drawn as one, is a fault). With the ears' layer: it shows the
+ears alone, and the face layer shows none; when the face kept them, leave the
+`ears` entry out. A bare face beside an ears' layer that lacks an ear the picture
+shows does not go to the cut, which would not say so and would give that ear's
+pixels to the back hair: a further request (below), or the landmark cut. With the arms layer: the arms layer
 shows the arms alone, each whole from its cap to its fingertips and apart from
 the other, and the body layer shows no arm, sleeve or hand; an attempt that
 fails either is a faulty attempt (below). An attempt that is short of a layer,
@@ -191,8 +222,9 @@ cut, with its `arms` entry or without (the way back, below): its files and
 record stay, it counts toward the three, and it is reported. Layer 0 is the
 background; the others go to the cut in Step 5 as `{ "path":
 "iki-char/decomp/a/layer_1.png", "role": "hair_back" }` and so on, the
-custom-parts layer as `{ "path": …, "parts": ["tail_R", "tail_L"] }` and the
-arms layer as `{ "path": …, "role": "arms" }`.
+custom-parts layer as `{ "path": …, "parts": ["tail_R", "tail_L"] }`, the
+ears' layer as `{ "path": …, "role": "ears" }` and the arms layer as `{ "path":
+…, "role": "arms" }`.
 
 **A further request.** The back hair is the layer that varies between requests:
 of five requests it was whole once, had a hole twice, was a flat fill once and
@@ -200,15 +232,16 @@ was an invented wig once (readings seen, not limits). A hole in it, or hair
 below `shellLower`, costs nothing: the cut's own fill or clip stands in and Step
 5's checks say so. A request is worth repeating only for a fault the cut cannot
 make up for (a layer missing, two drawn as one, the framing changed, a defect
-still visible after the cut's composition, with the arms layer the arms drawn
-joined or a hole in the body under an arm that shows). A face that kept its
+still visible after the cut's composition, an ear the picture shows on neither
+the ears' layer nor the face, with the arms layer the arms drawn joined or a hole in the body under an arm that shows). A face that kept its
 features is not one: the cut fills the skin under them. Ask the user before each
 further request, naming the fault, the cost and the time again, at most two more
 (three layer requests in all for the import; Step 1c's face request is counted
 on its own, `face-features.md`), each into its own new directory (`b`,
 `c`). A `refused` or `unknown` attempt counts toward the three: tell the user
 how it ended, as recorded, and let them decide. The cut takes ONE attempt's
-layers, all of them, never a mix of two (each layer from the web app is
+layers, all of them (but an `ears` entry the face makes needless, above), never a
+mix of two (each layer from the web app is
 a picture of its own, so there a single one can be replaced).
 
 **The way back from an arms request.** An attempt asked for with the arms goes
@@ -257,10 +290,11 @@ arm_<side> layer`): move it onto the shoulder. A point inside the box but off
 
 ## The cut (Steps 5 and 6)
 
-Step 5's call takes one attempt's layers, all of them (the background,
-`layer_0`, is not passed), or the web app's files
-(`iki-char/decomp/web/<role>.png`: four, or a whole figure's five, `arms.png`
-with the role `arms` and `landmarks.arms` beside it):
+Step 5's call takes one attempt's layers, all of them (not the background,
+`layer_0`, nor the ears' when the face kept its own), or the web app's files
+(`iki-char/decomp/web/<role>.png`: a bust's five, `ears.png` with the role
+`ears`, or a whole figure's five, `arms.png` with the role `arms` and
+`landmarks.arms` beside it):
 
 ```jsonc
   "decomposition": {
@@ -271,22 +305,24 @@ with the role `arms` and `landmarks.arms` beside it):
         "parts": ["tail_R", "tail_L"],
       },
       { "path": "iki-char/decomp/a/layer_3.png", "role": "body" },
-      { "path": "iki-char/decomp/a/layer_4.png", "role": "face" },
-      { "path": "iki-char/decomp/a/layer_5.png", "role": "hair_front" },
+      { "path": "iki-char/decomp/a/layer_4.png", "role": "ears" },
+      { "path": "iki-char/decomp/a/layer_5.png", "role": "face" },
+      { "path": "iki-char/decomp/a/layer_6.png", "role": "hair_front" },
     ],
   },
 ```
 
-With the arms layer (no custom-parts layer then: layers 1 to 5 are hair_back,
-body, arms, face and hair_front) the `layers` list takes `{ "path":
+With the arms layer (no custom-parts layer then: layers 1 to 6 are hair_back,
+body, arms, ears, face and hair_front) the `layers` list takes `{ "path":
 "iki-char/decomp/a/layer_3.png", "role": "arms" }` after the body's entry and
-before the face's, and `landmarks` has `arms`.
+before the ears', and `landmarks` has `arms`. The ears need no landmark.
 
 `INVALID: decomposition.<path> …` is the layers: a role missing, doubled or
 unknown, an unknown key or part id, a `parts` entry mixing parts behind the body
 with parts cut `over: "body"`, a layer of another aspect than the picture's,
 with no clear pixel (a background) or no paint, parts drawn joined (a part that
-gets no piece), layers that cannot be registered to the picture, and for the
+gets no piece), a piece of the ears' layer across the middle of the face (the
+ears drawn joined, or something else with them), layers that cannot be registered to the picture, and for the
 arms: an `arms` entry without both `landmarks.arms.L` and `landmarks.arms.R`
 (`decomposition.layers[k].role arms needs landmarks.arms.<side>.shoulder …`,
 naming each missing side), arms drawn joined (`decomposition.layers[k]:
@@ -315,7 +351,10 @@ was taken off any, come before the last line, after the `MEASURE:` lines and any
 follow `body.png` in the files, the `DECOMPOSITION arm_L:` and `arm_R:` lines
 follow `body`'s and the parts cut over it, and after the `DECOMPOSITION` lines
 comes `DRAWNARMS {"L":{"shoulder":[x,y]},"R":{…}}`: each shoulder as given, the
-JSON the rig call takes as `drawnArms`, as it is.
+JSON the rig call takes as `drawnArms`, as it is. With an `ears` entry `ear_L.png`
+and `ear_R.png` (one of them, where the picture shows one) come right before
+`face.png`, and their `DECOMPOSITION` lines before `face`'s; the rig call takes
+both files with the other layers and nothing else.
 
 **Reading a cut with a `decomposition`, in this order.** (1) After an `INVALID:
 …` of any kind, the files in `outputDir` are NOT this cut's: they are an earlier
@@ -325,7 +364,8 @@ names or drop `decomposition`, and read no file there until a cut has run to its
 FAIL` and printed no `DECOMPOSITION` line had the key dropped, by a server older
 than 0.44.0 that the schema gate missed: say so and treat it as the landmark cut
 it is. (3) Otherwise read the `DECOMPOSITION` lines and the five
-`decomposition.*` checks, with an `arms` entry the three of the arms (below).
+`decomposition.*` checks, with an `ears` entry one per ear and with an `arms`
+entry the three of the arms (below).
 
 **On a decomposed cut a layer decides who owns every pixel it covers** (the
 topmost layer in the rig's draw order that has paint there): `bodyOnly`,
@@ -378,6 +418,14 @@ what the cut did about it:
 | `decomposition.hair_back.hole`  | the share of what the head covers above `shellLower`, on opaque paint, where the back hair's layer is clear                     | 0.1   | nothing: the cut's own fill stands there; the back hair varies between requests                                                                  |
 | `decomposition.hair_back.below` | the share of the back hair's layer under the head that lies below `shellLower` and was left out                                 | 0.1   | nothing, unless the picture's hair does hang there: then lower `shellLower`                                                                      |
 | `decomposition.face.features`   | the share of the pixels the features take off the face where the face's layer is off the cut's skin by over 24 levels           | 0.1   | the face layer kept a feature: the cut's skin is used under it; look at `face.png` round the eyes, nose and mouth; do not ask again for it alone |
+
+With an `ears` entry, one per ear follows those, warn only too, its limit
+provisional (two requests of one picture read 0.01 and 0.19):
+`decomposition.ear_<side>.root`, the share of the ear's paint the face's layer
+lies over, over 0 and at most 0.8. At 0 the root stops short of the cheek: look
+at that ear in the turned renders for a gap. Over 0.8 the face was drawn with its
+ears, which hide the ear's layer: look at the attempt's face layer, and when it
+shows them cut again without the `ears` entry.
 
 With an `arms` entry, three more follow those, warn only too, their limits
 provisional: the prompt was answered usably by two requests (one per picture),
@@ -519,6 +567,8 @@ landmark off its round can open: check it again (`arms`, above).
 - **A face layer that kept a feature** (a highlight on the nose, a brow) is not
   used under the features: the cut keeps its own skin there and
   `decomposition.face.features` warns. Report it; look at `face.png`.
+- **A face drawn without its ears is not cut without the `ears` entry.** The
+  ears' pixels would go to the back hair and move with it.
 - **A cut with arms is not cut without them from the same layers.** The body
   was drawn without arms: drop the `arms` entry and each arm's pixels go to the
   hair where its layer has paint there, else stay on the body (and then move
@@ -538,6 +588,8 @@ landmark off its round can open: check it again (`arms`, above).
   how many are unknown (`unknown`; a `refused` is not known to be billed), which
   attempt the cut took, each `decomposition.*` line that warned, and any return
   to the landmark cut with its reason (a wrong owner, hair over the body).
+- Whether the ears came as layers of their own, and each
+  `decomposition.ear_<side>.root` line that warned.
 - With the arms: say whether they move or stayed on the body, and why. Moving:
   the `DRAWNARMS:` line (each side's parameter and range), each
   `decomposition.arm_<side>.shoulder` or `decomposition.body.underArms` line

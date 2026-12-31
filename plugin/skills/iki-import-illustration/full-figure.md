@@ -72,6 +72,8 @@ rest word for word, and no `--aspect`:
   are one cloth or its panels run on to the collar, name the drawn line the arm
   is to start at, in the same words here and in the body's layer.
 - front hair: name thin locks beside the cheeks.
+- face: with both ears, and no ears' layer (`layers.md`): on a figure they are a
+  few pixels wide, and apart from the face they were not tried.
 
 **By the user's hand in the web app** (`layers.md`, "the web app, by hand"): the same
 pattern with five layers, all in one message. Ember's came back whole and in place,

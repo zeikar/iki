@@ -1,15 +1,15 @@
 {
   "customParts": [
     {
-      "id": "ear_R",
-      "file": "ear_R.png",
+      "id": "cat_ear_R",
+      "file": "cat_ear_R.png",
       "anchor": "hair_back",
       "tie": [296, 200],
       "after": "hair_back"
     },
     {
-      "id": "ear_L",
-      "file": "ear_L.png",
+      "id": "cat_ear_L",
+      "file": "cat_ear_L.png",
       "anchor": "hair_back",
       "tie": [800, 200],
       "after": "hair_back"

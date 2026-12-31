@@ -5,7 +5,14 @@ import {
   type GenerateOptions,
 } from "@ikijs/editor";
 import { buildHeadFrame } from "../src/auto-rig/head";
-import { landVertices, signedAreas, triangles, X30 } from "./helpers/head-rig";
+import {
+  inTriangle,
+  landerFor,
+  landVertices,
+  signedAreas,
+  triangles,
+  X30,
+} from "./helpers/head-rig";
 
 // Faces whose two sides differ, drawn pixel by pixel and measured as a host
 // measures them: the face mesh has to cover the paint whichever side it is on.
@@ -48,6 +55,9 @@ interface Head {
   eyes?: number;
   /** Paint of its own beside the head, x from the middle column. */
   extra?: Inside;
+  /** The ears on layers of their own (`ear_L`, `ear_R`), not on the face, or
+   *  "kept" there too. */
+  layered?: boolean | "kept";
 }
 
 /** A skull 240 wide from row 120, straight to row 280, its jaw an arc in to
@@ -60,7 +70,8 @@ function headOf({
   point,
   earHalf = 36,
   extra,
-}: Head): Inside {
+  skull = true,
+}: Head & { skull?: boolean }): Inside {
   const a = (-tilt * Math.PI) / 180;
   return (px, py) => {
     const [dx, dy] = [px - MID, py - 260];
@@ -73,6 +84,7 @@ function headOf({
       )
     )
       return true;
+    if (!skull) return false;
     if (extra?.(x, y)) return true;
     if (y < 120 || y > 424) return false;
     if (oval) return (x / 120) ** 2 + ((y - 262) / 162) ** 2 < 1;
@@ -82,13 +94,24 @@ function headOf({
   };
 }
 
-function rigOf(head: Head, rigPlan?: GenerateOptions["rigPlan"]) {
+function rigOf(
+  head: Head,
+  rigPlan?: GenerateOptions["rigPlan"],
+  extra: Partial<GenerateOptions> = {},
+) {
   const measure = createLayerSetMeasurer({ width: W, height: H });
-  const face = paint(headOf(head));
+  const { layered = false, ears } = head;
+  const face = paint(headOf(layered === true ? { ...head, ears: [] } : head));
   const drawn: Record<string, Uint8ClampedArray> = {
     hair_back: paint(box(140, 60, 320, 400)),
     body: paint(box(180, 430, 240, 320)),
     face,
+    ...Object.fromEntries(
+      (layered ? ears : []).map((side) => [
+        side < 0 ? "ear_R" : "ear_L",
+        paint(headOf({ ...head, ears: [side], neck: false, skull: false })),
+      ]),
+    ),
     eye_R: paint(box(210 + (head.eyes ?? 0), 240, 56, 32)),
     eye_L: paint(box(334 + (head.eyes ?? 0), 240, 56, 32)),
     nose: paint(box(296, 290, 8, 12)),
@@ -100,9 +123,9 @@ function rigOf(head: Head, rigPlan?: GenerateOptions["rigPlan"]) {
   const model = generateIkiFromLayerSet(
     layers,
     { width: W, height: H },
-    { ...turnOptions, rigPlan },
+    { ...turnOptions, rigPlan, ...extra },
   );
-  return { model, face, layers };
+  return { model, face, layers, turnOptions };
 }
 
 /** The share of the face's paint, from canvas row `from` down, no triangle
@@ -378,6 +401,192 @@ describe("the chin's tip", () => {
         expect
           .soft(lostShare(rig, 412), `${motion}, ears ${ears}, point ${point}`)
           .toBeLessThan(0.02);
+      }
+    }
+  });
+});
+
+describe("ears on layers of their own", () => {
+  /** A tip of paint sticking 24 px out of the left cheek, beside the ear's
+   *  rows on the other side. */
+  const tip: Inside = (x, y) => y > 225 && y < 265 && x < 0 && x > -144;
+
+  it("takes nothing that juts out of the face for an ear", () => {
+    for (const [motion, plan, opts] of MOTIONS) {
+      const head: Head = { ears: [1], extra: tip };
+      // Painted on the face, the tip reads as the left ear of a pair.
+      const painted = buildHeadFrame(rigOf(head).layers, opts);
+      expect(painted.earOn(-1), motion).toBeDefined();
+      const rig = rigOf({ ...head, layered: true }, plan);
+      const frame = buildHeadFrame(rig.layers, opts);
+      expect(frame.earOn(-1), motion).toBeUndefined();
+      expect(frame.earOn(1)?.layered, motion).toBe(true);
+      expect(lostShare(rig), motion).toBeLessThan(0.005);
+    }
+  });
+
+  it("covers the paint of the face and turns unfolded", () => {
+    for (const [motion, plan] of MOTIONS)
+      for (const ears of [[-1, 1], [1], [-1]] as Head["ears"][])
+        for (const neck of [false, true])
+          for (const tilt of neck ? [0] : [0, 8, 14]) {
+            const rig = rigOf({ ears, neck, tilt, layered: true }, plan);
+            const at = `${motion}, ears ${ears}, neck ${neck}, tilt ${tilt}`;
+            expect.soft(lostShare(rig), at).toBeLessThan(0.005);
+            for (const ax of [-30, 30])
+              expect.soft(foldsAt(rig, ax), `${at}, ${ax}`).toEqual([]);
+          }
+  });
+
+  it("turns the head as far as with the ears painted on the face", () => {
+    for (const [motion, plan] of MOTIONS) {
+      const [painted, layered] = [false, true].map(
+        (on) => rigOf({ ears: [-1, 1], layered: on }, plan).model,
+      );
+      for (const id of ["eye_L", "eye_R", "nose", "mouth"])
+        for (const ax of [-30, 30]) {
+          const [a, b] = [painted, layered].map((m) =>
+            landVertices(m, id, X30(ax)),
+          );
+          const off = a.map((v, i) => Math.abs(v - b[i]));
+          expect(Math.max(...off), `${motion}, ${id}, ${ax}`).toBeLessThan(1.5);
+        }
+    }
+  });
+
+  it("holds the eyes inside the cheek and its ear as with the ear painted on", () => {
+    for (const [motion, plan] of MOTIONS) {
+      const [painted, layered] = [false, true].map(
+        (on) => rigOf({ ears: [-1, 1], eyes: 24, layered: on }, plan).model,
+      );
+      for (const ax of [-30, 30]) {
+        const [a, b] = [painted, layered].map((m) =>
+          landVertices(m, "eye_L", X30(ax)),
+        );
+        const off = a.map((v, i) => Math.abs(v - b[i]));
+        expect(Math.max(...off), `${motion}, ${ax}`).toBeLessThan(1.5);
+      }
+    }
+  });
+
+  it("moves each ear as one painted on the face, on the turn and the nod", () => {
+    for (const [motion, plan] of MOTIONS) {
+      const [painted, layered] = [false, true].map(
+        (on) => rigOf({ ears: [-1, 1], layered: on }, plan).model,
+      );
+      for (const [ax, ay] of [
+        [-30, 0],
+        [30, 0],
+        [0, -30],
+        [0, 30],
+        [30, 30],
+        [-30, -30],
+      ]) {
+        const pose = { ParamAngleX: ax, ParamAngleY: ay };
+        const onFace = landerFor(painted, "face", pose);
+        for (const side of [-1, 1]) {
+          const own = landerFor(layered, side < 0 ? "ear_R" : "ear_L", pose);
+          for (const out of [130, 145, 162])
+            for (const y of [128, 136, 146]) {
+              const [a, b] = [onFace, own].map((land) => land(side * out, y));
+              expect
+                .soft(
+                  Math.hypot(a.x - b.x, a.y - b.y),
+                  `${motion}, ${ax}/${ay}, ear ${side}: ${out}, ${y}`,
+                )
+                .toBeLessThan(0.5);
+            }
+        }
+      }
+    }
+  });
+
+  it("takes an ear layer the face covers along with the face", () => {
+    for (const [motion, plan] of MOTIONS) {
+      // The face kept its ears, so no row of a layer reaches past it.
+      const { model } = rigOf({ ears: [-1, 1], layered: "kept" }, plan);
+      for (const pose of [X30(-30), X30(30), { ParamAngleY: -30 }]) {
+        const face = landerFor(model, "face", pose);
+        for (const side of [-1, 1]) {
+          const ear = landerFor(model, side < 0 ? "ear_R" : "ear_L", pose);
+          for (const out of [130, 160]) {
+            const [a, b] = [face, ear].map((land) => land(side * out, 136));
+            expect
+              .soft(
+                Math.hypot(a.x - b.x, a.y - b.y),
+                `${motion}, ${JSON.stringify(pose)}, ear ${side}: ${out}`,
+              )
+              .toBeLessThan(3);
+          }
+        }
+      }
+    }
+  });
+
+  it("moves with a bake on a declared parameter", () => {
+    const { model } = rigOf({ ears: [-1, 1], layered: true }, undefined, {
+      extraParameters: [
+        { id: "ParamEars", name: "Ears", min: -1, max: 1, default: 0 },
+      ],
+      bakes: {
+        targets: [
+          {
+            param: "ParamEars",
+            parts: ["ear_L"],
+            grid: { cols: 1, rows: 1 },
+            stops: { "1": Array.from({ length: 4 }, () => [6, -9]) },
+          },
+        ],
+      } as GenerateOptions["bakes"],
+    });
+    const moved = (id: string) => {
+      const [rest, at] = [0, 1].map((v) =>
+        landVertices(model, id, { ParamEars: v }),
+      );
+      return [at[0] - rest[0], at[1] - rest[1]];
+    };
+    const [dx, dy] = moved("ear_L");
+    expect(dx).toBeCloseTo(6, 1);
+    expect(dy).toBeCloseTo(9, 1);
+    expect(moved("ear_R")).toEqual([0, 0]);
+  });
+
+  it("reads the head's width off the hair, not off an ear past it", () => {
+    const { turnOptions } = rigOf({ ears: [-1, 1], layered: true });
+    expect(turnOptions.turnTargets?.headHalfWidth).toBe(160);
+  });
+
+  it("draws each ear under the face, whose head hides its root in a turn", () => {
+    for (const [motion, plan, opts] of MOTIONS) {
+      const { model, layers } = rigOf({ ears: [-1, 1], layered: true }, plan);
+      const order = (id: string) =>
+        model.parts.find((p) => p.id === id)!.order!;
+      const frame = buildHeadFrame(layers, opts);
+      const faceMesh = model.parts.find((p) => p.id === "face")!.mesh!;
+      for (const id of ["ear_L", "ear_R"]) {
+        expect(order(id)).toBeLessThan(order("face"));
+        const side = id === "ear_L" ? 1 : -1;
+        const ear = frame.earOn(side)!;
+        const rest = landVertices(model, id);
+        for (const ax of [-30, -15, 15, 30]) {
+          const [at, plate] = [id, "face"].map((p) =>
+            landVertices(model, p, X30(ax)),
+          );
+          for (let i = 0; i < rest.length; i += 2) {
+            const [x, y] = [side * (rest[i] - frame.axisX), rest[i + 1]];
+            // Paint well inside the head's outline, off the ear's ends.
+            if (y > ear.top - 4 || y < ear.bottom + 4) continue;
+            if (x > ear.attachAt(y) - 4) continue;
+            expect
+              .soft(
+                triangles(faceMesh.indices).some((t) =>
+                  inTriangle(plate, t, at[i], at[i + 1]),
+                ),
+                `${motion}, ${id}, ${ax}: (${rest[i]}, ${y})`,
+              )
+              .toBe(true);
+          }
+        }
       }
     }
   });

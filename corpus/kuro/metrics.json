@@ -6,8 +6,8 @@
   "partCount": 41,
   "parameterCount": 38,
   "atlasBytes": 1296590,
-  "modelBytes": 4770520,
-  "modelSha256": "280930b8ad1fe80c29cbe31fde4ffde1b8bd19fc016d3dfa9683539dd31f818f",
+  "modelBytes": 4770528,
+  "modelSha256": "7ffcdae7fcc9a5b0abb92bf05034aec430dc532a653b3e6be1aac946757c5264",
   "turn": {
     "achieved": {
       "eyeShift": 0.3738,
@@ -424,7 +424,7 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "ear_R"
+        "cat_ear_R"
       ],
       "step": {
         "values": {
@@ -453,7 +453,7 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "ear_L"
+        "cat_ear_L"
       ],
       "step": {
         "values": {
@@ -508,7 +508,7 @@
     "poses": 1136,
     "parts": [
       {
-        "id": "ear_R",
+        "id": "cat_ear_R",
         "ok": false,
         "folds": {
           "ratio": 0.333,
@@ -560,7 +560,7 @@
         ]
       },
       {
-        "id": "ear_L",
+        "id": "cat_ear_L",
         "ok": false,
         "folds": {
           "ratio": 0.346,

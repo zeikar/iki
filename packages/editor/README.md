@@ -57,7 +57,7 @@ leaves the document untouched.
 ## Auto-rig
 
 `generateIkiFromLayerSet` turns role-named layers (`face`, `eye_L`, `eye_R`,
-and `mouth` — or the lip set `mouth_inner`, `lip_lower`, `lip_upper`, which folds shut like an eyelid instead of crossfading, opens through shapes of its own, purses, pulls wide, slides aside and lifts a corner, with optional `mouth_tongue` / `mouth_teeth` clipped to `mouth_inner` (only with the lip set) — plus optional `iris_*`, `brow_*`, `lash_*`, `lash_lower_*`, `crease_*` (the eyelid's fold line, apart from the skin), `hair_front`, `hair_side_*` (with `hair_front`), `hair_back`,
+and `mouth` — or the lip set `mouth_inner`, `lip_lower`, `lip_upper`, which folds shut like an eyelid instead of crossfading, opens through shapes of its own, purses, pulls wide, slides aside and lifts a corner, with optional `mouth_tongue` / `mouth_teeth` clipped to `mouth_inner` (only with the lip set) — plus optional `iris_*`, `brow_*`, `lash_*`, `lash_lower_*`, `crease_*` (the eyelid's fold line, apart from the skin), `ear_*` (each ear drawn apart from the face, which then has none, its root running in under the cheek), `hair_front`, `hair_side_*` (with `hair_front`), `hair_back`,
 `body`, `arm_*`, …) into a rigged model that blinks, gazes, opens its mouth, turns its head over
 a body warp that breathes, follows the head a little and turns on
 `ParamBodyAngleX/Y/Z`, and emotes with its brows — including a
@@ -148,7 +148,7 @@ and absent, `[]` or `{}` is byte-identical (the rules are in `AUTO-RIG.md`,
 parameter stop, `meshes` to re-mesh) writes warps on those parts that
 land them where the lattice asks, solved in closed form through the
 head's frame (on a parameter `extraParameters` declares it moves
-`hair_back`, `hair_front`, `hair_side_L`, `hair_side_R` and `body` too, and
+`hair_back`, `hair_front`, `hair_side_L`, `hair_side_R`, `ear_L`, `ear_R` and `body` too, and
 `bakes` then needs custom parts or declared parameters, either being enough); a `rigid` custom part refuses a bend over 0.0025 face
 widths (`rigidResidual`), a refused input throws `BakeError`, and
 `options.onBakesApplied` gets what each part was asked for.
@@ -222,8 +222,8 @@ rather than its soft feather, and its top edge at its centre x is the bridge top
 the nose tilts 6° about on the turn, its tip toward the far side; absent, the
 crop stands in for both. And it takes the optional `rowRuns` (per crop row, the
 row's alpha ≥ 128 runs as a flat list of canvas columns `[start, end, …]`, each
-end exclusive), measured for `face`, `hair_front`, `hair_back`, `hair_side_L`
-and `hair_side_R` so the turn and the nod can tell where back hair is painted
+end exclusive), measured for `face`, `ear_L`, `ear_R`, `hair_front`, `hair_back`,
+`hair_side_L` and `hair_side_R` so the turn and the nod can tell where back hair is painted
 behind the front hair, where the fringe ends and where a side lock first shows
 under the bangs, and so a face whose sides differ (one ear, a tilted head) is read
 side by side. Without runs the front hair's outline turns only as the
