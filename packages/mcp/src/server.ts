@@ -168,7 +168,7 @@ const GENERATOR_INPUTS = {
     .max(256)
     .optional()
     .describe(
-      "Palette-quantize the atlas PNG to this many colours (2..256). Flat-shaded art keeps its look at 256 and the model shrinks to about a quarter; omit for lossless. A `nose` layer, the lip set and the `crease_*` layers stay lossless on a second atlas page of their own, since the palette rims a soft-shaded nose's feather and a lip's soft shade and greys a crease's soft line; that page adds a content-dependent amount, since splitting it off also changes how page 0 re-quantizes without it; the result's `atlasBytes` sums every page.",
+      "Palette-quantize the atlas to this many colours (2..256). Flat-shaded art keeps its look at 256 and the atlas usually shrinks to between a third and a half; omit for lossless. A `nose` layer, the lip set and the `crease_*` layers stay lossless on a second atlas page of their own, since the palette rims a soft-shaded nose's feather and a lip's soft shade and greys a crease's soft line; that page adds a content-dependent amount, since splitting it off also changes how page 0 re-quantizes without it; the result's `atlasBytes` sums every page.",
     ),
   turnTargets: z
     .object({

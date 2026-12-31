@@ -761,7 +761,7 @@ describe("end to end", () => {
     for (const texture of model.textures ?? []) {
       const meta = await sharp(
         Buffer.from(
-          texture.source.slice("data:image/png;base64,".length),
+          texture.source.slice("data:image/webp;base64,".length),
           "base64",
         ),
       ).metadata();

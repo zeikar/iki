@@ -175,28 +175,27 @@ export interface AtlasCrop {
 }
 
 /**
- * Composite packed crops onto a transparent page and return a base64 PNG data
- * URI. Each crop's right + bottom edge pixels are extruded across the padding
- * gutter (replicating renderAtlas's right/bottom/corner drawImage extrudes in
- * examples/editor/src/atlas-image.ts) so LINEAR sampling at the inset UV never
- * reads a transparent neighbor texel. packAtlas reserves padding on the RIGHT
- * and BOTTOM only, so a one-sided `extend` matches its layout exactly.
+ * Composite packed crops onto a transparent page and return a base64 lossless
+ * WebP data URI, a fifth or more smaller than a PNG of the same visible
+ * pixels. Each crop's right + bottom edge pixels are extruded across the
+ * padding gutter (replicating renderAtlas's right/bottom/corner drawImage
+ * extrudes in examples/editor/src/atlas-image.ts) so LINEAR sampling at the
+ * inset UV never reads a transparent neighbor texel. packAtlas reserves padding
+ * on the RIGHT and BOTTOM only, so a one-sided `extend` matches its layout
+ * exactly.
  *
  * Crops are looked up BY placement.id (packAtlas sorts placements by id).
  * ASSUMES a non-empty layout (the empty case is handled by the caller).
  *
- * `quantizeColors` palette-quantizes the page PNG (libimagequant via sharp).
- * Flat-shaded character art keeps its look at 256 colours while the atlas
- * drops to roughly a quarter of its lossless size — the hero demo went from
- * 3.5MB to 0.9MB at a mean channel delta of 1.5/255 — which is what makes a
- * generated model shippable on a page. Omitted = lossless, as before. Soft
- * alpha is where it fails: a shaded nose's feather rims in borrowed palette
- * entries, so the auto-rig renders such roles (`LOSSLESS_PAGE_ROLES` in
- * tools.ts) on a page of their own without it.
- * Splitting it off also changes how page 0 re-quantizes, so the size effect
- * is content-dependent — on the playground hero the split model came to
- * 1.28MB, about the same as the all-quantized 1.29MB and well under the
- * 3.18MB lossless model.
+ * `quantizeColors` palette-quantizes the page first (libimagequant, through
+ * sharp's PNG writer). Flat-shaded character art keeps its look at 256 colours
+ * while the pages usually drop to between a third and a half of their lossless
+ * size (bob 1.08 MB to 0.50, volt 3.13 to 0.99), which is what makes a
+ * generated model shippable on a page. Omitted = lossless. Soft alpha is where
+ * it fails: a shaded nose's feather rims in borrowed palette entries, so the
+ * auto-rig renders such roles (`LOSSLESS_PAGE_ROLES` in tools.ts) on a page of
+ * their own without it. Splitting it off also changes how page 0 re-quantizes,
+ * so the size effect is content-dependent.
  */
 export async function renderAtlasToDataUri(
   crops: AtlasCrop[],
@@ -228,21 +227,28 @@ export async function renderAtlasToDataUri(
     }),
   );
 
-  const page = await sharp({
+  const page = sharp({
     create: {
       width: layout.pageWidth,
       height: layout.pageHeight,
       channels: 4,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     },
-  })
-    .composite(composites)
-    .png(
-      quantizeColors === undefined
-        ? {}
-        : { palette: true, colours: quantizeColors, dither: 0.5, effort: 10 },
-    )
-    .toBuffer();
+  }).composite(composites);
+  const finished =
+    quantizeColors === undefined
+      ? page
+      : sharp(
+          await page
+            .png({
+              palette: true,
+              colours: quantizeColors,
+              dither: 0.5,
+              effort: 10,
+            })
+            .toBuffer(),
+        );
+  const webp = await finished.webp({ lossless: true }).toBuffer();
 
-  return `data:image/png;base64,${page.toString("base64")}`;
+  return `data:image/webp;base64,${webp.toString("base64")}`;
 }

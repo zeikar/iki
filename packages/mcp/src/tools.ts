@@ -602,7 +602,7 @@ export interface AutoRigInput {
   generator?: IkiGenerator;
   /** Output `.iki` path (relative paths resolve against the process cwd). */
   outputPath?: string;
-  /** Palette-quantize the atlas PNG to this many colours (integer, 2..256).
+  /** Palette-quantize the atlas to this many colours (integer, 2..256).
    *  Omitted = lossless. See renderAtlasToDataUri for the size/quality trade.
    *  A `nose` layer, the lip set and the lid creases are left out of the
    *  quantized page, on a second, lossless page of their own, because the
@@ -839,8 +839,7 @@ function expectInput<T>(label: string, fn: () => T): T {
  * `quantizeColors`. At 256 colours a soft nose's feather took the hair edge's
  * lavender palette entries and drew a rim around the nose; changing the
  * dither, the effort, the alpha floor or the alpha curve did not fix it. A
- * lossless page for the nose alone did, and the hero's model came to about
- * 1.28 MB, against 3.18 MB with the whole atlas lossless. The lip set's soft
+ * lossless page for the nose alone did. The lip set's soft
  * lower-lip shade took the same lavender on a picture with lavender hair (a
  * line of it under the mouth at every opening), and a lid crease, a thin line
  * soft along its whole length, was left two or three colours and went from red

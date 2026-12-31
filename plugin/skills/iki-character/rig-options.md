@@ -15,7 +15,7 @@ need, not the file.
 
 ## `quantizeColors`
 
-`quantizeColors` palette-quantizes the atlas PNG. Flat-shaded art keeps its look at 256 colours and the model drops well below its lossless size (the hero demo: 3.18MB lossless → 1.28MB with `quantizeColors: 256`), which is what makes it loadable on a page. A `nose` layer, the lip set and the `crease_*` layers stay on a second, lossless atlas page, because their soft paint would otherwise pick up other parts' palette entries: a rim round the nose or the lip, a grey crease. Leave it out while iterating on the art; put it in for the model you ship unless the difference shows at full size: it also flips pixels along edges (an import measured downstream lost about 1 % of its hair pixels to it), and then ship without it.
+`quantizeColors` palette-quantizes the atlas. Flat-shaded art keeps its look at 256 colours and the model downloads at about half its lossless size (gzipped, volt: 2.72 MB lossless → 1.11 MB with `quantizeColors: 256`; bob: 1.06 → 0.63), which is what makes it loadable on a page. A `nose` layer, the lip set and the `crease_*` layers stay on a second, lossless atlas page, because their soft paint would otherwise pick up other parts' palette entries: a rim round the nose or the lip, a grey crease. Leave it out while iterating on the art; put it in for the model you ship unless the difference shows at full size: it also flips pixels along edges (an import measured downstream lost about 1 % of its hair pixels to it), and then ship without it.
 
 ## `rigPlan`
 

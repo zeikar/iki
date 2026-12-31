@@ -33,9 +33,9 @@ export const MAX_INPUT_PIXELS = 4096 * 4096;
 export const MAX_TOTAL_PIXELS = 256 * 1024 * 1024;
 /** Max length (bytes) of the base64 atlas data URI embedded in the model,
  *  summed over its pages. Sized for the loop's lossless re-rig of a full body:
- *  measured on bob's layers, a lossless atlas costs 1.56 data-URI bytes per
- *  crop px (1,677,898 B over 1,075,888 px), and a full body on a canvas up to
- *  4096 tall crops to at most ~5 M px, about 8 MB. */
+ *  measured on bob's layers, a lossless atlas costs 1.0 data-URI bytes per
+ *  crop px (1,077,011 B over 1,075,888 px), and a full body on a canvas up to
+ *  4096 tall crops to at most ~5 M px, about 5 MB. */
 export const MAX_OUTPUT_BYTES = 12 * 1024 * 1024;
 /** Max queries in one `probe_rig` call. */
 export const MAX_PROBE_QUERIES = 64;

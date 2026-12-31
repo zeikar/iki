@@ -30,11 +30,10 @@ function makeRgba(
   return buf;
 }
 
-/** Decode a data URI / PNG buffer back to raw RGBA for pixel assertions. */
+/** Decode a page's data URI back to raw RGBA for pixel assertions. */
 async function decodeDataUri(dataUri: string) {
-  const base64 = dataUri.replace(/^data:image\/png;base64,/, "");
-  const png = Buffer.from(base64, "base64");
-  const { data, info } = await sharp(png)
+  const base64 = dataUri.slice(dataUri.indexOf(",") + 1);
+  const { data, info } = await sharp(Buffer.from(base64, "base64"))
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -181,7 +180,7 @@ describe("renderAtlasToDataUri", () => {
       { id: "b", buffer: cropBBuf, width: 6, height: 3 },
     ];
     const dataUri = await renderAtlasToDataUri(crops, layout);
-    expect(dataUri.startsWith("data:image/png;base64,")).toBe(true);
+    expect(dataUri.startsWith("data:image/webp;base64,")).toBe(true);
 
     const { data, width, height } = await decodeDataUri(dataUri);
     expect(width).toBe(layout.pageWidth);
@@ -202,5 +201,49 @@ describe("renderAtlasToDataUri", () => {
         expect(px(data, width, x + w, y + h)).toEqual([...color, 255]);
       }
     }
+  });
+
+  it("keeps every visible pixel of the composited page, soft edges included", async () => {
+    const [w, h] = [64, 40];
+    const paint = Buffer.from(
+      Array.from({ length: w * h * 4 }, (_, i) => (i * i * 31 + i * 17) % 256),
+    );
+    const buffer = await sharp(paint, {
+      raw: { width: w, height: h, channels: 4 },
+    })
+      .png()
+      .toBuffer();
+    const layout = packAtlas([{ id: "a", width: w, height: h }]);
+    const { x, y } = layout.placements[0];
+    // Compositing rounds a soft pixel's colour, so the page is compared with
+    // the same composite, not with the paint.
+    const composited = await sharp({
+      create: {
+        width: layout.pageWidth,
+        height: layout.pageHeight,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([{ input: buffer, left: x, top: y }])
+      .raw()
+      .toBuffer();
+
+    const { data, width } = await decodeDataUri(
+      await renderAtlasToDataUri(
+        [{ id: "a", buffer, width: w, height: h }],
+        layout,
+      ),
+    );
+    // What a fully transparent pixel is painted with never shows.
+    const shown = (rgba: number[]) => (rgba[3] === 0 ? [0, 0, 0, 0] : rgba);
+    let soft = 0;
+    for (let row = y; row < y + h; row++)
+      for (let col = x; col < x + w; col++) {
+        const drawn = px(composited, width, col, row);
+        if (drawn[3] > 0 && drawn[3] < 255) soft++;
+        expect(shown(px(data, width, col, row))).toEqual(shown(drawn));
+      }
+    expect(soft).toBeGreaterThan(0);
   });
 });

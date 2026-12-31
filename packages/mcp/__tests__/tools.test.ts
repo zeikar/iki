@@ -512,6 +512,35 @@ describe("autoRigFromLayers", () => {
     return filePath;
   }
 
+  /** A layer that is one w × h rect with a colour of its own per pixel: more
+   *  colours than a palette holds, so only a lossless page keeps them. */
+  async function writeManyColoursPng(
+    dir: string,
+    name: string,
+    { x, y, w, h }: { x: number; y: number; w: number; h: number },
+  ): Promise<string> {
+    const pixels = Buffer.from(
+      Array.from({ length: w * h }, (_, i) => [
+        (i * 7) % 256,
+        i % 256,
+        i >> 8,
+        255,
+      ]).flat(),
+    );
+    const filePath = path.join(dir, name);
+    await sharp(pixels, { raw: { width: w, height: h, channels: 4 } })
+      .extend({
+        left: x,
+        top: y,
+        right: CANVAS - x - w,
+        bottom: CANVAS - y - h,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
+      .png()
+      .toFile(filePath);
+    return filePath;
+  }
+
   // The four required roles at distinct locations, on a CANVAS² canvas or
   // `dims`.
   async function writeRequiredLayers(
@@ -645,15 +674,25 @@ describe("autoRigFromLayers", () => {
     ];
   }
 
-  /** A texture's PNG bytes, out of its base64 data URI. */
-  function pngOf(texture: { source: string }): Buffer {
+  /** A texture's WebP bytes, out of its base64 data URI. */
+  function webpOf(texture: { source: string }): Buffer {
     return Buffer.from(
-      texture.source.slice("data:image/png;base64,".length),
+      texture.source.slice("data:image/webp;base64,".length),
       "base64",
     );
   }
 
-  it("quantizeColors shrinks the atlas and still writes a valid PNG-textured model", async () => {
+  /** How many colours a texture shows: at most `quantizeColors` on a
+   *  quantized page. */
+  async function visibleColours(texture: { source: string }): Promise<number> {
+    const data = await sharp(webpOf(texture)).ensureAlpha().raw().toBuffer();
+    const colours = new Set<number>();
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3] > 0) colours.add(data.readUInt32LE(i));
+    return colours.size;
+  }
+
+  it("quantizeColors shrinks the atlas and still writes a valid WebP-textured model", async () => {
     const dir = tmpDir();
     const paths = await writeNoisyLayers(dir);
     const layers = paths.map((p) => ({ path: p }));
@@ -678,12 +717,11 @@ describe("autoRigFromLayers", () => {
     // No nose in this set, so no page of its own: one page, quantized.
     expect(model.textures).toHaveLength(1);
     const source = model.textures[0].source;
-    expect(source.startsWith("data:image/png;base64,")).toBe(true);
-    // It decodes as a palette PNG with at most the requested colours.
-    const meta = await sharp(pngOf(model.textures[0])).metadata();
-    expect(meta.format).toBe("png");
-    expect(meta.paletteBitDepth).toBeDefined();
-    expect(meta.paletteBitDepth!).toBeLessThanOrEqual(4);
+    expect(source.startsWith("data:image/webp;base64,")).toBe(true);
+    // It decodes to at most the requested colours.
+    const colours = await visibleColours(model.textures[0]);
+    expect(colours).toBeGreaterThan(1);
+    expect(colours).toBeLessThanOrEqual(16);
   });
 
   it("rejects a quantizeColors outside 2..256 or non-integer as ok:false", async () => {
@@ -701,7 +739,7 @@ describe("autoRigFromLayers", () => {
     }
   });
 
-  it("produces a renderable validated .iki with an embedded base64 PNG atlas", async () => {
+  it("produces a renderable validated .iki with an embedded base64 WebP atlas", async () => {
     const dir = tmpDir();
     const paths = await writeRequiredLayers(dir);
     const outPath = path.join(dir, "model.iki");
@@ -724,11 +762,11 @@ describe("autoRigFromLayers", () => {
     expect(Array.isArray(result.physics.targets)).toBe(true);
     expect(result.physics.offenders).toEqual([]);
 
-    // The written file re-validates and carries a base64 PNG data-URI texture.
+    // The written file re-validates and carries a base64 WebP data-URI texture.
     const written = JSON.parse(fs.readFileSync(outPath, "utf8"));
     const model = parseIkiModel(written);
     expect(model.textures.length).toBe(1);
-    expect(model.textures[0].source.startsWith("data:image/png;base64,")).toBe(
+    expect(model.textures[0].source.startsWith("data:image/webp;base64,")).toBe(
       true,
     );
     expect(model.parts.length).toBeGreaterThan(0);
@@ -1268,7 +1306,7 @@ describe("autoRigFromLayers", () => {
       };
 
       const raw = async (m: IkiModel) =>
-        (await sharp(pngOf(m.textures[0])).ensureAlpha().raw().toBuffer({
+        (await sharp(webpOf(m.textures[0])).ensureAlpha().raw().toBuffer({
           resolveWithObject: true,
         })) as { data: Buffer; info: sharp.OutputInfo };
       const before = await raw(plain.model);
@@ -1867,7 +1905,7 @@ describe("autoRigFromLayers", () => {
     const model = parseIkiModel(
       JSON.parse(fs.readFileSync(result.path, "utf8")),
     );
-    const meta = await sharp(pngOf(model.textures[0])).metadata();
+    const meta = await sharp(webpOf(model.textures[0])).metadata();
     expect([meta.width, meta.height]).toEqual([4096, 160]);
   });
 
@@ -1948,7 +1986,7 @@ describe("autoRigFromLayers", () => {
     expect(fs.existsSync(outsideTarget)).toBe(false);
     expect(fs.lstatSync(outPath).isSymbolicLink()).toBe(false);
     const model = parseIkiModel(JSON.parse(fs.readFileSync(outPath, "utf8")));
-    expect(model.textures[0].source.startsWith("data:image/png;base64,")).toBe(
+    expect(model.textures[0].source.startsWith("data:image/webp;base64,")).toBe(
       true,
     );
   });
@@ -2794,6 +2832,8 @@ describe("autoRigFromLayers", () => {
   it("puts a quantized rig's nose on a lossless page of its own", async () => {
     const dir = tmpDir();
     const paths = await writeSoftNoseLayers(dir);
+    // More colours than the palette holds, so page 0 passes only if quantized.
+    await writeManyColoursPng(dir, "face.png", { x: 20, y: 20, w: 60, h: 60 });
     const outPath = path.join(dir, "model.iki");
 
     const result = await autoRigFromLayers({
@@ -2812,14 +2852,10 @@ describe("autoRigFromLayers", () => {
     );
 
     // Page 0 is quantized; page 1 is not, and keeps the feather's alpha.
-    const page0 = await sharp(pngOf(textures[0])).metadata();
-    expect(page0.paletteBitDepth).toBeDefined();
-    const page1 = await sharp(pngOf(textures[1]))
+    expect(await visibleColours(textures[0])).toBeLessThanOrEqual(16);
+    const page1 = await sharp(webpOf(textures[1]))
       .raw()
       .toBuffer({ resolveWithObject: true });
-    const page1Meta = await sharp(pngOf(textures[1])).metadata();
-    expect(page1Meta.paletteBitDepth).toBeUndefined();
-    expect(page1Meta.hasAlpha).toBe(true);
     expect(page1.info.channels).toBe(4);
 
     // Page 1 is the nose's crop — its layer's alpha bbox — alone, plus the
@@ -2869,7 +2905,7 @@ describe("autoRigFromLayers", () => {
     }
 
     // A placement check: that rect on page 1 holds the nose's crop, pixel for
-    // pixel. (That the page is lossless is the paletteBitDepth check above.)
+    // pixel. (That the page takes no palette is the lip set's test below.)
     const px = Math.round(x0);
     const py = Math.round(y0);
     let worst = 0;
@@ -2891,6 +2927,14 @@ describe("autoRigFromLayers", () => {
   it("puts a quantized rig's lip set on the lossless page too", async () => {
     const dir = tmpDir();
     const paths = await writeLipLayers(dir);
+    // More colours than the palette holds, so page 0 passes only if quantized.
+    await writeManyColoursPng(dir, "face.png", { x: 20, y: 20, w: 60, h: 60 });
+    await writeManyColoursPng(dir, "mouth_inner.png", {
+      x: 40,
+      y: 59,
+      w: 20,
+      h: 8,
+    });
     const outPath = path.join(dir, "model.iki");
 
     const result = await autoRigFromLayers({
@@ -2907,12 +2951,8 @@ describe("autoRigFromLayers", () => {
     expect(result.atlasBytes).toBe(
       textures[0].source.length + textures[1].source.length,
     );
-    expect(
-      (await sharp(pngOf(textures[0])).metadata()).paletteBitDepth,
-    ).toBeDefined();
-    expect(
-      (await sharp(pngOf(textures[1])).metadata()).paletteBitDepth,
-    ).toBeUndefined();
+    expect(await visibleColours(textures[0])).toBeLessThanOrEqual(16);
+    expect(await visibleColours(textures[1])).toBeGreaterThanOrEqual(20 * 8);
     const lipSet = new Set([
       "mouth_inner",
       "lip_lower",
@@ -2929,7 +2969,7 @@ describe("autoRigFromLayers", () => {
     const dir = tmpDir();
     const outPath = path.join(dir, "model.iki");
     const crease = (name: string, x: number) =>
-      writeLayerPng(dir, name, { x, y: 30, w: 12, h: 2, alpha: 0.5 });
+      writeManyColoursPng(dir, name, { x, y: 30, w: 12, h: 2 });
 
     const result = await autoRigFromLayers({
       layers: [
@@ -2944,9 +2984,9 @@ describe("autoRigFromLayers", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const model = parseIkiModel(JSON.parse(fs.readFileSync(outPath, "utf8")));
-    expect(
-      (await sharp(pngOf(model.textures![1])).metadata()).paletteBitDepth,
-    ).toBeUndefined();
+    expect(await visibleColours(model.textures![1])).toBeGreaterThanOrEqual(
+      12 * 2,
+    );
     for (const part of model.parts) {
       expect(part.texture?.index, part.id).toBe(
         part.id.startsWith("crease_") ? 1 : 0,
