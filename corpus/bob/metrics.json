@@ -6,8 +6,8 @@
   "partCount": 28,
   "parameterCount": 33,
   "atlasBytes": 506138,
-  "modelBytes": 2052113,
-  "modelSha256": "649bb845ed0cadd24de55979d10421a3977d19341bf9623a58b1987963cc2383",
+  "modelBytes": 2052105,
+  "modelSha256": "9f2d7081a5d90573d6cafbe9431bd2865838a8a0cb513b88c5108196e673175b",
   "turn": {
     "achieved": {
       "eyeShift": 0.3404,
@@ -242,7 +242,7 @@
     "unimpressed"
   ],
   "parallax": {
-    "rigSha256": "f796674363beb8219a378ceb953031cc6662b218284f4bd1f3e3ca0088b5067f",
+    "rigSha256": "7e2507f5bd5849dcaf1dcd59f214152cdbac34e404fd3fa20117375b96c60e0b",
     "turn": {
       "achieved": {
         "eyeShift": 0.1569,

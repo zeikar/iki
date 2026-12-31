@@ -1,0 +1,7 @@
+{
+  "name": "Wave",
+  "models": {
+    "picture": "codex image tool",
+    "layers": "gemini-nano-banana-3"
+  }
+}

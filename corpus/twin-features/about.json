@@ -1,0 +1,6 @@
+{
+  "name": "Twin",
+  "models": {
+    "layers": "gemini-nano-banana-3"
+  }
+}

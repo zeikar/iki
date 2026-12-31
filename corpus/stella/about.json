@@ -1,0 +1,6 @@
+{
+  "name": "Stella",
+  "models": {
+    "layers": "gemini-nano-banana-3"
+  }
+}

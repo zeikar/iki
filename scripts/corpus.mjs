@@ -35,6 +35,9 @@
  * supply its own landmarks. An entry's
  * `animations.json` passes its `extraExpressions`, `extraMotions` and
  * `extraLoops` to the rig as those inputs.
+ * An entry's `about.json`, `{ "name", "models"?: { "picture"?, "layers"?,
+ * "agent"? } }`, is the model's name and its `generator.models`, the AI models
+ * the entry's records name.
  * A custom-part gate line that fails fails the run unless
  * the character's `accept-gate.json` names it, with the reason. Update mode
  * writes the model to
@@ -44,9 +47,10 @@
  * compares against those committed files. The rig is deterministic (two
  * processes give the same bytes), so the comparison is exact: the model by
  * hash, the metrics by deep equality. A committed model also names the
- * versions that made it (`generator`), which the hash leaves out: a release
- * alone changes no file, and a model keeps the versions its rig last moved in
- * (of a change not yet released, the release before it).
+ * versions and the AI models that made it (`generator`), which the hash leaves
+ * out: a release alone changes no file, and a model keeps the versions its rig
+ * or its AI models last changed in (of a change not yet released, the release
+ * before it).
  * Bob's metrics also track a second rig on explicit parallax, written only in
  * the scratch directory.
  *
@@ -87,7 +91,10 @@ import {
   compactProjection,
   writeLayerRig,
 } from "../packages/mcp/dist/tools.mjs";
-import { parseIkiModel } from "../packages/format/dist/index.mjs";
+import {
+  parseIkiGenerator,
+  parseIkiModel,
+} from "../packages/format/dist/index.mjs";
 import { tuneStella } from "../corpus/stella/tune.mjs";
 import { tuneTwin } from "../corpus/twin-decomposed/tune.mjs";
 import { tuneWave } from "../corpus/wave-arms/tune.mjs";
@@ -147,8 +154,14 @@ for (const name of names) {
     demoName,
   );
   const demoFile = await readIfExists(path.join(demoDir, demoName));
-  const { metrics, modelFile, gate, acceptGate } = await rig(name, outputPath);
+  const { metrics, modelFile, gate, acceptGate, about } = await rig(
+    name,
+    outputPath,
+  );
   const demo = committedModel(demoFile);
+  const demoSaysWhatMadeIt =
+    demo.generator !== undefined &&
+    isDeepStrictEqual(demo.generator.models, about.models);
   if (name === "bob") {
     // Keep the demo on the default turn. The same art on parallax guards
     // the old motion independently of the atlas encoder.
@@ -194,12 +207,12 @@ for (const name of names) {
     const { version, name: modelName, ...rest } = JSON.parse(modelFile);
     await writeFile(
       outputPath,
-      demo.named && demo.sha256 === metrics.modelSha256
+      demoSaysWhatMadeIt && demo.sha256 === metrics.modelSha256
         ? demoFile
         : JSON.stringify({
             version,
             name: modelName,
-            generator: toolGenerator({}),
+            generator: { ...toolGenerator({}), models: about.models },
             ...rest,
           }),
     );
@@ -218,7 +231,8 @@ for (const name of names) {
   // Compared as update mode would write it, so an absent field and an
   // undefined one read the same.
   const now = JSON.parse(JSON.stringify(metrics));
-  const demoCurrent = demo.sha256 === baseline.modelSha256;
+  const demoCurrent =
+    demoSaysWhatMadeIt && demo.sha256 === baseline.modelSha256;
 
   const notes = diffLeaves(baseline, now, "");
   // Re-encoding the atlas (a sharp or palette change) moves the model's bytes
@@ -311,6 +325,22 @@ async function rig(name, outputPath, turnAngle) {
     );
   }
 
+  const about = JSON.parse(
+    await readFile(path.join(entryDir, "about.json"), "utf8"),
+  );
+  parseIkiGenerator({ tool: "corpus", models: about.models });
+  if (
+    typeof about.name !== "string" ||
+    !Object.keys(about).every((key) => ["name", "models"].includes(key)) ||
+    !Object.keys(about.models ?? {}).every((key) =>
+      ["picture", "layers", "agent"].includes(key),
+    )
+  ) {
+    throw new Error(
+      `corpus/${name}/about.json: expected { "name", "models"?: { "picture"?, "layers"?, "agent"? } }`,
+    );
+  }
+
   const picture = path.join(characterDir, "picture.png");
   const {
     layers,
@@ -337,6 +367,7 @@ async function rig(name, outputPath, turnAngle) {
     layers,
     ...(detailLayers === undefined ? {} : { detailLayers }),
     outputPath,
+    name: about.name,
     quantizeColors: 256,
     rigPlan,
     ...(patches === undefined ? {} : { patches }),
@@ -461,7 +492,7 @@ async function rig(name, outputPath, turnAngle) {
           },
         }),
   };
-  return { metrics, modelFile, gate, acceptGate };
+  return { metrics, modelFile, gate, acceptGate, about };
 }
 
 async function checkStellaPin(model, modelPath, layers, [pin]) {
@@ -1163,21 +1194,19 @@ function withoutTextures(modelFile) {
   return rest;
 }
 
-/** Whether a committed model names its versions, and the hash of its bytes
- * without them, as the rig wrote it. A file that is missing or does not parse
- * (a merge's conflict markers) has no hash and reads as stale. */
+/** What a committed model says made it, and the hash of its bytes without
+ * that, as the rig wrote them. A file that is missing or does not parse (a
+ * merge's conflict markers) has neither and reads as stale. */
 function committedModel(file) {
-  let model;
   try {
-    model = JSON.parse(file);
+    const { generator, ...rest } = JSON.parse(file);
+    return {
+      generator,
+      sha256: sha256(generator === undefined ? file : JSON.stringify(rest)),
+    };
   } catch {
-    model = null;
+    return { generator: undefined, sha256: null };
   }
-  if (model === null) return { named: false, sha256: null };
-  const { generator, ...rest } = model;
-  return generator === undefined
-    ? { named: false, sha256: sha256(file) }
-    : { named: true, sha256: sha256(JSON.stringify(rest)) };
 }
 
 function sha256(bytes) {
