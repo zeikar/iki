@@ -20,6 +20,7 @@ import {
 import {
   HH,
   X30,
+  parallaxPlan,
   landVertices,
   landedXAt,
   landerFor,
@@ -96,7 +97,7 @@ function build(
   let turn: TurnSolveReport | undefined;
   const model = generateIkiFromLayerSet(layers.map(edit), CANVAS, {
     ...options,
-    ...(rigPlan === undefined ? {} : { rigPlan }),
+    rigPlan: parallaxPlan(rigPlan),
     onRigPlanResolved: (r) => {
       plan = r;
     },

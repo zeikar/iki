@@ -585,8 +585,8 @@ interface BodySet {
   chin: Point;
   hh: number;
   pivots: Point[];
-  /** Solved plate slide in px when the neck is drawn on the torso. */
-  neckSlide?: number;
+  /** Sideways travel over a neck one hh high, from its base (0) to top (1). */
+  neckSlide?: (rise: number) => number;
 }
 
 /** The body warp on `lattice` (`buildBodyWarp`), its turn the profile's slide,
@@ -604,10 +604,9 @@ function bodyDeformer(
   // toward the plate's slide and the head's own roll, easing in from
   // zero slope at the join. A whole row moves together to keep its width.
   const height = b.y1 - neckBase;
-  const bend = (y: number) =>
-    y <= neckBase
-      ? 0
-      : Math.min(hh, height) * Math.min(1, (y - neckBase) / height) ** 2;
+  const reach = Math.min(hh, height);
+  const rise = (y: number) =>
+    y <= neckBase ? 0 : Math.min(1, (y - neckBase) / height);
   const hx = cx(b);
   // The upper body's field at the extreme's share t (−1, 0 or 1).
   const turn = (x: number, t: number) =>
@@ -646,7 +645,7 @@ function bodyDeformer(
     };
   };
   const neckBend = (y: number, t: number) =>
-    t * bend(y) * ((neckSlide ?? 0) / hh);
+    t * reach * ((neckSlide?.(rise(y)) ?? 0) / hh);
   const turned = (l: Legs, t: number) => l.turn(t, false);
   const followed = (l: Legs, t: number) => l.turn(t, true);
   const slides = () => [
@@ -726,7 +725,8 @@ function bodyDeformer(
         Z_STOPS,
         (x, y, t) => {
           const [dx, dy] = roll(x, y, -t * BODY.followRoll);
-          return [dx + bend(y) * Math.sin(t * headOwnRoll(true) * DEG), dy];
+          const bend = reach * rise(y) ** 2;
+          return [dx + bend * Math.sin(t * headOwnRoll(true) * DEG), dy];
         },
         (l, t) => l.lean(t, true),
       ),

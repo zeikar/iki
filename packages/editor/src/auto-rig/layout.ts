@@ -167,6 +167,35 @@ export function meshPoints(mesh: IkiMesh, box: Box): [number, number][] {
   return out;
 }
 
+/** The triangle under (x,y) in a mesh at rest, as [vertex, weight] pairs.
+ *  `from` skips the islands drawn behind the one to sample. */
+export function triangleAt(
+  rest: [number, number][],
+  idx: number[],
+  x: number,
+  y: number,
+  from = 0,
+): [number, number][] | undefined {
+  for (let t = from; t < idx.length; t += 3) {
+    const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
+    const [ax0, ay0] = rest[a];
+    const [bx0, by0] = rest[b];
+    const [cx0, cy0] = rest[c];
+    const d = (by0 - cy0) * (ax0 - cx0) + (cx0 - bx0) * (ay0 - cy0);
+    if (Math.abs(d) < 1e-9) continue;
+    const u = ((by0 - cy0) * (x - cx0) + (cx0 - bx0) * (y - cy0)) / d;
+    const v = ((cy0 - ay0) * (x - cx0) + (ax0 - cx0) * (y - cy0)) / d;
+    const w = 1 - u - v;
+    if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+    return [
+      [a, u],
+      [b, v],
+      [c, w],
+    ];
+  }
+  return undefined;
+}
+
 /** Per canvas column, its opaque runs as `[top, bottom)` crop rows, top
  *  first: the transpose of `rowRuns`. */
 export function columnRuns(layer: LayerInput): Map<number, number[][]> {

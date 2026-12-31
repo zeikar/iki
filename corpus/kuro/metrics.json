@@ -5,14 +5,14 @@
   },
   "partCount": 41,
   "parameterCount": 38,
-  "atlasBytes": 1280950,
-  "modelBytes": 3866551,
-  "modelSha256": "adfdb245340cc3fa354f3d43f83de496edf81c72584ab00e12be29894bdfbb83",
+  "atlasBytes": 1296590,
+  "modelBytes": 4770520,
+  "modelSha256": "280930b8ad1fe80c29cbe31fde4ffde1b8bd19fc016d3dfa9683539dd31f818f",
   "turn": {
     "achieved": {
-      "eyeShift": 0.3259,
-      "farEyeRatio": 0.6925,
-      "silhouetteRatio": 0.9672
+      "eyeShift": 0.3738,
+      "farEyeRatio": 0.6027,
+      "silhouetteRatio": 0.972
     },
     "clamped": [],
     "strandOverlap": null
@@ -25,7 +25,7 @@
         "ParamAngleY": -30
       },
       "moved": 8,
-      "of": 1190,
+      "of": 1224,
       "maxPx": 3.2
     },
     {
@@ -35,7 +35,7 @@
         "ParamAngleY": -30
       },
       "moved": 8,
-      "of": 1190,
+      "of": 1224,
       "maxPx": 6.2
     },
     {
@@ -45,7 +45,7 @@
         "ParamAngleY": -30
       },
       "moved": 8,
-      "of": 1190,
+      "of": 1224,
       "maxPx": 2.3
     },
     {
@@ -55,7 +55,7 @@
         "ParamAngleY": -30
       },
       "moved": 8,
-      "of": 1190,
+      "of": 1224,
       "maxPx": 3.2
     },
     {
@@ -65,7 +65,7 @@
         "ParamAngleY": -30
       },
       "moved": 8,
-      "of": 1190,
+      "of": 1224,
       "maxPx": 9.8
     },
     {
@@ -220,7 +220,7 @@
     }
   ],
   "folds": {
-    "poses": 872,
+    "poses": 882,
     "offenders": []
   },
   "physics": [
@@ -378,7 +378,7 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 15.384
+        "displacementPx": 15.381
       },
       "idle": {
         "peak": 0.735,
@@ -404,11 +404,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 15.516
+        "displacementPx": 14.571
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 1.407
+        "displacementPx": 1.321
       }
     },
     {
@@ -505,7 +505,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 1126,
+    "poses": 1136,
     "parts": [
       {
         "id": "ear_R",
@@ -516,30 +516,30 @@
         },
         "tiePx": 30.659,
         "slide": {
-          "px": 23.822,
-          "onAnchorPx": 3.452
+          "px": 23.781,
+          "onAnchorPx": 4.136
         },
         "exposed": {
           "hiddenPx": 12191,
           "noTurnPx2": 101,
-          "turningPx2": 73
+          "turningPx2": 279
         },
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              9.81,
-              6.643
+              12.016,
+              11.059
             ],
-            "travel": 14.613
+            "travel": 27.214
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              6.416,
-              2.922
+              5.534,
+              1.844
             ],
-            "travel": 9.338
+            "travel": 7.378
           },
           {
             "param": "ParamEarPose",
@@ -568,30 +568,30 @@
         },
         "tiePx": 27.909,
         "slide": {
-          "px": 21.878,
-          "onAnchorPx": 3.413
+          "px": 21.836,
+          "onAnchorPx": 3.611
         },
         "exposed": {
           "hiddenPx": 12698,
-          "noTurnPx2": 92,
-          "turningPx2": 65
+          "noTurnPx2": 86,
+          "turningPx2": 318
         },
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              6.483,
-              9.494
+              12.221,
+              12.822
             ],
-            "travel": 14.755
+            "travel": 29.951
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              7.607,
-              3.481
+              6.657,
+              2.455
             ],
-            "travel": 11.088
+            "travel": 9.112
           },
           {
             "param": "ParamEarPose",
@@ -615,13 +615,13 @@
         "id": "pout",
         "ok": false,
         "folds": {
-          "ratio": 0.108,
-          "pose": "ParamMouthOpenY=0.1 ParamMouthWidth=-1"
+          "ratio": 0.105,
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=10 ParamEyeLOpen=0 ParamEyeROpen=0 ParamMouthOpenY=1"
         },
         "tiePx": 5.729,
         "slide": {
-          "px": 4.489,
-          "onAnchorPx": 3.901
+          "px": 4.486,
+          "onAnchorPx": 3.906
         },
         "exposed": {
           "hiddenPx": 25,
@@ -636,18 +636,18 @@
           {
             "param": "ParamAngleX",
             "fromBare": [
-              111.85,
-              111.106
+              123.491,
+              120.86
             ],
-            "travel": 231.676
+            "travel": 253.071
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              63.263,
-              49.319
+              74.122,
+              93.736
             ],
-            "travel": 112.582
+            "travel": 167.858
           },
           {
             "param": "ParamMouthForm",

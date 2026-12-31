@@ -15,7 +15,13 @@ import {
 } from "@ikijs/editor";
 import { hairGradeWeight } from "../src/auto-rig/fields";
 import { CANVAS, character, type CharacterOptions } from "./helpers/character";
-import { landVertices, landedXAt, signedAreas, X30 } from "./helpers/head-rig";
+import {
+  parallaxPlan,
+  landVertices,
+  landedXAt,
+  signedAreas,
+  X30,
+} from "./helpers/head-rig";
 
 type Generate = typeof generateIkiFromLayerSet;
 
@@ -46,7 +52,7 @@ function build(
     CANVAS,
     {
       ...options,
-      rigPlan,
+      rigPlan: parallaxPlan(rigPlan),
       ...(bare ? { strandEdges: undefined } : {}),
       onTurnSolved: (r) => {
         report = r;

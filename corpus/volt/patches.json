@@ -1,0 +1,37 @@
+{
+  "patches": [
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.9729, 1],
+        "y": [0.3962, 0.4906]
+      },
+      "by": {
+        "dx": 0,
+        "dy": 0.013
+      },
+      "falloff": 0.135,
+      "why": "Let the lock under the pin nod as one strand. Bring its outer edge with the inner strands so the pin can turn with it without stretching."
+    },
+    {
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": 30
+      },
+      "region": {
+        "role": "hair_front",
+        "x": [0.9729, 1],
+        "y": [0.3962, 0.4906]
+      },
+      "by": {
+        "dx": 0,
+        "dy": -0.009
+      },
+      "falloff": 0.135
+    }
+  ]
+}

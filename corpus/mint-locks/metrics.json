@@ -5,14 +5,14 @@
   },
   "partCount": 36,
   "parameterCount": 43,
-  "atlasBytes": 1518868,
-  "modelBytes": 3052105,
-  "modelSha256": "0b25cb6b37a7f2145b612b5cb03d40cf87b034391c9c80997036f656dde57b85",
+  "atlasBytes": 1481888,
+  "modelBytes": 3369167,
+  "modelSha256": "6a3c800d5830380fb97e4a953df82e2f106126f3a228b5e5f7cc2b7d5446b6fa",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2743,
-      "farEyeRatio": 0.6604,
-      "silhouetteRatio": 0.9713
+      "eyeShift": 0.3205,
+      "farEyeRatio": 0.5655,
+      "silhouetteRatio": 0.9723
     },
     "clamped": [],
     "strandOverlap": null,
@@ -20,38 +20,38 @@
       "right": {
         "role": "hair_side_L",
         "cover": {
-          "deg": 15,
-          "px": 0.268,
+          "deg": 30,
+          "px": 0.262,
           "y": 1453.5,
           "rest": 0.227
         },
         "tail": {
-          "deg": 15,
-          "eyeToLock": -3.668,
-          "lashToLock": -3.668,
-          "eyeToPlate": -8.4
+          "deg": 30,
+          "eyeToLock": -0.877,
+          "lashToLock": -0.877,
+          "eyeToPlate": -8.132
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
-          "deg": -15,
-          "px": 0.27,
+          "deg": -30,
+          "px": 0.262,
           "y": 1453.5,
           "rest": 0.227
         },
         "tail": {
-          "deg": -15,
-          "eyeToLock": -3.676,
-          "lashToLock": -3.676,
-          "eyeToPlate": -8.401
+          "deg": -30,
+          "eyeToLock": -2.314,
+          "lashToLock": -2.314,
+          "eyeToPlate": -8.107
         }
       }
     }
   },
   "patches": null,
   "folds": {
-    "poses": 2418,
+    "poses": 2428,
     "offenders": []
   },
   "physics": [
@@ -187,11 +187,11 @@
         "peak": -5.863,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 31.09
+        "displacementPx": 30.891
       },
       "idle": {
         "peak": 0.664,
-        "displacementPx": 3.524
+        "displacementPx": 3.501
       }
     },
     {
@@ -213,11 +213,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 11.135
+        "displacementPx": 9.526
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.391
+        "displacementPx": 1.19
       }
     },
     {
@@ -239,11 +239,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 12.11
+        "displacementPx": 7.814
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 1.098
+        "displacementPx": 0.708
       }
     },
     {
@@ -273,7 +273,7 @@
       },
       "idle": {
         "peak": 2.058,
-        "displacementPx": 14.795
+        "displacementPx": 14.5
       }
     },
     {
@@ -296,11 +296,11 @@
         "peak": -5.847,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 26.983
+        "displacementPx": 25.318
       },
       "idle": {
         "peak": 0.618,
-        "displacementPx": 2.853
+        "displacementPx": 2.677
       }
     }
   ],

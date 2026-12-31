@@ -8,13 +8,29 @@
 import type { Field } from "./fields";
 import { cellsFor, clamp, roundTo, type Box } from "./layout";
 
-/** Authored stops for the meshes and patches. The features also sample
- *  the turn between them to carry the curved foreshortening through rest. */
+/** Authored stops for meshes and patches. Projected meshes and feature
+ *  lattices sample the curved turn between them. */
 export const X_STOPS = [-30, 0, 30];
 export const Y_STOPS = [-30, 0, 30];
 export const GRID_X = Array.from({ length: 13 }, (_, i) => (i - 6) * 5);
 
+/** The quadratic through a signed angle's end displacements and zero at rest.
+ *  Translation changes sign, the change in width grows with its square. */
+export function angleArc(
+  negative: number,
+  positive: number,
+  value: number,
+): number {
+  const t = value / 30;
+  return (t / 2) * (positive - negative + t * (positive + negative));
+}
+
+/** Fractional turns sample even small eye grids. Rounding to tenths of a
+ *  pixel here made the same eye travel differently on a wider expression set. */
+export const PROJECTED_STEP = 0.001;
+
 export interface Lattice {
+  step: number;
   box: Box;
   cols: number;
   rows: number;
@@ -27,20 +43,22 @@ export function lattice(
   cell: number,
   min: number,
   max: number,
+  step: number,
 ): Lattice {
   const cols = cellsFor(box.x1 - box.x0, cell, min, max);
   const rows = cellsFor(box.y1 - box.y0, cell, min, max);
+  // Keep ties at half a grid step on the same side when a bust is translated onto
+  // a larger canvas. Preserve the old grid exactly in parallax.
+  const snap = (v: number) =>
+    roundTo(v + (step === PROJECTED_STEP ? 1e-9 : 0), 0.01);
   const points: number[] = [];
   for (let r = 0; r <= rows; r++) {
     const y = box.y1 - ((box.y1 - box.y0) * r) / rows;
     for (let c = 0; c <= cols; c++) {
-      points.push(
-        roundTo(box.x0 + ((box.x1 - box.x0) * c) / cols, 0.01),
-        roundTo(y, 0.01),
-      );
+      points.push(snap(box.x0 + ((box.x1 - box.x0) * c) / cols), snap(y));
     }
   }
-  return { box, cols, rows, points };
+  return { box, cols, rows, points, step };
 }
 
 /** Keyforms for every (GRID_X[i], Y_STOPS[j]) stop, filed at j·|X| + i. */
@@ -55,7 +73,7 @@ export function bake(l: Lattice, field: Field): number[][] {
           continue;
         }
         const [dx, dy] = field(l.points[k], l.points[k + 1], ax, ay);
-        offsets.push(roundTo(dx, 0.1), roundTo(dy, 0.1));
+        offsets.push(roundTo(dx, l.step), roundTo(dy, l.step));
       }
       out.push(offsets);
     }

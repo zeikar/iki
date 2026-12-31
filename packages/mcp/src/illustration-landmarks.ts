@@ -196,8 +196,8 @@ export interface IllustrationLandmarks {
    *  a colour sample) also holds back the regions within the key's reach,
    *  listed without a point to seed. Empty when omitted. */
   paintSeeds: Point[];
-  /** The row the neck is carried up to behind the chin; too low shows a gap
-   *  under the jaw when the head turns or nods. */
+  /** Top of the shaded neck behind the face. Start near the eyes so
+   *  that even a raised, tilted jaw covers its upper edge. */
   neckTopY: number;
   /** Polygons, 3 or more points each, where paint the colour samples call
    *  hair belongs to the body: a dark jacket under near-black hair, a

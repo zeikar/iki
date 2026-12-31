@@ -11,7 +11,9 @@ const { version } = JSON.parse(
 // race the page bundle: cleaning lives in the package's build script instead.
 export default defineConfig([
   {
-    entry: ["src/index.ts", "src/cli.ts"],
+    // tools.mjs also gives the corpus the steps either side of its art pass.
+    // Only index is the package API.
+    entry: ["src/index.ts", "src/cli.ts", "src/tools.ts"],
     format: ["cjs", "esm"],
     dts: true,
     sourcemap: true,

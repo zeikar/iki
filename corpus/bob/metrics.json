@@ -5,21 +5,21 @@
   },
   "partCount": 26,
   "parameterCount": 33,
-  "atlasBytes": 580972,
-  "modelBytes": 1730601,
-  "modelSha256": "a8e330ccc32f8a09662947454822823864a5517bc55ecc05f26c72c58007f16c",
+  "atlasBytes": 570260,
+  "modelBytes": 1972193,
+  "modelSha256": "5e2bb656e0c78d094ab58ae14c9c3d51badc3fb895c1dcf0fe55b420b27a616e",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2904,
-      "farEyeRatio": 0.6838,
-      "silhouetteRatio": 0.9702
+      "eyeShift": 0.3404,
+      "farEyeRatio": 0.5923,
+      "silhouetteRatio": 0.9704
     },
     "clamped": [],
     "strandOverlap": null
   },
   "patches": null,
   "folds": {
-    "poses": 862,
+    "poses": 872,
     "offenders": []
   },
   "physics": [
@@ -177,11 +177,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 11.502
+        "displacementPx": 5.667
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.437
+        "displacementPx": 0.708
       }
     },
     {
@@ -203,11 +203,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 12.212
+        "displacementPx": 5.149
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 1.107
+        "displacementPx": 0.467
       }
     }
   ],
@@ -240,5 +240,21 @@
     "relieved",
     "smug",
     "unimpressed"
-  ]
+  ],
+  "parallax": {
+    "rigSha256": "67a0f3b25ad0acb611819e63f05af3409101960adaf77514ffc5483de80b8242",
+    "turn": {
+      "achieved": {
+        "eyeShift": 0.1569,
+        "farEyeRatio": 0.7627,
+        "silhouetteRatio": 1
+      },
+      "clamped": [],
+      "strandOverlap": null
+    },
+    "folds": {
+      "poses": 837,
+      "offenders": []
+    }
+  }
 }

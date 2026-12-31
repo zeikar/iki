@@ -5,21 +5,21 @@
   },
   "partCount": 24,
   "parameterCount": 31,
-  "atlasBytes": 504192,
-  "modelBytes": 1051565,
-  "modelSha256": "a2d5b58324e51e3f60dbd47cc993c1899022f5ae7a36efeb792ee01ebeeda7ff",
+  "atlasBytes": 501788,
+  "modelBytes": 1524340,
+  "modelSha256": "070a10348567be3f166ce7d9a38569b195ec642213ac0d8d295d7c12ad34d666",
   "turn": {
     "achieved": {
-      "eyeShift": 0.141,
-      "farEyeRatio": 0.7623,
-      "silhouetteRatio": 1
+      "eyeShift": 0.321,
+      "farEyeRatio": 0.5932,
+      "silhouetteRatio": 0.9722
     },
     "clamped": [],
     "strandOverlap": null
   },
   "patches": null,
   "folds": {
-    "poses": 1345,
+    "poses": 1380,
     "offenders": []
   },
   "physics": [
@@ -177,11 +177,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 5.206
+        "displacementPx": 6.495
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 0.65
+        "displacementPx": 0.811
       }
     },
     {
@@ -203,11 +203,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 5.075
+        "displacementPx": 5.678
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.46
+        "displacementPx": 0.515
       }
     }
   ],
@@ -322,7 +322,7 @@
       "fills.body.neck": {
         "level": "warn",
         "pass": true,
-        "value": 0.444
+        "value": 0.739
       },
       "fills.hair_front.strands": {
         "level": "warn",
@@ -404,7 +404,7 @@
           "id": "body",
           "picture": 220400,
           "generated": 43490,
-          "fill": 4440,
+          "fill": 10060,
           "offset": [
             -0.35,
             -0.43,
@@ -456,6 +456,7 @@
           ]
         }
       ]
-    }
+    },
+    "rawNeckSha256": "549eb01a5e9db1635827b8f0fab26df05011f0916bf045a494d0989a5cd98ee9"
   }
 }

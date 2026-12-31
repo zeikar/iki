@@ -142,6 +142,7 @@ import {
   gridMesh,
   meshPoints,
   roundTo,
+  smoothstep,
   unionBoxes,
   type Box,
   type Cells,
@@ -164,17 +165,25 @@ import {
   type MouthRig,
 } from "./mouth";
 import { chinDrop, mouthPart, type MouthPart } from "./mouth-shape";
-import { bake, GRID_X, lattice, X_STOPS, Y_STOPS, type Lattice } from "./grid";
 import {
+  angleArc,
+  bake,
+  GRID_X,
+  lattice,
+  PROJECTED_STEP,
+  X_STOPS,
+  Y_STOPS,
+  type Lattice,
+} from "./grid";
+import {
+  blushField,
   chinSlide,
   earField,
   FACE_CELL_PX,
   faceCellPx,
   familyField,
   hairFrontBends,
-  hairSurfaced,
   neckField,
-  SIDE_ROOT_BLEND,
   sideRootBlend,
   type Field,
   type HairFrontGrid,
@@ -452,6 +461,7 @@ export function generateIkiFromLayerSet(
     : { given: new Set() };
   const turnOptions: GenerateOptions = hasNose ? options : {};
   const frameOptions = {
+    projected: plan.turn.angle > 0,
     headHalfWidth: targets.headHalfWidth,
     headEdges:
       targets.headHalfWidth !== undefined ? options.headEdges : undefined,
@@ -478,6 +488,11 @@ export function generateIkiFromLayerSet(
       .filter(has)
       .map((r) => [r, box(r)]),
   );
+  const hairTop = has("hair_front") ? box("hair_front").y1 : solveFrame.face.y1;
+  const shape =
+    plan.turn.angle > 0
+      ? measureHead(solveFrame, hairTop, has("hair_front"))
+      : undefined;
   const landmarks: Pick<
     TurnModel,
     | "boxes"
@@ -493,7 +508,7 @@ export function generateIkiFromLayerSet(
     noseAt: ctx.noseAt,
     noseTopY: ctx.noseBox?.y1,
     mouthAt: ctx.mouthAt,
-    hairTop: has("hair_front") ? box("hair_front").y1 : solveFrame.face.y1,
+    hairTop,
     // The field reads the grid the mesh is built on (the rebuilt frame below
     // differs only in the jaw's cut, which the grid does not read).
     hairFrontGrid: has("hair_front")
@@ -502,6 +517,7 @@ export function generateIkiFromLayerSet(
           solveFrame,
           boxes,
           cellsOf("hair_front", plan)!,
+          shape,
         )
       : undefined,
     crown:
@@ -510,16 +526,9 @@ export function generateIkiFromLayerSet(
         : undefined,
     // The parting's roll, the nape's lift and the optional surface use these rows.
     hairBackRows: has("hair_back")
-      ? backHairRows(box("hair_back"), solveFrame, plan)
+      ? backHairRows(box("hair_back"), solveFrame, plan, shape)
       : undefined,
-    shape:
-      plan.turn.angle > 0
-        ? measureHead(
-            solveFrame,
-            has("hair_front") ? box("hair_front").y1 : solveFrame.face.y1,
-            has("hair_front"),
-          )
-        : undefined,
+    shape,
   };
   const build = (q: Parameters<typeof buildTurn>[2]) =>
     buildTurn(solveFrame, landmarks, q, plan.profile.TURN);
@@ -590,8 +599,8 @@ export function generateIkiFromLayerSet(
           frame.neck !== undefined
             ? undefined
             : turn.projection === undefined
-              ? turn.face
-              : PROJECTED_NECK * turn.face,
+              ? (t) => turn.face * t ** 2
+              : (t) => PROJECTED_NECK * turn.face * smoothstep(0, 1, t),
         pivots: [...arms.values(), ...drawnArms.values()].map(
           (g) => g.shoulder,
         ),
@@ -617,6 +626,7 @@ export function generateIkiFromLayerSet(
         entries
           .filter((e) => swung.has(e.id))
           .map((e) => boxOfPixels(e.layer.bbox, canvas.width, canvas.height)),
+        turn.projection?.cos,
       )
     : undefined;
   if (hair !== undefined) physics = hairPhysics(roles, rigIds, hair);
@@ -702,7 +712,7 @@ export function generateIkiFromLayerSet(
       frame,
       byRole,
       plan,
-      landmarks.hairFrontGrid,
+      landmarks,
       lips,
       hair,
       bodyWarp && bodyLean(bodyWarp.sway),
@@ -763,7 +773,13 @@ export function generateIkiFromLayerSet(
             ...eyeSets.map((set) => paddedEyeBox(set.eyes[side].bbox, canvas)),
           ]);
     const cells = GRID_CELLS[family];
-    const l = lattice(area, cells.px, cells.min, cells.max);
+    const l = lattice(
+      area,
+      cells.px,
+      cells.min,
+      cells.max,
+      turn.projection ? PROJECTED_STEP : 0.1,
+    );
     grids.set(family, {
       lattice: l,
       keyforms: bake(l, familyField(turn, family)),
@@ -794,19 +810,20 @@ export function generateIkiFromLayerSet(
       continue;
     part.deformer = "headDeformer";
     if (part.mesh === undefined) continue;
-    const own = familyField(turn, family);
+    const own =
+      part.id === "blush_L" || part.id === "blush_R"
+        ? blushField(turn, box(part.id))
+        : familyField(turn, family);
     const fieldOf: (i: number) => Field =
-      part.id === "face" ? plateFields(turn, regionOf, own) : () => own;
+      part.id === "face"
+        ? plateFields(turn, regionOf, own, part.mesh, headStart)
+        : () => own;
     part.warps = [
       ...turnWarps(
         part.mesh,
         box(part.id),
         fieldOf,
-        // The roll lifts and drops the hair's points too.
-        hairSurfaced(turn) &&
-          (family === "hair_front" ||
-            family === "hair_back" ||
-            family === "hair_side"),
+        turn.projection !== undefined,
       ),
       ...(part.warps ?? []),
     ];
@@ -861,7 +878,12 @@ export function generateIkiFromLayerSet(
             canvas.height,
           );
           cover.deformer = "headDeformer";
-          cover.warps = turnWarps(cover.mesh!, b, () => face);
+          cover.warps = turnWarps(
+            cover.mesh!,
+            b,
+            () => face,
+            turn.projection !== undefined,
+          );
           coverParts.push(cover);
         }
       }
@@ -909,14 +931,6 @@ export function generateIkiFromLayerSet(
     const last = parts.map((p) => group.has(p.id)).lastIndexOf(true);
     parts.splice(last + 1, 0, built[i]);
   });
-  // Draw order is `order`, not the array's: written once over both kinds of
-  // insertion, and only when one happened, so a rig without either keeps its
-  // bytes.
-  if (eyeSets.length > 0 || entries.length > 0) {
-    parts.forEach((p, i) => {
-      p.order = i;
-    });
-  }
   if (entries.length > 0) writeOcclusion(entries, built, parts);
   if (bakes !== undefined) {
     bakeReports = applyBakes(bakes, parts, entries, {
@@ -927,6 +941,11 @@ export function generateIkiFromLayerSet(
     });
   }
   layNod?.({ canvas, axisX: frame.axisX, box, regionOf, entries });
+  if (eyeSets.length > 0 || entries.length > 0) {
+    parts.forEach((p, i) => {
+      p.order = i;
+    });
+  }
   const model: IkiModel = {
     version: IKI_FORMAT_VERSION,
     name: "auto-rigged",
@@ -1001,14 +1020,26 @@ function turnWarps(
   mesh: IkiMesh,
   b: Box,
   fieldOf: (i: number) => Field,
-  lifted = false,
+  projected: boolean,
 ): IkiWarp[] {
+  const turn = localWarp(P.AngleX, mesh, b, X_STOPS, ([x, y], v, i) => {
+    if (v === 0) return [0, 0];
+    return fieldOf(i)(x, y, v, 0);
+  });
+  // The two sides travel different distances. Like the eyes, carry the
+  // narrowing on the square of the angle, so the skin, ears and hair don't
+  // change speed abruptly as they pass through the front view.
+  if (projected) {
+    const [left, , right] = turn.keyforms;
+    turn.keyforms = GRID_X.map((value) => ({
+      value,
+      offsets: left.offsets.map((v, i) =>
+        roundTo(angleArc(v, right.offsets[i], value), 1e-4),
+      ),
+    }));
+  }
   return [
-    localWarp(P.AngleX, mesh, b, X_STOPS, ([x, y], v, i) => {
-      if (v === 0) return [0, 0];
-      const [dx, dy] = fieldOf(i)(x, y, v, 0);
-      return [dx, lifted ? dy : 0];
-    }),
+    turn,
     localWarp(P.AngleY, mesh, b, Y_STOPS, ([x, y], v, i) =>
       v === 0 ? [0, 0] : [0, fieldOf(i)(x, y, 0, v)[1]],
     ),
@@ -1016,14 +1047,15 @@ function turnWarps(
 }
 
 /** The plate's islands each on their own motion: the head on the plate's
- *  field, the ears lagging it, the neck still but for the shade under the
- *  chin. */
+ *  field, the ears lagging it, the neck planted at the collar. */
 function plateFields(
   turn: TurnModel,
   region: Region[],
   head: Field,
+  mesh: IkiMesh,
+  headStart: number,
 ): (i: number) => Field {
-  const ear = earField(turn);
+  const ear = earField(turn, mesh, headStart);
   const neck = neckField(turn);
   return (i) =>
     region[i] === "ear" ? ear : region[i] === "neck" ? neck : head;
@@ -1100,16 +1132,38 @@ function shutLashParts(
   ];
 }
 
+/** Where both layers draw the crown, sample the bend into its rim at
+ *  the same heights. Independent, evenly spaced rows put two different
+ *  chords across the bend and make a second outline on a deep nod. */
+function crownRows(ys: number[], shape?: HeadShape): number[] {
+  if (!shape) return ys;
+  const {
+    eyeY,
+    dome: { ry },
+  } = shape;
+  const top = eyeY + ry;
+  const gap = 0.015 * ry;
+  const band = [0.025, 0.06, 0.1]
+    .map((h) => top - h * ry)
+    .filter((y) => y < ys[0] - gap && y > ys[ys.length - 1] + gap);
+  if (!band.length) return ys;
+  const below = band[band.length - 1] - gap;
+  const rest = ys.filter((y, i) => i === 0 || y > top - gap || y < below);
+  return [...rest, ...band].sort((a, b) => b - a);
+}
+
 /** The back hair mesh's vertex rows, model y, top to bottom. */
 function backHairRows(
   b: Box,
   frame: HeadFrame,
   plan: ResolvedRigPlan,
+  shape?: HeadShape,
 ): number[] {
   const { cols, rows } = gridCells("hair_back", b, frame, plan);
-  return meshPoints(gridMesh(cols, rows), b)
+  const ys = meshPoints(gridMesh(cols, rows), b)
     .filter((_, i) => i % (cols + 1) === 0)
     .map(([, y]) => y);
+  return crownRows(ys, shape);
 }
 
 /** A role's own cells under the plan's turn, where it has any. */
@@ -1139,7 +1193,10 @@ function buildPart(
   frame: HeadFrame,
   byRole: Map<string, LayerInput>,
   plan: ResolvedRigPlan,
-  frontGrid: HairFrontGrid | undefined,
+  {
+    hairFrontGrid,
+    hairBackRows,
+  }: Pick<TurnModel, "hairFrontGrid" | "hairBackRows">,
   lips: MouthRig | undefined,
   hair: HairSwing | undefined,
   lean: number | undefined,
@@ -1176,9 +1233,19 @@ function buildPart(
     region = fm.region;
     headStart = fm.headStart;
   } else if (spec.role === "hair_front") {
-    mesh = columnMesh(b, frontGrid!);
+    mesh = columnMesh(b, hairFrontGrid!);
+  } else if (spec.role === "hair_back" && plan.turn.angle > 0) {
+    const { cols } = gridCells(spec.role, b, frame, plan);
+    const xs = Array.from(
+      { length: cols + 1 },
+      (_, i) => b.x0 + (bw(b) * i) / cols,
+    );
+    mesh = columnMesh(b, { xs, ys: hairBackRows! });
   } else if (spec.role === "hair_side_L" || spec.role === "hair_side_R") {
-    mesh = columnMesh(b, sideLockGrid(b, frame, spec.role));
+    mesh = columnMesh(
+      b,
+      sideLockGrid(b, frame, spec.role, plan.turn.angle > 0),
+    );
   } else if (
     lips !== undefined &&
     (isLipRole(spec.role) || isLipInsideRole(spec.role))
@@ -1436,7 +1503,12 @@ function buildPart(
     case "hair_side_R": {
       // On the bangs' springs and amplitude, attached where they hide its
       // root (`checkLayers` refuses a lock without them).
-      const { rootEnd, weight } = sideRootBlend(frame, spec.role, b);
+      const { rootEnd, weight } = sideRootBlend(
+        frame,
+        spec.role,
+        b,
+        plan.turn.angle > 0,
+      );
       const attach = { box: box("hair_front"), rootEnd };
       warps.push(
         lockSway(P.HairSwayX, mesh!, b, swayAmp, attach),
@@ -1479,6 +1551,7 @@ function hairFrontGrid(
   frame: HeadFrame,
   boxes: TurnModel["boxes"],
   cells: Cells,
+  shape?: HeadShape,
 ): HairFrontGrid {
   const px = Math.min(cells.px, meshScale("hair_front", frame));
   const cols = cellsFor(bw(b), px, cells.min, cells.max);
@@ -1498,9 +1571,9 @@ function hairFrontGrid(
     else if (near < 0) xs.push(x);
   }
   xs.sort((p, q) => p - q);
-  const ys = Array.from(
-    { length: rows + 1 },
-    (_, r) => b.y1 - (bh(b) * r) / rows,
+  const ys = crownRows(
+    Array.from({ length: rows + 1 }, (_, r) => b.y1 - (bh(b) * r) / rows),
+    shape,
   );
   // The cap's blend ramps out over the rows between its limit and the irises'
   // top pixel row's centre, so a coarse mesh gets rows strictly between them
@@ -1537,6 +1610,7 @@ function sideLockGrid(
   b: Box,
   frame: HeadFrame,
   role: "hair_side_L" | "hair_side_R",
+  projected: boolean,
 ): { xs: number[]; ys: number[] } {
   const cells = MESH_CELLS[role];
   const px = Math.min(cells.px, meshScale(role, frame));
@@ -1550,8 +1624,7 @@ function sideLockGrid(
     { length: rows + 1 },
     (_, r) => b.y1 - (bh(b) * r) / rows,
   );
-  const { rootEnd } = sideRootBlend(frame, role, b);
-  const end = rootEnd - SIDE_ROOT_BLEND * frame.hh;
+  const { rootEnd, end } = sideRootBlend(frame, role, b, projected);
   for (let i = 0; i <= BLEND_ROWS + 1; i++) {
     const y = rootEnd + ((end - rootEnd) * i) / (BLEND_ROWS + 1);
     if (

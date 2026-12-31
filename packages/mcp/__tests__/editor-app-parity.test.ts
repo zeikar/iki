@@ -9,7 +9,7 @@ import {
   type LayerInput,
   type TurnSolveReport,
 } from "@ikijs/editor";
-import { autoRigFromLayers } from "../src/tools";
+import { writeLayerRig, type AutoRigInput } from "../src/tools";
 import { decodePng } from "../src/node-images";
 // The editor app's import, by relative path: `sharp` resolves only from this
 // package, so this is the one place both hosts can be handed the same RGBA.
@@ -18,7 +18,9 @@ import { buildLayerInputs } from "../../../examples/editor/src/auto-rig-image";
 // Both auto-rig hosts decode differently — the editor app with a canvas, this
 // package with sharp — and must rig the same pixels the same way. Here the app
 // is handed exactly the RGBA sharp decoded, through a stubbed canvas, and its
-// rig is compared with the one auto_rig_from_layers writes.
+// rig is compared with the tool's full editable rig, before removing
+// transparent triangles and reducing the projection grids for playback.
+const editableRig = (input: AutoRigInput) => writeLayerRig(input, "editable");
 
 const CANVAS = 100;
 
@@ -254,7 +256,7 @@ describe("the editor app's layer import and auto_rig_from_layers", () => {
     const paths = await writeLayerSet(dir);
     const out = path.join(dir, "model.iki");
 
-    const result = await autoRigFromLayers({
+    const result = await editableRig({
       layers: paths.map((p) => ({ path: p })),
       outputPath: out,
     });
@@ -338,10 +340,10 @@ describe("the editor app's layer import and auto_rig_from_layers", () => {
 
     // The layers the tool hands the generator: what it measured.
     const generate = vi.spyOn(editor, "generateIkiFromLayerSet");
-    let result: Awaited<ReturnType<typeof autoRigFromLayers>>;
+    let result: Awaited<ReturnType<typeof editableRig>>;
     let toolLayers: LayerInput[] | undefined;
     try {
-      result = await autoRigFromLayers({
+      result = await editableRig({
         layers: paths.map((p) => ({ path: p })),
         outputPath: out,
       });
@@ -416,7 +418,7 @@ describe("the editor app's layer import and auto_rig_from_layers", () => {
     ];
     const out = path.join(dir, "model.iki");
 
-    const result = await autoRigFromLayers({
+    const result = await editableRig({
       layers: paths.map((p) => ({ path: p })),
       outputPath: out,
     });

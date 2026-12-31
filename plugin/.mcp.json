@@ -4,7 +4,7 @@
       "command": "npx",
       "args": ["-y", "@ikijs/mcp@^0.66.0"],
       "env": {
-        "IKI_PLUGIN": "iki@0.75.1"
+        "IKI_PLUGIN": "iki@0.76.0"
       }
     }
   }

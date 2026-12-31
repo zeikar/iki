@@ -152,6 +152,12 @@ function foldsAt({ model }: ReturnType<typeof rigOf>, ax: number): number[] {
   );
 }
 
+/** The rig plan and the frame options of each head motion. */
+const MOTIONS = [
+  ["projected", undefined, { projected: true }],
+  ["parallax", { turn: { angle: 0 } }, {}],
+] as const;
+
 const HEADS: [string, Head][] = [false, true].flatMap((neck) =>
   (
     [
@@ -199,22 +205,24 @@ describe("a face whose sides differ", () => {
   });
 
   it("finds the middle of an oval head, and of one with a tall ear", () => {
-    for (const neck of [false, true]) {
-      for (const [oval, earHalf] of [
-        [true, 36],
-        [true, 50],
-        [false, 58],
-      ] as const) {
-        // With a neck the tall ear starts in the plate's top fifth, where
-        // none is looked for.
-        if (neck && earHalf > 36) continue;
-        const rig = rigOf({ ears: [1], neck, oval, earHalf });
-        const at = `oval ${oval}, ear ${2 * earHalf}, neck ${neck}`;
-        const frame = buildHeadFrame(rig.layers, {});
-        expect.soft(frame.earOn(-1), at).toBeUndefined();
-        expect.soft(frame.earOn(1), at).toBeDefined();
-        expect.soft(Math.abs(frame.axisX), at).toBeLessThan(1);
-        expect.soft(lostShare(rig), at).toBeLessThan(0.005);
+    for (const [motion, plan, opts] of MOTIONS) {
+      for (const neck of [false, true]) {
+        for (const [oval, earHalf] of [
+          [true, 36],
+          [true, 50],
+          [false, 58],
+        ] as const) {
+          // With a neck the tall ear starts above the rows either motion
+          // looks for one in.
+          if (neck && earHalf > 36) continue;
+          const rig = rigOf({ ears: [1], neck, oval, earHalf }, plan);
+          const at = `${motion}, oval ${oval}, ear ${2 * earHalf}, neck ${neck}`;
+          const frame = buildHeadFrame(rig.layers, opts);
+          expect.soft(frame.earOn(-1), at).toBeUndefined();
+          expect.soft(frame.earOn(1), at).toBeDefined();
+          expect.soft(Math.abs(frame.axisX), at).toBeLessThan(1);
+          expect.soft(lostShare(rig), at).toBeLessThan(0.005);
+        }
       }
     }
   });
@@ -232,11 +240,26 @@ describe("a face whose sides differ", () => {
               x < 0 &&
               x > -120 - reach * (1 - Math.max(0, (y - 230) / slope));
             const { layers } = rigOf({ ears: [1], neck, extra: lobe, eyes });
-            const frame = buildHeadFrame(layers, {});
-            const at = `neck ${neck}, slope ${slope}, reach ${reach}, eyes ${eyes}`;
-            expect.soft(!frame.earOn(1) === !frame.earOn(-1), at).toBe(true);
-            expect.soft(Math.abs(frame.axisX), at).toBeLessThan(4);
+            for (const [motion, , opts] of MOTIONS) {
+              const frame = buildHeadFrame(layers, opts);
+              const at = `${motion}, neck ${neck}, slope ${slope}, reach ${reach}, eyes ${eyes}`;
+              expect.soft(!frame.earOn(1) === !frame.earOn(-1), at).toBe(true);
+              expect.soft(Math.abs(frame.axisX), at).toBeLessThan(4);
+            }
           }
+  });
+
+  it("keeps a pair whose one side also juts out over its ear", () => {
+    // A strip of temple on the left, ending just over the ear. Only that
+    // side's own rows show it as a step: a half-width halves it.
+    const temple: Inside = (x, y) =>
+      y > 184 && y < 205 && x < 0 && x > -128 - (8 * (y - 184)) / 21;
+    const { layers } = rigOf({ ears: [-1, 1], extra: temple });
+    for (const [, , opts] of MOTIONS) {
+      const frame = buildHeadFrame(layers, opts);
+      expect(frame.earOn(-1)).toBeDefined();
+      expect(frame.earOn(-1)).toBe(frame.earOn(1));
+    }
   });
 
   it("finds a lone ear whose lobe slopes back to the cheek", () => {
@@ -246,8 +269,12 @@ describe("a face whose sides differ", () => {
         y < 244 + slope &&
         x > 0 &&
         x < 120 + 50 * (1 - Math.max(0, (y - 244) / slope));
-      const rig = rigOf({ ears: [], neck: true, extra: lobe });
-      expect.soft(lostShare(rig), `slope ${slope}`).toBeLessThan(0.005);
+      for (const [motion, plan] of MOTIONS) {
+        const rig = rigOf({ ears: [], neck: true, extra: lobe }, plan);
+        expect
+          .soft(lostShare(rig), `${motion}, slope ${slope}`)
+          .toBeLessThan(0.005);
+      }
     }
   });
 
@@ -276,6 +303,47 @@ describe("a face whose sides differ", () => {
     }
   });
 
+  it("leaves a tilted cheek whole when the crown extends past the ear", () => {
+    for (const tilt of [-15, -11, 11, 15]) {
+      for (const side of [-1, 1] as const) {
+        const rig = rigOf({ ears: [side], tilt });
+        const frame = buildHeadFrame(rig.layers, { projected: true });
+        const at = `ear ${side}, tilt ${tilt}`;
+        expect.soft(frame.earOn(side), at).toBeDefined();
+        expect.soft(frame.earOn(side === 1 ? -1 : 1), at).toBeUndefined();
+        expect.soft(lostShare(rig), at).toBeLessThan(0.006);
+      }
+    }
+  });
+
+  it("keeps the bare crown and cheeks of a tilted head open on a full turn", () => {
+    const heads: Head[] = [
+      ...[-12, -8, 8, 12].map((tilt) => ({ ears: [], tilt })),
+      { ears: [-1], tilt: -4 },
+      { ears: [-1], tilt: -11, oval: true },
+      { ears: [1], tilt: 4 },
+      { ears: [1], tilt: 11, oval: true },
+    ];
+    for (const head of heads) {
+      const rig = rigOf(head);
+      expect.soft(lostShare(rig), JSON.stringify(head)).toBeLessThan(0.006);
+      const { model } = rig;
+      const { indices } = model.parts.find((p) => p.id === "face")!.mesh!;
+      const rest = signedAreas(landVertices(model, "face"), indices);
+      for (const ax of [-30, 30]) {
+        for (const ay of [-30, 0, 10, 20, 30]) {
+          const pose = { ...X30(ax), ParamAngleY: ay };
+          const areas = signedAreas(landVertices(model, "face", pose), indices);
+          const ratio = Math.min(...areas.map((a, i) => a / rest[i]));
+          expect(
+            ratio,
+            `${JSON.stringify(head)} at ${ax}, ${ay}`,
+          ).toBeGreaterThan(0.1);
+        }
+      }
+    }
+  });
+
   it("covers a tilted head and turns it unfolded", () => {
     for (const neck of [false, true])
       for (const ears of [[-1, 1], [1]] as Head["ears"][])
@@ -297,18 +365,20 @@ describe("a face whose sides differ", () => {
 
 describe("the chin's tip", () => {
   it("keeps the tip of a pointed chin, on the axis or beside it", () => {
-    // Off the axis only where the sides are read apart: a pair's cut is
-    // mirrored about it.
+    // Off the axis only where the sides are read apart: in parallax a pair's
+    // cut is mirrored about it.
     for (const [ears, point] of [
       [[-1, 1], 0],
       [[1], 0],
       [[1], 7],
       [[1], -13],
     ] as [Head["ears"], number][]) {
-      const rig = rigOf({ ears, point });
-      expect
-        .soft(lostShare(rig, 412), `ears ${ears}, point ${point}`)
-        .toBeLessThan(0.02);
+      for (const [motion, plan] of MOTIONS) {
+        const rig = rigOf({ ears, point }, plan);
+        expect
+          .soft(lostShare(rig, 412), `${motion}, ears ${ears}, point ${point}`)
+          .toBeLessThan(0.02);
+      }
     }
   });
 });

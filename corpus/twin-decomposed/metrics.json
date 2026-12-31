@@ -3,23 +3,55 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 30,
-  "parameterCount": 33,
-  "atlasBytes": 1029394,
-  "modelBytes": 3004285,
-  "modelSha256": "d587d6810418d3591de5c22054a617627c79acec65e5bd482613d6ac6355b630",
+  "partCount": 33,
+  "parameterCount": 35,
+  "atlasBytes": 1018390,
+  "modelBytes": 4040827,
+  "modelSha256": "94b7d2b2d43ec0813653d092f99cc71287ea910262f318ee98c2172a0876810a",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2066,
-      "farEyeRatio": 0.7617,
-      "silhouetteRatio": 1.0105
+      "eyeShift": 0.3723,
+      "farEyeRatio": 0.5807,
+      "silhouetteRatio": 1.0477
     },
     "clamped": [],
-    "strandOverlap": null
+    "strandOverlap": null,
+    "hairSide": {
+      "right": {
+        "role": "hair_side_L",
+        "cover": {
+          "deg": 30,
+          "px": 10.02,
+          "y": 154.5,
+          "rest": 0.175
+        },
+        "tail": {
+          "deg": 15,
+          "eyeToLock": -0.145,
+          "lashToLock": -0.145,
+          "eyeToPlate": 6.399
+        }
+      },
+      "left": {
+        "role": "hair_side_R",
+        "cover": {
+          "deg": -30,
+          "px": 8.041,
+          "y": 162.5,
+          "rest": 0.104
+        },
+        "tail": {
+          "deg": -15,
+          "eyeToLock": -0.28,
+          "lashToLock": -0.28,
+          "eyeToPlate": 2.067
+        }
+      }
+    }
   },
   "patches": null,
   "folds": {
-    "poses": 837,
+    "poses": 876,
     "offenders": []
   },
   "physics": [
@@ -33,6 +65,8 @@
       "kind": "ok",
       "why": null,
       "drives": [
+        "hair_side_L",
+        "hair_side_R",
         "hair_front"
       ],
       "step": {
@@ -58,6 +92,8 @@
       "kind": "ok",
       "why": null,
       "drives": [
+        "hair_side_L",
+        "hair_side_R",
         "hair_front"
       ],
       "step": {
@@ -183,11 +219,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 18.388
+        "displacementPx": 18.555
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 2.297
+        "displacementPx": 2.318
       }
     },
     {
@@ -209,11 +245,68 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 18.676
+        "displacementPx": 17.66
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 1.693
+        "displacementPx": 1.601
+      }
+    },
+    {
+      "id": "hairSideWave",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairSideWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_side_L",
+        "hair_side_R"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -5.793,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 31.304
+      },
+      "idle": {
+        "peak": 1.851,
+        "displacementPx": 10.003
+      }
+    },
+    {
+      "id": "hairSideLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairSideLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_side_L",
+        "hair_side_R"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.727,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 34.889
+      },
+      "idle": {
+        "peak": 0.428,
+        "displacementPx": 2.606
       }
     }
   ],
@@ -250,41 +343,41 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 1131,
+    "poses": 1192,
     "parts": [
       {
         "id": "tail_R",
         "ok": false,
         "folds": {
-          "ratio": 0.943,
-          "pose": "ParamAngleZ=30 ParamHairBackWave=20"
+          "ratio": 0.775,
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
         },
-        "tiePx": 1.725,
+        "tiePx": 2.721,
         "slide": {
-          "px": 1.725,
-          "onAnchorPx": 0.708
+          "px": 3.566,
+          "onAnchorPx": 0.859
         },
         "exposed": {
           "hiddenPx": 3063,
-          "noTurnPx2": 495,
-          "turningPx2": 495
+          "noTurnPx2": 574,
+          "turningPx2": 785
         },
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              9.257,
-              9.256
+              15.471,
+              15.172
             ],
-            "travel": 33.903
+            "travel": 43.778
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              13.866,
-              7.668
+              0.447,
+              3.234
             ],
-            "travel": 21.533
+            "travel": 2.787
           },
           {
             "param": "ParamAngleZ",
@@ -324,35 +417,35 @@
         "id": "tail_L",
         "ok": false,
         "folds": {
-          "ratio": 0.947,
-          "pose": "ParamAngleZ=30 ParamHairBackWave=20"
+          "ratio": 0.779,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
         },
-        "tiePx": 1.724,
+        "tiePx": 2.434,
         "slide": {
-          "px": 1.725,
-          "onAnchorPx": 0.708
+          "px": 3.596,
+          "onAnchorPx": 1.104
         },
         "exposed": {
           "hiddenPx": 2867,
           "noTurnPx2": 630,
-          "turningPx2": 548
+          "turningPx2": 721
         },
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              9.257,
-              9.256
+              16.897,
+              17.226
             ],
-            "travel": 33.903
+            "travel": 47.359
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              13.866,
-              7.668
+              1.091,
+              3.117
             ],
-            "travel": 21.534
+            "travel": 2.026
           },
           {
             "param": "ParamAngleZ",
@@ -376,12 +469,12 @@
               30.519,
               30.519
             ],
-            "travel": 61.037
+            "travel": 61.038
           },
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              19.117,
+              19.116,
               19.117
             ],
             "travel": 38.233
@@ -396,7 +489,7 @@
       "stack": {
         "level": "fail",
         "pass": true,
-        "value": 0.00038
+        "value": 0.00031
       },
       "seeds": {
         "level": "fail",
@@ -411,12 +504,12 @@
       "eye.L": {
         "level": "warn",
         "pass": true,
-        "value": 0.178
+        "value": 0.195
       },
       "iris.L": {
         "level": "warn",
         "pass": true,
-        "value": 0.88
+        "value": 0.875
       },
       "opening.R": {
         "level": "fail",
@@ -426,7 +519,7 @@
       "eye.R": {
         "level": "warn",
         "pass": true,
-        "value": 0.136
+        "value": 0.157
       },
       "iris.R": {
         "level": "warn",
@@ -436,22 +529,22 @@
       "brow.L": {
         "level": "warn",
         "pass": true,
-        "value": 777
+        "value": 790
       },
       "browBand.L": {
         "level": "warn",
         "pass": true,
-        "value": 0.028
+        "value": 0.029
       },
       "brow.R": {
         "level": "warn",
         "pass": true,
-        "value": 888
+        "value": 893
       },
       "browBand.R": {
         "level": "warn",
         "pass": true,
-        "value": 0.002
+        "value": 0.001
       },
       "mouth": {
         "level": "fail",
@@ -468,10 +561,20 @@
         "pass": true,
         "value": 0
       },
+      "fills.face.sideHair": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
       "fills.hair_back.shell": {
         "level": "warn",
         "pass": true,
-        "value": 0.637
+        "value": 0.271
+      },
+      "fills.hair_back.sideHair": {
+        "level": "warn",
+        "pass": true,
+        "value": 0.973
       },
       "fills.custom.tail_R.root": {
         "level": "warn",
@@ -501,7 +604,17 @@
       "fills.body.neck": {
         "level": "warn",
         "pass": true,
-        "value": 0.763
+        "value": 0.893
+      },
+      "fills.hair_side_L.root": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "fills.hair_side_R.root": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
       },
       "fills.hair_front.strands": {
         "level": "warn",
@@ -512,6 +625,16 @@
         "level": "warn",
         "pass": true,
         "value": 0.981
+      },
+      "sideHair.L": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
+      },
+      "sideHair.R": {
+        "level": "warn",
+        "pass": true,
+        "value": 0
       },
       "pockets": {
         "level": "warn",
@@ -526,17 +649,17 @@
       "decomposition.coverage": {
         "level": "warn",
         "pass": true,
-        "value": 0.0256
+        "value": 0.0243
       },
       "decomposition.hair_back.hole": {
         "level": "warn",
         "pass": true,
-        "value": 0.0384
+        "value": 0.0148
       },
       "decomposition.hair_back.below": {
         "level": "warn",
         "pass": false,
-        "value": 0.1171
+        "value": 0.1401
       },
       "decomposition.face.features": {
         "level": "warn",
@@ -551,13 +674,13 @@
         "dy": 0,
         "correlation": 0.9338
       },
-      "uncovered": 0.0249,
+      "uncovered": 0.0235,
       "layers": [
         {
           "id": "hair_back",
-          "picture": 55850,
-          "generated": 205000,
-          "fill": 19100,
+          "picture": 55800,
+          "generated": 199600,
+          "fill": 13980,
           "offset": [
             -0.12,
             0.12,
@@ -566,7 +689,7 @@
         },
         {
           "id": "tail_R",
-          "picture": 142800,
+          "picture": 143300,
           "generated": 30000,
           "fill": 785,
           "offset": [
@@ -577,7 +700,7 @@
         },
         {
           "id": "tail_L",
-          "picture": 142100,
+          "picture": 142700,
           "generated": 30680,
           "fill": 689,
           "offset": [
@@ -590,7 +713,7 @@
           "id": "body",
           "picture": 337700,
           "generated": 3926,
-          "fill": 18250,
+          "fill": 43130,
           "offset": [
             0.13,
             0.16,
@@ -599,28 +722,29 @@
         },
         {
           "id": "face",
-          "picture": 113900,
-          "generated": 72640,
-          "fill": 26420,
+          "picture": 114300,
+          "generated": 72880,
+          "fill": 25950,
           "offset": [
-            -1.59,
-            -2.29,
-            -1.9
+            -1.66,
+            -2.44,
+            -2.07
           ]
         },
         {
           "id": "hair_front",
-          "picture": 107500,
+          "picture": 99310,
           "generated": 0,
-          "fill": 2812,
+          "fill": 2582,
           "offset": [
-            -0.26,
-            0.82,
-            0.44
+            -0.33,
+            0.48,
+            0.24
           ]
         }
       ]
-    }
+    },
+    "rawNeckSha256": "49b1e48df83082c08a99bcc964cb2e85dd947735402ac6149a3c9cfae7479fc6"
   },
   "eyeSets": {
     "lifts": [
@@ -630,26 +754,26 @@
           "scale": 1,
           "dx": 0,
           "dy": 0,
-          "correlation": 0.9789
+          "correlation": 0.9788
         },
         "colourOffset": [
           -1,
           1,
           -1
         ],
-        "outsideChangedShare": 0.002931,
+        "outsideChangedShare": 0.002898,
         "sides": {
           "L": {
             "window": [
-              561,
-              305,
-              787,
-              516
+              562,
+              309,
+              788,
+              515
             ],
-            "region": 13210,
-            "dropped": 15,
+            "region": 12720,
+            "dropped": 19,
             "eyePx": 2789,
-            "coverPx": 18520,
+            "coverPx": 18320,
             "eyeBox": [
               605,
               369,
@@ -657,23 +781,23 @@
               445
             ],
             "regionOnWindowEdge": 0,
-            "changedShare": 0.1775,
+            "changedShare": 0.1818,
             "edgeStep": {
-              "mean": 0.07647,
-              "max": 61.07
+              "mean": 0.0593,
+              "max": 38.64
             }
           },
           "R": {
             "window": [
-              308,
+              307,
               306,
               539,
               516
             ],
-            "region": 13110,
-            "dropped": 158,
-            "eyePx": 2842,
-            "coverPx": 18480,
+            "region": 13150,
+            "dropped": 160,
+            "eyePx": 2843,
+            "coverPx": 18530,
             "eyeBox": [
               388,
               370,
@@ -681,10 +805,10 @@
               446
             ],
             "regionOnWindowEdge": 0,
-            "changedShare": 0.1702,
+            "changedShare": 0.1695,
             "edgeStep": {
-              "mean": 0.1546,
-              "max": 69.88
+              "mean": 0.1314,
+              "max": 68.97
             }
           }
         },
@@ -718,9 +842,9 @@
         "covers": {
           "L": {
             "x": 596,
-            "y": 340,
+            "y": 343,
             "w": 170,
-            "h": 142
+            "h": 139
           },
           "R": {
             "x": 335,

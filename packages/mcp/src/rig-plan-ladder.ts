@@ -701,8 +701,12 @@ async function ladder(input: LadderInput): Promise<LadderResult> {
     // Read at every value: `turnTargets.eyeShift` fits `turn.angle` only once
     // the angle is over 0.
     if (cue !== undefined) {
+      if (cue === "rigPlan.turn.angle")
+        throw new AutoRigInputError(
+          `${field.path} is without effect under ${cue}. Set ${cue} to 0 to compare parallax settings, or ladder another field`,
+        );
       throw new AutoRigInputError(
-        `${field.path} is ${cue.startsWith("rigPlan.") ? "without effect under" : "fitted by"} ${cue} on this layer set, so every value rigs the same model; drop that to ladder it, or ladder another field`,
+        `${field.path} is fitted by ${cue} on this layer set, so every value rigs the same model; drop that to ladder it, or ladder another field`,
       );
     }
     rigs.push(rigged);

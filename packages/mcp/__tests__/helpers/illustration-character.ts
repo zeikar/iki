@@ -596,6 +596,8 @@ export interface CharacterOptions {
   eyes?: { L?: EyeStyle; R?: EyeStyle };
   /** NECK_TIPS. */
   neckTips?: boolean;
+  /** A thin strip of light inside the right edge of the neck. */
+  neckHighlight?: boolean;
   /** CHIN_SHADOW. */
   chinShadow?: boolean;
   /** OVER_BODY_STRAND. */
@@ -737,6 +739,9 @@ function shapes(
     [ellipse(262, 280, 30, 30), c.ribbon, true],
     [ellipse(838, 280, 30, 30), c.ribbon, true],
     [rect(495, 560, 605, 800), c.skinShadow, true],
+    ...(o.neckHighlight
+      ? [[rect(594, 560, 603, 800), c.skin, false] as [Inside, RGB, boolean]]
+      : []),
     ...(o.chinShadow
       ? [
           [

@@ -16,6 +16,7 @@
  * ParamAngleY they are asked for.
  */
 
+import { angleArc } from "./grid";
 import type { TurnModel } from "./fields";
 import { outerEdge, type HeadFrame } from "./head";
 import { clamp, cx, DEG, smoothstep, type Box } from "./layout";
@@ -27,8 +28,9 @@ import { clamp, cx, DEG, smoothstep, type Box } from "./layout";
 const SHAPE = {
   /** How far out each surface lies, over the head's radius. */
   nose: 1.25,
+  mouth: 0.92,
   /** How much of the nose's lead the skin under it takes. */
-  noseSkin: 0.5,
+  noseSkin: 0.6,
   front: 1.06,
   /** The face is flatter than the head: the radius its eyes narrow round. */
   eyes: 1.35,
@@ -49,44 +51,38 @@ const SHAPE = {
   /** How far the hair's outline goes back beside the cheeks, over R·sin: it
    *  hangs from behind the head's axis, so the side the face turns to goes in
    *  and the other comes out a little. */
-  edgeFar: 0.4,
+  edgeFar: 0.35,
   edgeNear: 0.1,
   /** The near ear's outer edge travels this share of its root's way: the ear
    *  comes round with the side of the head. */
   earNear: 0.7,
-  /** A neck the body paints follows the plate this much: it holds under the
-   *  turning head. */
-  neck: 0.1,
-  /** The far lock's width at a full turn, and how much of its motion a lock
-   *  loses hanging 0.9 hh below the chin. */
-  lockFar: 0.85,
+  /** Fraction of the face's lateral travel at the top of a neck one
+   *  eye-to-chin distance high. Shorter necks lean through the same angle. */
+  neck: 0.36,
+  /** How much of its motion a lock loses hanging 0.9 hh below the chin. */
   lockHang: 0.45,
   /** The row the head nods about, hh under the eyes: the ears'. */
   pivot: 0.31,
   /** How much of the tip a rotation has (`HeadNod.tip`) the head takes. All
    *  of it, the eyes rock from side to side as a head looks around below the
    *  level. */
-  tip: 0.4,
+  tip: 0.45,
   /** Looking up goes this share of the angle looking down does. */
-  up: 0.72,
+  up: 0.88,
   /** How far forward the nose and the mouth stand on a nod: less than on a
    *  turn, or looking down the nose lands on the mouth and both on the chin. */
-  noseNod: 1.1,
-  mouthNod: 0.9,
+  noseNod: 1.08,
+  mouthNod: 0.88,
   /** How much of the way back to the axis the face's side outline falls
    *  looking down. Looking up it is the head's own side, which holds; looking
    *  down that leaves a narrow wedge, so the cheeks come some way too. */
-  cheekDown: 0.6,
+  cheekDown: 0.55,
   /** How much of an eye's and a brow's slant away from the viewer a nod
    *  shows, tilting it: more reads as a frown. */
   slant: 0.4,
-  /** How the bangs' way fades from the eye row to the hair's top. Looking down
-   *  by this much of the height's cube and the rest of its 12th power: the
-   *  bangs come as one piece, parting and all, and the short strands over the
-   *  parting take the stretch. The 12th power alone folds bangs that widen
-   *  over a bare temple. Looking up by a power of the height: a steeper curve
-   *  folds the crown. */
-  crownDown: 0.6,
+  /** On a short dome start holding the bangs earlier, or those widening
+   *  over a bare temple fold. Looking up, too steep a curve folds the crown. */
+  crownDown: 0.4,
   crownUp: 1.5,
   /** How far behind the head's axis the hair at the nape hangs, over the
    *  head's radius: it rises as the face goes down. */
@@ -101,9 +97,9 @@ export const ANGLE_MAX = 45;
 const FOLLOW_MAX = 1.2;
 /** The turn the profile's feature tilts are sized for, degrees. */
 const TILT_ANGLE = 28;
-/** Where a hair row's near side leaves the circle, over its radius: past it
- *  the circle runs off steeper than a mesh can follow. */
-const NEAR_FROM = -0.8;
+/** Where a hair row's near side leaves the circle, over its radius.
+ *  Stop following the steep tangent before it pulls a temple lock wide. */
+const NEAR_FROM = -0.6;
 
 /** The least an eye or a brow narrows to, over its width at rest. */
 const WIDTH_MIN = 0.2;
@@ -120,6 +116,8 @@ export interface HeadShape {
   radius: number;
   /** The plate's half-width on row y, evened out. */
   half(y: number): number;
+  /** The drawn lower outline, when the face ends at the jaw. */
+  jaw?: HeadFrame["jaw"];
   /** Whether hair hangs over the forehead. */
   bangs: boolean;
   /** The hair's dome over the eye row: its half-width there and its height. */
@@ -141,16 +139,18 @@ export interface Projection {
   skin(x: number, y: number, s: number): number;
   front(x: number, y: number, s: number): number;
   back(x: number, y: number, s: number): number;
+  /** Vertical travel shared by the front and back of the crown on a turn. */
+  roll(x: number, y: number, s: number): number;
   /** A side lock hanging beside the face, `x0` its centre. */
   lock(x: number, x0: number, y: number, s: number): number;
 }
 
-/** The outer edge's share of its root's motion: the near ear's on a turn, both
- *  ears' on a nod. */
+/** The near ear's outer edge as a share of its root's travel on a turn. */
 export const PROJECTED_EAR_NEAR = SHAPE.earNear;
 /** How far a neck the body paints leans after the plate, over its travel. */
 export const PROJECTED_NECK = SHAPE.neck;
 
+const DOME_MIN = 1.3;
 const HAIR = ["hair_front", "hair_back"] as const;
 
 /** The hair's outer edge on `side`, row y, px from the axis: 0 where neither
@@ -215,7 +215,9 @@ export function measureHead(
       break;
     }
   }
-  const ry = top - eyeY;
+  // A crop through the bangs gives a lower bound on skull height. Treating
+  // a short fringe as the whole dome pinches its corners on a diagonal.
+  const ry = Math.max(DOME_MIN * radius, top - eyeY);
   let along = 0;
   let square = 0;
   for (let y = top - 4.5; y > eyeY + 0.45 * hh; y--) {
@@ -250,6 +252,7 @@ export function measureHead(
     hh,
     radius,
     half,
+    jaw: frame.jaw,
     bangs,
     dome: { rx, ry },
     outline(side, y) {
@@ -269,8 +272,8 @@ export function measureHead(
  * before its paint ends, so from the point where the line of sight to that
  * end grazes it the row runs straight there and holds: what would pass behind
  * is squeezed against the outline instead, and no cell loses all its width.
- * On the near side the row is drawn out toward its held outline, by no more
- * than `1 + sin` of its width at rest. The far end goes back by `far` px, as
+ * On the near side let the edge slide in over the back hair, limiting the
+ * stretch to `1 + 0.6 sin`. The far end goes back by `far` px, as
  * the hair's outline does (`edge`).
  */
 function rotateRow(
@@ -290,7 +293,7 @@ function rotateRow(
   const slope = (v: number) => cos - (sin * v) / Math.sqrt(1 - v * v);
   if (t < NEAR_FROM) {
     const start = at(NEAR_FROM);
-    const steep = Math.min(1 + sin, (start + end) / (NEAR_FROM + end));
+    const steep = Math.min(1 + 0.6 * sin, (start + end) / (NEAR_FROM + end));
     const v = Math.max(t, -end);
     return r * (start + steep * (v - NEAR_FROM) - v);
   }
@@ -311,6 +314,8 @@ function rotateRow(
  *  how far out the hair reaches and where the bangs hold. */
 function hairRows(shape: HeadShape) {
   const { axisX, eyeY, dome } = shape;
+  // At a cut top the last painted row says little about the curvature.
+  const fit = smoothstep(DOME_MIN, 1.75, dome.ry / shape.radius);
   const height = (y: number) => clamp((y - eyeY) / dome.ry, 0, 1);
   const round = (y: number) => Math.sqrt(Math.max(0.01, 1 - height(y) ** 2));
   const width = (y: number) => dome.rx * round(y);
@@ -318,13 +323,28 @@ function hairRows(shape: HeadShape) {
   // there, wherever the drawing strays from the dome.
   const reach = (x: number, y: number) => {
     const w = width(y);
-    return clamp(shape.outline(x < axisX ? -1 : 1, y), 0.8 * w, 1.03 * w);
+    return (
+      w +
+      fit * (clamp(shape.outline(x < axisX ? -1 : 1, y), 0.8 * w, 1.03 * w) - w)
+    );
   };
   // Where a row of the bangs holds: over the crown they draw the outline, lower
   // down the dome does.
   const held = (x: number, y: number) =>
     width(y) + (reach(x, y) - width(y)) * smoothstep(0.1, 0.5, height(y));
-  return { height, round, reach, held };
+  const cap = (y: number) => fit * smoothstep(0.3, 0.8, height(y));
+  return { height, round, reach, held, fit, cap };
+}
+
+/** A flat-bottomed plate has no projecting tip to round. */
+function jawTaper(shape: HeadShape, eyeWidth: number): number {
+  return 1 - smoothstep(0.5, 1, shape.half(shape.chinY) / eyeWidth);
+}
+
+/** Ease into the cheek independently towards the rim and the pivot.
+ *  A hard corner where the two fades meet puts a ridge across the jaw. */
+function jawWeight(across: number, up: number): number {
+  return smoothstep(1, 0.6, across) * smoothstep(1 - SHAPE.pivot, 0.3, up);
 }
 
 /** The head turned by `angle` degrees, the bangs by `follow` times that. */
@@ -337,9 +357,14 @@ export function projectHead(
   const turnBy = (k: number) => clamp(angle * k, 0, ANGLE_MAX) * DEG;
   const sin = Math.sin(turnBy(1));
   const cos = Math.cos(turnBy(1));
-  const { height, round, reach, held } = hairRows(shape);
+  const { height, round, reach, held, fit, cap } = hairRows(shape);
   // The bangs lie on the head's sphere, the hair's outline out past it.
-  const hairRadius = (y: number) => radius * SHAPE.front * round(y);
+  const hairRadius = (y: number) =>
+    radius *
+    SHAPE.front *
+    (0.75 + 0.25 * fit) *
+    round(y) *
+    ((1 - 0.25 * sin ** 4) * (1 - 0.5 * height(y) ** 4));
   // A head cut to the most it turns still takes the bangs whole, whatever the
   // division rounds to.
   const bangs = Math.min(follow, FOLLOW_MAX, Math.max(1, ANGLE_MAX / angle));
@@ -352,54 +377,84 @@ export function projectHead(
   // close to the head has only so far to go in: past the head's own side the
   // bangs' far side would turn over.
   const room = Math.max(0, dome.rx - SHAPE.front * radius);
-  const most = Math.min(radius * sin, (0.5 * room) / SHAPE.edgeFar);
+  const most = Math.min(radius * sin, (0.5 * cos * room) / SHAPE.edgeFar);
   const edge = (y: number) =>
     most * (1 - smoothstep(eyeY - 0.6 * hh, eyeY + 1.1 * hh, y)) * hangs(y);
-  const front = (x: number, y: number, s: number) =>
-    rotateRow(
+  // Both layers can draw the very same hair at the top. Roll that strip
+  // together along the dome. Holding the tip still would shear the parting
+  // between a stationary crown and the moving fringe.
+  const turn = sinHair / (1 + sinHair ** 2);
+  const sweep = (x: number, y: number) =>
+    0.5 *
+    radius *
+    turn *
+    smoothstep(0.35, 1, height(y)) *
+    smoothstep(1, 0.35, Math.abs(x - axisX) / dome.rx);
+  const crown = (x: number, y: number, below: number) => {
+    const w = held(x, y);
+    const u = clamp((x - axisX) / w, -1, 1);
+    // Only the inside passes under the outline. The slope of this
+    // profile stays bounded at both temples, even on a narrow row.
+    const a = turn * Math.sqrt(1 - height(y) ** 2);
+    const slide = (a * w * (1 - u * u)) / (1 + u * u);
+    return below + cap(y) * (sweep(x, y) + slide - below);
+  };
+  const front = (x: number, y: number, s: number) => {
+    const dx = rotateRow(
       s * (x - axisX),
-      hairRadius(y),
+      hairRadius(y) * (1 - 0.3 * smoothstep(eyeY, chinY - 0.5 * hh, y)),
       held(x, y),
       sinHair,
       cosHair,
       SHAPE.edgeFar * edge(y),
     );
+    return crown(x, y, dx);
+  };
   // The face's roundness, one curve for all its rows: the middle of the eye
   // row lies on the head's sphere, its outlines where the cheeks stand.
   const wide = Math.max(1, shape.half(eyeY));
-  const falls = (u: number) =>
-    (1 - SHAPE.cheek) * radius * sin * Math.min(1, u / wide) ** 2;
+  const taper = jawTaper(shape, wide);
+  const chinLead = (SHAPE.chin - SHAPE.cheek) * taper;
+  const falls = (u: number) => {
+    const d = Math.min(1, u / wide);
+    return (1 - SHAPE.cheek) * radius * sin * d ** 2 * (1 + (1 - d) / 3);
+  };
   const skin = (x: number, y: number, s: number) => {
-    // A row of the face stands forward of the head's axis, the chin's most:
-    // turned, its outline is as wide as before and goes by what it stands
-    // forward, so the jaw line keeps its curve on both sides. What is between
-    // the outlines goes further, by one curve for every row: one of each row's
-    // own width changes so fast down a shallow jaw that the mesh's cells show
-    // on the jaw line.
+    // Start both outlines at the row's depth. Between them the skin
+    // goes further, by the same curve across all rows.
     const w = Math.max(1, shape.half(y));
     const u = s * (x - axisX);
     const t = clamp(u / w, -1, 1);
     const up = Math.max(0, y - chinY) / hh;
-    const forward =
-      SHAPE.cheek + (SHAPE.chin - SHAPE.cheek) * Math.exp(-up / SHAPE.jawFade);
+    const forward = SHAPE.cheek + chinLead * Math.exp(-up / SHAPE.jawFade);
     // Level with the eyes the near half goes further than the far one.
-    const lean = SHAPE.lean * (1 - cos) * smoothstep(0.3, 0.7, up);
+    const lean = 0.5 * SHAPE.lean * sin * sin * smoothstep(0.3, 0.7, up);
+    // A tilted crown can end in a very narrow row. Holding its far edge
+    // back by a full temple's travel would turn that row inside out.
     const holds =
       SHAPE.farHold *
       SHAPE.cheek *
-      smoothstep(0.5, 1, up) *
+      Math.min(1, w / wide) *
+      smoothstep(0.5, 1.15, up) *
       Math.max(0, t) ** 2;
     // No row's middle goes further than the head's sphere carries it: on a jaw
     // as wide low down as the cheeks the curve is shallower.
     const most = radius * (1 - forward) * sin;
     const rise = Math.min(1, most / Math.max(1e-9, falls(w)));
-    const own =
+    let own =
       radius * (forward - holds) * sin +
-      rise * (falls(w) - falls(Math.abs(u))) -
+      rise * (falls(w) - falls(Math.min(w, Math.abs(u)))) -
       lean * w * t * (1 - t * t);
+    if (shape.jaw && up < 1 - SHAPE.pivot) {
+      // A shallow jaw crosses rows of very different widths. Give both
+      // edges of the ink the same lead at x, from the chin to the cheek.
+      const across = Math.abs(u) / wide;
+      const depth = SHAPE.cheek + chinLead * smoothstep(1, 0, across);
+      own += taper * jawWeight(across, up) * (radius * sin * depth - own);
+    }
     // Over the eyes the forehead goes with the bangs over it, so what they
     // cover at rest they cover through the turn.
-    const under = shape.bangs ? smoothstep(eyeY, eyeY + 0.45 * hh, y) : 0;
+    const under = shape.bangs ? fit * smoothstep(eyeY, eyeY + 0.45 * hh, y) : 0;
     return under === 0 ? own : own + (front(x, y, s) - own) * under;
   };
   return {
@@ -410,22 +465,27 @@ export function projectHead(
     nose: radius * SHAPE.nose * sin,
     skin,
     front,
+    roll: (x, y, s) => {
+      // Follow the arc at the midpoint of the sweep. The parting comes
+      // down a little, with the near side rising and the far side falling.
+      const dx = sweep(x, y);
+      const slope = (s * (x - axisX) + dx / 2) / dome.rx;
+      return -cap(y) * dx * slope * Math.min(1.4, dome.ry / dome.rx);
+    },
     back: (x, y, s) => {
       const t = clamp(Math.abs(x - axisX) / reach(x, y), 0, 1);
       const share =
         SHAPE.shell + (1 - SHAPE.shell) * smoothstep(0.55, 0.97, height(y));
       const side = s * (x - axisX) > 0 ? SHAPE.edgeFar : SHAPE.edgeNear;
-      return (
+      const dx =
         hairRadius(y) * sin * share * hangs(y) * (1 - t * t) ** 2 -
-        side * edge(y) * smoothstep(0.4, 1, t)
-      );
+        side * edge(y) * smoothstep(0.4, 1, t);
+      return crown(x, y, dx);
     },
     lock: (x, x0, y, s) => {
       const hang = 1 - SHAPE.lockHang * smoothstep(chinY, chinY - 0.9 * hh, y);
       const far = s * (x0 - axisX) > 0;
-      return (
-        front(x0, y, s) * hang + (far ? (SHAPE.lockFar - 1) * s * (x - x0) : 0)
-      );
+      return front(x0, y, s) * hang + (far ? (cos - 1) * s * (x - x0) : 0);
     },
   };
 }
@@ -476,10 +536,17 @@ function noseSkin(
     // Where the point, the nose and the outline either side of them land.
     const lands = (px: number) => s * (px - axisX) + p.skin(px, y, s);
     const beyond = s * (x - at.x) > 0 ? s : -s;
-    const edge = lands(axisX + beyond * half(y));
+    const far = lands(axisX + s * half(y));
+    const edge = beyond === s ? far : lands(axisX - s * half(y));
     const middle = lands(at.x);
-    const share = clamp((edge - lands(x)) / (edge - middle), 0, 1);
-    return own + SHAPE.noseSkin * lead * near * share;
+    const gap = far - middle;
+    if (gap <= 0 || edge === middle) return own;
+    const share = clamp(
+      (edge - (s * (x - axisX) + own)) / (edge - middle),
+      0,
+      1,
+    );
+    return own + Math.min(SHAPE.noseSkin * lead * near, 0.125 * gap) * share;
   };
 }
 
@@ -523,7 +590,7 @@ export function projectedTurn(
     brow: brows.shift,
     browScale: brows.scale,
     nose,
-    mouth: k.mouth ?? lead(radius * p.sin),
+    mouth: k.mouth ?? lead(SHAPE.mouth * radius * p.sin),
     mouthWidth: p.cos,
     tilt: p.sin / Math.sin(TILT_ANGLE * DEG),
   };
@@ -547,13 +614,14 @@ export interface HeadNod {
   /** A side lock, going as the bangs it hangs from, less toward its end. */
   lock(x: number, y: number, ay: number): number;
   /** How far up a point besides goes where the head is turned too, at rest at
-   *  x0 and landed by that turn at x: 0 on a level turn, on a straight nod and
-   *  looking up. */
-  tip(x0: number, x: number, ax: number, ay: number): number;
+   *  (x0, y) and landed by that turn at x: 0 on a level turn or a straight nod. */
+  tip(x0: number, x: number, y: number, ax: number, ay: number): number;
   /** How much of the tip a point takes. Hair takes none at the head's outline,
    *  which a turned ball keeps round; the forehead eases into the hair's share
    *  over the eyes. */
   tipFront(x: number, y: number): number;
+  /** Sideways displacement at a diagonal beyond that of either axis. */
+  cross(y: number, dx: number, ax: number, ay: number): number;
   tipBack(x: number, y: number): number;
   tipSkin(x: number, y: number): number;
 }
@@ -564,7 +632,7 @@ export interface HeadNod {
  * about the ears' row. The face stands furthest forward down its middle and
  * falls back toward the axis at its sides, by one curve across for every row.
  * Looking up its outline holds by the ears and goes with the jaw as that
- * narrows, so the jaw's V opens into a bowl; looking down the cheeks come part
+ * narrows, so the jaw opens but keeps its taper; looking down the cheeks come part
  * of the chin's way. The hair falls back by the same curve; its top outline
  * holds, and what lies under it opens or closes toward it.
  */
@@ -582,30 +650,72 @@ export function projectedNod(m: TurnModel, angle: number): HeadNod | undefined {
     const a = angleAt(ay);
     return share(ay) * ((y - pivotY) * (Math.cos(a) - 1) + z * Math.sin(a));
   };
+  // Lift the features together. Extra lead at the mouth lengthens the
+  // space between the lips and the tip just as the jaw opens.
+  const extra = (ay: number) => (ay > 0 ? 0.3 * hh : 0);
   const wide = Math.max(1, half(eyeY));
   /** How far back x lies toward a side `w` px out: 0 on the axis, 1 there. */
-  const aside = (x: number, w: number) =>
-    Math.min(1, Math.abs(x - axisX) / w) ** 2;
-  const { height, held } = hairRows(shape);
-  // Under its widest row the hair hangs, and goes as that row does.
-  const free = (x: number, y: number, ay: number) =>
-    (1 - aside(x, held(x, y))) *
-    (1 -
-      (ay < 0
-        ? SHAPE.crownDown * height(y) ** 3 +
-          (1 - SHAPE.crownDown) * height(y) ** 12
-        : height(y) ** SHAPE.crownUp));
+  const aside = (x: number, w: number) => Math.min(1, Math.abs(x - axisX) / w);
+  const { height, held, round, fit, cap } = hairRows(shape);
+  // The exposed depth falls to zero at the rim. Below the widest
+  // row the hair hangs from it, with the same depth all the way down.
+  const depth = (x: number, y: number) => {
+    const rim = Math.max(0.95 * dome.rx * round(y), held(x, y));
+    return 1 - aside(x, rim) ** 2;
+  };
+  // The parting already turns along the dome. A full sideways correction
+  // on the diagonal would send it back toward the middle of the face.
+  const tipHair = (x: number, y: number) => depth(x, y) * (1 - height(y) ** 2);
+  const free = (x: number, y: number, ay: number) => {
+    const h = height(y);
+    const d = depth(x, y);
+    const c = cap(y);
+    // Lose the last of the depth gently at the rim. A linear falloff
+    // pulls opposite sides of a knot apart when the head nods and rolls.
+    const inside = d ** (1 + 0.2 * c);
+    if (ay > 0) {
+      // The top rolls away a little as the fringe comes up to meet it.
+      return inside * (1 - h ** SHAPE.crownUp) - 0.1 * c * h * h;
+    }
+    const low =
+      d * (1 - SHAPE.crownDown * h ** 3 - (1 - SHAPE.crownDown) * h ** 10);
+    // A high parting (0.87 of the dome) still comes half the way with the
+    // fringe. Ease out over the whole arc. Stopping in a thin band at the
+    // rim stretches that band and can fold the return stroke.
+    const high = inside * (1 - h ** 5);
+    return low + c * (high - low);
+  };
   const front = (x: number, y: number, ay: number) =>
-    share(ay) * Math.sin(angleAt(ay)) * radius * SHAPE.front * free(x, y, ay);
+    share(ay) *
+    Math.sin(angleAt(ay)) *
+    (radius * SHAPE.front + (ay > 0 ? hh * 0.21 * (1 - height(y)) : 0)) *
+    free(x, y, ay);
   /** 1 where the forehead goes as the hair over it. */
   const under = (y: number) => smoothstep(eyeY, eyeY + 0.45 * hh, y);
   const bottom = -f.canvasH / 2;
   /** Hair the canvas's bottom edge cuts off holds still at that edge. */
   const cut = (y: number) =>
     f.backHairCut ? smoothstep(bottom, Math.max(chinY, bottom + 1), y) : 1;
+  const arc = shape.jaw;
+  const taper = jawTaper(shape, wide);
+  const raised = 1 + 0.08 * taper;
+  // One plane from the chin towards the pivot keeps a straight stroke
+  // straight across mesh cells. Its projected slope is cos(up) - fall·sin(up).
+  // Leave at least half the drawn rise, even at the steepest pitch.
+  const fall = Math.min(
+    (raised * radius) / (pivotY - chinY),
+    (Math.cos(up) - 0.5) / Math.sin(up),
+  );
+  const cheekUp = SHAPE.cheekDown + (1 - SHAPE.cheekDown) * taper;
+  const jaw = Math.min(
+    1.4,
+    (0.09 * hh * wide) /
+      (Math.max(1, half(chinY + 0.15 * hh)) * radius * Math.tan(up)),
+  );
   const { sin, cos } = m.projection;
+  const halfTurn = sin / (1 + cos);
   return {
-    point,
+    point: (y, z, ay) => point(y, z + extra(ay), ay),
     depth: (x0, x) => {
       const u = Math.abs(x0 - axisX);
       const back = u / depthAt(SHAPE.eyes * radius, u);
@@ -616,19 +726,46 @@ export function projectedNod(m: TurnModel, angle: number): HeadNod | undefined {
     mouth: radius * SHAPE.mouthNod,
     // The lids come down over an eye looking down.
     eyeHeight: (ay) =>
-      1 + share(ay) * (Math.cos(angleAt(ay)) ** (ay < 0 ? 2 : 1) - 1),
+      1 + share(ay) * (Math.cos(angleAt(ay)) ** (ay < 0 ? 4 : 1) - 1),
     skin: (x, y, ay) => {
-      const middle =
-        SHAPE.chin + (1 - SHAPE.chin) * clamp((y - chinY) / hh, 0, 1);
-      const side = 1 - (ay < 0 ? SHAPE.cheekDown : 1) * aside(x, wide);
-      const own = point(y, middle * side * radius, ay);
+      const v = clamp((y - chinY) / hh, 0, 1);
+      const chin = ay < 0 ? 0.68 : raised;
+      const middle = chin + (1 - chin) * v;
+      const t = aside(x, wide);
+      const outline = arc?.height(x) ?? 0.32 * hh * t * t;
+      // Let the lower cheeks rise a little further along with the tip.
+      const corner = 1 - 0.14 * taper * (1 - smoothstep(0.4, 1, v));
+      const side =
+        ay < 0
+          ? 1 - SHAPE.cheekDown * t * t
+          : 1 -
+            cheekUp * corner * t * t -
+            jaw * taper * (1 - smoothstep(0.1, 0.68, v)) * t * (1 - t);
+      const inside =
+        smoothstep(0, 0.38, v - (0.9 * outline) / hh) *
+        (1 - smoothstep(0.12, 0.84, t));
+      let depth = middle * side * radius + 0.72 * extra(ay) * inside * taper;
+      if (ay > 0 && arc) {
+        const above = v - outline / hh;
+        // Let the two sides of the ink share half their lift. Stop
+        // following the outline a short way inside, before the mouth.
+        const height = v - 0.5 * Math.min(above, 0.1);
+        const plane = raised * radius - fall * height * hh;
+        // Limit extra lift under a wide cheek to keep cells upright.
+        depth +=
+          taper *
+          jawWeight(t, v) *
+          smoothstep(0.38, 0.19, above) *
+          Math.min(plane - depth, 0.22 * radius);
+      }
+      const own = point(y, depth, ay);
       // The forehead eases into the motion of the hair over it, and holds
       // where that does: at the head's top.
       return own + (side * front(x, y, ay) - own) * under(y);
     },
     front,
     back: (x, y, ay) => {
-      const crown = smoothstep(eyeY, eyeY + dome.ry, y);
+      const crown = smoothstep(0.28, 0.9, height(y));
       const hangs = smoothstep(f.cheekY, chinY, y) * cut(y);
       return (
         crown * front(x, y, ay) -
@@ -638,21 +775,37 @@ export function projectedNod(m: TurnModel, angle: number): HeadNod | undefined {
     lock: (x, y, ay) =>
       front(x, y, ay) *
       (1 - SHAPE.lockHang * smoothstep(chinY, chinY - 0.9 * hh, y)),
-    // A turn by t and then a nod by n about the viewer's level axis leave a
-    // point tan(t / 2) sin n (x0 + x) higher than the two apart do. Drawings of
-    // a head looking up keep its eyes level, so it eases in from there: at
-    // once, a turned head jolts as it passes the level.
-    tip: (x0, x, ax, ay) =>
-      ay < 0
-        ? SHAPE.tip *
-          (ax / 30) *
-          share(ay) ** 2 *
-          (sin / (1 + cos)) *
-          Math.sin(down) *
-          (x0 + x - 2 * axisX)
-        : 0,
-    tipFront: (x, y) => free(x, y, -30),
-    tipBack: (x, y) => free(x, y, -30) * cut(y),
-    tipSkin: (x, y) => 1 + (free(x, y, -30) - 1) * under(y),
+    // A turn by t followed by a nod by n changes a point's height by
+    // −tan(t/2)·sin(n)·(x0 + x) beyond the two motions taken separately.
+    // Looking up, turn the eye line about its new centre. Carry less
+    // of that tilt to the jaw and the crown so neither corner drops.
+    tip: (x0, x, y, ax, ay) => {
+      const t = ax / 30;
+      const u = x0 + x - 2 * axisX;
+      const eye = 1 - smoothstep(0.2 * hh, 0.75 * hh, Math.abs(y - eyeY));
+      const raised = 0.3 * u + 0.7 * fit * eye * (u - t * sin * radius);
+      return (
+        SHAPE.tip *
+        t *
+        halfTurn *
+        angleArc(Math.sin(down) * u, -Math.sin(up) * raised, ay)
+      );
+    },
+    cross: (y, dx, ax, ay) => {
+      // A patched grid can have a horizontal offset on a straight nod.
+      // That is an authored correction, not part of the head's turn.
+      if (ax === 0 || ay === 0) return 0;
+      const row = Math.max(chinY, y) - pivotY;
+      // Looking up, shorten the sideways swing as the far cheek
+      // foreshortens. Otherwise it shears the cells under the far eye.
+      const lift = -0.75 * cos * cos * Math.sin(up);
+      return (
+        dx * angleArc(Math.cos(down) - 1, Math.cos(up) - 1, ay) +
+        sin * cos * (ax / 30) * row * angleArc(0.5 * Math.sin(down), lift, ay)
+      );
+    },
+    tipFront: tipHair,
+    tipBack: (x, y) => tipHair(x, y) * cut(y),
+    tipSkin: (x, y) => 1 + (tipHair(x, y) - 1) * under(y),
   };
 }

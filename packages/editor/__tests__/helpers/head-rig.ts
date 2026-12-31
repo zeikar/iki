@@ -149,6 +149,15 @@ export function rig(
   return { model, report, plan };
 }
 
+/** The profile's parallax is still available with an explicit zero turn. */
+export const parallaxPlan = (plan?: GenerateOptions["rigPlan"]) => ({
+  ...plan,
+  turn: { ...plan?.turn, angle: 0 },
+});
+
+export const parallaxRig: typeof rig = (opts, targets, o = {}) =>
+  rig(opts, targets, { ...o, rigPlan: parallaxPlan(o.rigPlan) });
+
 /** Every role's runs left out: the rig without them, today's hold. */
 export const ALL_RUNS = () => true;
 
@@ -221,6 +230,16 @@ export function triangles(indices: number[]): number[][] {
   const out: number[][] = [];
   for (let i = 0; i < indices.length; i += 3)
     out.push([indices[i], indices[i + 1], indices[i + 2]]);
+  return out;
+}
+
+/** The neck's hidden rows reach the ear band on a projected turn. They
+ *  alone take their paint from lower on the face layer. */
+export function hiddenNeck(model: IkiModel): Set<number> {
+  const { vertices, uvs } = model.parts.find((p) => p.id === "face")!.mesh!;
+  const out = new Set<number>();
+  for (let i = 1; i < vertices.length; i += 2)
+    if (vertices[i] + uvs[i] > 0.5001) out.add((i - 1) / 2);
   return out;
 }
 
@@ -299,6 +318,7 @@ export function withEars(
     m,
     report: report!,
     frame: buildHeadFrame(eared, {
+      projected: rigPlan?.turn?.angle !== 0,
       headHalfWidth: turnTargets.headHalfWidth,
       headEdges:
         turnTargets.headHalfWidth !== undefined ? options.headEdges : undefined,

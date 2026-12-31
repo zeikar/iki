@@ -14,7 +14,8 @@ import {
   landedXAt,
   landedYAt,
   landerFor,
-  rig as rigGraded,
+  parallaxRig as rigGraded,
+  parallaxPlan,
   triangles,
   ALL_RUNS,
   EYE_Y,
@@ -1320,7 +1321,10 @@ describe("the head turn", () => {
         if (layer.role === "hair_back")
           layer.rowRuns!.fill([440, 561], 0, 115 - layer.bbox.y);
       }
-      const m = generateIkiFromLayerSet(layers, CANVAS, options);
+      const m = generateIkiFromLayerSet(layers, CANVAS, {
+        ...options,
+        rigPlan: parallaxPlan(),
+      });
       for (const x of [-115, 115]) {
         const edge = drop(m, "hair_front", x, 415, -30);
         expect(Math.abs(edge - NOD.hairBack.down) * HH).toBeLessThan(1);
@@ -1336,7 +1340,10 @@ describe("the head turn", () => {
       for (let k = 280; k < 434; k++) {
         front.rowRuns![k - front.bbox.y] = [238, 347, 497, 504, 654, 762];
       }
-      const m = generateIkiFromLayerSet(layers, CANVAS, options);
+      const m = generateIkiFromLayerSet(layers, CANVAS, {
+        ...options,
+        rigPlan: parallaxPlan(),
+      });
       const tip = drop(m, "hair_front", -105, 220.5, -30);
       const lash = drop(m, "lash_R", -105, 99.5, -30);
       expect(Math.abs(lash - tip) * HH).toBeLessThan(1);
@@ -1365,7 +1372,10 @@ describe("the head turn", () => {
       layer.bbox = { ...layer.bbox, h };
       layer.cropH = h;
       layer.rowRuns = layer.rowRuns!.slice(0, h);
-      return generateIkiFromLayerSet(layers, CANVAS, options);
+      return generateIkiFromLayerSet(layers, CANVAS, {
+        ...options,
+        rigPlan: parallaxPlan(),
+      });
     };
 
     it("lifts the hanging ends together where the back hair ends in view", () => {
@@ -1407,7 +1417,10 @@ describe("the head turn", () => {
       back.bbox = { ...back.bbox, h: 630 };
       back.cropH = 630;
       back.rowRuns = back.rowRuns!.slice(0, 630);
-      const m = generateIkiFromLayerSet(layers, CANVAS, options);
+      const m = generateIkiFromLayerSet(layers, CANVAS, {
+        ...options,
+        rigPlan: parallaxPlan(),
+      });
       const { targets } = checkFolds(m, {
         poses: [{ name: "nod", values: { [P.AngleY]: -30 } }],
       });
@@ -1432,6 +1445,7 @@ describe("the head turn", () => {
         CANVAS,
         {
           ...options,
+          rigPlan: parallaxPlan(),
           turnTargets: undefined,
           strandEdges: undefined,
           headEdges: undefined,

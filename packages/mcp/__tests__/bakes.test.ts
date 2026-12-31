@@ -15,8 +15,10 @@ import { IkiMotion, landParts } from "@ikijs/engine";
 import { checkBakes } from "../src/bake-report";
 import { composeLayersFromParts } from "../src/compose";
 import { decodePng } from "../src/node-images";
+import { landLocated, locatePoints, restMesh, toCanvas } from "../src/probe";
 import {
   autoRigFromLayers,
+  writeLayerRig,
   type AutoRigCustomPartInput,
   type AutoRigResult,
 } from "../src/tools";
@@ -220,6 +222,78 @@ async function rig(f: Fixture, name: string, extra: object): Promise<Ok> {
 const readModel = (dir: string, name: string): IkiModel =>
   loadIkiModel(fs.readFileSync(path.join(dir, name), "utf8"));
 
+it("drops empty mesh cells but keeps a transparent tie, faint paint and their baked motion", async () => {
+  const dir = tmpDir();
+  const f = await fixtureOf(dir, await writeBustRoles(dir));
+  // Two opaque corners set the box. A third corner has a single pixel
+  // below every segmentation threshold. The tie is in the empty middle.
+  const rgba = Buffer.alloc(100 * 100 * 4);
+  rgba[4 * (100 * 2 + 2) + 3] = 255;
+  rgba[4 * (100 * 97 + 97) + 3] = 255;
+  rgba[4 * (100 * 97 + 2) + 3] = 1;
+  await sharp(rgba, { raw: { width: 100, height: 100, channels: 4 } })
+    .png()
+    .toFile(f.tail.path);
+  const bakes = bakesFor(f.box);
+  const full = await writeLayerRig(
+    {
+      layers: f.layers,
+      customParts: [f.tail],
+      bakes,
+      outputPath: path.join(dir, "dense.iki"),
+    },
+    "editable",
+  );
+  if (!full.ok) throw new Error(full.error);
+  const compact = await rig(f, "compact.iki", { bakes });
+  const dense = readModel(dir, "dense.iki");
+  const saved = readModel(dir, "compact.iki");
+  const tail = (m: IkiModel) => m.parts.find((p) => p.id === "tail")!.mesh!;
+  const before = tail(dense);
+  const after = tail(saved);
+  expect(after.vertices.length).toBeLessThan(before.vertices.length);
+  // UVs may serialize with fewer digits. The player must receive exactly
+  // the same pair of floats for each surviving vertex.
+  for (let i = 0; i < after.vertices.length; i += 2) {
+    const j = before.vertices.findIndex(
+      (x, k) =>
+        k % 2 === 0 &&
+        x === after.vertices[i] &&
+        before.vertices[k + 1] === after.vertices[i + 1],
+    );
+    expect(new Float32Array(after.uvs.slice(i, i + 2))).toEqual(
+      new Float32Array(before.uvs.slice(j, j + 2)),
+    );
+  }
+  for (const b of compact.bakes!) {
+    expect(b.vertices).toBe(after.vertices.length / 2);
+    expect(b.errorPx).toBeLessThan(0.1);
+  }
+  const pose = { ParamAngleX: 17, ParamAngleY: 25, ParamAngleZ: -19 };
+  const positions = (m: IkiModel) => {
+    const points = locatePoints(restMesh(m, new Map(), "tail"), [
+      f.tail.tie,
+      [2.5, 2.5],
+      [97.5, 97.5],
+      [2.5, 97.5],
+    ]);
+    const posed = toCanvas(m, landParts(m, pose, ["tail"]).get("tail")!);
+    return points.map((at) => landLocated(posed, at));
+  };
+  expect(positions(saved)).not.toContain(null);
+  expect(positions(saved)).toEqual(positions(dense));
+
+  // Bakes are measured on the rig without them, and a lattice has points
+  // in the gaps of a drawing too: that rig keeps its empty cells.
+  await rig(f, "bare.iki", {});
+  const inGap = (name: string) =>
+    locatePoints(restMesh(readModel(dir, name), new Map(), "tail"), [
+      [80, 20],
+    ])[0];
+  expect(inGap("compact.iki")).toBeNull();
+  expect(inGap("bare.iki")).not.toBeNull();
+});
+
 /** The largest `BAKE` error a test read, for the report. */
 let largest = 0;
 
@@ -294,17 +368,33 @@ describe.each([
     expect(moved).toBeGreaterThan(0.5);
   });
 
-  it("adds warps to the custom part and changes nothing else", () => {
+  it("updates the custom part’s warps and diagonal tip and changes nothing else", async () => {
     const bareModel = readModel(f.dir, "bare.iki");
     expect(bareModel.parts.find((p) => p.id === "tail")!.warps).toBeUndefined();
     expect(bare.bakes).toBeUndefined();
     expect(bare.customParts).not.toHaveProperty("bakes");
 
-    const model = readModel(f.dir, "baked.iki");
+    // The bare rig is written whole. Read the baked one before its export
+    // drops the empty cells.
+    const whole = await writeLayerRig(
+      {
+        layers: f.layers,
+        customParts: [f.tail],
+        bakes,
+        outputPath: path.join(f.dir, "baked-whole.iki"),
+      },
+      "editable",
+    );
+    if (!whole.ok) throw new Error(whole.error);
+    const model = readModel(f.dir, "baked-whole.iki");
+    const bareTip = bareModel.parts.find((p) => p.id === "tail")!.warp2d;
+    expect(model.parts.find((p) => p.id === "tail")!.warp2d).not.toEqual(
+      bareTip,
+    );
     const stripped: IkiModel = {
       ...model,
       parts: model.parts.map((p) =>
-        p.id === "tail" ? { ...p, warps: undefined } : p,
+        p.id === "tail" ? { ...p, warps: undefined, warp2d: bareTip } : p,
       ),
     };
     expect(JSON.parse(JSON.stringify(stripped))).toEqual(

@@ -145,7 +145,7 @@ describe("rigPlan", () => {
     expect(run({ turn: [] })).toThrow(/rigPlan\.turn must be a plain object/);
   });
 
-  it("turn.noseLead moves the nose on the turn stops and nothing else", () => {
+  it("turn.noseLead carries the skin under the nose on turn stops", () => {
     const base = rig();
     const lead = rig({}, { turn: { noseLead: 2 } });
     const diff = differingCells(base.model, lead.model);
@@ -154,7 +154,9 @@ describe("rigPlan", () => {
       expect(cell).not.toBe("other");
       expect((cell as [number, number])[0]).not.toBe(0);
     }
-    expect(lead.model.parts).toEqual(base.model.parts);
+    expect(partsExcept(lead.model, "face", "blush_L", "blush_R")).toEqual(
+      partsExcept(base.model, "face", "blush_L", "blush_R"),
+    );
     expect(lead.turn!.depths.nose).toBeGreaterThan(base.turn!.depths.nose);
     const clamp = lead.plan.clamped.find((c) => c.field === "turn.noseLead");
     if (clamp === undefined) {
@@ -165,11 +167,16 @@ describe("rigPlan", () => {
     }
   });
 
-  it("turn.eyeForeshorten reshapes the eyes on the turn stops and spares the nod", () => {
+  it("turn.eyeForeshorten reshapes eyes and brows on the turn stops and spares the nod", () => {
     const base = rig();
     const fore = rig({}, { turn: { eyeForeshorten: 1.5 } });
     const diff = differingCells(base.model, fore.model);
-    expect(Object.keys(diff).sort()).toEqual(["eyeWarp_L", "eyeWarp_R"]);
+    expect(Object.keys(diff).sort()).toEqual([
+      "browWarp_L",
+      "browWarp_R",
+      "eyeWarp_L",
+      "eyeWarp_R",
+    ]);
     for (const cells of Object.values(diff)) {
       for (const cell of cells) {
         expect(cell).not.toBe("other");
@@ -198,7 +205,7 @@ describe("rigPlan", () => {
     expect(a.plan.overriddenBy["turn.eyeForeshorten"]).toBe(
       "turnTargets.farEyeRatio",
     );
-    const noseShift = 0.8 * (turn!.depths.nose * 0.5);
+    const noseShift = turn!.depths.nose * 0.5;
     const c = rig({}, { turn: { noseLead: 0.5 } }, { noseShift });
     const d = rig({}, { turn: { noseLead: 2 } }, { noseShift });
     expect(c.model).toEqual(d.model);

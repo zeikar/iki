@@ -575,6 +575,18 @@ export function rigidResidual(
     );
   }
   if (n === 0) return 0;
+  const fit = rigidFit(rest, moved);
+  let worst = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = fit(rest[i]);
+    worst = Math.max(worst, Math.hypot(x - moved[i][0], y - moved[i][1]));
+  }
+  return worst;
+}
+
+/** Least-squares rotation and translation for corresponding points. */
+export function rigidFit(rest: readonly Point[], moved: readonly Point[]) {
+  const n = rest.length;
   let pcx = 0;
   let pcy = 0;
   let qcx = 0;
@@ -602,15 +614,10 @@ export function rigidResidual(
   const theta = Math.atan2(cross, dot);
   const c = Math.cos(theta);
   const s = Math.sin(theta);
-  let worst = 0;
-  for (let i = 0; i < n; i++) {
-    const px = rest[i][0] - pcx;
-    const py = rest[i][1] - pcy;
-    const ex = qcx + c * px - s * py - moved[i][0];
-    const ey = qcy + s * px + c * py - moved[i][1];
-    worst = Math.max(worst, Math.hypot(ex, ey));
-  }
-  return worst;
+  return ([x, y]: Point): Point => [
+    qcx + c * (x - pcx) - s * (y - pcy),
+    qcy + s * (x - pcx) + c * (y - pcy),
+  ];
 }
 
 /** The bilinear lattice value at canvas point (x, y); outside the box, the

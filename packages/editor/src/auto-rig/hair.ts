@@ -48,6 +48,8 @@ export interface HairSwing {
   side?: number;
   /** Half the width of what lifts over the forehead. */
   browHalf: number;
+  /** How much room remains for the bangs to spread at full yaw. */
+  turnCos?: number;
 }
 
 /**
@@ -59,6 +61,7 @@ export function measureHair(
   f: HeadFrame,
   byRole: ReadonlyMap<string, LayerInput>,
   riders: Box[] = [],
+  turnCos?: number,
 ): HairSwing {
   const back = byRole.get("hair_back");
   const out: HairSwing = {
@@ -66,6 +69,7 @@ export function measureHair(
     eyeY: f.eyeY,
     hh: f.hh,
     browHalf: BROW_HALF * f.hh,
+    turnCos,
   };
   if (back !== undefined) {
     const b = boxOfLayer(back);
@@ -360,7 +364,7 @@ export function bangsLift(
   swing: HairSwing,
   amount: number,
 ): IkiWarp[] {
-  const { hh, axisX, eyeY, browHalf } = swing;
+  const { hh, axisX, eyeY, browHalf, turnCos } = swing;
   const strand = (x: number) =>
     0.5 + 0.5 * Math.cos((2 * Math.PI * (x - axisX)) / (0.55 * hh) + 0.6);
   const lift = (param: string, share: (x: number) => number) =>
@@ -368,10 +372,15 @@ export function bangsLift(
       const top = eyeY + FRINGE.top * hh;
       const depth = clamp((top - y) / ((FRINGE.top - FRINGE.full) * hh), 0, 1);
       const over =
-        1 - smoothstep(browHalf * 0.54, browHalf, Math.abs(x - axisX));
+        1 -
+        smoothstep(
+          browHalf * (turnCos === undefined ? 0.54 : 0.3),
+          browHalf,
+          Math.abs(x - axisX),
+        );
       const by = lifted(v * amount, FRINGE_LIMIT) * hh * depth ** 1.4 * over;
       return [
-        (by * TRAVEL.fringeApart * (x - axisX)) / (0.6 * hh),
+        (by * TRAVEL.fringeApart * (turnCos ?? 1) * (x - axisX)) / (0.6 * hh),
         by * TRAVEL.fringeUp * share(x),
       ];
     });

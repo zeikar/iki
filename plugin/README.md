@@ -128,7 +128,7 @@ skirt swing. The auto-rigger did the rest.
 
 A hand that waves is one more part, drawn against the picture and put on the elbow,
 and so is a second hand that shows while the elbow is bent, as Volt has.
-Twin, Mint and Silver Hood, in the playground, come from an older way that drew every
+Twin, Mint and Silver Hood, in the repo's corpus, come from an older way that drew every
 part on its own. The plugin no longer does that: one picture looks more like one
 drawing.
 

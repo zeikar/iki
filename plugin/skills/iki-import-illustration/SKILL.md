@@ -432,7 +432,7 @@ default — replace each one with what you read off the grid.
     [550, 700],
     [550, 900]
   ],
-  "neckTopY": 560,
+  "neckTopY": 455,
   "customParts": []
 }
 ```
@@ -693,11 +693,15 @@ Pass exactly the role layers the latest cut listed, the side locks
 no layer, and passing a stale file is refused or wrong. `detailLayers` are the lip
 set's crops at twice the pixels, shown in the layers' place: where a script of
 yours painted on a lip layer, leave that role's entry out. Leave `turnTargets` and
-`patches` out, and `rigPlan` too unless `hair_back.png` is lit hair right in to
-the middle, from Step 1b's layers or `hidden-paint.md`'s SIDES drawing: then
-pass `"rigPlan": { "turn": { "angle": 28 } }` (`@ikijs/mcp` 0.54.0), which turns
-the head as a rotation (a full figure's plan: `full-figure.md`). Look at the
-layer first: a dark inside shows beside the bangs. `customParts` with their
+`patches` out. The default head turn and nod are projected. Leave their
+plan fields out for the first rig (full figure settings in `full-figure.md`).
+Check `hair_back.png` first. Its sides should be lit hair in past the temples,
+from Step 1b's layers or `hidden-paint.md`'s SIDES drawing. Check the neck
+extends behind the jaw and inspect both upper corners on the nod. If the
+paint runs out, repair the layer or reduce `nod.angle` and measure the bakes
+again.
+
+`customParts` with their
 `bakes` (`custom-parts.md`), `drawnArms` (`layers.md`) and `eyeSets`
 (`expression-eyes.md`) are left out too unless that file says to pass them.
 **Without custom parts there is no bake**: one rig call is this step.
@@ -779,7 +783,10 @@ point it names (Step 9) and report what shows.
   "modelPath": "iki-char/character.iki",
   "outDir": "iki-char/renders",
   "sweep": { "name": "turn", "preset": "turn" },
-  // with custom parts, also: "sweeps": [{ "name": "roll", "preset": "roll" }]
+  "sweeps": [
+    { "name": "turn-nod", "preset": "turn-nod" },
+    // With custom parts also add { "name": "roll", "preset": "roll" }
+  ],
 }
 ```
 
@@ -860,6 +867,16 @@ face**: where its line weight or colours clash with the picture's style, say so
 in Step 12 and offer the other two mouths (Step 5); **gaze**, the iris moving
 inside the white with no ring of its old edge and no white showing at its
 old place. Crop tighter (an eye, the chin) on anything that looks off.
+
+**Check the near temple** as the bangs move away, on the viewer's left
+at `ParamAngleX` +30 and right at −30. Look for bare skin, smeared paint
+or a dark strip in `turn-nod/index.html`, including both raised corners.
+Offer to fill the missing hair on `hair_back` with `hidden-paint.md`'s SIDES
+drawing. If the user skips it or the drawing still runs out, lower
+`rigPlan.turn.angle` from 34° (try 28°
+first) and keep the widest clean turn. A positive angle keeps projection.
+Use 0 for parallax if even a smaller turn exposes the gap. After a change,
+measure the ties again, rebuild the bakes and repeat the sweep.
 
 ### Step 10 — Find what the picture hides (on every picture)
 
@@ -1191,12 +1208,13 @@ body and takes the nearest other label, so it moves with the head or the hair
 
 ### `neckTopY`
 
-The canvas row the neck is carried up to behind the chin: the nose's bottom
-row (`nose.box`'s `y1`), or with no nose, halfway between the irises' `cy` and
-the chin's lowest row. The neck is drawn up there only behind the face and the
-front hair, which hide it at rest; it must reach high enough that they still
-hide its top when the head turns, nods and tilts. Off: too low shows a gap or
-an edge under the jaw on a turn or a nod (Step 9's close-ups).
+Start the top of the hidden neck near the eye line (the mean of the two
+irises' `cy`). The cut continues the neck’s side lines, curving them outward
+behind the face and front hair. It takes the skin colour from under the jaw.
+Keep the collar and the visible neck as drawn. Check the hidden part of
+`body.png` for the chin's shade, a smooth join and a wide top. The chin
+uncovers this paint on a nod. Check both raised diagonals tilted both ways
+(Step 9's close-ups). Lower the value of `neckTopY` if the top edge shows.
 
 ### `customParts` (optional)
 
@@ -1274,7 +1292,7 @@ A limit of `none` means the check only reports.
 - `fills.custom.<id>.root` (warn; limit 0.25): the head's hair under the part's root made up far from any back hair. Fix: move that part's `line` or `polygon` to where the part leaves the head's hair.
 - `fills.hair_back.underBody` (warn; limit 0.25): the back hair carried under the body's edge, made up far from any back hair. Fix: check on `preview-labels.png` that the hair above the shoulders is tinted as hair; add `samples.hair` points on its tones.
 - `fills.custom.<id>.underBody` (warn; limit 0.25): the same for a custom part; not written for a part cut with `over: "body"`. Fix: make the part's cut take its hair down to the shoulder.
-- `fills.body.neck` (warn; limit none): the neck carried up to `neckTopY`, filled by construction.
+- `fills.body.neck` (warn; limit none): the shaded neck carried out and up to `neckTopY`, filled by construction.
 - `fills.hair_front.strands` (warn; limit 0.25): the share of a strand refilled through a brow's band made up over 40 px from its own hair. Fix: narrow `brows.<side>.halfWidth` to the brow.
 - `fills.hair_side_<side>.root` (warn; limit 0.25): the share of the lock's root, carried up under the bangs, made up over 40 px from the lock's own hair (a lock of strands thinner than about 5 px has none clear of its lines). Fix: it never shows at rest; check on `preview-labels.png` that the polygon holds the lock.
 - `frontHairWidth` (warn; limit 1): `hair_front`'s whole width (its widest extent on any row) over the face layer's width on the eye row (the irises' mean `cy`); side locks not counted. Fix: move a side edge of `frontHair` in to the next strand's edge; with no value, put `skinSeeds` on the cheeks.

@@ -113,9 +113,9 @@ The simplest bake that passes the gate is:
    **without** `bakes`, to `iki-char/bare.iki`. Its gate fails; that is
    expected, and this model is only for measuring.
 2. One `probe_rig` call on `iki-char/bare.iki` with
-   `"outputPath": "iki-char/bare.probe.json"` and 26 queries, each
+   `"outputPath": "iki-char/bare.probe.json"` and 28 queries, each
    `{ "op": "displacement", "part": "hair_back", "points": [<every part's tie>], "pose": { <one parameter>: <value> } }`
-   for `ParamAngleX` at -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 30;
+   for `ParamAngleX` at -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 10, 20, 30;
    `ParamAngleZ` at -30, -20, -10, 10, 20, 30; and the back hair's three
    swings, `ParamHairBackSway`, `ParamHairBackWave` and `ParamHairBackLift`,
    each at -20, -6, 6 and 20 (a model from `@ikijs/mcp` 0.63.0 or older
@@ -195,7 +195,7 @@ own lattice:
   row, `i` 0 to 8.
 - The `probe_rig` queries take `"part": "hair_back"` and every such part's 63
   points, one query per (parameter, value): `ParamAngleX` at
-  -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 30; `ParamAngleZ` at -30, -20, -10, 10, 20, 30;
+  -30, -15, 15, 30; `ParamAngleY` at -30, -20, -10, 10, 20, 30; `ParamAngleZ` at -30, -20, -10, 10, 20, 30;
   `ParamHairBackSway`, `ParamHairBackWave` and `ParamHairBackLift` at -20, -6,
   6, 20 (the values the rig keys them at); `ParamBodyAngleX`,
   `ParamBodyAngleY` and `ParamBodyAngleZ` at -10, -5, 5, 10; `ParamBreath` at 1.

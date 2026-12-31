@@ -65,6 +65,7 @@ import {
   type PhysicsReport,
 } from "@ikijs/engine";
 import { checkBakes, type BakeCheck } from "./bake-report";
+import { compactProjection } from "./compact-projection";
 import {
   checkCustomGate,
   failedCustomGate,
@@ -949,6 +950,16 @@ async function renderAtlasPage(
 export async function autoRigFromLayers(
   input: AutoRigInput,
 ): Promise<AutoRigResult> {
+  return writeLayerRig(input, "compact");
+}
+
+// Internal to the build: the corpus retextures some parts after rigging.
+// Those drawings need the full mesh until their final atlas is in place.
+export { compactProjection };
+export async function writeLayerRig(
+  input: AutoRigInput,
+  output: "editable" | "compact",
+): Promise<AutoRigResult> {
   try {
     if (input.generator !== undefined) {
       try {
@@ -1544,7 +1555,12 @@ export async function autoRigFromLayers(
       partTextureAssignments,
     });
     let patched = doc.getModel();
-    if (losslessCrops.length > 0 || customPage !== undefined) {
+    // Custom parts without bakes: the rig their bakes are measured on. Keep
+    // its gaps between strands, where a bake lattice has points too.
+    const measuring = customEntries.length > 0 && input.bakes === undefined;
+    const compact =
+      output === "compact" && !measuring && rigPlan!.effective["nod.angle"] > 0;
+    if (losslessCrops.length > 0 || customPage !== undefined || compact) {
       patched = structuredClone(patched);
       patched.textures = allPages.map((p) => ({ source: p.dataUri }));
       for (const crop of losslessCrops) {
@@ -1557,6 +1573,8 @@ export async function autoRigFromLayers(
           pages.length;
       }
     }
+    if (compact)
+      await compactProjection(patched, customEntries, patches, bakeReports);
     // Validate the patched model before writing — never persist an invalid model.
     const finalModel = parseIkiModel(
       input.generator === undefined

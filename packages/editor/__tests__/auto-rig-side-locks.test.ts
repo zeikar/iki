@@ -10,6 +10,8 @@ import {
   landVertices,
   landerFor,
   rig,
+  parallaxRig,
+  parallaxPlan,
   HH,
   CHIN_Y,
   withEars,
@@ -29,8 +31,8 @@ describe("the side locks", () => {
   const AMP = AMPLITUDE.sway * HH;
 
   /** A lock's rest vertices, model space, by row (top row first). */
-  function lockRows(id: string): [number, number][][] {
-    const v = landVertices(m, id);
+  function lockRows(id: string, model = m): [number, number][][] {
+    const v = landVertices(model, id);
     const rows = new Map<number, [number, number][]>();
     for (let i = 0; i < v.length; i += 2) {
       const y = Math.round(v[i + 1] * 1e3) / 1e3;
@@ -179,7 +181,8 @@ describe("the side locks", () => {
     }
   });
 
-  it("the body moves with the face and keeps its width", () => {
+  it("the body moves with the face and keeps its width on the parallax", () => {
+    const m = parallaxRig({ sideLocks: true }).model;
     // The plate's field is a slide plus a width change about the axis, and
     // on this bust the fit keeps the plate's width: its axis on a row lands
     // as every column of that row's field does. Down to the chin, below
@@ -194,7 +197,7 @@ describe("the side locks", () => {
       expect(r.x - l.x, `plate ${ax}`).toBeCloseTo(200, 0);
     }
     for (const id of LOCKS) {
-      const body = lockRows(id).filter(([[, y]]) => y <= BAND_END);
+      const body = lockRows(id, m).filter(([[, y]]) => y <= BAND_END);
       expect(body.length, id).toBeGreaterThan(5);
       for (const pose of [-30, 30].flatMap((v): ParamValues[] => [
         { [P.AngleX]: v },
@@ -242,6 +245,11 @@ describe("the side locks", () => {
       const rows = lockRows(id);
       const xs = rows[0].map(([x]) => x);
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      // A wide projected lock blends over at least its own width.
+      const end = Math.min(
+        BAND_END,
+        ROOT_END - Math.max(...xs) + Math.min(...xs),
+      );
       const tipY = rows[rows.length - 1][0][1];
       for (const z of [-30, 30]) {
         const lock = landerFor(m, id, { [P.AngleZ]: z });
@@ -250,7 +258,7 @@ describe("the side locks", () => {
           const y = row[0][1];
           if (y >= ROOT_END)
             expect(tilt(lock, row), `${id} y ${y}`).toBeCloseTo(head, 1);
-          if (y <= BAND_END)
+          if (y <= end + 1e-3)
             expect(tilt(lock, row), `${id} y ${y}`).toBeCloseTo(0.55 * head, 1);
         }
         const root = lock(cx, ROOT_END);
@@ -309,13 +317,18 @@ describe("the side locks", () => {
             : l,
         ),
         CANVAS,
-        { ...options, rigPlan, onTurnSolved: (x) => (r = x) },
+        {
+          ...options,
+          rigPlan: parallaxPlan(rigPlan),
+          onTurnSolved: (x) => (r = x),
+        },
       );
       return { model, report: r! };
     }
 
     it("reads the lock covering the plate's edge and the eye's tail under it", () => {
-      const { left, right } = report.hairSide!;
+      const { left, right } = parallaxRig({ sideLocks: true }).report!
+        .hairSide!;
       expect(left!.role).toBe("hair_side_R");
       expect(right!.role).toBe("hair_side_L");
       for (const room of [left!, right!]) {

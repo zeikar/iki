@@ -70,26 +70,21 @@ move too, where there are any), the loops Listening, Thinking and Swaying
 expressions (smile, laugh, wink, angry, sad, surprised, shy, nervous, relieved,
 smug, unimpressed; shy needs a blush or the gaze), plus `squeeze` with a drawn eye set, each with a description a host picks by (`AUTO-RIG.md`).
 
-The rig turns the head by parallax, not a reshaped face, with values of our
-own picked by eye (`auto-rig/profile.ts`, `AUTO-RIG.md`). The face plate
-translates, with the chin easing ahead from the cheek down. The near eye
-travels farther than the far one, each brow follows its eye and the mouth
-takes the average shift and narrows a little. The nose travels farthest.
-The eyes foreshorten about their centres horizontally on turns and
-vertically on nods. Their spacing and the mouth's narrowing change with
-the square of the turn, sampled every 5° through the front view. The front hair rides the face from its fringe down, its ride over the back hair's turn easing to a quarter of itself at its top row (`hairCrown`, tuned per character by `hair.crown`, or turning above the eyes as the dome its outline draws with `hair.surface`; `turn.angle` replaces all of this turn with a rotation of the measured head projected onto the picture), and turns the head's
-outline, where it draws it, only as the back hair turns — though on its cap, with `hair.surface` at 0, the turn never carries its outer
-edge further outside the back hair painted behind it than the nod alone does —
-and the back hair follows 0.3 of the face's turn. Looking down rolls the
-parting along the curve of the head, brings the fringe down with the upper
-lashes and lifts the nape (`nod.angle`, under `turn.angle`, replaces the whole
-nod with that head's rotation: the hair's outline holds, the face goes down
-and up past the ears, and a turned head looking down tips its far side up). The rig reads both layers' painted outlines and
-measures where the bangs end between the eyes from `hair_front`'s opaque
-rows, falling back to the turn's end row without them.
-The neck and the ears the face layer paints are cut off into islands of the plate's own mesh,
-drawn behind the head — the neck stays (only the chin's shade slides across
-it), the ears lag the face, the far one held while the head slides partly over it (about half of an ear of the default size). Looking up lifts the chin halfway between the forehead’s and mouth’s rise, softens the jaw and lowers the ears relative to the eyes.
+By default the rig projects the turn and nod around a head measured
+from the layers. At full travel it turns 34° to each side and nods 22° down
+or 19.36° up. The far eye narrows, the nose leads and the fringe travels
+over a rounded crown. A diagonal tips the eyes and swings the chin. When
+the face layer ends at the jaw, the rig follows its drawn outline through
+the turn. Looking up opens the jaw's angle and reveals the neck. On a separate body
+layer, paint the hidden top of the neck wider and in the chin's shade.
+It leans slightly with a turn and keeps its shape through a nod. Ears and
+a neck drawn on the face use their own mesh islands behind the head.
+
+Set `rigPlan.turn.angle` to 0 for the profile's parallax and nod. Set only
+`rigPlan.nod.angle` to 0 for a projected turn with the profile's nod.
+Re-rig to change a saved model's motion. See [the projection notes](./AUTO-RIG.md#the-projected-turn)
+for the measurements, backing paint and how to update pinned parts.
+
 On diagonal turns the eyes and brows tilt together. AngleZ rolls the head
 14° about the chin; long hair hangs from the rolled head, its ends staying where
 they lie on the back and the shoulders, and hangs under the body's lean too.

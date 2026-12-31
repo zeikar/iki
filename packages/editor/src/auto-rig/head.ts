@@ -86,6 +86,14 @@ export interface HeadFrame {
    *  outline across the neck, just under the plate's own edge elsewhere.
    *  What lies below it (the neck) stays with the body. */
   cutAt(x: number): number;
+  /** Where the plate ends at the jaw. The cut uses the first painted
+   *  row below the ear, motion its smoothed height above the chin. */
+  jaw?: {
+    tip: number;
+    topAt(x: number): number;
+    edgeAt(x: number): number;
+    height(x: number): number;
+  };
   /** The rows the plate's width change is read at. */
   cheekY: number;
   jawY: number;
@@ -239,6 +247,7 @@ function readApart(
   least: number,
   pair: Band | undefined,
   find: (reach: number[]) => Band | undefined,
+  eyeRow?: number,
 ): Apart | undefined {
   const middle = face.bbox.x + face.cropW / 2;
   const cropX = middle - face.canvasW / 2;
@@ -267,17 +276,40 @@ function readApart(
       b.top >= pair.top - EAR_ROWS &&
       b.bottom <= pair.bottom + EAR_ROWS;
     if (held(l) && held(r)) return undefined;
+    // Two ears on different rows still share some with the pair's. A step
+    // clear of them all is not an ear (a strip of temple over it, say).
+    const clear = (b: Band) =>
+      pair !== undefined &&
+      (b.bottom <= pair.top + EAR_ROWS || b.top >= pair.bottom - EAR_ROWS);
+    if (clear(l) || clear(r)) return undefined;
     return { axisX: cropX, bands, reach: { [-1]: left, [1]: right } as Sides };
   }
   const band = l ?? r;
   if (band === undefined) return undefined;
   // Both sides over the same rows, or a round skull bulges past the line.
-  const widest = (rows: number[]) => Math.max(...underEar(rows, band));
-  const shift = (widest(right) - widest(left)) / 2;
-  const [side, own] = l === undefined ? [1, right] : [-1, left];
-  if (-side * shift < Math.max(least, juts(own, band) / 4)) return undefined;
-  if (Math.abs(cropX + shift - eyesX) >= Math.abs(cropX - eyesX))
-    return undefined;
+  const a = underEar(left, band);
+  const b = underEar(right, band);
+  let shift = (Math.max(...b) - Math.max(...a)) / 2;
+  const [side, own, other] =
+    l === undefined ? [1, right, left] : [-1, left, right];
+  const jut = juts(own, band);
+  const towardEyes = (dx: number) =>
+    -side * dx >= least &&
+    Math.abs(cropX + dx - eyesX) < Math.abs(cropX - eyesX);
+  if (-side * shift < jut / 4 || !towardEyes(shift)) {
+    // A tilted crown can set the widest column on the bare side. Before
+    // mirroring an ear there, check the centre at eye level. The band must
+    // show a full step on just one side, as for the two sides above.
+    if (
+      eyeRow === undefined ||
+      !pair ||
+      jut < 2 * least ||
+      juts(other, band) >= 2 * least
+    )
+      return undefined;
+    shift = (b[eyeRow] - a[eyeRow]) / 2;
+    if (!towardEyes(shift)) return undefined;
+  }
   return {
     axisX: cropX + shift,
     bands,
@@ -310,6 +342,51 @@ function boxSmooth(v: number[], k: number): number[] {
     }
     return s / n;
   });
+}
+
+const JAW_REACH = 0.55;
+
+/** Follow the continuous paint down from the middle of the jaw. Keeping
+ *  the last row's midpoint lets the tip fall either side of the axis without
+ *  picking up detached strokes beside it. Interpolate between pixel centres
+ *  so subpixel mesh columns follow one curve. */
+function jawContour(
+  face: Box,
+  axisX: number,
+  hh: number,
+  runs: HeadFrame["faceRuns"],
+  earOn: HeadFrame["earOn"],
+): HeadFrame["jaw"] {
+  const h = Math.ceil(JAW_REACH * hh);
+  if (!runs(face.y0 + 0.5)) return;
+  const heights = Array<number>(Math.ceil(face.x1 - face.x0)).fill(h);
+  let tip = axisX;
+  for (let r = h - 1; r >= 0; r--) {
+    const row = runs(face.y0 + r + 0.5)!;
+    const x = face.x0 + Math.floor(tip - face.x0);
+    const { inward, outward } = runReach(row, x, -1);
+    if (!inward) continue;
+    heights.fill(r, Math.max(0, x - outward - face.x0), x + inward - face.x0);
+    tip = x + (inward - outward) / 2;
+  }
+  if (heights.every((v) => v === h)) return;
+  const ys = boxSmooth(heights, Math.max(1, Math.round(0.015 * hh)));
+  return {
+    tip,
+    topAt(x) {
+      const ear = earOn(x < axisX ? -1 : 1);
+      return Math.min(face.y0 + JAW_REACH * hh, ear?.bottom ?? Infinity);
+    },
+    edgeAt(x) {
+      const i = clamp(Math.floor(x - face.x0), 0, heights.length - 1);
+      return face.y0 + heights[i];
+    },
+    height(x) {
+      const q = clamp(x - face.x0 - 0.5, 0, ys.length - 1);
+      const i = Math.floor(q);
+      return ys[i] + (q - i) * (ys[Math.ceil(q)] - ys[i]);
+    },
+  };
 }
 
 /** How far under the jaw's outline the cut runs, px: the stroke's
@@ -347,6 +424,7 @@ export function buildHeadFrame(
   opts: {
     headHalfWidth?: number;
     headEdges?: HeadEdges;
+    projected?: boolean;
     /** The chin's slide at AngleX 30, px. Without it the chin's shade band
      *  reaches the neck's outline. */
     chinSlide?: number;
@@ -404,24 +482,26 @@ export function buildHeadFrame(
       return rows[i] + (rows[j] - rows[i]) * clamp(r - i, 0, 1);
     };
 
+    const rowOf = (y: number) =>
+      Math.round(canvasH / 2 - y - faceLayer.bbox.y - 0.5);
     const earsIn = (rows: number[], chin: number) => {
       const span = Math.max(1, eyeY - chin);
+      // A high crop can put the ear in the plate's top fifth. Projection
+      // includes the temple, or its forehead narrows by an entire ear.
+      const first = Math.round(0.2 * rows.length);
       return findEars(
         rows,
         wMax,
-        Math.round(0.2 * rows.length),
-        Math.min(
-          rows.length - 1,
-          Math.round(canvasH / 2 - chin - faceLayer.bbox.y - 0.5),
-        ),
+        opts.projected ? Math.min(first, rowOf(eyeY + 0.4 * span)) : first,
+        Math.min(rows.length - 1, rowOf(chin)),
         Math.round(0.1 * span),
         Math.round(0.8 * span),
       );
     };
     let apart: Apart | undefined;
 
-    // Ears, looked for between the plate's top fifth and the chin: a side's
-    // rows with their band replaced by the head's own outline under them (a
+    // Ears, looked for by `earsIn` above the chin: a side's rows with their
+    // band replaced by the head's own outline under them (a
     // line between the rows just outside the band).
     const sideOf = (rows: number[], band: Band | undefined) => {
       if (band === undefined) return { head: smoothProfile(rows) };
@@ -453,16 +533,31 @@ export function buildHeadFrame(
 
     // A neck: below the jaw the plate settles onto a narrow plateau that
     // runs on for a while (the last few rows are the neck's own cut edge).
+    // A detached stroke beside the chin can hold the outer span wide right
+    // to the last row. Follow the run crossing the axis for projection.
+    // The parallax cut and all its travel were sized from the whole span.
+    const runs = opts.projected ? faceLayer.rowRuns : undefined;
+    const centre = Math.floor(canvasW / 2 + axisX);
+    const jawProfile = runs?.some((row) => row.length > 2)
+      ? smoothProfile(
+          rawRows.map((width, i) => {
+            const row = runs[i];
+            if (row.length <= 2) return width;
+            const { inward, outward } = runReach(row, centre, -1);
+            return (inward + outward) / 2 || width;
+          }),
+        )
+      : profile;
     const n = profile.length;
     const tail = Math.max(1, Math.floor(n * 0.05));
     let minW = Infinity;
     for (let r = widestRow; r < n - tail; r++)
-      minW = Math.min(minW, profile[r]);
+      minW = Math.min(minW, jawProfile[r]);
     if (Number.isFinite(minW) && minW < 0.7 * wMax) {
       const threshold = minW + 0.15 * (wMax - minW);
       let neckRow = -1;
       for (let r = widestRow + 1; r < n; r++) {
-        if (profile[r] <= threshold) {
+        if (jawProfile[r] <= threshold) {
           neckRow = r;
           break;
         }
@@ -495,7 +590,14 @@ export function buildHeadFrame(
           );
     // The axis comes before the measured chin, which is looked for beside it.
     const chinned = (rows: number[]) => earsIn(rows, plainChin);
-    apart = readApart(faceLayer, eyesX, earStep(wMax), chinned(raw), chinned);
+    apart = readApart(
+      faceLayer,
+      eyesX,
+      earStep(wMax),
+      chinned(raw),
+      chinned,
+      opts.projected && !neck ? clamp(rowOf(eyeY), 0, n - 1) : undefined,
+    );
     if (apart !== undefined) axisX = apart.axisX;
     const even = readRows(profile);
     const painted = apart && {
@@ -709,6 +811,20 @@ export function buildHeadFrame(
     y: number,
   ) => runsOf(role, y);
   const faceRuns = (y: number) => runsOf("face", y);
+  const jaw = neck ? undefined : jawContour(face, axisX, hh, faceRuns, earOn);
+  if (opts.projected && jaw && (earOn(-1) ?? earOn(1))) {
+    // A pair's ear cut is symmetric about the head. A chin even a few pixels
+    // to one side can put the stroke outside that cut. Reach under the
+    // measured contour too. A low lobe can join that same run of paint.
+    // Keep the ear cut through the whole band or the lobe turns twice.
+    const beside = cutAt;
+    cutAt = (x) => {
+      const edge = beside(x);
+      const y = jaw.edgeAt(x);
+      if (y >= jaw.topAt(x) || edge <= y - 0.5) return edge;
+      return Math.max(face.y0, y - CUT_MARGIN);
+    };
+  }
   const back = byRole.get("hair_back");
   const lastRow = runsOf("hair_back", -canvasH / 2 + 0.5);
   const backHairCut =
@@ -736,6 +852,7 @@ export function buildHeadFrame(
     neck,
     earOn,
     cutAt,
+    jaw,
     cheekY: eyeY - 0.5 * (eyeY - chinY),
     jawY: eyeY - 0.8 * (eyeY - chinY),
     shellLeft,

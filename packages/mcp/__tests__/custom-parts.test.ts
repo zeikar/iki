@@ -12,6 +12,7 @@ import {
   autoRigFromLayers,
   type AutoRigCustomPartInput,
   type AutoRigResult,
+  writeLayerRig,
 } from "../src/tools";
 
 const CANVAS = 100;
@@ -180,7 +181,14 @@ describe("auto_rig_from_layers customParts", () => {
     expect(withTail.headEdges).toEqual(roles.headEdges);
     expect(withTail.turn).toEqual(roles.turn);
 
-    const base = readModel(path.join(dir, "none.iki"));
+    // The rig with a part and no bakes is written whole. Read the other
+    // before its export drops the empty cells.
+    const whole = await writeLayerRig(
+      { layers, outputPath: path.join(dir, "none-whole.iki") },
+      "editable",
+    );
+    if (!whole.ok) throw new Error(whole.error);
+    const base = readModel(whole.path);
     const custom = readModel(path.join(dir, "t.iki"));
     const strip = (m: IkiModel) => ({
       ...m,

@@ -292,10 +292,9 @@ idleCheckbox.addEventListener("change", () => {
   else stopIdle();
 });
 
-// Model picker for the models in public/: the four current ones first, then
-// the older ones, marked Legacy as they fall well short of those; the editor's
-// default model, and a local .iki file. They are the regression corpus's
-// (corpus/README.md says what each one guards).
+// Model picker: the best-looking models in public/ and a local .iki file. All
+// of public/'s are the regression corpus's (corpus/README.md says what each one
+// guards); the others fall well short of these, so they are not listed.
 // `file` is the public/ model a fetched entry loads; switchModel looks it up.
 const modelEntries: readonly { value: string; text: string; file?: string }[] =
   [
@@ -315,43 +314,6 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       text: "Volt — full body from one picture",
       file: "volt.iki",
     },
-    {
-      value: "hero",
-      text: "Legacy: Twin (hero) — generated parts",
-      file: "hero.iki",
-    },
-    {
-      value: "twin-picture",
-      text: "Legacy: Twin — cut from one picture",
-      file: "twin-picture.iki",
-    },
-    {
-      value: "twin-decomposed",
-      text: "Legacy: Twin — cut with a layer decomposition",
-      file: "twin-decomposed.iki",
-    },
-    {
-      value: "twin-features",
-      text: "Legacy: Twin — cut with the eyes and brows as layers",
-      file: "twin-features.iki",
-    },
-    {
-      value: "wave-arms",
-      text: "Legacy: Wave — cut with drawn arms",
-      file: "wave-arms.iki",
-    },
-    { value: "mint", text: "Legacy: Mint — full body", file: "mint.iki" },
-    {
-      value: "mint-locks",
-      text: "Legacy: Mint — side locks",
-      file: "mint-locks.iki",
-    },
-    {
-      value: "silver-hood",
-      text: "Legacy: Silver Hood — full body",
-      file: "silver-hood.iki",
-    },
-    { value: "bob", text: "Legacy: Bob — bust", file: "bob.iki" },
     { value: "viola", text: "Viola — the editor's model", file: "viola.iki" },
     { value: "file", text: "Load a .iki file…" },
   ];

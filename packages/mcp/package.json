@@ -41,6 +41,7 @@
   },
   "files": [
     "dist",
+    "!dist/tools.*",
     "!dist/metafile-*.json"
   ],
   "scripts": {

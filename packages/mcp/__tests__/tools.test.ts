@@ -2032,6 +2032,7 @@ describe("autoRigFromLayers", () => {
     model: IkiModel,
     deformerId: string,
     angleX = -30,
+    angleY = 0,
   ): { grid: IkiWarpGrid; offsets: number[] } {
     const deformer = model.deformers!.find((d) => d.id === deformerId)!;
     if (deformer.kind !== "warp" || deformer.warp2d === undefined) {
@@ -2042,7 +2043,7 @@ describe("autoRigFromLayers", () => {
       grid: deformer.grid,
       offsets:
         keyforms2d[
-          valuesY.indexOf(0) * valuesX.length + valuesX.indexOf(angleX)
+          valuesY.indexOf(angleY) * valuesX.length + valuesX.indexOf(angleX)
         ].offsets,
     };
   }
@@ -2089,12 +2090,13 @@ describe("autoRigFromLayers", () => {
       .map(({ y, dx }) => ({ y, dx }));
   }
 
-  it("falls back to the face plate, and still rigs, when the layers are translucent (alpha below the opaque-union threshold)", async () => {
+  it("in parallax, falls back to the face plate, and still rigs, when the layers are translucent (alpha below the opaque-union threshold)", async () => {
     const dir = tmpDir();
     const paths = await writeTranslucentLayers(dir);
 
     const result = await autoRigFromLayers({
       layers: paths.map((p) => ({ path: p })),
+      rigPlan: { turn: { angle: 0 } },
       outputPath: path.join(dir, "model.iki"),
     });
 
@@ -2131,13 +2133,14 @@ describe("autoRigFromLayers", () => {
     expect(result.turn).toBeDefined();
   });
 
-  it("a rect face translates its plate: one dx on every row above the cheek, the chin leading below", async () => {
+  it("in parallax, a rect face translates its plate: one dx on every row above the cheek, the chin leading below", async () => {
     const dir = tmpDir();
     const paths = await writeNoseLayers(dir);
     const out = path.join(dir, "model.iki");
 
     const result = await autoRigFromLayers({
       layers: paths.map((p) => ({ path: p })),
+      rigPlan: { turn: { angle: 0 } },
       outputPath: out,
     });
 
@@ -2154,13 +2157,14 @@ describe("autoRigFromLayers", () => {
     expect(rows[rows.length - 1].dx).toBeLessThan(upper[0].dx - 0.5);
   });
 
-  it("a face that tapers to its chin keeps its plate's width down the jaw, as at the cheeks", async () => {
+  it("in parallax, a face that tapers to its chin keeps its plate's width down the jaw, as at the cheeks", async () => {
     const dir = tmpDir();
     const paths = await writeJawFaceLayers(dir);
     const out = path.join(dir, "model.iki");
 
     const result = await autoRigFromLayers({
       layers: paths.map((p) => ({ path: p })),
+      rigPlan: { turn: { angle: 0 } },
       outputPath: out,
     });
 
@@ -2358,7 +2362,7 @@ describe("autoRigFromLayers", () => {
     );
   });
 
-  it("passes the rig plan through: half the turn halves the eye shift, a bad field is refused, and the removed style is too", async () => {
+  it("passes the rig plan through: half the amount halves the projected angle, a bad field is refused, and the removed style is too", async () => {
     const dir = tmpDir();
     const layers = (await writeTurnLayers(dir)).map((p) => ({ path: p }));
     const base = await autoRigFromLayers({
@@ -2372,9 +2376,21 @@ describe("autoRigFromLayers", () => {
     });
     expect(base.ok && half.ok).toBe(true);
     if (!base.ok || !half.ok) return;
+    const smaller = await autoRigFromLayers({
+      layers,
+      outputPath: path.join(dir, "smaller.iki"),
+      rigPlan: { turn: { angle: 17 } },
+    });
+    expect(smaller.ok).toBe(true);
+    if (!smaller.ok) return;
+    expect(base.rigPlan.effective["turn.angle"]).toBe(34);
+    expect(base.rigPlan.effective["nod.angle"]).toBe(22);
+    expect(half.turn!.achieved.eyeShift).toBeLessThan(
+      base.turn!.achieved.eyeShift,
+    );
     expect(half.turn!.achieved.eyeShift).toBeCloseTo(
-      base.turn!.achieved.eyeShift / 2,
-      2,
+      smaller.turn!.achieved.eyeShift,
+      4,
     );
     expect(base.rigPlan.requested).toEqual({});
     expect(base.rigPlan.effective["turn.amount"]).toBe(1);
@@ -2520,7 +2536,30 @@ describe("autoRigFromLayers", () => {
     // moved and nowhere else.
     const read = (p: string) =>
       parseIkiModel(JSON.parse(fs.readFileSync(p, "utf8")));
-    const original = read(basePath);
+    // A targeted lattice keeps its interior controls. A zero displacement
+    // gives the patch's exact baseline on those same controls.
+    const densePath = path.join(dir, "dense.iki");
+    const dense = await autoRigFromLayers({
+      layers,
+      outputPath: densePath,
+      patches: [{ ...eyeOp, by: { dx: 0, dy: 0 } }],
+    });
+    expect(dense.ok).toBe(true);
+    const original = read(densePath);
+    const compact = read(basePath);
+    expect(turnKeyform(compact, "eyeWarp_R").grid.cols).toBe(1);
+    expect(turnKeyform(original, "eyeWarp_R").grid.cols).toBeGreaterThan(1);
+    for (const ax of [-30, -7, 0, 13, 30]) {
+      for (const ay of [-30, 0, 24, 30]) {
+        const pose = { ParamAngleX: ax, ParamAngleY: ay };
+        const eye = (m: IkiModel) =>
+          landParts(m, pose, ["eye_R"]).get("eye_R")!;
+        const full = eye(original);
+        const reduced = eye(compact);
+        const error = full.map((v, i) => Math.abs(v - reduced[i]));
+        expect(Math.max(...error)).toBeLessThan(0.003);
+      }
+    }
     const restored = read(patchedPath);
     const before = turnKeyform(original, "eyeWarp_R").offsets;
     const after = turnKeyform(restored, "eyeWarp_R").offsets;
@@ -2536,19 +2575,29 @@ describe("autoRigFromLayers", () => {
     }
     expect(moved).toBe(report.moved);
 
-    // Only this side of the curve inherits the stop's correction, fading
-    // linearly to zero at rest. All other keyforms and parts stay identical.
-    for (let angle = -25; angle < 0; angle += 5) {
-      const from = turnKeyform(original, "eyeWarp_R", angle).offsets;
-      const to = turnKeyform(restored, "eyeWarp_R", angle).offsets;
-      for (let i = 0; i < from.length; i++) {
-        const delta = (after[i] - before[i]) * (-angle / 30);
-        if (delta === 0) expect(to[i]).toBe(from[i]);
-        else expect(Math.abs(to[i] - from[i] - delta)).toBeLessThan(0.05001);
+    // The projection samples the patch between the authored keys too.
+    // At level it fades linearly. Between there and either nod end, the
+    // diagonal tip also follows the patched turn. Neither end changes.
+    const movement = after.map((v, i) => v - before[i]);
+    for (const ay of [-20, -10, 0, 10, 20]) {
+      for (let ax = -30; ax < 0; ax += 5) {
+        const from = turnKeyform(original, "eyeWarp_R", ax, ay).offsets;
+        const to = turnKeyform(restored, "eyeWarp_R", ax, ay).offsets;
+        for (let i = 0; i < from.length; i += 2) {
+          const delta = movement[i] * (-ax / 30) * (1 - Math.abs(ay) / 30);
+          if (delta === 0) {
+            expect(to[i]).toBe(from[i]);
+            expect(to[i + 1]).toBe(from[i + 1]);
+          } else {
+            expect(Math.abs(to[i] - from[i] - delta)).toBeLessThan(
+              ay ? 0.05 : 0.00051,
+            );
+            expect(Math.abs(to[i + 1] - from[i + 1])).toBeLessThan(0.05);
+          }
+        }
+        to.splice(0, Infinity, ...from);
       }
-      to.splice(0, Infinity, ...from);
     }
-    after.splice(0, Infinity, ...before);
     expect(restored).toEqual(original);
   });
 

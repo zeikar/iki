@@ -3,17 +3,29 @@
  * profile (`profile.ts`). A turn is parallax: the plate translates,
  * each feature leads it by its own amount (and the eyes foreshorten about
  * their own centres), the front hair rides it, the back hair follows it a
- * little, and the neck under the jaw does not move. A nod curves the jaw
+ * little, and the base of the neck stays on the torso. A nod curves the jaw
  * and eyes by depth. The change in eye spacing and the narrowing of
  * the mouth grow with the square of the turn through the front view.
  */
 
+import type { IkiMesh } from "@ikijs/format";
+import { angleArc } from "./grid";
 import type { Family } from "./roles";
-import { clamp, cx, cy, DEG, smoothstep, type Box } from "./layout";
+import {
+  clamp,
+  cx,
+  cy,
+  DEG,
+  meshPoints,
+  smoothstep,
+  triangleAt,
+  type Box,
+} from "./layout";
 import { outerEdge, runReach, type Crown, type HeadFrame } from "./head";
 import { NOD, TURN } from "./profile";
 import {
   PROJECTED_EAR_NEAR,
+  PROJECTED_NECK,
   type HeadNod,
   type Projection,
 } from "./projection";
@@ -185,13 +197,16 @@ function plateField(m: TurnModel): Field {
         ? s * a * (m.face + m.chinLead * chin) +
           a * (width - 1 + shell) * (x - f.axisX)
         : s * a * m.projection.skin(x, y, s) + a * shell * (x - f.axisX);
-    if (m.nod !== undefined) return [dx, m.nod.skin(x, y, ay)];
+    // The forehead follows both coordinates of the bangs. If only x
+    // follows, the falling far arc uncovers a strip of skin at the crown.
+    const roll = m.projection?.shape.bangs ? a * m.projection.roll(x, y, s) : 0;
+    if (m.nod !== undefined) return [dx, roll + m.nod.skin(x, y, ay)];
     // Ease flat at the temples so the ears stay with their roots without
     // shearing the rim. Blend the weight with its square on the way up
     // to keep the lag at the ears and some taper near the chin.
     const side = smoothstep(0, f.headMax, Math.abs(x - f.axisX));
     const lag = ay > 0 ? NOD.cheekLag.up * ((1 + side) / 2) : NOD.cheekLag.down;
-    return [dx, centreNod(f, y, ay) - (ay / 30) * f.hh * lag * side];
+    return [dx, roll + centreNod(f, y, ay) - (ay / 30) * f.hh * lag * side];
   };
 }
 
@@ -371,9 +386,14 @@ function foreheadHold(m: TurnModel, floor: number): ForeheadHold | undefined {
  * lag at its widest reach: it widens a little rather than sliding out from
  * under the head, so its tucked strip never shows.
  */
-export function earField(m: TurnModel): Field {
+export function earField(
+  m: TurnModel,
+  mesh: IkiMesh,
+  headStart: number,
+): Field {
   const f = m.frame;
   const face = faceField(m);
+  const rest = m.projection && meshPoints(mesh, f.face);
   return (x, y, ax, ay) => {
     const s = Math.sign(ax);
     const a = Math.abs(ax) / 30;
@@ -388,7 +408,7 @@ export function earField(m: TurnModel): Field {
       // as the near one does on a turn.
       const root = f.axisX + Math.sign(x - f.axisX) * attach;
       const out = clamp((d - attach) / span, 0, 1);
-      dy = m.nod.skin(root, y, ay) * (1 - (1 - PROJECTED_EAR_NEAR) * out);
+      dy = m.nod.skin(root, y, ay) * (1 - 0.4 * out);
     }
     if (sideOf(m, x, s) === "far" && m.projection !== undefined) {
       // The ear turns out of sight behind the cheek, as deep under it as the
@@ -415,7 +435,19 @@ export function earField(m: TurnModel): Field {
       if (d < attach) along = Math.min(along, s * face(x, y, 30 * s, 0)[0]);
       return [s * a * along, dy];
     }
-    if (d <= attach) return [face(x, y, ax, 0)[0], dy];
+    if (d <= attach) {
+      // The projected cheek bends between mesh columns. Its tucked strip
+      // follows the triangle drawn over it, including at a coarse resolution.
+      const weights =
+        ax && rest && triangleAt(rest, mesh.indices, x, y, headStart);
+      const dx = weights
+        ? weights.reduce(
+            (sum, [i, w]) => sum + w * face(...rest![i], ax, 0)[0],
+            0,
+          )
+        : face(x, y, ax, 0)[0];
+      return [dx, dy];
+    }
     const root = face(f.axisX + Math.sign(x - f.axisX) * attach, y, ax, 0)[0];
     const rim =
       m.projection === undefined
@@ -476,18 +508,18 @@ const NECK_SHADE_MAX = 0.45;
 const NECK_SHADE_FULL = 0.2;
 
 /**
- * The neck the plate paints: still, its outline and its base on the
- * shoulders — but the shade the chin casts on it slides sideways with the
- * chin, most under the chin and not at all at the base, across and not over
- * its outline. (A nod needs none: looking down, the chin covers the shade;
- * looking up, it uncovers more of it, in the hidden top's shade.) Under a
- * projected turn the whole neck holds still: the chin goes most of the neck's
- * width, and its shade would lean the neck after it.
+ * A projected turn carries each hidden row sideways as a whole. Parallax
+ * moves the shade inside the neck's outline. On a nod the chin simply
+ * covers or uncovers the paint.
  */
 export function neckField(m: TurnModel): Field {
   const f = m.frame;
   const nk = f.neck;
-  if (nk === undefined || m.projection !== undefined) return () => [0, 0];
+  if (nk === undefined) return () => [0, 0];
+  if (m.projection) {
+    const lean = (PROJECTED_NECK * m.face) / f.hh;
+    return (_, y, ax) => [Math.max(0, y - nk.topY) * lean * (ax / 30), 0];
+  }
   const face = faceField(m);
   const full = chinSlide(m);
   // By row only: from a little under the chin up it slides whole, fading to
@@ -530,14 +562,6 @@ function eyeLag(m: TurnModel, xe: number, x: number, ax: number, ay: number) {
   );
 }
 
-/** Through the two full-turn displacements and zero at rest. Translation
- *  changes sign with the turn. The change in eye spacing grows with its
- *  square, so an eye doesn't change speed as it crosses the front view. */
-function turnArc(left: number, right: number, ax: number): number {
-  const t = ax / 30;
-  return (t / 2) * (right - left + t * (right + left));
-}
-
 function eyeField(m: TurnModel, box: Box): Field {
   const xe = cx(box);
   const ye = cy(box);
@@ -545,7 +569,7 @@ function eyeField(m: TurnModel, box: Box): Field {
   const left = sideOf(m, xe, -1);
   const right = sideOf(m, xe, 1);
   return (x, y, ax, ay) => {
-    const dx = turnArc(
+    const dx = angleArc(
       -m.eye[left] + (m.eyeScale[left] - 1) * (x - xe),
       m.eye[right] + (m.eyeScale[right] - 1) * (x - xe),
       ax,
@@ -565,13 +589,31 @@ function eyeField(m: TurnModel, box: Box): Field {
   };
 }
 
+/** Keep the mark centred on the skin. The cheek's steep fall back towards
+ *  the jaw would stretch it across the near cheek and stand the far one on
+ *  end. Give it the eye's foreshortening and the local slant of a feature. */
+export function blushField(m: TurnModel, box: Box): Field {
+  const face = faceField(m);
+  const { nod } = m;
+  if (!nod) return face;
+  const x0 = cx(box);
+  const y0 = cy(box);
+  return (x, y, ax, ay) => {
+    const [dx, dy] = face(x0, y0, ax, ay);
+    const scale = m.eyeScale[sideOf(m, x0, ax)];
+    const tilt =
+      nod.point(y, nod.depth(x0, x), ay) - nod.point(y0, nod.depth(x0, x0), ay);
+    return [dx + (Math.abs(ax) / 30) * (scale - 1) * (x - x0), dy + tilt];
+  };
+}
+
 function browField(m: TurnModel, box: Box, eye: Box): Field {
   const xe = cx(eye);
   const xb = cx(box);
   const left = sideOf(m, xb, -1);
   const right = sideOf(m, xb, 1);
   return (x, y, ax, ay) => [
-    turnArc(
+    angleArc(
       -m.brow[left] + (m.browScale[left] - 1) * (x - xb),
       m.brow[right] + (m.browScale[right] - 1) * (x - xb),
       ax,
@@ -800,6 +842,7 @@ function hairBackField(m: TurnModel): Field {
       m.nod?.back(x, y, ay) ??
       nodDy(NOD.hairBack, ay, f.hh) +
         (ay < 0 ? (ay / 30) * (parting(x, y) - napeLift(f, y)) : 0);
+    if (m.projection) return [dx, dy + a * m.projection.roll(x, y, s)];
     return surface === undefined ? [dx, dy] : surface.roll(x, y, dx, dy, ax);
   };
 }
@@ -940,9 +983,9 @@ function hairSurface(m: TurnModel): Surface | undefined {
   };
 }
 
-/** Whether the plan's surface does anything on this model. */
+/** Whether turning the crown also moves its points vertically. */
 export function hairSurfaced(m: TurnModel): boolean {
-  return hairSurface(m) !== undefined;
+  return m.projection !== undefined || hairSurface(m) !== undefined;
 }
 
 /**
@@ -1016,7 +1059,8 @@ function hairFrontField(m: TurnModel): Field {
       return [
         s * a * projection.front(x, y, s) +
           a * (m.shellScale - 1) * (x - f.axisX),
-        m.nod?.front(x, y, ay) ?? dyAt(x, y, ay),
+        (m.nod?.front(x, y, ay) ?? dyAt(x, y, ay)) +
+          a * projection.roll(x, y, s),
       ];
     };
   }
@@ -1084,7 +1128,7 @@ function hairFrontField(m: TurnModel): Field {
  *  hh, from where it leaves the bangs: long enough that the lock leans over
  *  it rather than kinking at the bangs' edge, short enough that most of its
  *  length moves as the face beside it. */
-export const SIDE_ROOT_BLEND = 0.2;
+const SIDE_ROOT_BLEND = 0.2;
 
 /**
  * A side lock's root band: `rootEnd`, model y, the first pixel row's top,
@@ -1092,13 +1136,14 @@ export const SIDE_ROOT_BLEND = 0.2;
  * outside the front hair's — where it first shows under the bangs (its
  * bottom if it never does); without both layers' runs, a quarter of the way
  * down its box. `weight(y)` is the face's share of its motion at model y:
- * none at and above `rootEnd`, all of it SIDE_ROOT_BLEND hh further down.
+ * none at and above `rootEnd`, all of it at and below `end`.
  */
 export function sideRootBlend(
   f: HeadFrame,
   role: "hair_side_L" | "hair_side_R",
   box: Box,
-): { rootEnd: number; weight: (y: number) => number } {
+  projected = false,
+): { rootEnd: number; end: number; weight: (y: number) => number } {
   let rootEnd = box.y1 - (box.y1 - box.y0) / 4;
   if (
     f.hairRuns(role, box.y1 - 0.5) !== undefined &&
@@ -1121,8 +1166,14 @@ export function sideRootBlend(
     const i = rows.findIndex((i) => shows(box.y1 - i - 0.5));
     rootEnd = i < 0 ? box.y0 : box.y1 - i;
   }
-  const end = rootEnd - SIDE_ROOT_BLEND * f.hh;
-  return { rootEnd, weight: (y) => smoothstep(rootEnd, end, y) };
+  // Turning a wide root round the dome moves its edges much further apart
+  // than the hanging lock's. Give that shear room to die out on a diagonal.
+  const length = Math.max(
+    SIDE_ROOT_BLEND * f.hh,
+    projected ? box.x1 - box.x0 : 0,
+  );
+  const end = rootEnd - length;
+  return { rootEnd, end, weight: (y) => smoothstep(rootEnd, end, y) };
 }
 
 /**
@@ -1166,7 +1217,12 @@ function hairSideField(m: TurnModel): Field {
     const box = m.boxes[role];
     return box === undefined
       ? []
-      : [{ box, ...sideRootBlend(m.frame, role, box) }];
+      : [
+          {
+            box,
+            ...sideRootBlend(m.frame, role, box, projection !== undefined),
+          },
+        ];
   });
   return (x, y, ax, ay) => {
     const lock = locks.find((l) => x >= l.box.x0 && x <= l.box.x1);

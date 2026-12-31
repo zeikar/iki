@@ -19,7 +19,7 @@ import {
   landedXAt,
   landedYAt,
   landedCentroidX,
-  rig,
+  parallaxRig as rig,
   EYE_Y,
   renderedCues,
   signedAreas,
@@ -38,10 +38,10 @@ const besideFaceGap = rig({ besideFaceGap: true });
 const narrowCap = rig({ narrowCap: true });
 const tightLock = rig({ tightLock: true });
 
-describe("the head turn", () => {
+describe("the parallax head turn", () => {
   const { model, report } = hero;
 
-  it("renders the profile by default and reports what renders", () => {
+  it("renders the profile at zero turn.angle and reports what renders", () => {
     expect(report).toBeDefined();
     expect(report!.clamped).toEqual([]);
     expect(report!.holdBase).toBe(262);
@@ -439,7 +439,7 @@ describe("the head turn", () => {
     let riding: TurnSolveReport | undefined;
     generateIkiFromLayerSet(layers, CANVAS, {
       ...options,
-      rigPlan: { hair: { outlineFollow: 1.1 } },
+      rigPlan: { turn: { angle: 0 }, hair: { outlineFollow: 1.1 } },
       onTurnSolved: (r) => {
         riding = r;
       },

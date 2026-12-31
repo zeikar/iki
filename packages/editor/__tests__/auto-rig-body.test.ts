@@ -1262,30 +1262,42 @@ describe("the full body", () => {
     tuckOf(full.rest).forEach((v, i) =>
       expectNear(v, tuckOf(low.rest)[i], 1e-4 + 1e-9),
     );
-    // The bust's back hair runs off its canvas's bottom edge, which holds it
-    // there looking down and keeps its tips from rising on a nod; on the full
-    // body's canvas it ends in view. Only those keyforms may differ.
+    // The bust's back hair runs off the canvas. Its lift stays level, and
+    // its nod and diagonal corrections die out below the chin to keep the
+    // cut end on the edge. Everything above that row must still match.
+    const back = partOf(bustModel, "hair_back");
+    const chin = buildHeadFrame(bust.layers, {}).chinY;
+    const above = (_: number, i: number) =>
+      back.transform.y + back.height * back.mesh!.vertices[i | 1] >= chin;
     const uncut = (r: unknown) =>
-      parts(r).map((p) =>
-        p.id !== "hair_back"
-          ? untied(p)
-          : {
-              ...p,
-              warps: p.warps?.map((w) =>
-                w.parameter === P.AngleY
-                  ? { ...w, keyforms: w.keyforms.filter((k) => k.value >= 0) }
-                  : w.parameter === P.HairBackLift
-                    ? {
-                        ...w,
-                        keyforms: w.keyforms.map((k) => ({
-                          ...k,
-                          offsets: k.offsets.filter((_, i) => i % 2 === 0),
-                        })),
-                      }
-                    : w,
-              ),
-            },
-      );
+      parts(r).map((p) => {
+        if (p.id !== "hair_back") return untied(p);
+        const grid = p.warp2d!;
+        return {
+          ...p,
+          warp2d: {
+            ...grid,
+            keyforms2d: grid.keyforms2d.map((k) => ({
+              offsets: k.offsets.filter(above),
+            })),
+          },
+          warps: p.warps?.map((w) =>
+            w.parameter === P.AngleY || w.parameter === P.HairBackLift
+              ? {
+                  ...w,
+                  keyforms: w.keyforms.map((k) => ({
+                    ...k,
+                    offsets: k.offsets.filter(
+                      (v, i) =>
+                        i % 2 === 0 ||
+                        (w.parameter === P.AngleY && above(v, i)),
+                    ),
+                  })),
+                }
+              : w,
+          ),
+        };
+      });
     expect(uncut(full.rest)).toEqual(uncut(low.rest));
     expect(warps(full.rest)).toEqual(warps(low.rest));
   });

@@ -1,3 +1,6 @@
+import { ease, shape } from "./shape.mjs";
+import { splitFringe } from "./fringe.mjs";
+
 const X = "ParamAngleX";
 const Y = "ParamAngleY";
 
@@ -5,34 +8,10 @@ export function tuneStella(model) {
   const part = (id) => model.parts.find((p) => p.id === id);
   tuneFace(part("face"));
   tuneHair(part);
-  pinStar(part("star"), part("hair_front"));
+  splitFringe(model, part);
+  pinStar(part("star"), part("temple_L"));
   for (const lash of ["lash", "lash_closed", "lash_smile", "lash_lower"]) {
     for (const side of ["L", "R"]) foreshortenWing(part(`${lash}_${side}`));
-  }
-  turnNeck(part("body"));
-}
-
-function ease(a, b, v) {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-// Work in model pixels. Positive travel follows the direction of the turn
-// for either side. Keep the drawing at rest and the other axis intact.
-function shape(part, parameter, travel) {
-  const { width, height, transform, mesh, warps } = part;
-  const j = parameter === Y ? 1 : 0;
-  const size = j ? height : width;
-  const warp = warps.find((w) => w.parameter === parameter);
-  for (const { value, offsets } of warp.keyforms) {
-    if (!value) continue;
-    const scale = Math.sign(value) * size;
-    for (let i = 0; i < offsets.length; i += 2) {
-      const x = transform.x + mesh.vertices[i] * width;
-      const y = transform.y + mesh.vertices[i + 1] * height;
-      const d = travel(x, y, offsets[i + j] * scale, value);
-      offsets[i + j] = Number((d / scale).toFixed(5));
-    }
   }
 }
 
@@ -42,55 +21,16 @@ function tuneFace(face) {
   // on a full nod. Add those, tapering to zero before the outline.
   const bridge = (x, y) =>
     Math.min(1, Math.max(0, (121 - Math.hypot(x - 5, y - 141)) / 104));
-  shape(face, X, (x, y, d) => d + 17 * bridge(x, y));
-  shape(face, Y, (x, y, d, v) => {
-    // On a high diagonal the near jaw bends inward. Let the two sides
-    // rise a little less while the tip of the chin keeps its path.
-    const jaw =
-      v > 0 ? 4 * ease(44, 0, Math.hypot(Math.abs(x) - 55, y - 21)) : 0;
-    return d + 7 * bridge(x, y) - jaw;
-  });
-
-  smoothChin(face);
-  roundChin(face);
-}
-
-// The chin leads the turn, which bends the far jaw line where one mesh cell
-// meets the next. Spread that lead over the whole tip.
-function smoothChin(face) {
-  const { keys, at, smooth } = turnField(face);
-  keys.forEach(({ value, offsets }, k) => {
-    if (!value) return;
-    at.forEach(([x, y], i) => {
-      const calm = ease(75, 35, y) * ease(125, 80, Math.abs(x));
-      if (!calm) return;
-      const [dx] = smooth(k, x, y);
-      offsets[2 * i] = Number(
-        mix(offsets[2 * i], dx / face.width, calm).toFixed(5),
-      );
-    });
-  });
-}
-
-function roundChin({ mesh, width, height, transform, texture }) {
-  const { uv } = texture;
-  for (let i = 0; i < mesh.vertices.length; i += 2) {
-    const x = transform.x + mesh.vertices[i] * width;
-    const y = transform.y + mesh.vertices[i + 1] * height;
-    // Only the bottom row of the jaw, below the ears.
-    if (y > 85 || y > 0.7 * Math.abs(x)) continue;
-
-    // The mesh cut through the stroke. Reach the bottom of the drawing
-    // at the tip, giving it just enough room to keep the old face length.
-    mesh.vertices[i + 1] -= (y < 2 ? 2 : 5) / height;
-    mesh.uvs[i + 1] = Math.min(
-      uv.y + uv.height,
-      mesh.uvs[i + 1] + (5 * uv.height) / height,
-    );
-    // Spread the round part of the line, centred 3 px right of the axis.
-    const spread = 0.45 * ease(50, 10, Math.abs(x));
-    mesh.uvs[i] += ((3 - x) * spread * uv.width) / width;
-  }
+  // At a steeper yaw the far cheek already has very little width left.
+  // Give up the glint's extra lead before it compresses that row.
+  const turn = face.warps.find((w) => w.parameter === X);
+  const reach =
+    Math.max(
+      ...turn.keyforms.map(({ offsets }) => Math.max(...offsets.map(Math.abs))),
+    ) * face.width;
+  const lead = Math.min(17, Math.max(0, 132 - reach));
+  shape(face, X, (x, y, d, v) => d + lead * (Math.abs(v) / 30) * bridge(x, y));
+  shape(face, Y, (x, y, d) => d + 7 * bridge(x, y));
 }
 
 function mix(a, b, t) {
@@ -146,17 +86,16 @@ function turnField({ transform, mesh, width, height, warps }) {
   return { keys, at, smooth };
 }
 
-// Both layers draw the outline of her crown. Near it, turn the bangs as the
-// back hair behind them turns, so the two lines stay one. The projection is
-// steepest at the edge, where the mesh would draw it as a wave: take both
-// turns from their averages there.
+// The sides of the crown share a stroke with the back hair. Average out
+// the wave the steep projection draws there. Leave the top arc alone:
+// both layers already have matching rows along it.
 function shareRim(front, back) {
   const [bangs, behind] = [turnField(front), turnField(back)];
   bangs.keys.forEach(({ value, offsets }, k) => {
     if (!value) return;
     bangs.at.forEach(([x, y], i) => {
       const r = rimAt(x, y);
-      const low = ease(190, 300, y);
+      const low = ease(190, 300, y) * ease(460, 325, y);
       const calm = ease(0.2, 0.5, r) * low;
       if (!calm) return;
       const own = bangs.smooth(k, x, y);
@@ -183,7 +122,7 @@ function tuneHair(part) {
     shape(hair, X, (x, y, d, v) => {
       if (x * v > 0) return d;
       const temple = ease(100, 150, Math.abs(x)) * ease(330, 235, y);
-      return d - 17 * temple * ease(40, 150, y);
+      return d - 17 * (Math.abs(v) / 30) * temple * ease(40, 150, y);
     });
   }
 
@@ -198,7 +137,7 @@ function tuneHair(part) {
 
 // The pin keeps its shape and goes where the tuned bangs under its middle go.
 // Its bakes follow the bangs as rigged, before this file bends them.
-function pinStar(star, { width, height, transform, mesh, warps }) {
+function pinStar(star, { width, height, transform, mesh, warps, warp2d }) {
   const { x, y } = star.transform;
   const { vertices, indices } = mesh;
   const px = (i) => transform.x + vertices[2 * i] * width;
@@ -220,21 +159,24 @@ function pinStar(star, { width, height, transform, mesh, warps }) {
       ];
     }
   }
+  const pin = ({ offsets, ...key }) => {
+    const move = (j) =>
+      under.reduce((sum, [i, share]) => sum + share * offsets[2 * i + j], 0);
+    const d = [
+      (move(0) * width) / star.width,
+      (move(1) * height) / star.height,
+    ];
+    return {
+      ...key,
+      offsets: star.mesh.vertices.map((_, i) => Number(d[i % 2].toFixed(5))),
+    };
+  };
   star.warps = warps.map(({ parameter, keyforms }) => ({
     parameter,
-    keyforms: keyforms.map(({ value, offsets }) => {
-      const move = (j) =>
-        under.reduce((sum, [i, share]) => sum + share * offsets[2 * i + j], 0);
-      const d = [
-        (move(0) * width) / star.width,
-        (move(1) * height) / star.height,
-      ];
-      return {
-        value,
-        offsets: star.mesh.vertices.map((_, i) => Number(d[i % 2].toFixed(5))),
-      };
-    }),
+    keyforms: keyforms.map(pin),
   }));
+  if (warp2d)
+    star.warp2d = { ...warp2d, keyforms2d: warp2d.keyforms2d.map(pin) };
 }
 
 function limitSway(hair, parameter, free) {
@@ -269,16 +211,4 @@ function still({ mesh }, parameter) {
       offsets: mesh.vertices.map(() => 0),
     })),
   };
-}
-
-// The painted V under her chin should turn without pulling the collar.
-function turnNeck(body) {
-  body.warps = [still(body, X), still(body, Y)];
-  const neck = (y) => ease(-90, -33, y) * ease(96, 20, y);
-  shape(body, X, (x, y) => 16 * neck(y) * ease(46, 0, Math.abs(x)));
-  shape(
-    body,
-    Y,
-    (x, y, d, v) => (v > 0 ? 18 : 10) * neck(y) * ease(90, 45, Math.abs(x)),
-  );
 }

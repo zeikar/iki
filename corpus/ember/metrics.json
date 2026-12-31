@@ -5,14 +5,14 @@
   },
   "partCount": 37,
   "parameterCount": 48,
-  "atlasBytes": 1916842,
-  "modelBytes": 4170424,
-  "modelSha256": "59ab37436422a81c8db5fdb7ea97a7fb7c2f041c3a69ab3a2cb0f80112ccc76d",
+  "atlasBytes": 1937270,
+  "modelBytes": 4385757,
+  "modelSha256": "884ff0af26cc6eb1455ad2b9c780272bec9bb57b5fa70bc23e700d97769787d8",
   "turn": {
     "achieved": {
-      "eyeShift": 0.3377,
-      "farEyeRatio": 0.6962,
-      "silhouetteRatio": 0.966
+      "eyeShift": 0.3919,
+      "farEyeRatio": 0.6068,
+      "silhouetteRatio": 0.9686
     },
     "clamped": [],
     "strandOverlap": null,
@@ -20,38 +20,38 @@
       "right": {
         "role": "hair_side_L",
         "cover": {
-          "deg": 15,
-          "px": 4.909,
+          "deg": 30,
+          "px": 4.893,
           "y": 1300.5,
           "rest": 4.455
         },
         "tail": {
-          "deg": 15,
-          "eyeToLock": 1.768,
-          "lashToLock": -34.553,
-          "eyeToPlate": 3.305
+          "deg": 30,
+          "eyeToLock": 0.226,
+          "lashToLock": -24.655,
+          "eyeToPlate": -3.277
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
           "deg": -30,
-          "px": 6.942,
+          "px": 6.387,
           "y": 1300.5,
           "rest": 7.455
         },
         "tail": {
-          "deg": -15,
-          "eyeToLock": 4.16,
-          "lashToLock": -33.035,
-          "eyeToPlate": 6.452
+          "deg": -30,
+          "eyeToLock": 3.341,
+          "lashToLock": -22.147,
+          "eyeToPlate": 0.313
         }
       }
     }
   },
   "patches": null,
   "folds": {
-    "poses": 2428,
+    "poses": 2438,
     "offenders": []
   },
   "physics": [
@@ -136,7 +136,7 @@
       },
       "idle": {
         "peak": 2.988,
-        "displacementPx": 44.43
+        "displacementPx": 44.429
       }
     },
     {
@@ -187,11 +187,11 @@
         "peak": -5.951,
         "at": 0.017,
         "final": -0.002,
-        "displacementPx": 30.499
+        "displacementPx": 27.647
       },
       "idle": {
         "peak": 1.039,
-        "displacementPx": 5.324
+        "displacementPx": 4.826
       }
     },
     {
@@ -213,11 +213,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 10.199
+        "displacementPx": 7.876
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.274
+        "displacementPx": 0.984
       }
     },
     {
@@ -239,11 +239,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 10.372
+        "displacementPx": 7.418
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.94
+        "displacementPx": 0.672
       }
     },
     {
@@ -269,11 +269,11 @@
         "peak": -5.898,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 45.622
+        "displacementPx": 45.414
       },
       "idle": {
         "peak": 2.128,
-        "displacementPx": 16.461
+        "displacementPx": 16.178
       }
     },
     {
@@ -296,11 +296,11 @@
         "peak": -5.866,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 24.877
+        "displacementPx": 24.615
       },
       "idle": {
         "peak": 0.664,
-        "displacementPx": 2.818
+        "displacementPx": 2.789
       }
     },
     {
@@ -556,7 +556,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 2480,
+    "poses": 2490,
     "parts": [
       {
         "id": "skirt",

@@ -1064,12 +1064,15 @@ describe.skipIf(findBrowser() === undefined)(
         await refused({
           field: "hair.crown",
           values: [0.5],
-          rigPlan: { turn: { angle: 28 } },
         }),
-      ).toMatch(/^hair\.crown is without effect under rigPlan\.turn\.angle/);
-      // 0, the current value, is the parallax: the cue fits its amount alone.
+      ).toContain("Set rigPlan.turn.angle to 0");
+      // Try both the parallax (only amount is fitted) and a projected turn.
       expect(
-        await refused({ values: [28], turnTargets: { eyeShift: 0.15 } }),
+        await refused({
+          values: [28],
+          rigPlan: { turn: { angle: 0 } },
+          turnTargets: { eyeShift: 0.15 },
+        }),
       ).toMatch(/^turn\.angle is fitted by turnTargets\.eyeShift/);
     }, 120_000);
 
@@ -1094,6 +1097,7 @@ describe.skipIf(findBrowser() === undefined)(
       fs.writeFileSync(planted, "earlier call");
       const r = await ok({
         layers,
+        rigPlan: { turn: { angle: 0 } },
         field: "hair.outlineFollow",
         values: [0.1],
         outDir,

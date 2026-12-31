@@ -5,21 +5,21 @@
   },
   "partCount": 34,
   "parameterCount": 41,
-  "atlasBytes": 1531192,
-  "modelBytes": 3034894,
-  "modelSha256": "be8f7090e598cf69af05dc250f19b804d2a62e3385bbd35b3d1b3aa5a3005e45",
+  "atlasBytes": 1537856,
+  "modelBytes": 3327955,
+  "modelSha256": "9be5f5bccff570c041260433aebabee8b16bb29fc313b66b9a375c68e9dd6622",
   "turn": {
     "achieved": {
-      "eyeShift": 0.3221,
-      "farEyeRatio": 0.7078,
-      "silhouetteRatio": 0.9689
+      "eyeShift": 0.3665,
+      "farEyeRatio": 0.6198,
+      "silhouetteRatio": 0.9754
     },
     "clamped": [],
     "strandOverlap": null
   },
   "patches": null,
   "folds": {
-    "poses": 2414,
+    "poses": 2424,
     "offenders": []
   },
   "physics": [
@@ -177,11 +177,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 13.814
+        "displacementPx": 6.473
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.726
+        "displacementPx": 0.809
       }
     },
     {
@@ -203,11 +203,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 13.728
+        "displacementPx": 11.011
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 1.245
+        "displacementPx": 0.998
       }
     }
   ],

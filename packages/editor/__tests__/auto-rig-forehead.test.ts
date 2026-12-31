@@ -8,7 +8,7 @@ import {
   landVertices,
   landedXAt,
   landerFor,
-  rig,
+  parallaxRig as rig,
   signedAreas,
   ALL_RUNS,
   X30,

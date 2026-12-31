@@ -196,7 +196,7 @@ function resolveStop(
       samples: gridStop(name, at, target, grid.keyforms),
       points,
       scale: [1, 1],
-      step: 0.1,
+      step: grid.lattice.step,
       stride: grid.lattice.cols + 1,
     };
   }
@@ -214,9 +214,7 @@ function resolveStop(
     );
   }
   return {
-    samples: [
-      { offsets: partStop(name, at, part, part.warps, ctx), weight: 1 },
-    ],
+    samples: partStop(name, at, part, part.warps, ctx),
     points: meshPoints(part.mesh, b),
     scale: [bw(b), bh(b)],
     step: 1e-4,
@@ -243,13 +241,23 @@ function gridStop(
       `${name}.at ${P.AngleX}=0 ${P.AngleY}=0 is ${id}'s rest stop: ${REST_IS_ART}; patch a stop with ${P.AngleX} or ${P.AngleY} at ±30 instead`,
     );
   }
-  // The patch still interpolates between the original three stops. Carry
-  // that same linear correction on the feature's extra turn samples.
-  return GRID_X.flatMap((x, k) => {
-    const weight = 1 - Math.abs(x - X_STOPS[i]) / 30;
-    return weight > 0
-      ? [{ offsets: keyforms[j * GRID_X.length + k], weight }]
-      : [];
+  return turnSamples(
+    X_STOPS[i],
+    GRID_X,
+    (k) => keyforms[j * GRID_X.length + k],
+  );
+}
+
+// The correction stays linear between the three authored stops, even
+// where a mesh or a feature grid also samples the turn between them.
+function turnSamples(
+  value: number,
+  xs: number[],
+  at: (k: number) => number[],
+): Stop["samples"] {
+  return xs.flatMap((x, k) => {
+    const weight = 1 - Math.abs(x - value) / 30;
+    return weight > 0 ? [{ offsets: at(k), weight }] : [];
   });
 }
 
@@ -261,20 +269,20 @@ function partStop(
   part: IkiPart,
   warps: IkiWarp[],
   ctx: PatchContext,
-): number[] {
+): Stop["samples"] {
   const keys = Object.keys(at);
   const [param] = keys;
   const value = at[param];
   // Two warps on one parameter sum, so either keyform at the value will do:
   // the first is the one patched.
-  const keyform =
-    keys.length === 1
-      ? warps
-          .filter((w) => w.parameter === param)
-          .flatMap((w) => w.keyforms)
-          .find((k) => k.value === value)
+  const forms =
+    keys.length === 1 && (param !== P.AngleX || X_STOPS.includes(value))
+      ? warps.find(
+          (w) =>
+            w.parameter === param && w.keyforms.some((k) => k.value === value),
+        )?.keyforms
       : undefined;
-  if (keyform === undefined) {
+  if (forms === undefined) {
     throw new PatchError(
       `${name}.at must name one parameter at one of ${part.id}'s warp stops (${listStops(warps, () => true)}), got ${JSON.stringify(at)}`,
     );
@@ -292,7 +300,17 @@ function partStop(
     (raise?.parameter === p && v !== raise.drawnAt) ||
     // Both stops of the elbow's swap: one is flat, the other holds to rest.
     BENT_BY.get(part.id)?.parameter === p;
-  if (!isRest(param, value) && !isShut(param, value)) return keyform.offsets;
+  if (!isRest(param, value) && !isShut(param, value)) {
+    if (param === P.AngleX)
+      return turnSamples(
+        value,
+        forms.map((k) => k.value),
+        (i) => forms[i].offsets,
+      );
+    return [
+      { offsets: forms.find((k) => k.value === value)!.offsets, weight: 1 },
+    ];
+  }
 
   // Where to patch instead: the part's other stops, and the feature grid it
   // hangs from, for a part keyed at its rest and its closure alone.
@@ -320,6 +338,7 @@ function listStops(
   const stops = new Map<string, Set<number>>();
   for (const w of warps) {
     for (const k of w.keyforms) {
+      if (w.parameter === P.AngleX && !X_STOPS.includes(k.value)) continue;
       if (!keep(w.parameter, k.value)) continue;
       const s = stops.get(w.parameter) ?? new Set();
       s.add(k.value);

@@ -629,8 +629,9 @@ function hairLayers(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
  * distance. Past the outermost ones, on the row their skin was found on,
  * the neck runs on over its skin-class paint near the line (which the
  * inset leaves out) and then its own side line, at most NECK_LINE columns
- * of it; anything else there is no neck and carries nothing. The hidden
- * neck is skin all over, its sides drawn as they are below the jaw.
+ * of it; anything else there is no neck and carries nothing. Carry each
+ * side line out along a curve under the face. The raised chin uncovers
+ * the wider patch of shade without a change to the neck's width.
  */
 function bodyLayer(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
   const { pic, lm, labels } = ctx;
@@ -656,12 +657,10 @@ function bodyLayer(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
     }
   }
   const colour = new Float32Array(width * 3);
-  const carried = new Uint8Array(width);
   let left = -1;
   for (let x = 0; x < width; x++) {
     if (from[x] < 0) continue;
     for (let c = 0; c < 3; c++) colour[x * 3 + c] = pic.rgb[from[x] * 3 + c];
-    carried[x] = 1;
     // The columns since the last with skin: blended across from both.
     for (let g = left + 1; left >= 0 && g < x; g++) {
       const t = (g - left) / (x - left);
@@ -669,13 +668,13 @@ function bodyLayer(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
         colour[g * 3 + c] =
           colour[left * 3 + c] * (1 - t) + colour[x * 3 + c] * t;
       }
-      carried[g] = 1;
     }
     left = x;
   }
   const first = from.findIndex((v) => v >= 0);
-  let last = width - 1;
-  while (last >= 0 && from[last] < 0) last--;
+  const last = left;
+  let lo = first;
+  let hi = last;
   // Out from each side of the neck on the row its skin was found on.
   for (const [end, step] of [
     [first, -1],
@@ -693,27 +692,68 @@ function bodyLayer(ctx: CutContext, opaque: Mask, fills: FillRegion[]) {
         line++;
       }
       for (let c = 0; c < 3; c++) colour[x * 3 + c] = pic.rgb[i * 3 + c];
-      carried[x] = 1;
+      if (step < 0) lo = x;
+      else hi = x;
     }
   }
+  const top = Math.round(lm.neckTopY);
+  // Start tangent to each side where it meets the jaw. A taller cut
+  // adds cover behind the face without changing the curve at the jaw.
+  const span = hi - lo + 1;
+  const flare = (edge: number, y: number) => {
+    const rise = Math.min(jaws[edge] - top, span);
+    if (rise <= 0 || y >= jaws[edge]) return 0;
+    const t = Math.min(1, (jaws[edge] - y) / rise);
+    return Math.min(rise / 3, span / 4) * t * t * (3 - 2 * t);
+  };
   const neck = new Uint8Array(width * height);
-  for (let x = 0; x < width; x++) {
-    if (!carried[x] || jaws[x] < 0) continue;
-    for (let y = Math.round(lm.neckTopY); y <= jaws[x]; y++) {
+  const bottom = jaws.reduce((a, b) => Math.max(a, b), -1);
+  for (let y = top; lo >= 0 && y <= bottom; y++) {
+    const l = lo - flare(lo, y);
+    const r = hi + flare(hi, y);
+    // Carry the outlines out intact. Interpolate the whole run of skin
+    // between them so one bright edge pixel can't fill an entire side.
+    const skinLeft = l + (first - lo);
+    const skinRight = r - (hi - last);
+    const scale = (last - first) / Math.max(1, skinRight - skinLeft);
+    for (
+      let x = Math.max(0, Math.floor(l));
+      x < width && x <= Math.ceil(r);
+      x++
+    ) {
       const i = y * width + x;
-      if (opaque[i] && (labels.face[i] || labels.hairFront[i])) neck[i] = 1;
+      if (
+        y > jaws[x] ||
+        !opaque[i] ||
+        body.alpha[i] ||
+        !(labels.face[i] || labels.hairFront[i])
+      )
+        continue;
+      // Sample at subpixel positions so a one-pixel stroke stays smooth.
+      const u =
+        x < skinLeft
+          ? first + (x - skinLeft)
+          : x > skinRight
+            ? last + (x - skinRight)
+            : first + (x - skinLeft) * scale;
+      const a = Math.max(lo, Math.floor(u)),
+        b = Math.min(hi, Math.ceil(u));
+      if (body.rgb === pic.rgb) body.rgb = new Float32Array(pic.rgb);
+      for (let c = 0; c < 3; c++) {
+        const v = colour[a * 3 + c];
+        body.rgb[i * 3 + c] = v + (colour[b * 3 + c] - v) * (u - a);
+      }
+      body.alpha[i] = Math.min(1, x - l + 1, r - x + 1);
+      neck[i] = 1;
     }
   }
   fills.push({
     id: "body.neck",
     layer: "body",
-    region: fillUnder(pic, body, neck, (i) => {
-      const x = i % width;
-      return colour.subarray(x * 3, x * 3 + 3);
-    }),
+    region: neck,
     sources,
     limit: null,
-    hint: "the neck behind the chin, carried up to landmarks.neckTopY from the neck's own skin by construction",
+    hint: "the wider neck behind the chin, carried up to landmarks.neckTopY from the neck's own skin by construction",
   });
   return body;
 }

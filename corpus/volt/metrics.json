@@ -5,14 +5,14 @@
   },
   "partCount": 37,
   "parameterCount": 38,
-  "atlasBytes": 1214398,
-  "modelBytes": 2989939,
-  "modelSha256": "42c807ec65cff593ed938132b617b39b249eb634f5fd9c75b744348cdf6bae5e",
+  "atlasBytes": 1275810,
+  "modelBytes": 3383558,
+  "modelSha256": "c6fb8c86662e03cef6d462234f2a4222c4e4aeb602e21b66767332a8ad8f6e91",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2422,
-      "farEyeRatio": 0.6891,
-      "silhouetteRatio": 0.9753
+      "eyeShift": 0.2839,
+      "farEyeRatio": 0.5984,
+      "silhouetteRatio": 0.9755
     },
     "clamped": [],
     "strandOverlap": null,
@@ -21,45 +21,59 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 30,
-          "px": 43.794,
+          "px": 37.263,
           "y": 1414.5,
           "rest": 60.889
         },
         "tail": {
           "deg": 30,
-          "eyeToLock": 35.792,
-          "lashToLock": 13.053,
-          "eyeToPlate": 0.302
+          "eyeToLock": 34.976,
+          "lashToLock": 15.228,
+          "eyeToPlate": 3.265
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
           "deg": -30,
-          "px": 51.169,
-          "y": 1396.5,
-          "rest": 62.556
+          "px": 45.36,
+          "y": 1424.5,
+          "rest": 69.056
         },
         "tail": {
           "deg": -30,
-          "eyeToLock": 34.877,
-          "lashToLock": 12.821,
-          "eyeToPlate": -3.859
+          "eyeToLock": 34.426,
+          "lashToLock": 15.276,
+          "eyeToPlate": -1.074
         }
       }
     }
   },
-  "patches": null,
+  "patches": [
+    {
+      "index": 0,
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": -30
+      },
+      "moved": 17,
+      "of": 255,
+      "maxPx": 5.1
+    },
+    {
+      "index": 1,
+      "target": "hair_front",
+      "at": {
+        "ParamAngleY": 30
+      },
+      "moved": 17,
+      "of": 255,
+      "maxPx": 3.5
+    }
+  ],
   "folds": {
-    "poses": 2408,
-    "offenders": [
-      {
-        "id": "hair_side_L",
-        "kind": "flip",
-        "ratio": -0.032579431185629205,
-        "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
-      }
-    ]
+    "poses": 2418,
+    "offenders": []
   },
   "physics": [
     {
@@ -196,11 +210,11 @@
         "peak": -5.87,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 27.574
+        "displacementPx": 25.063
       },
       "idle": {
         "peak": 0.682,
-        "displacementPx": 3.205
+        "displacementPx": 2.913
       }
     },
     {
@@ -222,11 +236,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 6.758
+        "displacementPx": 6.75
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 0.844
+        "displacementPx": 0.843
       }
     },
     {
@@ -248,11 +262,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 6.755
+        "displacementPx": 5.579
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.612
+        "displacementPx": 0.506
       }
     },
     {
@@ -278,11 +292,11 @@
         "peak": -5.919,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 57.401
+        "displacementPx": 52.789
       },
       "idle": {
         "peak": 2.238,
-        "displacementPx": 21.708
+        "displacementPx": 20.409
       }
     },
     {
@@ -305,11 +319,11 @@
         "peak": -5.892,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 26.575
+        "displacementPx": 24.312
       },
       "idle": {
         "peak": 0.743,
-        "displacementPx": 3.352
+        "displacementPx": 3.067
       }
     }
   ],
@@ -345,42 +359,42 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 2802,
+    "poses": 2804,
     "parts": [
       {
         "id": "clip",
         "ok": false,
         "folds": {
-          "ratio": 0.979,
-          "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
+          "ratio": 0.996,
+          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
         },
-        "tiePx": 1.757,
+        "tiePx": 1.519,
         "slide": {
-          "px": 14.266,
-          "onAnchorPx": 2.522
+          "px": 14.958,
+          "onAnchorPx": 2.432
         },
         "exposed": {
           "hiddenPx": 1505,
-          "noTurnPx2": 360,
-          "turningPx2": 442
+          "noTurnPx2": 336,
+          "turningPx2": 510
         },
-        "rigidPx": 0.946,
+        "rigidPx": 0.296,
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              49.613,
-              23.209
+              55.496,
+              31.619
             ],
-            "travel": 128.967
+            "travel": 143.113
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              30.115,
-              14.501
+              42.249,
+              24.478
             ],
-            "travel": 44.615
+            "travel": 66.723
           },
           {
             "param": "ParamAngleZ",

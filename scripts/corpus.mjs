@@ -43,10 +43,12 @@
  * `corpus/<name>/metrics.json`; check mode rigs into `.corpus-check/` and
  * compares against those committed files. The rig is deterministic (two
  * processes give the same bytes), so the comparison is exact: the model by
- * hash, the metrics by deep equality.
+ * hash, the metrics by deep equality. Bob's metrics also track a second
+ * rig on explicit parallax, written only in the scratch directory.
  *
- * The rig comes from `@ikijs/mcp`'s built bundle, the same `autoRigFromLayers`
- * the `auto_rig_from_layers` tool calls. Both package commands run
+ * The rig comes from the built `@ikijs/mcp` bundle's auto_rig_from_layers
+ * pipeline. Entries with a tuning step defer mesh compaction until their
+ * final paint is in the atlas. Both package commands run
  * `pnpm build` first, because that bundle inlines the engine and reads the
  * editor and format packages from their own `dist`: a stale build would rig
  * with the previous code.
@@ -64,6 +66,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import sharp from "sharp";
 import {
   autoRigFromLayers,
   checkModelFolds,
@@ -73,8 +76,13 @@ import {
   probeRig,
 } from "../packages/mcp/dist/index.mjs";
 import { isEyeSetExpressionId } from "../packages/editor/dist/index.mjs";
+import {
+  compactProjection,
+  writeLayerRig,
+} from "../packages/mcp/dist/tools.mjs";
 import { parseIkiModel } from "../packages/format/dist/index.mjs";
 import { tuneStella } from "../corpus/stella/tune.mjs";
+import { tuneTwin } from "../corpus/twin-decomposed/tune.mjs";
 import { tuneWave } from "../corpus/wave-arms/tune.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -88,7 +96,12 @@ const demoDir = path.join("examples", "playground", "public");
 // A character whose playground model goes by another name: twin-tails keeps
 // hero.iki, the name from when it was the landing page's hero.
 const demoFiles = { "twin-tails": "hero.iki" };
-const tunings = { stella: tuneStella, "wave-arms": tuneWave };
+const tunings = {
+  stella: tuneStella,
+  "twin-decomposed": tuneTwin,
+  "twin-features": tuneTwin,
+  "wave-arms": tuneWave,
+};
 const checkDir = ".corpus-check";
 // Where a picture entry's cut and bare rig go, in both modes: scratch, never
 // committed.
@@ -116,9 +129,7 @@ if (mode !== "update" && mode !== "check") {
 }
 
 const names = await characterNames();
-if (mode === "check") {
-  await mkdir(checkDir, { recursive: true });
-}
+await mkdir(checkDir, { recursive: true });
 
 let failed = false;
 
@@ -129,6 +140,16 @@ for (const name of names) {
     demoName,
   );
   const { metrics, modelFile, gate, acceptGate } = await rig(name, outputPath);
+  if (name === "bob") {
+    // Keep the demo on the default turn. The same art on parallax guards
+    // the old motion independently of the atlas encoder.
+    const legacy = await rig(name, path.join(checkDir, "bob-parallax.iki"), 0);
+    metrics.parallax = {
+      rigSha256: sha256(JSON.stringify(withoutTextures(legacy.modelFile))),
+      turn: legacy.metrics.turn,
+      folds: legacy.metrics.folds,
+    };
+  }
   const metricsPath = path.join(corpusDir, name, "metrics.json");
   // A custom part the gate refuses is a rig not to be kept; the
   // files are still written (update) or compared (check) so the numbers show.
@@ -219,7 +240,7 @@ async function characterNames() {
   return names.sort();
 }
 
-async function rig(name, outputPath) {
+async function rig(name, outputPath, turnAngle) {
   const entryDir = path.join(corpusDir, name);
   const decomposition = await readDecomposition(name, entryDir);
   // A decomposition shares the picture but can have a different fringe.
@@ -230,6 +251,8 @@ async function rig(name, outputPath) {
   const rigPlan = JSON.parse(
     await readFile(path.join(entryDir, "rig-plan.json"), "utf8"),
   );
+  if (turnAngle !== undefined)
+    rigPlan.turn = { ...rigPlan.turn, angle: turnAngle };
   const patchesFile = await readIfExists(
     path.join(characterDir, "patches.json"),
   );
@@ -275,6 +298,7 @@ async function rig(name, outputPath) {
     extraParameters,
     extraPhysics,
     cut,
+    rawNeckSha256,
     eyeSets,
     lifts,
     drawnArms,
@@ -287,7 +311,8 @@ async function rig(name, outputPath) {
 
   const animations = await readAnimations(name, characterDir);
 
-  const result = await autoRigFromLayers({
+  const tuned = Object.hasOwn(tunings, name);
+  const input = {
     layers,
     ...(detailLayers === undefined ? {} : { detailLayers }),
     outputPath,
@@ -305,7 +330,10 @@ async function rig(name, outputPath) {
     ...(cut?.closedMouth && { closedMouth: { line: cut.closedMouth.line } }),
     ...(closedMouth === undefined ? {} : { closedMouth }),
     ...animations,
-  });
+  };
+  const result = tuned
+    ? await writeLayerRig(input, "editable")
+    : await autoRigFromLayers(input);
   if (!result.ok) {
     console.error(`${name}: ${result.error}`);
     process.exit(1);
@@ -314,8 +342,10 @@ async function rig(name, outputPath) {
   let modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
   let folds = result.folds;
-  if (Object.hasOwn(tunings, name)) {
+  if (tuned) {
     tunings[name](model);
+    if (result.rigPlan.effective["nod.angle"] > 0)
+      await compactProjection(model, customParts ?? [], result.patches);
     folds = checkModelFolds(parseIkiModel(model));
     modelFile = Buffer.from(JSON.stringify(model));
     await writeFile(result.path, modelFile);
@@ -324,7 +354,11 @@ async function rig(name, outputPath) {
     canvas: result.canvas,
     partCount: model.parts.length,
     parameterCount: model.parameters.length,
-    atlasBytes: result.atlasBytes,
+    // A character's tuning may add a page, as Stella's fringe does.
+    atlasBytes: model.textures.reduce(
+      (sum, page) => sum + page.source.length,
+      0,
+    ),
     modelBytes: modelFile.length,
     modelSha256: sha256(modelFile),
     turn:
@@ -385,7 +419,9 @@ async function rig(name, outputPath) {
       ? {}
       : { customParts: customPartMetrics(result.customParts.gate) }),
     // Only a picture entry has the key: what guards the cut on real art.
-    ...(cut === undefined ? {} : { cut: cutMetrics(cut) }),
+    ...(cut === undefined
+      ? {}
+      : { cut: { ...cutMetrics(cut), rawNeckSha256 } }),
     // Only an entry with `eye-sets.json` has the key: the lift's numbers and
     // what the rig made of the sets.
     ...(eyeSets === undefined
@@ -654,6 +690,41 @@ async function layeredInputs(name, characterDir) {
   };
 }
 
+// The stored pictures leave specks of the jaw on the neck. Replace that
+// rectangle, including its transparent edges, before packing the atlas.
+// Keep the cut and its report together and untouched in the scratch dir.
+async function paintNeck(characterDir, scratch, layers) {
+  const at = { "twin-picture": [411, 435], "wave-arms": [494, 231] }[
+    path.basename(characterDir)
+  ];
+  if (!at) return;
+  const [left, top] = at;
+  const body = layers.find((l) => path.basename(l.path) === "body.png");
+  const rgba = (file) =>
+    sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await rgba(body.path);
+  const patch = await rgba(path.join(characterDir, "neck.png"));
+  if (
+    left + patch.info.width > info.width ||
+    top + patch.info.height > info.height
+  )
+    throw new Error(`${characterDir}/neck.png extends outside the cut body`);
+  const stride = patch.info.width * 4;
+  // The demo hides this rectangle. A new speck in the cut must still
+  // change the baseline even when the painted model is byte-identical.
+  const raw = createHash("sha256");
+  for (let y = 0; y < patch.info.height; y++) {
+    const dst = ((top + y) * info.width + left) * 4;
+    raw.update(data.subarray(dst, dst + stride));
+    patch.data.copy(data, dst, y * stride, (y + 1) * stride);
+  }
+  const dir = path.join(scratch, "paint");
+  await mkdir(dir, { recursive: true });
+  body.path = path.join(dir, "body.png");
+  await sharp(data, { raw: info }).png().toFile(body.path);
+  return raw.digest("hex");
+}
+
 /**
  * A picture entry's rig inputs: the picture cut into layers in place, the
  * custom parts its landmarks declare (each hung from `hair_back` at its tie),
@@ -712,6 +783,7 @@ async function pictureInputs(
     process.exit(1);
   }
   const layers = cut.layers.map((layer) => ({ path: layer.path }));
+  const rawNeckSha256 = await paintNeck(characterDir, scratch, layers);
   const customParts = cut.customParts.map((part) => ({
     id: part.id,
     path: part.path,
@@ -734,6 +806,7 @@ async function pictureInputs(
     customParts,
     bakes,
     cut,
+    rawNeckSha256,
     eyeSets,
     lifts,
     drawnArms: cut.drawnArms,
@@ -821,10 +894,8 @@ function tailSwing(param, value, depth, tie, [, y0, , y1], faceX) {
  * lattice take `hair_back`'s displacement at its tie, read with `probeRig` on
  * a bare rig (so it stays plumb on a roll); on the back hair's three swings it
  * takes the same plus a swing of its own, on a 1x12 lattice (`tailSwing`).
- * This is the bake the plugin's
- * `iki-import-illustration` skill gives users (`custom-parts.md`, "The bake"),
- * but for its ParamAngleY stops, which follow a projected nod: no picture here
- * raises `nod.angle`.
+ * This is the bake the plugin's `iki-import-illustration` skill gives users
+ * (`custom-parts.md`, "The bake"). Sample the eased nod at its own stops.
  */
 async function pictureBakes(name, barePath, rigInput, boxes) {
   const parts = rigInput.customParts;
@@ -835,7 +906,7 @@ async function pictureBakes(name, barePath, rigInput, boxes) {
   }
   const stops = [
     ["ParamAngleX", [-30, -15, 15, 30]],
-    ["ParamAngleY", [-30, -15, 15, 30]],
+    ["ParamAngleY", [-30, -20, -10, 10, 20, 30]],
     ["ParamAngleZ", [-30, -20, -10, 10, 20, 30]],
     ...Object.keys(TAIL_SWING).map((param) => [param, [-20, -6, 6, 20]]),
   ];

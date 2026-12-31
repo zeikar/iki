@@ -14,6 +14,7 @@ import {
   landedXAt,
   landedCentroidX,
   rig,
+  parallaxRig,
   renderedCues,
   X30,
 } from "./helpers/head-rig";
@@ -43,8 +44,8 @@ describe("turn targets", () => {
     const minus = rig({}, { eyeShift: -e });
     expect(minus.model).toEqual(plus.model);
     expect(minus.report!.achieved.eyeShift).toBeCloseTo(e, 3);
-    expect(rig({}, { noseShift: -0.3 }).model).toEqual(
-      rig({}, { noseShift: 0.3 }).model,
+    expect(rig({}, { noseShift: -0.45 }).model).toEqual(
+      rig({}, { noseShift: 0.45 }).model,
     );
     expect(() => rig({}, { eyeShift: -1.2 })).toThrow(
       /turnTargets\.eyeShift -1\.2 is outside \[-1, 1\]/,
@@ -79,7 +80,7 @@ describe("turn targets", () => {
   });
 
   it("refuses a far-eye ratio no surface renders", () => {
-    expect(() => rig({}, { farEyeRatio: 1.4 })).toThrow(
+    expect(() => rig({}, { farEyeRatio: 1.5 })).toThrow(
       /turnTargets\.farEyeRatio.*attainable/,
     );
   });
@@ -99,10 +100,10 @@ describe("turn targets", () => {
   });
 
   it("fits a caller's nose and mouth shifts, and refuses ones out of reach", () => {
-    const { model } = rig({}, { noseShift: 0.3 });
+    const { model } = rig({}, { noseShift: 0.45 });
     const nose =
       landedXAt(model, "nose", -0.5, -43.5, { [P.AngleX]: 30 }) - -0.5;
-    expect(nose / 262).toBeCloseTo(0.3, 2);
+    expect(nose / 262).toBeCloseTo(0.45, 2);
     expect(() => rig({}, { mouthShift: 0.02 })).toThrow(
       /turnTargets\.mouthShift.*unreachable/,
     );
@@ -142,11 +143,12 @@ describe("turn targets", () => {
   });
 
   it("tunes a character from the profile with its rig plan", () => {
+    const profile = parallaxRig();
     const { layers, options } = character();
     const m = generateIkiFromLayerSet(layers, CANVAS, {
       ...options,
       rigPlan: {
-        turn: { amount: 0.5 },
+        turn: { angle: 0, amount: 0.5 },
         hair: { follow: 1, sway: 2 },
         eyes: { blink: 0.4 },
       },
@@ -160,7 +162,7 @@ describe("turn targets", () => {
       pose: Record<string, number>,
     ) => landedXAt(model, id, 0, y, pose) - landedXAt(model, id, 0, y, {});
     expect(
-      shift(m, "face", 0.5, 20) / shift(hero.model, "face", 0.5, 20),
+      shift(m, "face", 0.5, 20) / shift(profile.model, "face", 0.5, 20),
     ).toBeCloseTo(0.5, 2);
     // Below the far eye the fringe follows the plate's slide. Read the
     // slide above the cheek, before the jaw starts leading it.
@@ -169,7 +171,7 @@ describe("turn targets", () => {
       0,
     );
     const swayed = (id: string, y: number, pose: Record<string, number>) =>
-      shiftAt(m, id, y, pose) / shiftAt(hero.model, id, y, pose);
+      shiftAt(m, id, y, pose) / shiftAt(profile.model, id, y, pose);
     expect(swayed("hair_front", -100, { [P.HairSwayX]: 20 })).toBeCloseTo(2, 1);
     // The back hair eases off toward a limit the plan does not move.
     const near = swayed("hair_back", -470, { [P.HairBackSway]: 6 });

@@ -14,6 +14,7 @@ import {
   cx,
   cy,
   meshPoints,
+  triangleAt,
   type Box,
 } from "./layout";
 import { mouthAnchor } from "./mouth";
@@ -215,22 +216,11 @@ export function renderedLander(
       landed.set(key, own);
     }
     const { xs, ys } = own;
-    const idx = part.mesh.indices;
-    for (let t = from.get(role) ?? 0; t < idx.length; t += 3) {
-      const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
-      const [ax0, ay0] = rest[a];
-      const [bx0, by0] = rest[b];
-      const [cx0, cy0] = rest[c];
-      const d = (by0 - cy0) * (ax0 - cx0) + (cx0 - bx0) * (ay0 - cy0);
-      if (Math.abs(d) < 1e-9) continue;
-      const u = ((by0 - cy0) * (x - cx0) + (cx0 - bx0) * (y - cy0)) / d;
-      const v = ((cy0 - ay0) * (x - cx0) + (ax0 - cx0) * (y - cy0)) / d;
-      const w = 1 - u - v;
-      if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
-      return [
-        u * xs[a] + v * xs[b] + w * xs[c],
-        u * ys[a] + v * ys[b] + w * ys[c],
-      ];
+    const weights = triangleAt(rest, part.mesh.indices, x, y, from.get(role));
+    if (weights) {
+      const at = (v: number[]) =>
+        weights.reduce((sum, [i, w]) => sum + w * v[i], 0);
+      return [at(xs), at(ys)];
     }
     // Off the mesh (between islands, or past a trimmed cell): the field.
     const [dx, dy] = field(role)(x, y, ax, 0);

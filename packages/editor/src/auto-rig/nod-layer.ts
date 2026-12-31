@@ -1,7 +1,7 @@
 /**
  * What a projected nod (`nod.angle`) lays over a rig whose keyforms are done:
- * the tip of a head turned and looking down at once, which no sum of a turn and
- * a nod has, and the ease that starts the way down at the pace of the way up.
+ * the coupled motion of a turn and a nod, and the curve between their ends
+ * that keeps the head moving smoothly through the level.
  * Each head part takes them in a `warp2d` of its own, the features in their
  * grids.
  */
@@ -15,9 +15,17 @@ import {
   type IkiWarp,
   type IkiWarpDeformer,
 } from "@ikijs/format";
+import { rigidFit } from "./bakes";
 import type { Region } from "./face-mesh";
-import { blendStops } from "./grid";
-import { meshPoints, mirrorSplit, roundTo, type Box } from "./layout";
+import { blendStops, PROJECTED_STEP } from "./grid";
+import {
+  boxOfPixels,
+  meshPoints,
+  mirrorSplit,
+  roundTo,
+  triangleAt,
+  type Box,
+} from "./layout";
 import type { HeadNod } from "./projection";
 import type { CustomPart } from "./types";
 
@@ -25,19 +33,18 @@ import type { CustomPart } from "./types";
  *  grows faster than the turn and the nod: over their own stops, a face passing
  *  the middle drops and rises in a V. */
 const NOD_X = [-30, -15, 0, 15, 30];
-const NOD_Y = [-30, -20, -10, 0, 30];
+const NOD_Y = [-30, -20, -10, 0, 10, 20, 30];
 
 /** What a part or a grid takes at an AngleY besides its own nod, per offset. */
 type Ease = (ay: number) => number[];
 
-/** What starts the way down at the pace of the way up, over a straight one:
- *  `down` and `up` are where the nod's two ends take each point. The head goes
- *  further down than up, and would change speed at once as it passes the
- *  level. */
-function easeDown(down: number[], up: number[]): Ease {
+/** Correction from a straight blend on either side of zero to the same
+ *  quadratic through both ends as `angleArc`. Applied to the unpatched
+ *  offsets only, so an authored correction keeps its linear falloff. */
+function nodEase(down: number[], up: number[]): Ease {
   return (ay) => {
-    const s = Math.max(0, -ay / 30);
-    return down.map((d, k) => (d + up[k]) * (s * s - s));
+    const t = Math.abs(ay) / 30;
+    return down.map((d, k) => 0.5 * (d + up[k]) * (t * t - t));
   };
 }
 
@@ -53,14 +60,63 @@ function ownAt({ mesh }: IkiPart, warps: IkiWarp[], v: number): number[] {
   return out;
 }
 
-/** What eases a mesh part's nod. A bake that writes one way only, or a stop on
- *  the way down, stays as written. */
+/** An authored intermediate key or a one-way bake keeps its own curve. */
+function paired({ keyforms }: IkiWarp): boolean {
+  return (
+    keyforms.length === 3 &&
+    keyforms[0].value === -30 &&
+    keyforms[1].value === 0 &&
+    keyforms[2].value === 30
+  );
+}
+
 function partEase(part: IkiPart): Ease {
-  const warps = (part.warps ?? []).filter(({ parameter, keyforms }) => {
-    const [first, second, third] = keyforms.map((k) => k.value);
-    return parameter === P.AngleY && first === -30 && second === 0 && third > 0;
-  });
-  return easeDown(ownAt(part, warps, -30), ownAt(part, warps, 30));
+  const warps = (part.warps ?? []).filter(
+    (w) => w.parameter === P.AngleY && paired(w),
+  );
+  return nodEase(ownAt(part, warps, -30), ownAt(part, warps, 30));
+}
+
+/** A pin turns about its tie. The two axial bakes add displacements,
+ *  which stretches a pin when both rotate it. Fit the combined motion
+ *  to one rotation, keeping the tie exactly where the mesh put it. */
+function rigidPin(
+  part: IkiPart,
+  box: Box,
+  tie: [number, number],
+  turn: IkiWarp[],
+) {
+  const { width, height, mesh } = part;
+  const rest = meshPoints(mesh!, box);
+  // The regular grid (also after a remesh) fills the pin's box.
+  const weights = triangleAt(rest, mesh!.indices, ...tie)!;
+  const at = (v: number[], j: number) =>
+    weights.reduce((sum, [i, w]) => sum + w * v[2 * i + j], 0);
+  const nod = (part.warps ?? []).filter((w) => w.parameter === P.AngleY);
+  return {
+    across: (x: number[]) => at(x, 0),
+    restore(x: number[], ax: number, ay: number, eased: number[]) {
+      // On a single axis restore the span only between paired ends.
+      if (
+        (!ax && (!nod.some(paired) || Math.abs(ay) === 30)) ||
+        (!ay && (!turn.some(paired) || Math.abs(ax) === 30))
+      )
+        return eased;
+      const y = ownAt(part, nod, ay);
+      const delta = (k: number) => x[k] + y[k] + eased[k];
+      const moved = rest.map(([px, py], i): [number, number] => [
+        px + delta(2 * i) * width,
+        py + delta(2 * i + 1) * height,
+      ]);
+      const fit = rigidFit(rest, moved);
+      const correction = rest.flatMap((p, i) => {
+        const [u, v] = fit(p);
+        return [(u - moved[i][0]) / width, (v - moved[i][1]) / height];
+      });
+      const anchor = [at(correction, 0), at(correction, 1)];
+      return eased.map((d, k) => d + correction[k] - anchor[k % 2]);
+    },
+  };
 }
 
 /** What eases the features' nod in their grid. It is the same at every turn. */
@@ -70,7 +126,7 @@ function gridEase({ warp2d }: IkiWarpDeformer): Ease {
     ...keyforms2d[valuesY.indexOf(ay) * valuesX.length + valuesX.indexOf(0)]
       .offsets,
   ];
-  return easeDown(at(-30), at(30));
+  return nodEase(at(-30), at(30));
 }
 
 /** `HeadNod.tip` on a mesh part, each vertex taking `share` of it, and its nod
@@ -78,13 +134,15 @@ function gridEase({ warp2d }: IkiWarpDeformer): Ease {
  *  does. */
 function tipped(
   part: IkiPart,
-  tip: (x0: number, x: number, ax: number, ay: number) => number,
+  nod: HeadNod,
   share: (x: number, y: number, i: number) => number,
   ease: Ease,
   tie?: [number, number],
+  rigid?: Box,
 ): IkiGrid2DWarp {
   const { mesh, width, height, transform } = part;
   const turn = (part.warps ?? []).filter((w) => w.parameter === P.AngleX);
+  const pin = rigid && rigidPin(part, rigid, tie!, turn);
   const across = NOD_X.map((ax) => ownAt(part, turn, ax));
   return {
     parameter: P.AngleX,
@@ -93,28 +151,39 @@ function tipped(
     valuesY: [...NOD_Y],
     keyforms2d: NOD_Y.flatMap((ay) => {
       const eased = ease(ay);
-      return NOD_X.map((ax, c) => ({
-        offsets: mesh!.vertices.map((v, k, at) => {
-          if (k % 2 === 0) return roundTo(eased[k], 1e-4);
-          const [x, y] = tie ?? [
-            at[k - 1] * width + transform.x,
-            v * height + transform.y,
-          ];
-          // A rigid part turns as one: its first vertex tells how far.
-          const landed = x + across[c][tie === undefined ? k - 1 : 0] * width;
-          const tips = tip(x, landed, ax, ay) * share(landed, y, (k - 1) / 2);
-          return roundTo(eased[k] + tips / height, 1e-4);
-        }),
-      }));
+      return NOD_X.map((ax, c) => {
+        const base = pin ? pin.restore(across[c], ax, ay, eased) : eased;
+        const pinned = pin?.across(across[c]);
+        const at = mesh!.vertices;
+        const offsets = new Array<number>(at.length);
+        for (let k = 0; k < at.length; k += 2) {
+          const x = rigid ? tie![0] : at[k] * width + transform.x;
+          const y = rigid ? tie![1] : at[k + 1] * height + transform.y;
+          // A rigid pin takes the same extra displacement at every vertex.
+          const dx = (pinned ?? across[c][k]) * width;
+          const landed = x + dx;
+          // Average the taper along the turn with more weight at its end,
+          // where the tip is largest. A temple turning in keeps some hold.
+          const weight = (share(x, y, k / 2) + 2 * share(landed, y, k / 2)) / 3;
+          const tip = nod.tip(x, landed, y, ax, ay) * weight;
+          // Use the tie's height throughout an attachment. Otherwise its
+          // length adds a spurious sideways push on a diagonal.
+          const row = tie?.[1] ?? y;
+          const cross = nod.cross(row, dx, ax, ay) * share(landed, row, k / 2);
+          offsets[k] = roundTo(base[k] + cross / width, 1e-4);
+          offsets[k + 1] = roundTo(base[k + 1] + tip / height, 1e-4);
+        }
+        return { offsets };
+      });
     }),
   };
 }
 
-/** A features' grid with the tip and the eased nod added, as `tipped` gives them
+/** A feature's grid with the tip and the eased nod added, as `tipped` gives them
  *  to the skin under them. */
 function tippedGrid(
   { grid: { points }, warp2d }: IkiWarpDeformer,
-  tip: (x0: number, x: number, ax: number, ay: number) => number,
+  nod: HeadNod,
   ease: Ease,
 ): IkiGrid2DWarp {
   const { valuesX, valuesY, keyforms2d } = warp2d!;
@@ -129,11 +198,17 @@ function tippedGrid(
           valuesY.map((_, r) => keyforms2d[r * valuesX.length + c].offsets),
           ay,
         );
-        const offsets = own.map((v, k) => {
-          const x = points[k - 1];
-          const tips = k % 2 === 0 ? 0 : tip(x, x + own[k - 1], ax, ay);
-          return roundTo(v + eased[k] + tips, 0.1);
-        });
+        const offsets = new Array<number>(own.length);
+        for (let k = 0; k < own.length; k += 2) {
+          const x = points[k];
+          const cross = nod.cross(points[k + 1], own[k], ax, ay);
+          const tip = nod.tip(x, x + own[k], points[k + 1], ax, ay);
+          offsets[k] = roundTo(own[k] + eased[k] + cross, PROJECTED_STEP);
+          offsets[k + 1] = roundTo(
+            own[k + 1] + eased[k + 1] + tip,
+            PROJECTED_STEP,
+          );
+        }
         return { offsets };
       });
     }),
@@ -233,12 +308,15 @@ export function nodLayer(
       ];
       part.warp2d = tipped(
         part,
-        nod.tip,
+        nod,
         shareOf(id, entry, tie),
         partEases.get(id) ?? partEase(part),
-        entry?.rigid ? tie : undefined,
+        tie,
+        entry?.rigid
+          ? boxOfPixels(entry.layer.bbox, canvas.width, canvas.height)
+          : undefined,
       );
     }
-    for (const [d, ease] of grids) d.warp2d = tippedGrid(d, nod.tip, ease);
+    for (const [d, ease] of grids) d.warp2d = tippedGrid(d, nod, ease);
   };
 }

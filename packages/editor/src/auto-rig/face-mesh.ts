@@ -3,9 +3,8 @@
  * neck and the ears as further islands of the same drawing, drawn first so the
  * head slides over them. The head island ends just under the jaw's outline and
  * along the head's own outline under each ear; the neck island runs from the
- * collar up under the jaw, its hidden top stretching the neck's first rows
- * under the jaw upward, so a chin sliding off it uncovers neck rather than the
- * chin painted there; each ear island reaches in under the head a little —
+ * collar up under the jaw. Its hidden top carries the shade below the jaw
+ * so a rising chin uncovers it. Each ear island reaches in under the head a little —
  * on the near side that tuck rides the head, on the far side it slides deeper
  * under it as the ear lags — so an ear never opens a gap beside it.
  */
@@ -45,6 +44,9 @@ const SAMPLE_BELOW = 0.04;
  *  On the near side the tuck rides the head; on the far side it slides
  *  deeper under it as the ear lags. */
 const EAR_TUCK = 0.08;
+/** Merge columns this close. A strip that narrow loses both triangles
+ *  to the short-edge check, leaving a vertical gap in the cheek. */
+const MERGE_DISTANCE = 0.5;
 
 export function buildFaceMesh(
   frame: HeadFrame,
@@ -61,13 +63,13 @@ export function buildFaceMesh(
   const uvs: number[] = [];
   const region: Region[] = [];
   const pos: [number, number][] = [];
-  const add = (x: number, y: number, uy: number, r: Region): number => {
+  const add = (u: number, y: number, uy: number, r: Region, x = u): number => {
     vertices.push(
       roundTo((x - cx(b)) / bw(b), 1e-5),
       roundTo((y - cy(b)) / bh(b), 1e-5),
     );
     uvs.push(
-      roundTo((x - b.x0) / bw(b), 1e-5),
+      roundTo((u - b.x0) / bw(b), 1e-5),
       roundTo((b.y1 - uy) / bh(b), 1e-5),
     );
     region.push(r);
@@ -82,15 +84,23 @@ export function buildFaceMesh(
     tr: number,
     bl: number,
     br: number,
+    rising = false,
   ) => {
-    for (const [p, q, t] of [
-      [bl, br, tl],
-      [tl, br, tr],
-    ]) {
+    const triangles = rising
+      ? [
+          [bl, br, tr],
+          [bl, tr, tl],
+        ]
+      : [
+          [bl, br, tl],
+          [tl, br, tr],
+        ];
+    for (const [p, q, t] of triangles) {
       // Two corners on one spot (a collapsed column's rows) make a sliver
       // that only rounding gives an area.
       const apart = (i: number, j: number) =>
-        Math.hypot(pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]) > 0.5;
+        Math.hypot(pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]) >
+        MERGE_DISTANCE;
       const area =
         (pos[q][0] - pos[p][0]) * (pos[t][1] - pos[p][1]) -
         (pos[t][0] - pos[p][0]) * (pos[q][1] - pos[p][1]);
@@ -108,11 +118,22 @@ export function buildFaceMesh(
     yTop: number,
     yBot: number,
   ): boolean => {
-    for (let i = 0; i <= 8; i++) {
-      const y = yTop + ((yBot - yTop) * i) / 8;
+    // A loose stroke below the jaw can be only one row high. Don't
+    // discard the cell carrying it between two sparse samples.
+    const steps =
+      level && frame.jaw && yBot < frame.jaw.topAt((x0 + x1) / 2)
+        ? Math.max(8, Math.ceil(yTop - yBot))
+        : 8;
+    for (let i = 0; i <= steps; i++) {
+      const y = yTop + ((yBot - yTop) * i) / steps;
       const left = frame.paintedHalfAt(y, -1) + pad;
       const right = frame.paintedHalfAt(y, 1) + pad;
       if (x1 >= frame.axisX - left && x0 <= frame.axisX + right) return true;
+      // Near a tilted crown even a narrow row may sit wholly to one side
+      // of the axis. Its half-width alone would clip the visible tip.
+      const runs = level ? frame.faceRuns(y) : undefined;
+      if (runs?.length && x1 >= runs[0] && x0 <= runs[runs.length - 1])
+        return true;
     }
     return false;
   };
@@ -121,18 +142,52 @@ export function buildFaceMesh(
   // by `keep`; returns its triangles.
   const island = (
     xs: number[],
-    rowsOf: (x: number) => { y: number; uy: number }[],
+    rowsOf: (
+      x: number,
+      column: number,
+    ) => { y: number; uy: number; x?: number }[],
     r0: Region,
     keep: (c: number, r: number, col: { y: number }[][]) => boolean,
   ): number[] => {
-    const cols = xs.map((x) => rowsOf(x));
-    const ids = cols.map((col, c) => col.map((p) => add(xs[c], p.y, p.uy, r0)));
+    const cols = xs.map(rowsOf);
+    const ids = cols.map((col, c) =>
+      col.map((p) => add(xs[c], p.y, p.uy, r0, p.x)),
+    );
     const out: number[] = [];
     const rows = cols[0].length - 1;
+    // Under an ear the cut can drop many rows in one column. Split that
+    // edge at the rows of the taller column instead of fanning them all to
+    // one high corner. The slivers of a fan fold on a diagonal turn.
+    const edge = (c: number, other: number) => {
+      const high = cols[c][rows].y;
+      const low = cols[other][rows].y;
+      if (!level || r0 !== "head" || high <= low || high === cols[c][0].y)
+        return ids[c];
+      return ids[c].map((id, r) => {
+        if (r === 0 || cols[c][r - 1].y !== high) return id;
+        const y = cols[other][r].y;
+        if (y === low) return ids[other][r];
+        const x = xs[c] + (xs[other] - xs[c]) * ((high - y) / (high - low));
+        return add(x, y, y, r0);
+      });
+    };
+    const strips = xs.slice(1).map((_, c) => [edge(c, c + 1), edge(c + 1, c)]);
+    const jaw = level && r0 === "head" ? frame.jaw : undefined;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c + 1 < xs.length; c++) {
         if (!keep(c, r, cols)) continue;
-        quad(out, ids[c][r], ids[c + 1][r], ids[c][r + 1], ids[c + 1][r + 1]);
+        const [left, right] = strips[c];
+        // Run the diagonal along the jaw. Across it, a vertex high in the
+        // cheek pulls a short stretch of the stroke up with it on a nod.
+        // Without an ear cut the mesh reaches the crop's bottom. Read
+        // the stroke itself to find the cell it passes through.
+        const end = cols[c + 1][r + 1].y;
+        const rising =
+          jaw &&
+          xs[c] >= jaw.tip &&
+          end <= jaw.edgeAt(xs[c + 1]) &&
+          end < jaw.topAt(xs[c + 1]);
+        quad(out, left[r], right[r], left[r + 1], right[r + 1], rising);
       }
     }
     return out;
@@ -143,7 +198,15 @@ export function buildFaceMesh(
   // chin's shade band's ends, so no cell chords the band on past them, and
   // on a face without a neck the end of the head's edge under an ear and the
   // chin's tip.
-  const columns = (x0: number, x1: number, n: number): number[] => {
+  // Without hair the painted face itself is the measured silhouette. Give
+  // its two boundary points vertices so the rendered width matches the fit.
+  const bare = level && !frame.hairShell;
+  const columns = (
+    x0: number,
+    x1: number,
+    n: number,
+    silhouette = false,
+  ): number[] => {
     const xs = Array.from(
       { length: n + 1 },
       (_, c) => x0 + ((x1 - x0) * c) / n,
@@ -163,6 +226,17 @@ export function buildFaceMesh(
     if (level) {
       const inner = (side: -1 | 1) => frame.headReach(side) - 0.5 - step / 2;
       at.push(frame.axisX - inner(-1), frame.axisX + inner(1));
+      if (frame.jaw) {
+        const { tip } = frame.jaw;
+        const reach = Math.ceil((0.4 * frame.hh) / step);
+        for (let j = -reach; j <= reach; j++) at.push(tip + (j * step) / 2);
+      }
+      if (silhouette) {
+        at.push(
+          frame.axisX - frame.paintedHalfAt(frame.eyeY, -1),
+          frame.axisX + frame.paintedHalfAt(frame.eyeY, 1),
+        );
+      }
     }
     // Without a neck, where the head's edge under an ear ends: it is
     // straight from the head's widest reach (the column above) down to
@@ -172,7 +246,11 @@ export function buildFaceMesh(
       // And the chin's tip, or the cells either side of it chord it off.
       if (!level && (frame.earOn(-1) ?? frame.earOn(1))) at.push(frame.tipX);
       for (const side of [-1, 1] as const) {
-        const ear = frame.earOn(side) ?? frame.earOn(side < 0 ? 1 : -1);
+        // A mirrored ear column on a bare cheek crowds the level rows
+        // against its edge and folds a sliver when the head turns.
+        const ear =
+          frame.earOn(side) ??
+          (level ? undefined : frame.earOn(side < 0 ? 1 : -1));
         if (ear !== undefined)
           at.push(frame.axisX + side * ear.edgeAt(ear.bottom));
       }
@@ -190,19 +268,20 @@ export function buildFaceMesh(
     }
     // Each takes the even column near it (not an end), or one of its own —
     // never a column another has taken, so none of them is lost; one near an
-    // end is left to it, and one within half a pixel of a taken column is that
-    // column.
+    // end is left to it.
     const placed = new Set<number>();
     for (const k of at) {
       if (k <= x0 || k >= x1) continue;
-      if ([...placed].some((i) => Math.abs(xs[i] - k) < 0.5)) continue;
+      if ([...placed].some((i) => Math.abs(xs[i] - k) <= MERGE_DISTANCE))
+        continue;
       const near = xs.findIndex(
         (x, i) => !placed.has(i) && Math.abs(x - k) < 0.3 * step,
       );
       if (near > 0 && near < n) {
         xs[near] = k;
         placed.add(near);
-      } else if (near < 0) placed.add(xs.push(k) - 1);
+      } else if (near < 0 || (silhouette && Math.abs(xs[near] - k) >= 1))
+        placed.add(xs.push(k) - 1);
     }
     return xs.sort((a, b) => a - b);
   };
@@ -245,25 +324,43 @@ export function buildFaceMesh(
     const cutOf = (x: number) => Math.min(frame.cutAt(x), highest);
     // One level top, above the jaw's corners: a top following the jaw's V
     // would show its own diagonal edge once the chin slides and lifts off it.
-    const top = Math.min(b.y1, highest + AMPLITUDE.hiddenNeck * frame.hh);
+    // On a projected diagonal with roll the far cheek can lift clear
+    // of the old top. Carry the paint to eye height before the pose.
+    const reach = highest + AMPLITUDE.hiddenNeck * frame.hh;
+    const top = Math.min(b.y1, level ? Math.max(reach, frame.eyeY) : reach);
     const realRows = cellsFor(
       highest - b.y0,
       neckCells.px,
       neckCells.min,
       neckCells.max,
     );
-    // Two rows reaching up under the jaw, a third a pixel above the cut, all
-    // showing the neck's shade; then the neck as drawn, from the cut down.
-    const hiddenRows = 3;
+    // The face and neck share one picture. Cut a wider hidden top at
+    // rest, carrying the side lines up with their shade. The visible
+    // rows and every texture coordinate stay on the original drawing.
+    const base = Math.max(highest + 2, neck.topY);
+    const flare = level
+      ? Math.max(
+          0,
+          Math.min((top - base) / 2, neck.waist / 2, bw(b) / 2 - span),
+        )
+      : 0;
+    const hiddenRows = flare ? 4 : 3;
     indices.push(
       ...island(
         xs,
         (x) => {
           const cut = cutOf(x);
           const sample = Math.max(b.y0, cut - sampleBelow(x));
-          const pts: { y: number; uy: number }[] = [
-            { y: top, uy: sample },
-            { y: (top + cut) / 2, uy: sample },
+          const extra =
+            flare * clamp((x - frame.axisX) / Math.max(1, neck.half), -1, 1);
+          const pts: { y: number; uy: number; x?: number }[] = [
+            { x: x + extra, y: top, uy: sample },
+            {
+              x: x + extra / 4,
+              y: (top + (flare ? base : cut)) / 2,
+              uy: sample,
+            },
+            ...(flare ? [{ y: base, uy: sample }] : []),
             { y: cut + 1, uy: sample },
             { y: cut, uy: cut },
           ];
@@ -350,18 +447,44 @@ export function buildFaceMesh(
   const headStart = indices.length;
   const cols = cellsFor(bw(b), head.px, head.min, head.max);
   const rows = cellsFor(bh(b), head.px, head.min, head.max);
-  const xs = columns(b.x0, b.x1, cols);
-  const bottomOf = (x: number) => Math.max(b.y0, frame.cutAt(x));
-  const lowest = Math.min(...xs.map(bottomOf));
+  const xs = columns(b.x0, b.x1, cols, bare);
+  const bottoms = xs.map((x) => Math.max(b.y0, frame.cutAt(x)));
+  if (level && frame.jaw && (frame.earOn(-1) ?? frame.earOn(1))) {
+    // A straight edge between columns can cut across the ink on a curved
+    // jaw. Move both ends down by the clearance it loses between them.
+    // A steep edge can cross the jaw's upper limit between columns.
+    // Check each sample, but never lower a corner in the ear itself.
+    const cuts = bottoms.slice();
+    for (let i = 1; i < xs.length; i++) {
+      const left = xs[i - 1];
+      const right = xs[i];
+      const ear = frame.earOn((left + right) / 2 < frame.axisX ? -1 : 1);
+      if (ear && Math.max(cuts[i - 1], cuts[i]) > ear.bottom) continue;
+      let drop = 0;
+      const first = b.x0 + Math.ceil(left - b.x0 - 0.5) + 0.5;
+      for (let x = first; x < right; x++) {
+        const t = (x - left) / (right - left);
+        const line = cuts[i - 1] + (cuts[i] - cuts[i - 1]) * t;
+        const cut = frame.cutAt(x);
+        if (cut < frame.jaw.topAt(x)) drop = Math.max(drop, line - cut);
+      }
+      for (const j of [i - 1, i])
+        bottoms[j] = Math.max(b.y0, Math.min(bottoms[j], cuts[j] - drop));
+    }
+  }
+  const lowest = Math.min(...bottoms);
   indices.push(
     ...island(
       xs,
-      (x) => {
-        const bottom = bottomOf(x);
+      (_, i) => {
+        const bottom = bottoms[i];
         const last = level ? lowest : bottom;
         const step = (b.y1 - last) / rows;
         return Array.from({ length: rows + 1 }, (_, r) => {
-          const even = Math.max(bottom, b.y1 - ((b.y1 - last) * r) / rows);
+          const row = b.y1 - ((b.y1 - last) * r) / rows;
+          const eye =
+            bare && r > 0 && r < rows && Math.abs(row - frame.eyeY) < step / 2;
+          const even = Math.max(bottom, eye ? frame.eyeY : row);
           // A level row that ends just over the cut goes down to it: what is
           // left below is a sliver, and one fanned out to a column cut far
           // higher (under an ear) folds on the least shear.

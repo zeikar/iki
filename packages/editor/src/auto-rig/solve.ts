@@ -535,8 +535,9 @@ export function fitTurn(
         hb
       );
     };
-    // No slower than the plate under it, no further than its room.
-    const floorPx = base.face;
+    // In projection the mouth can sit behind the frontmost point of
+    // the plate. Keep its measured depth as the lower bound in that case.
+    const floorPx = projected ? Math.min(base.face, own) : base.face;
     const ceilPx = largestOk(
       (px) => px <= floorPx || featureInPlate(ctx, withPx(px), family, box),
       Math.max(own, floorPx) * 3,

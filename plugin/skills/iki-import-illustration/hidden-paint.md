@@ -79,9 +79,11 @@ reference, so it lines up with the original pixel for pixel: the neck,
 <GARMENTS>, in the same <STYLE>. Where the <HAIR OVER THE BODY> covered the
 shoulders, <WHAT CONTINUES> continue cleanly and naturally out to the edges of
 the shoulders and arms. REMOVE completely: the head, face and ALL hair — no
-strands, no tails, no locks anywhere over or beside the body; the neck simply
-ends flat under where the chin was. Background: one flat solid <KEY>
-everywhere else, no shadow, no gradient.
+strands, no tails, no locks anywhere over or beside the body. Keep the visible
+neck and collar as drawn. Continue both outlines behind the face, curving out
+to a wider flat top at eye height. Fill this hidden area with the shade from
+under the chin. No jaw line or notch. Use a flat solid <KEY> background
+everywhere else with no shadow or gradient.
 ```
 
 - `<HAIR>`: the hair behind the face, as the picture has it: "long back hair
@@ -116,15 +118,12 @@ everywhere else, no shadow, no gradient.
   HAIR) or the outfit (for BODY) is green. That drawing's merges then take
   `"key": "green"` or `"key": "magenta"`.
 
-**A third drawing, SIDES, for a fuller head turn.** `rigPlan: { "turn": {
-"angle": 28 } }` (the **iki-character** skill's `rig-options.md`, its field table; `@ikijs/mcp` 0.54.0)
-turns the head as a rotation: the far cheek narrows and the hair of the near side
-comes into view. Offer it when the user wants the head to turn further than the
-default rig does; a character the **iki-character** skill drew has it asked for
-already. A picture never shows that hair, so the cut fills it dark and it
-smears beside the temple: use the field only with this drawing merged, or with
-`layers.md`'s back hair lit in to the middle, which needs no SIDES. It is one
-more image, so name it in the question above:
+**A third drawing, SIDES, for the temples.** The default 34° turn narrows
+the far cheek and brings the near temple into view. When the bangs uncover
+skin or a dark, blurred strip on the near side, check `hair_back`. If
+`layers.md`'s back hair already has lit strands in to the middle, skip SIDES.
+Otherwise offer SIDES as one more drawing in the question above. If the
+user skips it or the paint still runs out, reduce the turn as in Step 9.
 
 ```text
 Redraw ONLY the character's hair from the reference, at EXACTLY the same
@@ -216,7 +215,7 @@ A HAIR merge into `hair_back` found necessary after SIDES is already in would
 paint its darker inside over the lit sides: put it before the SIDES entry in
 `iki-char/merges.json`, cut again and replay. Where the lit hair came with
 `layers.md`'s back hair instead, give the HAIR merge a `region` from the jaw's row
-down, or rig without `rigPlan.turn.angle`.
+down to preserve that paint.
 
 **Record and replay.** After each call, append its arguments to
 `iki-char/merges.json` (a JSON array, in call order), with `registration` set to

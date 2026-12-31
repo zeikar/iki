@@ -20,8 +20,8 @@ compare.
 ranking of many near candidates is not (an image model told near neighbours
 apart unreliably and judged clearly different pairs right). So the tool's
 default ladder, the whole recommended grid, is never what the pick rests on.
-Nor is a plain bisection: the preference is not monotone (lowering
-`hair.crown` removes the front hair's slide as one sheet and adds a bend
+Nor is a plain bisection: the preference is not monotone (in a parallax rig with
+`turn.angle` at 0, lowering `hair.crown` removes the front hair's slide as one sheet and adds a bend
 through the strands), and a wrong early judgement would never be recovered.
 
 ## The inputs of one call

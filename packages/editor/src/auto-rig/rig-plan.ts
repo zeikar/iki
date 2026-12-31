@@ -21,7 +21,7 @@ export interface RigPlan {
   turn?: {
     /** The whole turn — plate, features and hair. */
     amount?: number;
-    /** Degrees the head turns to at ParamAngleX 30 (times `amount`), as a
+    /** Degrees the head turns to at ParamAngleX 30 (default 34, times `amount`), as a
      *  projected rotation of a head measured off the layers. 0 is off: the
      *  profile's parallax. */
     angle?: number;
@@ -37,7 +37,7 @@ export interface RigPlan {
     farEar?: number;
   };
   nod?: {
-    /** Degrees the head goes down at ParamAngleY −30 (0.72 of it up at 30),
+    /** Degrees down at ParamAngleY −30 (default 22, 0.88 of it up at 30),
      *  as the same head's projected rotation; it needs `turn.angle`. 0 is
      *  off: the profile's nod. */
     angle?: number;
@@ -181,7 +181,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     key: "angle",
     kind: "absolute",
     unit: "degrees at ParamAngleX 30",
-    default: 0,
+    default: 34,
     range: [0, 45],
     recommended: [22, 34],
     step: 4,
@@ -190,7 +190,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "the angle the head turns to, as a rotation projected onto the picture instead of the profile's parallax: the face, its features and the bangs travel round a head measured off the layers, the far side narrows, the near ear and the side of the hair come into view, and the hair's own outline holds over the crown and goes in beside the far cheek (0: off, the parallax). It shows the hair_back paint beside the bangs, so that layer must be painted, lit, from the outline inward, and hair_front needs clean opaque edges. A natural full turn is about 28. The head turns to amount × angle, at most 45; hair.follow scales the bangs' travel; hair.outlineFollow, hair.crown and hair.surface do nothing while it is on",
+    what: "the projected angle of the head measured from the layers. At full turn the head turns to amount × angle, at most 45 degrees. The far side narrows, the near ear comes into view and the crown keeps its outline. Paint and light hair_back in from the outline and keep hair_front edges clean and opaque. hair.follow scales the bangs' travel. Projection takes over hair.outlineFollow, hair.crown and hair.surface. Set 0 for the profile's parallax and nod",
   },
   {
     path: "turn.featureLead",
@@ -266,16 +266,16 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     key: "angle",
     kind: "absolute",
     unit: "degrees down at ParamAngleY -30",
-    default: 0,
+    default: 22,
     range: [0, 30],
-    recommended: [15, 20],
+    recommended: [15, 25],
     step: 5,
     poses: NOD_POSES,
     cue: null,
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "the angle the head nods to looking down, and 0.72 of it looking up, as a rotation projected onto the picture instead of the profile's slide: the features, the bangs and the chin go by how far forward they stand, the hair's own outline holds, the crown opens looking down and the jaw rounds looking up, and a turned head looking down tips its far side up (0: off, the profile's nod). It acts only with turn.angle over 0, whose measured head it nods. A natural full nod is about 18; read the fold report and the nod poses",
+    what: "the projected angle down, with 0.88 of it up. Looking up keeps the drawn taper of the chin and reveals the neck and its shade where the layers supply that paint. A diagonal tips the far side up looking down, slightly down looking up. Read the fold report and the nod poses. Set 0 for the profile's nod. A zero turn.angle also disables projection on the nod",
   },
   {
     path: "hair.follow",
@@ -292,7 +292,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "hairFollow",
-    what: `the front hair's share of the face's turn, from just above the eyes down (never less than the back hair's own turn, 0.3 of the face's: a share under that has no effect; under turn.angle the bangs' angle over the head's, at most 1.2 and 45 degrees in all); above the eyes its ride over the back hair's turn eases evenly to hair.crown of itself (${PROFILE.TURN.hairCrown} by default) at the hair's top, at every setting while hair.surface is 0`,
+    what: "the bangs' angle over the head's in projection, up to 1.2 and at most 45 degrees. In parallax this is the front hair's share of the plate's turn, at least the back hair's 0.3. With hair.surface at 0 the ride eases up to hair.crown of itself at the top",
   },
   {
     path: "hair.outlineFollow",
@@ -309,7 +309,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "outlineFollow",
-    what: `the front hair's outer edge's share where it draws the head's outline (never less than the back hair's own turn: at 0 the outline turns only as the back hair does, though where back hair paints behind it, it may ride further, as far as that back hair reaches; at hair.follow the front hair's side strands ride whole from just above the eyes down, and above them ease to hair.crown of that ride over the back hair's turn at the hair's top; the ride above the eyes is as it is with hair.surface at 0)`,
+    what: "with turn.angle at 0, how far the bangs' outer edge follows the plate where it draws the outline. At 0 it follows the back hair. At hair.follow the strands ride with the face, easing toward the crown above the eyes",
   },
   {
     path: "hair.crown",
@@ -326,7 +326,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "how much of its ride over the back hair's turn the front hair keeps at its top row, the ride easing evenly to the whole of it from just above the eyes down (1: the front hair slides with the face as one sheet; 0: its top row turns as the back hair does, and the strands bend through their middle; the ride above the eyes is as it is with hair.surface at 0)",
+    what: "with turn.angle and hair.surface at 0, how much of the front hair's travel over the back hair the top row keeps. At 1 the front hair rides as a sheet. At 0 its top turns with the back hair",
   },
   {
     path: "hair.surface",
@@ -343,7 +343,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: null,
-    what: "how much of the hair above the eyes turns as the dome the front hair's outline draws, instead of by hair.crown's grade: its ride over the back hair's turn follows that ellipse, and both hair layers roll about it, carried by the back hair's turn, so the crown turns as one surface (0: off, the rig of before; it needs the front hair's measured rows to draw a dome, and a front hair without one reports it clamped at 0; it is applied as asked: read the fold report and the turn-and-nod corner poses)",
+    what: "with turn.angle at 0, how much the hair above the eyes turns around the measured crown. At 0 hair.crown controls the grade. Without rows to measure the dome this reads clamped at 0. Check folds and turn-and-nod corners",
   },
   {
     path: "hair.sway",
@@ -575,8 +575,9 @@ export function rigPlanReport(
   const clamped: RigPlanReport["clamped"] = [];
   const overriddenBy: Record<string, string> = {};
   if (projection !== undefined) {
-    for (const key of ["outlineFollow", "crown", "surface"])
-      overriddenBy[`hair.${key}`] = "rigPlan.turn.angle";
+    for (const key of ["outlineFollow", "crown", "surface"] as const)
+      if (requested.hair?.[key] !== undefined)
+        overriddenBy[`hair.${key}`] = "rigPlan.turn.angle";
     if (projection.follow < plan.hair.follow) {
       effective["hair.follow"] = projection.follow;
       clamped.push({ field: "hair.follow", bound: projection.follow });
@@ -585,7 +586,8 @@ export function rigPlanReport(
   // The nod turns the head the turn measured.
   if (projection === undefined && plan.nod.angle > 0) {
     effective["nod.angle"] = 0;
-    clamped.push({ field: "nod.angle", bound: 0 });
+    if (requested.nod?.angle !== undefined)
+      clamped.push({ field: "nod.angle", bound: 0 });
   }
   // No body to turn, or a chest too deep for its width to turn as far.
   if (body.angle < plan.body.angle) {

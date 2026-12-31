@@ -49,6 +49,13 @@ describe("cutLayersFromIllustration on what lies beside the features", () => {
       }
     }
     expect(looked).toBeGreaterThan(2000);
+    // At rest the neck is 110 px across. Only its hidden top fans
+    // out, in the neck's own shadow colour, behind opaque face paint.
+    for (const x of [485, 615]) {
+      expect(body.at(x, 542)[3]).toBe(255);
+      expect(off(body.at(x, 542), colours.skinShadow)).toBeLessThan(NEAR);
+      expect(body.at(x, 640)[3]).toBe(0);
+    }
     // Under each tip's columns too.
     for (const tip of NECK_TIPS) {
       const x = Math.round((tip[0][0] + tip[1][0]) / 2);
@@ -58,8 +65,8 @@ describe("cutLayersFromIllustration on what lies beside the features", () => {
     }
   });
 
-  it("starts the neck's fill on the row a fractional neckTopY rounds to", async () => {
-    const r = await cut(await picture(PINK_ON_PEACH), {
+  it("keeps a narrow highlight at the top of the neck, rounding a fractional neckTopY", async () => {
+    const r = await cut(await picture(PINK_ON_PEACH, { neckHighlight: true }), {
       ...characterLandmarks(),
       neckTopY: 539.6,
     });
@@ -67,6 +74,14 @@ describe("cutLayersFromIllustration on what lies beside the features", () => {
     expect(body.at(550, 540)[3]).toBe(255);
     expect(body.at(550, 539)[3]).toBe(0);
     expect(body.at(550, 600)[3]).toBe(255);
+    // The nine-pixel highlight should follow the edge, not fill the whole flare.
+    let lit = 0;
+    for (let x = 550; x < 650; x++) {
+      const px = body.at(x, 540);
+      if (px[3] === 255 && off(px, PINK_ON_PEACH.skin) < NEAR) lit++;
+    }
+    expect(lit).toBeGreaterThan(1);
+    expect(lit).toBeLessThan(18);
   });
 
   it("warns that a brow's line runs off the brow, saying which way to move it, and passes once moved", async () => {

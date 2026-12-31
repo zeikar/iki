@@ -22,9 +22,9 @@ const { layers, options } = character();
 const layerOf = (role: string) => layers.find((l) => l.role === role)!;
 /** The unit of `by` and `falloff`. */
 const FACE_W = layerOf("face").cropW;
-/** Half the rig's rounding of a grid offset (0.1 px) and of a part's (1e-4
+/** Half the rig's rounding of a projected grid offset (0.001 px) and of a part's (1e-4
  *  of its box): how far a patched offset may sit from old + delta. */
-const GRID_TOL = 0.05 + 1e-9;
+const GRID_TOL = 0.0005 + 1e-9;
 const PART_TOL = 0.5e-4 + 1e-9;
 
 interface Rigged {
@@ -182,16 +182,23 @@ describe("rig patches: replay", () => {
     const restored = structuredClone(model);
     const grid = gridOf(restored, "eyeWarp_R").warp2d;
     for (const ax of grid.valuesX.filter((x) => x < 0)) {
-      const sample = stopOf(grid, ax, 0);
-      const original = stopOf(before.warp2d, ax, 0).offsets;
-      before.points.forEach((_, i) => {
-        const w = gridInside.includes(i) ? -ax / 30 : 0;
-        const dx = sample.offsets[2 * i] - original[2 * i];
-        const dy = sample.offsets[2 * i + 1] - original[2 * i + 1];
-        expect(Math.abs(dx - w * 0.01 * FACE_W)).toBeLessThanOrEqual(GRID_TOL);
-        expect(Math.abs(dy - w * 0.005 * FACE_W)).toBeLessThanOrEqual(GRID_TOL);
-      });
-      sample.offsets = original;
+      for (const ay of grid.valuesY.filter((y) => Math.abs(y) < 30)) {
+        const sample = stopOf(grid, ax, ay);
+        const original = stopOf(before.warp2d, ax, ay).offsets;
+        before.points.forEach((_, i) => {
+          const w = gridInside.includes(i)
+            ? (-ax / 30) * (1 - Math.abs(ay) / 30)
+            : 0;
+          const dx = sample.offsets[2 * i] - original[2 * i];
+          const dy = sample.offsets[2 * i + 1] - original[2 * i + 1];
+          // Intermediate nod rows also rotate the patched point and round
+          // the result to the grid. Unpatched points stay exact.
+          const tol = !w ? 0 : ay === 0 ? GRID_TOL : 0.2;
+          expect(Math.abs(dx - w * 0.01 * FACE_W)).toBeLessThanOrEqual(tol);
+          expect(Math.abs(dy - w * 0.005 * FACE_W)).toBeLessThanOrEqual(tol);
+        });
+        sample.offsets = original;
+      }
     }
     expect(restored).toEqual(base.model);
   });
@@ -237,42 +244,53 @@ describe("rig patches: replay", () => {
       if (d < fall) near++;
     });
     // Points past the region moved, the farther the less (each move is
-    // rounded to 0.1 px).
+    // rounded to 0.001 px).
     expect(past.length).toBeGreaterThan(0);
     past.sort((p, q) => p.d - q.d);
     for (let k = 1; k < past.length; k++) {
-      expect(past[k].move).toBeLessThanOrEqual(past[k - 1].move + 0.1 + 1e-9);
+      expect(past[k].move).toBeLessThanOrEqual(past[k - 1].move + 0.001 + 1e-9);
     }
     expect(past[0].move).toBeGreaterThan(past[past.length - 1].move);
     expect(patches![0].moved).toBe(near);
   });
 
-  it("moves a part's vertices inside the region at that keyform only", () => {
+  it("carries a part correction to rest on the patched side and only inside the region", () => {
     expect(faceInside.length).toBeGreaterThan(0);
     const { model } = rig([faceOp]);
     const face = partOf(base.model, "face");
-    const was = keyformOf(base.model, "face", P.AngleX, -30).offsets;
-    const now = keyformOf(model, "face", P.AngleX, -30).offsets;
-    faceFractions.forEach((_, i) => {
-      const dx = now[2 * i] - was[2 * i];
-      const dy = now[2 * i + 1] - was[2 * i + 1];
-      if (faceInside.includes(i)) {
-        // In the part's local units: its box's width and height.
-        expect(Math.abs(dx - (0.01 * FACE_W) / face.width)).toBeLessThanOrEqual(
-          PART_TOL,
-        );
-        // Down on screen is down in the model.
-        expect(
-          Math.abs(dy + (0.02 * FACE_W) / face.height),
-        ).toBeLessThanOrEqual(PART_TOL);
-      } else {
-        expect([dx, dy]).toEqual([0, 0]);
-      }
-    });
-    const rest = keyformOf(model, "face", P.AngleX, 0).offsets;
-    expect(rest.every((o) => o === 0)).toBe(true);
     const restored = structuredClone(model);
-    keyformOf(restored, "face", P.AngleX, -30).offsets = was;
+    for (const ax of GRID_X.filter((x) => x < 0)) {
+      const before = keyformOf(base.model, "face", P.AngleX, ax).offsets;
+      const sample = keyformOf(restored, "face", P.AngleX, ax);
+      faceFractions.forEach((_, i) => {
+        const dx = sample.offsets[2 * i] - before[2 * i];
+        const dy = sample.offsets[2 * i + 1] - before[2 * i + 1];
+        if (faceInside.includes(i)) {
+          // In the part's local units. Down on screen is down in the model.
+          const w = -ax / 30;
+          expect(
+            Math.abs(dx - (w * 0.01 * FACE_W) / face.width),
+          ).toBeLessThanOrEqual(PART_TOL);
+          expect(
+            Math.abs(dy + (w * 0.02 * FACE_W) / face.height),
+          ).toBeLessThanOrEqual(PART_TOL);
+        } else expect([dx, dy]).toEqual([0, 0]);
+      });
+      sample.offsets = before;
+    }
+    // The diagonal turn reads the corrected x. Only the same vertices on
+    // the same side can have moved there.
+    const grid = partOf(restored, "face").warp2d!;
+    for (const ax of grid.valuesX.filter((x) => x < 0)) {
+      for (const ay of grid.valuesY.filter((y) => y !== 0)) {
+        const dst = stopOf(grid, ax, ay).offsets;
+        const original = stopOf(face.warp2d!, ax, ay).offsets;
+        for (const i of faceInside) {
+          dst[2 * i] = original[2 * i];
+          dst[2 * i + 1] = original[2 * i + 1];
+        }
+      }
+    }
     expect(restored).toEqual(base.model);
   });
 
@@ -287,11 +305,8 @@ describe("rig patches: replay", () => {
     expect(JSON.stringify(rig([gridOp, corner]).model)).toBe(
       JSON.stringify(rig([corner, gridOp]).model),
     );
-    // Three ops at one point, end to end. On this fixture — a 401 px face,
-    // and y offsets of 0 inside the eye at this stop — they add to 20.05 px
-    // down, a rounding tie a plain left-to-right sum breaks by order (−20.1
-    // here, −20 in the other). A fixture change can lose the tie; the
-    // `applyPatches` tests below hold it on numbers of their own.
+    // Three contributions to the same point, in different orders. The
+    // one-point tests below put their sum exactly on a rounding tie.
     const [a, b, c] = [0.012, 0.017, 0.021].map(
       (dy): RigPatch => ({
         target: "eyeWarp_R",
@@ -377,6 +392,10 @@ describe("rig patches: refusals", () => {
     expect(
       refusal({ ...gridOp, at: { [P.AngleX]: -15, [P.AngleY]: 0 } }),
     ).toContain("[-30, 0, 30]");
+    // The mesh's extra curve samples are not new patch targets either.
+    expect(refusal({ ...faceOp, at: { [P.AngleX]: -15 } })).toContain(
+      "warp stops",
+    );
     // A grid's stop names both angles.
     expect(refusal({ ...gridOp, at: { [P.AngleX]: -30 } })).toContain(P.AngleY);
   });
@@ -511,7 +530,13 @@ describe("applyPatches", () => {
           [
             "g",
             {
-              lattice: { box: BOX, cols: 0, rows: 0, points: [0, 0] },
+              lattice: {
+                box: BOX,
+                cols: 0,
+                rows: 0,
+                points: [0, 0],
+                step: 0.1,
+              },
               keyforms,
             },
           ],

@@ -105,11 +105,11 @@ step, with `iki-char/picture.png` as the picture, and for a full body its
   is not drawn takes no request for the eyes: draw the picture again with it.
 - **A picture that skill's survey would turn away** (hair over an eye, a tilted
   head, a crop too tight) is drawn again here, not reported.
-- **The turn**: a new character turns its head as a rotation
+- **The turn**: the default turn and nod use projection
   (`rigPlan.turn.angle`, that skill's Step 8), which shows the back hair beside
   the bangs. The layers' prompt asks for that hair lit; without the layers, draw
   and merge `hidden-paint.md`'s SIDES drawing before the first rig. Where neither
-  gives lit hair, rig without the field and say so.
+  gives lit hair, set `rigPlan.turn.angle` to 0 for parallax and say so.
 - **A mouth, an expression or an eye drawing the user did not ask for** is not
   offered before the first model is shown.
 

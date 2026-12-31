@@ -21,6 +21,8 @@ import {
   landVertices,
   landedXAt,
   landedCentroidX,
+  parallaxPlan,
+  parallaxRig,
   rig,
   signedAreas,
   HH,
@@ -29,16 +31,6 @@ import {
 import * as oracle from "./helpers/render-oracle";
 
 const hero = rig();
-const fullBack = rig({ fullBack: true });
-const tuft = rig({ tuft: true });
-const wideBack = rig({ wideBack: true });
-const crownGap = rig({ crownGap: true });
-const faceGap = rig({ faceGap: true });
-const besideFaceGap = rig({ besideFaceGap: true });
-const narrowCap = rig({ narrowCap: true });
-const tightLock = rig({ tightLock: true });
-const sideLocks = rig({ sideLocks: true });
-
 describe("parseLayerRoles", () => {
   const base = ["face.png", "eye_L.png", "eye_R.png", "mouth.png"];
 
@@ -304,49 +296,74 @@ describe("generateIkiFromLayerSet: the model", () => {
 });
 
 describe("extreme combined poses", () => {
-  it("squeezes no face or hair triangle below 40 % when turn, nod, tilt and sway meet", () => {
-    const S = [-30, -15, 0, 15, 30];
-    const all = ["face", "hair_front", "hair_back"];
-    for (const [name, model, ids] of [
-      ["default", hero.model, all],
-      ["fullBack", fullBack.model, all],
-      ["tuft", tuft.model, all],
-      ["wideBack", wideBack.model, all],
-      ["crownGap", crownGap.model, all],
-      ["faceGap", faceGap.model, all],
-      ["besideFaceGap", besideFaceGap.model, all],
-      ["narrowCap", narrowCap.model, all],
-      ["tightLock", tightLock.model, all],
-      ["sideLocks", sideLocks.model, [...all, "hair_side_L", "hair_side_R"]],
-      ["withEars", withEars().m, ["face"]],
-    ] as const) {
-      const swings = model
-        .physics!.map((r) => r.output.parameter)
-        .filter((id) => id !== P.HairSwayZ);
-      for (const id of ids) {
-        const part = model.parts.find((p) => p.id === id)!;
-        const rest = signedAreas(landVertices(model, id), part.mesh!.indices);
-        let worst = Infinity;
-        for (const x of S)
-          for (const y of S)
-            for (const z of S)
-              for (const s of [-20, 0, 20]) {
-                const pose = {
-                  [P.AngleX]: x,
-                  [P.AngleY]: y,
-                  [P.AngleZ]: z,
-                  ...Object.fromEntries(swings.map((id) => [id, s])),
-                };
-                const areas = signedAreas(
-                  landVertices(model, id, pose),
-                  part.mesh!.indices,
-                );
-                areas.forEach((a, i) => (worst = Math.min(worst, a / rest[i])));
-              }
-        expect(worst, `${name} ${id}`).toBeGreaterThan(0.4);
+  // The projected far side narrows in perspective. Keep the original
+  // parallax floor, and exercise the projection above the 10% fold gate.
+  it.each([
+    ["parallax", parallaxRig, 0.4],
+    ["projected", rig, 0.15],
+  ] as const)(
+    "keeps %s triangles open through turn, nod, tilt and sway",
+    (_, build, floor) => {
+      const S = [-30, -15, 0, 15, 30];
+      const all = ["face", "hair_front", "hair_back"];
+      for (const name of [
+        "default",
+        "fullBack",
+        "tuft",
+        "wideBack",
+        "crownGap",
+        "faceGap",
+        "besideFaceGap",
+        "narrowCap",
+        "tightLock",
+        "sideLocks",
+        "withEars",
+      ]) {
+        const model =
+          name === "withEars"
+            ? withEars(
+                {},
+                {},
+                undefined,
+                build === parallaxRig ? parallaxPlan() : undefined,
+              ).m
+            : build(name === "default" ? {} : { [name]: true }).model;
+        const ids =
+          name === "withEars"
+            ? ["face"]
+            : name === "sideLocks"
+              ? [...all, "hair_side_L", "hair_side_R"]
+              : all;
+        const swings = model
+          .physics!.map((r) => r.output.parameter)
+          .filter((id) => id !== P.HairSwayZ);
+        for (const id of ids) {
+          const part = model.parts.find((p) => p.id === id)!;
+          const rest = signedAreas(landVertices(model, id), part.mesh!.indices);
+          let worst = Infinity;
+          for (const x of S)
+            for (const y of S)
+              for (const z of S)
+                for (const s of [-20, 0, 20]) {
+                  const pose = {
+                    [P.AngleX]: x,
+                    [P.AngleY]: y,
+                    [P.AngleZ]: z,
+                    ...Object.fromEntries(swings.map((id) => [id, s])),
+                  };
+                  const areas = signedAreas(
+                    landVertices(model, id, pose),
+                    part.mesh!.indices,
+                  );
+                  areas.forEach(
+                    (a, i) => (worst = Math.min(worst, a / rest[i])),
+                  );
+                }
+          expect(worst, `${name} ${id}`).toBeGreaterThan(floor);
+        }
       }
-    }
-  });
+    },
+  );
 });
 
 describe("the other drivers", () => {
@@ -1072,10 +1089,16 @@ describe("the other drivers", () => {
       parts: m.parts.map(({ warp2d: _w, ...p }) => p),
     });
 
-    // Includes the 5° turn samples and the lowered arch at smile 0.
+    it("keeps the original parallax eye grids at an explicit zero turn", () => {
+      expect(lattices(parallaxRig().model)).toBe(
+        "0496d5a707d1a1041a7c6860269446bc9c34b56c0e3f6a7cce62c8239d364b05",
+      );
+    });
+    // Includes the projected turn and the reduced sideways swing when
+    // looking up on a diagonal, including the samples between nod stops.
     // Adding a lower lash must leave both grids identical.
     const LAT =
-      "0496d5a707d1a1041a7c6860269446bc9c34b56c0e3f6a7cce62c8239d364b05";
+      "b6744206bc815175d9c336cefc0dcfeaa9136bd607f4597812253f185cb14aef";
     it.each([
       ["the fixture", hero.model],
       ["with a lower lash", lowerModel],
@@ -1321,7 +1344,13 @@ describe("the other drivers", () => {
     it("is declared only where the side has an upper lash", () => {
       const { layers, options } = character();
       const warpOf = (m: IkiModel) =>
-        m.parts.filter((p) => "warp2d" in p).map((p) => p.id);
+        m.parts
+          .filter(
+            (p) =>
+              p.warp2d?.parameter === P.EyeOpenLeft ||
+              p.warp2d?.parameter === P.EyeOpenRight,
+          )
+          .map((p) => p.id);
       expect(
         warpOf(
           generateIkiFromLayerSet(

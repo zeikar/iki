@@ -1,22 +1,208 @@
 import { describe, expect, it } from "vitest";
 import { type IkiModel } from "@ikijs/format";
 import { generateIkiFromLayerSet, type LayerInput } from "@ikijs/editor";
+import { buildFaceMesh } from "../src/auto-rig/face-mesh";
 import { buildHeadFrame, EAR_EDGE, type HeadFrame } from "../src/auto-rig/head";
 import { AMPLITUDE, TURN } from "../src/auto-rig/profile";
 import { type GenerateOptions } from "../src/auto-rig/types";
 import { CANVAS, character } from "./helpers/character";
 import {
+  hiddenNeck,
   landVertices,
   landedXAt,
+  landerFor,
   signedAreas,
   triangles,
   plateDraws,
   exposedStill,
   X30,
   withEars,
+  parallaxPlan,
 } from "./helpers/head-rig";
 
 describe("the jaw cut", () => {
+  it("leaves a low lobe on the ear when it joins the jaw's painted run", () => {
+    const { layers } = character();
+    const face = layers.find((l) => l.role === "face")!;
+    const widths = face.rowHalfWidths!.map((w, r) =>
+      r < 250
+        ? Math.min(Math.round(w), 175)
+        : r <= 402
+          ? 198
+          : 3 + Math.round(10 * Math.sqrt(face.cropH - 1 - r)),
+    );
+    face.rowHalfWidths = widths;
+    face.rowRuns = widths.map((w) => [500 - w, 500 + w]);
+    const frame = buildHeadFrame(layers, { projected: true });
+    expect(frame.jaw).toBeDefined();
+    const { bottom } = frame.earOn(1)!;
+    // On both sides, the ear hides the cheek here. Following the run
+    // to its bottom duplicates the lobe on the turning head.
+    for (const sign of [-1, 1]) {
+      expect(frame.cutAt(frame.axisX + sign * 155)).toBeGreaterThan(
+        bottom + 20,
+      );
+    }
+  });
+
+  function offCentreChin() {
+    return withEars({ fullBack: true }, {}, (l) => {
+      if (l.role !== "face") return l;
+      const widths = l.rowHalfWidths!.map((w, r) =>
+        r < 280
+          ? Math.round(w)
+          : 3 + Math.round(10 * Math.sqrt(l.cropH - 1 - r)),
+      );
+      const rowRuns = widths.map((w, r) => {
+        const x = 500 + Math.min(13, Math.max(0, r - 400));
+        return [x - w, x + w];
+      });
+      return { ...l, rowHalfWidths: widths, rowRuns };
+    });
+  }
+
+  it("keeps the stroke on both sides of a chin off the centre of an eared plate", () => {
+    const { m, frame } = offCentreChin();
+    expect(frame.earOn(1)).toBeDefined();
+    expect(frame.jaw!.tip).toBeCloseTo(13);
+    const draws = plateDraws(m);
+    // Between columns the straight edge of a triangle can cut inside
+    // the stroke where the jaw steepens towards the cheek.
+    for (let y = 0; y <= 144; y++) {
+      const edge = 2.5 + Math.round(10 * Math.sqrt(y));
+      for (const s of [-1, 1])
+        expect(
+          draws(13 + s * edge, frame.chinY + y + 0.5),
+          `side ${s}, row ${y}`,
+        ).toBe(true);
+    }
+  });
+
+  it("leaves the upper cheek's triangles alone when following the jaw", () => {
+    const { frame } = offCentreChin();
+    const cells = { px: 27, min: 4, max: 24 };
+    const cheek = (f: HeadFrame) => {
+      const { mesh, headStart } = buildFaceMesh(f, f.face, cells, cells, true);
+      // The outer fifth of the upper half lies above the measured jaw
+      // and clear of the extra columns around the tip.
+      return triangles(mesh.indices.slice(headStart))
+        .map((t) => t.map((i) => mesh.vertices.slice(2 * i, 2 * i + 2)))
+        .filter((t) => t.every(([x, y]) => x > 0.3 && y > 0));
+    };
+    const original = cheek({ ...frame, jaw: undefined });
+    expect(original.length).toBeGreaterThan(0);
+    expect(cheek(frame)).toEqual(original);
+  });
+
+  function straightJaw() {
+    return withEars({ fullBack: true }, {}, (l) => {
+      if (l.role !== "face") return l;
+      const widths = l.rowHalfWidths!.map((w, r) =>
+        r < 280 ? Math.round(w) : Math.min(170, 3 + 2 * (l.cropH - 1 - r)),
+      );
+      const rowRuns = widths.map((w) => [500 - w, 500 + w]);
+      return { ...l, rowHalfWidths: widths, rowRuns };
+    });
+  }
+
+  it("turns the two edges of a jaw stroke together on both far sides", () => {
+    const { m, frame } = straightJaw();
+    for (const side of [-1, 1]) {
+      for (const ParamAngleY of [0, 30]) {
+        const land = landerFor(m, "face", {
+          ParamAngleX: 30 * side,
+          ParamAngleY,
+        });
+        // A change in the row's width used to shear the ink sideways by
+        // half its thickness where the stroke crossed a mesh cell.
+        for (let h = 1; h <= 40; h++) {
+          const x = 2 * h * side;
+          const y = frame.chinY + h + 1;
+          expect(Math.abs(land(x, y + 4).x - land(x, y).x)).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
+  it("keeps the last half pixel where a bare cheek meets the jaw", () => {
+    const { layers } = character({ hair: false });
+    const face = layers.find((l) => l.role === "face")!;
+    const widths = face.rowHalfWidths!.map((w, r) =>
+      Math.min(
+        185.5,
+        r < 280 ? Math.floor(w) + 0.5 : 3.5 + 2 * (face.cropH - 1 - r),
+      ),
+    );
+    face.rowHalfWidths = widths;
+    face.rowRuns = widths.map((w) => [500.5 - w, 500.5 + w]);
+    const frame = buildHeadFrame(layers, { projected: true });
+    const draws = plateDraws(generateIkiFromLayerSet(layers, CANVAS));
+    // The eye row is the widest row. Its silhouette and the column
+    // just inside it used to bound a strip with no triangles.
+    for (const side of [-1, 1])
+      expect(draws(frame.axisX + side * 185.25, frame.chinY + 91.5)).toBe(true);
+  });
+
+  it("lifts the stroke evenly without an ear cut and keeps loose paint below it", () => {
+    const { layers, options } = character({ fullBack: true });
+    const face = layers.find((l) => l.role === "face")!;
+    for (let r = 280; r < face.cropH; r++) {
+      const h = face.cropH - 1 - r;
+      const w = Math.min(198, 3 + 2 * h);
+      const row = [500 - w, 500 + w];
+      if (h === 8) row.push(610, 612);
+      face.rowRuns![r] = row;
+      face.rowHalfWidths![r] = (row.at(-1)! - row[0]) / 2;
+    }
+    const f = buildHeadFrame(layers, { projected: true });
+    expect(f.earOn(1)).toBeUndefined();
+    expect(f.jaw!.height(111)).toBeGreaterThan(50);
+    const m = generateIkiFromLayerSet(layers, CANVAS, options);
+    expect(plateDraws(m)(111, f.chinY + 8.5)).toBe(true);
+    const land = landerFor(m, "face", { ParamAngleY: 30 });
+    const y = (h: number) => land(2 * h, f.chinY + h + 1).y;
+    for (let h = 1; h <= 45; h++)
+      expect(Math.abs(y(h) - (y(h - 1) + y(h + 1)) / 2)).toBeLessThan(0.1);
+  });
+
+  it("lifts a straight jaw without a kink where a mesh diagonal crosses the stroke", () => {
+    const { m, frame } = straightJaw();
+    const land = landerFor(m, "face", { ParamAngleY: 30 });
+    for (const side of [-1, 1]) {
+      // Just inside the ink the drawing rises a pixel for every two across.
+      const y = (h: number) => land(side * 2 * h, frame.chinY + h + 1).y;
+      expect(y(24) - y(0)).toBeGreaterThan(12);
+      expect(Math.abs(y(12) - (y(0) + y(24)) / 2)).toBeLessThan(0.25);
+      // The outline still needs weight when the V opens. A four-pixel
+      // stroke through its middle keeps at least three pixels.
+      expect(land(side * 24, frame.chinY + 17).y - y(12)).toBeGreaterThan(3);
+      for (let h = 1; h < 50; h++) {
+        const chord = (y(h - 1) + y(h + 1)) / 2;
+        expect(Math.abs(y(h) - chord)).toBeLessThan(0.25);
+      }
+    }
+  });
+
+  it("ignores detached strokes in the projected jaw and keeps the parallax cut", () => {
+    const { layers } = character({ fullBack: true });
+    const face = layers.find((l) => l.role === "face")!;
+    for (let r = 400; r < face.cropH; r++) {
+      const w = Math.round(1.25 * (face.cropH - r));
+      const jaw = [500 - w, 501 + w];
+      face.rowRuns![r] = w < 108 ? [390, 392, ...jaw, 609, 611] : jaw;
+      face.rowHalfWidths![r] = w < 108 ? 110.5 : w + 0.5;
+    }
+    expect(buildHeadFrame(layers, { projected: true }).neck).toBeUndefined();
+    // The original parallax measures the whole span, including those strokes.
+    const legacy = buildHeadFrame(layers, { projected: false });
+    const widthsOnly = layers.map((l) =>
+      l === face ? { ...l, rowRuns: undefined } : l,
+    );
+    const profile = buildHeadFrame(widthsOnly, { projected: false });
+    expect(profile.neck).toBeDefined();
+    expect(legacy.neck).toEqual(profile.neck);
+  });
+
   /** The fixture's face with a measured jaw stroke: a V from where the jaw
    *  meets the neck (canvas row 648, 78 px either side of the axis) down to
    *  the chin at row 692. */
@@ -264,7 +450,7 @@ describe("the ears", () => {
   }
 
   it("lags the ears behind the face — the far one most — with no seam at rest", () => {
-    const { m, frame } = withEars();
+    const { m, frame } = withEars({}, {}, undefined, parallaxPlan());
     // On crop row 215 (model y 500 − 200 − 215): the far ear at its outer
     // rim, the near one at its widest reach, where each lag is whole.
     const ear = (x: number, ax: number) =>
@@ -290,7 +476,7 @@ describe("the ears", () => {
 
   it("moves the far ear's outer edge turn.farEar of the plate's slide", () => {
     const { m, frame } = withEars({}, {}, undefined, {
-      turn: { farEar: 0.5 },
+      turn: { angle: 0, farEar: 0.5 },
     });
     const ear = (x: number, ax: number) =>
       landedXAt(m, "face", x, 85, X30(ax)) - x;
@@ -308,13 +494,15 @@ describe("the ears", () => {
     const held = withEars(
       { hair: false },
       { silhouetteRatio: shellRatio(0.94) },
+      undefined,
+      parallaxPlan(),
     );
     expect(held.report.clamped).not.toContain("silhouetteRatio");
     const riding = withEars(
       { hair: false },
       { silhouetteRatio: shellRatio(0.94) },
       undefined,
-      { turn: { farEar: 1 } },
+      { turn: { angle: 0, farEar: 1 } },
     );
     expect(riding.report.clamped).toContain("silhouetteRatio");
     expect(riding.report.achieved.silhouetteRatio).toBeGreaterThan(
@@ -397,6 +585,7 @@ describe("the ears", () => {
   it("moves the near ear's root, tucked under the head, as the head moves it", () => {
     const { m, frame } = withEars();
     const ears = frame.earOn(1)!;
+    const neck = hiddenNeck(m);
     const rest = landVertices(m, "face");
     for (const ax of [-30, 30]) {
       const pose = X30(ax);
@@ -406,7 +595,7 @@ describe("the ears", () => {
         const [x, y] = [rest[i * 2], rest[i * 2 + 1]];
         const u = x - frame.axisX;
         // On the ear band, inside the head's own outline, on the near side.
-        if (y < ears.bottom || y > ears.top) continue;
+        if (neck.has(i) || y < ears.bottom || y > ears.top) continue;
         if (Math.abs(u) >= ears.attachAt(y) - 1) continue;
         if (Math.sign(ax) * u > 0) continue;
         // The head island is drawn last, so this reads how it moves there.
@@ -425,7 +614,7 @@ describe("the ears", () => {
   });
 
   it("narrows the far ear to the profile's width at a full turn", () => {
-    const { m, frame } = withEars();
+    const { m, frame } = withEars({}, {}, undefined, parallaxPlan());
     const ears = frame.earOn(1)!;
     // On row 85, from just outside the head's own outline to just inside the
     // ear's outer rim — read off the ear's island, which the head's edge
@@ -462,6 +651,7 @@ describe("the ears", () => {
     ]) {
       const ears = frame.earOn(1)!;
       const ear = withoutHead(m);
+      const neck = hiddenNeck(m);
       const rest = landVertices(m, "face");
       for (const ax of [-30, 30]) {
         const s = Math.sign(ax);
@@ -474,7 +664,7 @@ describe("the ears", () => {
           // On the ear island's rows — it runs 2 px past the band either way,
           // its end rows here at y 36 and 135 — inside the head's own
           // outline, on the far side.
-          if (y < ears.bottom - 2 || y > ears.top + 2) continue;
+          if (neck.has(i) || y < ears.bottom - 2 || y > ears.top + 2) continue;
           if (Math.abs(u) >= ears.attachAt(y) - 1) continue;
           if (s * u <= 0) continue;
           // Where the head island's own point on that outline lands.
@@ -527,6 +717,7 @@ describe("the ears", () => {
       const tuck = 0.08 * frame.hh;
       // The keyforms round each offset to 1e-4 of the plate's box.
       const eps = 1e-4 * m.parts.find((p) => p.id === "face")!.width;
+      const neck = hiddenNeck(m);
       const rest = landVertices(m, "face");
       for (const ax of [-30, -15, 15, 30]) {
         const s = Math.sign(ax);
@@ -537,7 +728,7 @@ describe("the ears", () => {
           const u = x - frame.axisX;
           // On the ear island's rows, inside the head's own outline, on the
           // far side; the head island is drawn last, so the read is its.
-          if (y < ears.bottom - 2 || y > ears.top + 2) continue;
+          if (neck.has(i) || y < ears.bottom - 2 || y > ears.top + 2) continue;
           if (Math.abs(u) >= ears.attachAt(y) - 1) continue;
           if (s * u <= 0) continue;
           expect(
@@ -564,6 +755,8 @@ describe("the ears", () => {
     const { m, frame, report } = withEars(
       { hair: false },
       { silhouetteRatio: shellRatio(0.8) },
+      undefined,
+      parallaxPlan(),
     );
     expect(report.clamped).toContain("silhouetteRatio");
     expect(report.achieved.silhouetteRatio).toBeGreaterThan(
@@ -596,6 +789,8 @@ describe("the ears", () => {
     const covered = withEars(
       { hair: false },
       { silhouetteRatio: shellRatio(0.94) },
+      undefined,
+      parallaxPlan(),
     );
     expect(covered.report.clamped).not.toContain("silhouetteRatio");
     expect(covered.report.achieved.silhouetteRatio).toBeCloseTo(
