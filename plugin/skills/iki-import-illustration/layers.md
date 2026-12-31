@@ -45,14 +45,14 @@ Keep the exact canvas size, position and scale of the original picture. Do not r
 Output a PNG with a real transparent background.
 ```
 
-| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. Paint it as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. No face, no body, no bangs.                                           |
-| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it. Keep the visible neck as drawn. Continue both outlines up behind the face, curving out to a wider flat top at eye height. Fill the hidden neck with the shade from under the chin. No jaw line or notch. No head, no hair.                                   |
-| `ears.png`       | the two ears                                                             | Draw each ear as one closed shape with its inner lines, also where the hair hides it. Its root continues inward under the cheek as plain skin, a little further than the face's outline. No face, no hair, no jaw line.                                                                                             |
-| `face.png` (1)   | the bare face without the ears                                           | Paint the skin complete, also the forehead and temples the bangs hide. Where an ear was attached, run the outline of the temple, the cheek and the jaw on as one smooth unbroken line, with nothing sticking out past it. Keep the cheek blush. No ears, no eyes, no eyebrows, no nose, no mouth, no hair, no neck. |
-| `face.png` (2)   | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                                                             |
-| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                                                         |
+| Save as          | `<LAYER>`                                                                | `<COMPLETE>`                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hair_back.png`  | the back hair                                                            | Paint the back hair complete, also where the face, neck and bangs hide it, and no longer than in the picture. Paint it as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. No face, no body, no bangs.                                                                                                 |
+| `body.png`       | the body (neck, shoulders and clothes)                                   | Paint the body complete, also where the hair hides it. Keep the visible neck as drawn. It does not stop at the jaw: draw it as a tall column that goes on up behind the face to eye height, both outlines unbroken and leaning gently outward to a flat top, all of it in the shade from under the chin. Only a neck: no cheeks, no jaw line, no notch. No head, no hair. |
+| `ears.png`       | the two ears                                                             | Draw each ear as one closed shape with its inner lines, also where the hair hides it. Its root continues inward under the cheek as plain skin, a little further than the face's outline. No face, no hair, no jaw line.                                                                                                                                                   |
+| `face.png` (1)   | the bare face without the ears                                           | Paint the skin complete, also the forehead and temples the bangs hide. Where an ear was attached, run the outline of the temple, the cheek and the jaw on as one smooth unbroken line, with nothing sticking out past it. Keep the cheek blush. No ears, no eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                       |
+| `face.png` (2)   | the bare face with both ears                                             | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                                                                                                                   |
+| `hair_front.png` | the front hair (the bangs and the strands in front of the face and ears) | Keep each strand from its root at the parting near the crown to its tip, and any hairpin on it, exactly as drawn. Leave the head outline to the back hair. No face or body.                                                                                                                                                                                               |
 
 Give the user the picture's path and the prompts as one block to copy, and tell
 them:
@@ -142,11 +142,15 @@ Layer <K> - body: the neck, shoulders and clothes, everything from the neck
 down[, WITHOUT the two arms]. Draw it complete: also paint what the hair[ and
 the <CUSTOM PARTS>] hide[, the clothes where an arm or a hand covers them in the
 picture (the side of the body behind each arm, the chest under a hand)]. The head is not
-in this layer. Keep the collar and the visible neck exactly as drawn. Carry
-both neck outlines up behind the missing face to EYE HEIGHT. Only in this
-hidden area, curve both sides gently out to a wider, flat top. Continue the
-shade under the chin across the entire hidden neck. Keep the stroke width
-even. No jaw line, V-shaped notch or chin outline on the neck.[ End each shoulder in a
+in this layer, so the neck does NOT stop at the jaw's line: draw it as a TALL
+COLUMN that goes on up, through where the face is in the picture, to EYE HEIGHT,
+its two side outlines carried on up without a break in the same stroke width, its
+skin in the shade under the chin all the way to the top, and its top edge flat.
+Keep the collar and the visible neck exactly as drawn; where the face hides the
+column, its two sides lean gently outward like the neck of a vase, so that its
+top is about one and a half times as wide as the visible neck. It is only a neck:
+NO cheeks, NO jaw line, NO chin outline on it, NO V-shaped notch, NO curve of the
+jaw cut out of it.[ End each shoulder in a
 smooth rounded edge where the sleeve was attached. No arms, no sleeves, no
 hands.] No head, no hair.
 [Layer <K+1> - arms: the two arms, each whole with its sleeve and its hand, as
@@ -182,9 +186,13 @@ For a picture that shows one ear write "the one human ear the picture shows".
 chin level"; for hair that hangs behind the neck, say so): a request that was
 not told invented a wig below the head. The sides are asked for lit because a
 head on the default projected turn shows them beside the bangs (`SKILL.md`,
-Step 8); asked for in the hair's shadow colour, as before, they came back dark. Name the height and shape of the hidden neck. Asking for "the whole neck up
-to behind the chin" left a cut along the old jaw in the stored requests.
-The raised chin reveals that line in motion.
+Step 8); asked for in the hair's shadow colour, as before, they came back dark.
+The hidden neck is asked for as a column: "the whole neck up to behind the chin"
+left a cut along the old jaw, and "curve both sides gently out to a wider, flat
+top" came back once as the face's own shape with its jaw line, and twice in lit
+skin above the shade. All four requests that asked for a column got it, whole
+and shaded; only the last also asked for the lean, in the words above. A turn or
+a raised chin bares the hidden neck.
 
 **Send it.** Each attempt takes a NEW, EMPTY directory made first; the script
 refuses a used one. Run the **iki-create-image** skill's `decompose-layers.mjs`
@@ -564,6 +572,14 @@ landmark off its round can open: check it again (`arms`, above).
   and below; and a gap in the side line just under the jaw, where the cut gave that
   line to `hair_back.png`: put it back on `body.png`, join the wider top to it,
   and paint the hair's copy over with the hair beside it.
+- **A neck too tall or too straight behind the face**, both for a script. The
+  column can go on up past eye height (once to the forehead), and its side line
+  then shows through the hair with the head turned and nodded down: clear
+  `body.png` above eye height. A turn lifts the jaw's corner off the neck, and
+  beside a nearly straight one the backdrop shows under the near ear's lobe. Judge
+  it there, at full turn. Where it shows, redraw each side line from where the jaw
+  meets it, leaning out by some 0.4 px a row and always 3 px or more inside the
+  face's outline at rest, so that it ends behind the lobe.
 - **A face layer that kept a feature** (a highlight on the nose, a brow) is not
   used under the features: the cut keeps its own skin there and
   `decomposition.face.features` warns. Report it; look at `face.png`.

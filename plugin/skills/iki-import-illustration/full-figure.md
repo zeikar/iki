@@ -5,9 +5,10 @@ hips and knees move, its arms bend at the elbow, and a skirt or a ribbon swings
 on its own. `SKILL.md` stays the path for the face; this file says what the rest
 of the figure adds. "Step N" without a file name is `SKILL.md`'s.
 
-**Made for two characters**, with the tools and with scripts written for each
-picture: Ember (2026-12-24; long hair, a skirt, a ribbon) and Volt, by
-this file (2026-12-26; shoulder-length hair, a track jacket, shorts, both
+**Made for three characters**, with the tools and with scripts written for each
+picture: Ember (2026-12-24; long hair, a skirt, a ribbon), and by this file Volt
+(2026-12-26; shoulder-length hair, a track jacket, shorts, both requests by the
+API) and Ash (2026-12-31; short hair, bare ears, a jacket and long trousers, both
 requests by the API). The order and the reasons below hold for any picture; the
 numbers are Ember's unless they say otherwise, on a canvas 1100 px wide, for
 scale and not as limits. Tell the user before starting that this path is new,
@@ -72,25 +73,26 @@ rest word for word, and no `--aspect`:
   are one cloth or its panels run on to the collar, name the drawn line the arm
   is to start at, in the same words here and in the body's layer.
 - front hair: name thin locks beside the cheeks.
-- face: with both ears, and no ears' layer (`layers.md`): on a figure they are a
-  few pixels wide, and apart from the face they were not tried.
+- ears: where the picture shows them, a layer of their own as `layers.md` has it,
+  with an earring named as part of it. Ash's came back at about 65 x 96 px each,
+  whole but for their roots (section 3). Hidden by the hair, they stay on the face.
 
 **By the user's hand in the web app** (`layers.md`, "the web app, by hand"): the same
 pattern with five layers, all in one message. Ember's came back whole and in place,
-the front hair with less of the back hair in it than the request's. The second line
-of every prompt becomes:
+the front hair with less of the back hair in it than the request's; the ears apart
+were not tried this way. The second line of every prompt becomes:
 
 > Keep the exact canvas size, position and scale of the original picture: a tall `<1:3>` portrait, `<724 x 2172>`. Everything outside this layer is empty, transparent canvas. Do not re-center, enlarge, crop or restyle.
 
 and the layers are:
 
-| Save as          | `<LAYER>`                                                                                                            | `<COMPLETE>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hair_back.png`  | the back hair of this character                                                                                      | Paint the back hair complete, as one solid shape with no hole, also where the face, neck, bangs, torso and arms hide it, and no longer or wider than in the picture. Paint the `<COLOUR>` hair as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. `<Below the ears the inside of the hair is INNER COLOUR: carry the INNER COLOUR strands on across the whole width behind the neck, torso and arms, down to the tips beside the skirt.>` No face, no body, no arms, no bangs. |
-| `body.png`       | the body of this character without the two arms (neck, shoulders, clothes, legs and shoes)                           | Paint the body complete, also where the hair and the arms hide it: `<the sides of the jacket and the skirt>` behind each arm. End each shoulder in a smooth rounded edge where the sleeve was attached. `<The red ribbon stays on.>` Keep the visible neck as drawn. Carry both side lines up behind the face, curving out to a wider flat top at eye height. Continue the chin’s shade across the hidden part, with no jaw line or notch. No arms, no sleeves, no hands, no head, no hair.                                                        |
-| `arms.png`       | the two arms of this character, both together                                                                        | Each arm is whole with its sleeve and its hand, one piece from the shoulder joint to the fingertips, in exactly the pose and place of the picture. End the top of each arm in a rounded shoulder cap that goes on a little under the body's shoulder. Paint each arm complete, also where the hair or the body hides it. No torso, no head, no hair on or beside the arms.                                                                                                                                                                         |
-| `face.png`       | the bare face of this character with both ears                                                                       | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. The face stays small and in its place near the top of the tall canvas. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                                                                                                                                                                                                                     |
-| `hair_front.png` | the front hair of this character (the bangs`<, and the long thin locks in front of the ears and beside the cheeks>`) | Keep each strand from its root at the parting near the crown to its tip exactly as drawn. The hair stays small and in its place near the top of the tall canvas. Leave the head outline to the back hair. No face or body.                                                                                                                                                                                                                                                                                                                         |
+| Save as          | `<LAYER>`                                                                                                            | `<COMPLETE>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hair_back.png`  | the back hair of this character                                                                                      | Paint the back hair complete, as one solid shape with no hole, also where the face, neck, bangs, torso and arms hide it, and no longer or wider than in the picture. Paint the `<COLOUR>` hair as evenly lit hair with highlights from its outline inward until close to the middle of the head, with no dark hollow. `<Below the ears the inside of the hair is INNER COLOUR: carry the INNER COLOUR strands on across the whole width behind the neck, torso and arms, down to the tips beside the skirt.>` No face, no body, no arms, no bangs.                                     |
+| `body.png`       | the body of this character without the two arms (neck, shoulders, clothes, legs and shoes)                           | Paint the body complete, also where the hair and the arms hide it: `<the sides of the jacket and the skirt>` behind each arm. End each shoulder in a smooth rounded edge where the sleeve was attached. `<The red ribbon stays on.>` Keep the visible neck as drawn. It does not stop at the jaw: draw it as a tall column that goes on up behind the face to eye height, both outlines unbroken and leaning gently outward to a flat top, all of it in the shade from under the chin. Only a neck: no cheeks, no jaw line, no notch. No arms, no sleeves, no hands, no head, no hair. |
+| `arms.png`       | the two arms of this character, both together                                                                        | Each arm is whole with its sleeve and its hand, one piece from the shoulder joint to the fingertips, in exactly the pose and place of the picture. End the top of each arm in a rounded shoulder cap that goes on a little under the body's shoulder. Paint each arm complete, also where the hair or the body hides it. No torso, no head, no hair on or beside the arms.                                                                                                                                                                                                             |
+| `face.png`       | the bare face of this character with both ears                                                                       | Paint the skin complete, also the forehead and temples the bangs hide. Keep the cheek blush. The face stays small and in its place near the top of the tall canvas. No eyes, no eyebrows, no nose, no mouth, no hair, no neck.                                                                                                                                                                                                                                                                                                                                                         |
+| `hair_front.png` | the front hair of this character (the bangs`<, and the long thin locks in front of the ears and beside the cheeks>`) | Keep each strand from its root at the parting near the crown to its tip exactly as drawn. The hair stays small and in its place near the top of the tall canvas. Leave the head outline to the back hair. No face or body.                                                                                                                                                                                                                                                                                                                                                             |
 
 ## 2. The cut, with its three rounds
 
@@ -136,16 +138,16 @@ from a cut of their own that passes.
 
 **The large layers from section 1**, each scaled to the 1100 px wide canvas
 first, then by the scale (about the canvas's centre) and the shift the cut
-printed (`DECOMPOSITION registration`), one canvas-size PNG per role. Section 1
-gives five, your script makes eight (from the web app's, clear the star at the
-bottom right first): `hair_back`, `body` and `face`; the arms layer parted into
-`arm_L` (on the viewer's right) and `arm_R`; the front hair trimmed to the bangs
+printed (`DECOMPOSITION registration`), one canvas-size PNG per role (from the web
+app's, clear the star at the bottom right first): `hair_back`, `body` and `face`;
+the arms layer parted into `arm_L` (on the viewer's right) and `arm_R`, and the
+ears' into `ear_L` and `ear_R` the same way; the front hair trimmed to the bangs
 and the locks (`layers.md`, "A front hair layer that holds more than the
 bangs"), then `hair_front` for the bangs and `hair_side_L`, `hair_side_R` for
 the locks, each root running on some 30 px behind the bangs. Look at each alone,
 enlarged, on a dark and on a light ground:
 
-| look at                                            | what the two had                                                                                               | what mended it                                                                                                                                                          |
+| look at                                            | what they had                                                                                                  | what mended it                                                                                                                                                          |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the back hair behind the neck                      | black, where the picture shows the inner colour                                                                | the colour under it stretched up, smoothly, and none at the outer strands                                                                                               |
 | the back hair under the armpits                    | two soft dark blots, bared when an arm lifts                                                                   | the strands beside them copied over                                                                                                                                     |
@@ -160,6 +162,11 @@ enlarged, on a dark and on a light ground:
 | the back hair where a second colour falls in front | none of it: the drawing had the blue strands on the front hair only                                            | the picture's own strands laid over it, where they show                                                                                                                 |
 | the seam between the bangs and a lock              | cut straight across the hair: a step in every strand and line of light on a turn                               | the seam led along a drawn strand line, and crossing the hair only where the lock is narrow or a clip hides it; what runs on behind the bangs in the hair's flat colour |
 | an arm beside the chest                            | ended at the chest's edge: a hairline of backdrop at rest                                                      | with `armsBehind`, run on under the body, painted only where the body covers it at rest, or it shows past the shoulder                                                  |
+| the neck behind the face                           | the face's own shape with its jaw line; or whole but nearly straight, or up to the forehead                    | `layers.md`: "The neck's join under the jaw", "A neck too tall or too straight behind the face"                                                                         |
+| an ear's root                                      | cut at the cheek's line, so a gap opens there on a turn; no check reads what your script makes                 | plain skin, and the lobe's outline with it, carried on some 20 px in under the cheek                                                                                    |
+| the hair the bangs hide beside a temple            | with short hair over a shaved side, the two colours meeting in a straight edge, bare on a turn                 | locks drawn over the darker one in the picture's line and shade, only where the rest pose hides them                                                                    |
+| the back hair behind an ear                        | a notch the ear's shape, its corner bare on a turn                                                             | its outline led on behind the ear in one curve down to the nape                                                                                                         |
+| the body's shoulder, with `armsBehind`             | a sharp corner that stands out past a lifted arm                                                               | the corner taken off in a round, and the same paint put on the arm under it                                                                                             |
 | the face's tone                                    | paler than the picture's                                                                                       | multiplied to it, channel by channel, read on flat skin                                                                                                                 |
 | a hard ornament on the hair (a hair clip)          | in the front hair, so the turn swelled it to 1.5 times its area on one side and shrank it to 0.65 on the other | a part of its own (section 4)                                                                                                                                           |
 
@@ -180,19 +187,20 @@ the same `faceFeatures` and mouth options. Read its landmarks again on the copy:
 
 It must end `CUT pass` with a `FACEFEATURES used` line. Where a part still reads
 over its limit there, look at its layer beside the crop, and if it is right name
-it in `accept` (`face-features.md`); Ember's whites and irises needed that. If
-it still does not end so after three rounds, stop, tell the user the whole
-figure did not work, and offer a bust crop through `SKILL.md`; ask before any
-new request for it. When it does, take from it the brows, creases, eyes, irises,
-lashes, nose, the lip set and the `CLOSEDMOUTH` and `DETAILLAYERS` lines, and nothing else.
+it in `accept` (`face-features.md`); Ember's whites and irises and Ash's irises
+needed that. If it still does not end so after three rounds, stop, tell the user
+the whole figure did not work, and offer a bust crop through `SKILL.md`; ask
+before any new request for it. When it does, take from it the brows, creases,
+eyes, irises, lashes, nose, the lip set and the `CLOSEDMOUTH` and `DETAILLAYERS`
+lines, and nothing else.
 
 **Stack them all and compare with the picture before going on.** No check reads
 what your script builds, so your look stands in for `stack`: list the places
 over 24 levels off the picture and view each at full size, the face enlarged. A
 misplaced edge or a missing piece is a fault whatever the share. Ember's stack
-was that far off on 3 % of the figure's pixels and the second figure's on 14 %,
-well over what `stack` allows, nearly all of it redrawn line and shade (a
-drawing sharper than the picture differs along every line). One piece of Ember's
+was that far off on 3 % of the figure's pixels, the second figure's on 14 % and
+Ash's on 5 %, well over what `stack` allows, nearly all of it redrawn line and
+shade (a drawing sharper than the picture differs along every line). One piece of Ember's
 was missing: the lash's wings, which the picture draws over the side locks,
 ended behind them, as the rig draws a side lock over the eye. Tell the user when
 theirs does the same.
@@ -315,7 +323,7 @@ in the written `.iki`.
 
 Besides Step 12:
 
-- that this path was made for two characters before theirs;
+- that this path was made for three characters before theirs;
 - what is in the model and not in their picture, and who drew it. With section
   3's layers an image model redrew everything but the nose, which is the
   picture's, and the mouth, which is the set chosen in Step 5: close to the
