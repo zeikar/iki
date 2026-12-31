@@ -13,9 +13,9 @@
  * the last appended to the bakes' own. Its `detail/`, the lip layers' crops at
  * more pixels, is the rig's `detailLayers` (a picture entry's come from its
  * cut). Its `closed-mouth.json`,
- * `{ "line": [[x, y], ...] }`, is the rig's `closedMouth` (a picture entry's
- * comes from its cut). A directory with a
- * `picture.png` instead is one finished picture: it is cut first, with
+ * `{ "line": [[x, y], ...], "ink"?: <a PNG beside it> }`, is the rig's
+ * `closedMouth`, `ink` its `inkPath` (a picture entry's comes from its cut).
+ * A directory with a `picture.png` instead is one finished picture: it is cut first, with
  * `cutLayersFromIllustration` and its `landmarks.json` (and the lip set's
  * `mouth_keyed.png` and `mouth_interior.png`, from the plugin for Wave),
  * into `.corpus-check/cut/<name>/`,
@@ -43,8 +43,12 @@
  * `corpus/<name>/metrics.json`; check mode rigs into `.corpus-check/` and
  * compares against those committed files. The rig is deterministic (two
  * processes give the same bytes), so the comparison is exact: the model by
- * hash, the metrics by deep equality. Bob's metrics also track a second
- * rig on explicit parallax, written only in the scratch directory.
+ * hash, the metrics by deep equality. A committed model also names the
+ * versions that made it (`generator`), which the hash leaves out: a release
+ * alone changes no file, and a model keeps the versions its rig last moved in
+ * (of a change not yet released, the release before it).
+ * Bob's metrics also track a second rig on explicit parallax, written only in
+ * the scratch directory.
  *
  * The rig comes from the built `@ikijs/mcp` bundle's auto_rig_from_layers
  * pipeline. Entries with a tuning step defer mesh compaction until their
@@ -75,6 +79,7 @@ import {
   formatCustomGate,
   liftEyeSet,
   probeRig,
+  toolGenerator,
 } from "../packages/mcp/dist/index.mjs";
 import { isEyeSetExpressionId } from "../packages/editor/dist/index.mjs";
 import { checkPhysics } from "../packages/engine/dist/index.mjs";
@@ -141,7 +146,9 @@ for (const name of names) {
     mode === "update" ? demoDir : checkDir,
     demoName,
   );
+  const demoFile = await readIfExists(path.join(demoDir, demoName));
   const { metrics, modelFile, gate, acceptGate } = await rig(name, outputPath);
+  const demo = committedModel(demoFile);
   if (name === "bob") {
     // Keep the demo on the default turn. The same art on parallax guards
     // the old motion independently of the atlas encoder.
@@ -182,6 +189,20 @@ for (const name of names) {
   }
 
   if (mode === "update") {
+    // The rig wrote over the committed model. The versions are the tree's, set
+    // where the tool server sets them: right after the name.
+    const { version, name: modelName, ...rest } = JSON.parse(modelFile);
+    await writeFile(
+      outputPath,
+      demo.named && demo.sha256 === metrics.modelSha256
+        ? demoFile
+        : JSON.stringify({
+            version,
+            name: modelName,
+            generator: toolGenerator({}),
+            ...rest,
+          }),
+    );
     await writeFile(metricsPath, `${JSON.stringify(metrics, null, 2)}\n`);
     console.log(summary(name, metrics));
     continue;
@@ -197,9 +218,7 @@ for (const name of names) {
   // Compared as update mode would write it, so an absent field and an
   // undefined one read the same.
   const now = JSON.parse(JSON.stringify(metrics));
-  const demoFile = await readIfExists(path.join(demoDir, demoName));
-  const demoCurrent =
-    demoFile !== null && sha256(demoFile) === baseline.modelSha256;
+  const demoCurrent = demo.sha256 === baseline.modelSha256;
 
   const notes = diffLeaves(baseline, now, "");
   // Re-encoding the atlas (a sharp or palette change) moves the model's bytes
@@ -688,21 +707,27 @@ async function layeredInputs(name, characterDir) {
   const mouthFile = await readIfExists(
     path.join(characterDir, "closed-mouth.json"),
   );
-  const closedMouth =
+  const mouth =
     mouthFile === null ? undefined : JSON.parse(mouthFile.toString());
-  // Only the line, as a picture entry passes its cut's; the rig checks the
-  // points.
+  // The rig checks the points and the ink's size.
   if (
     mouthFile !== null &&
-    (closedMouth === null ||
-      typeof closedMouth !== "object" ||
-      !Array.isArray(closedMouth.line) ||
-      Object.keys(closedMouth).length !== 1)
+    (mouth === null ||
+      typeof mouth !== "object" ||
+      !Array.isArray(mouth.line) ||
+      (mouth.ink !== undefined && typeof mouth.ink !== "string") ||
+      Object.keys(mouth).some((key) => !["line", "ink"].includes(key)))
   ) {
     throw new Error(
-      `corpus/${name}/closed-mouth.json: expected { "line": [[x, y], ...] }`,
+      `corpus/${name}/closed-mouth.json: expected { "line": [[x, y], ...], "ink"?: <file> }`,
     );
   }
+  const closedMouth = mouth && {
+    line: mouth.line,
+    ...(mouth.ink !== undefined && {
+      inkPath: path.join(characterDir, mouth.ink),
+    }),
+  };
 
   return {
     layers,
@@ -1130,8 +1155,29 @@ function diffLeaves(a, b, at) {
 }
 
 function withoutTextures(modelFile) {
-  const { textures: _textures, ...rest } = JSON.parse(modelFile.toString());
+  const {
+    textures: _textures,
+    generator: _generator,
+    ...rest
+  } = JSON.parse(modelFile.toString());
   return rest;
+}
+
+/** Whether a committed model names its versions, and the hash of its bytes
+ * without them, as the rig wrote it. A file that is missing or does not parse
+ * (a merge's conflict markers) has no hash and reads as stale. */
+function committedModel(file) {
+  let model;
+  try {
+    model = JSON.parse(file);
+  } catch {
+    model = null;
+  }
+  if (model === null) return { named: false, sha256: null };
+  const { generator, ...rest } = model;
+  return generator === undefined
+    ? { named: false, sha256: sha256(file) }
+    : { named: true, sha256: sha256(JSON.stringify(rest)) };
 }
 
 function sha256(bytes) {

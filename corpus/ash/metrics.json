@@ -1,0 +1,249 @@
+{
+  "canvas": {
+    "width": 1400,
+    "height": 3300
+  },
+  "partCount": 34,
+  "parameterCount": 36,
+  "atlasBytes": 937722,
+  "modelBytes": 2345748,
+  "modelSha256": "3351d6c7bc41705f7f5ea22c47332ef7eae61432a9678fb586d175472c883146",
+  "turn": {
+    "achieved": {
+      "eyeShift": 0.436,
+      "farEyeRatio": 0.6052,
+      "silhouetteRatio": 1.011
+    },
+    "clamped": [],
+    "strandOverlap": null
+  },
+  "patches": null,
+  "folds": {
+    "poses": 2414,
+    "offenders": []
+  },
+  "physics": [
+    {
+      "id": "hairSway",
+      "input": [
+        "ParamAngleX",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairSwayX",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -13.701,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 28.362
+      },
+      "idle": {
+        "peak": 3.697,
+        "displacementPx": 7.653
+      }
+    },
+    {
+      "id": "hairTilt",
+      "input": [
+        "ParamAngleZ"
+      ],
+      "output": "ParamHairSwayZ",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleZ": 30
+        },
+        "peak": -8.807,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.232
+      },
+      "idle": {
+        "peak": 0.015,
+        "displacementPx": 0.031
+      }
+    },
+    {
+      "id": "hairBack",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackSway",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -6.327,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 64.574
+      },
+      "idle": {
+        "peak": 0.897,
+        "displacementPx": 9.574
+      }
+    },
+    {
+      "id": "hairBackWave",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamHairBackWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAmbientSway": 1
+        },
+        "peak": -6.241,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.55
+      },
+      "idle": {
+        "peak": 0.323,
+        "displacementPx": 0.997
+      }
+    },
+    {
+      "id": "hairBackLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairBackLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.612,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 16.077
+      },
+      "idle": {
+        "peak": 0.336,
+        "displacementPx": 0.963
+      }
+    },
+    {
+      "id": "hairFrontLift",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLift",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.883,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 8.108
+      },
+      "idle": {
+        "peak": 0.735,
+        "displacementPx": 1.013
+      }
+    },
+    {
+      "id": "hairFrontLiftB",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairFrontLiftB",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_front"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.787,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 8.516
+      },
+      "idle": {
+        "peak": 0.525,
+        "displacementPx": 0.772
+      }
+    }
+  ],
+  "motions": [
+    "Nod",
+    "Shake",
+    "Tilt",
+    "Flinch",
+    "Bounce",
+    "Droop",
+    "Wink",
+    "Giggle",
+    "Bow",
+    "TurnAway"
+  ],
+  "loops": [
+    "Listening",
+    "Thinking",
+    "Swaying"
+  ],
+  "expressions": [
+    "smile",
+    "laugh",
+    "wink",
+    "angry",
+    "sad",
+    "surprised",
+    "shy",
+    "nervous",
+    "relieved",
+    "smug",
+    "unimpressed"
+  ],
+  "customParts": {
+    "ok": true,
+    "poses": 0,
+    "parts": []
+  }
+}

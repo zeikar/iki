@@ -314,6 +314,11 @@ const modelEntries: readonly { value: string; text: string; file?: string }[] =
       text: "Volt — full body from one picture",
       file: "volt.iki",
     },
+    {
+      value: "ash",
+      text: "Ash — full body from one picture",
+      file: "ash.iki",
+    },
     { value: "viola", text: "Viola — the editor's model", file: "viola.iki" },
     { value: "file", text: "Load a .iki file…" },
   ];
