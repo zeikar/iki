@@ -1,5 +1,12 @@
 # @ikijs/editor
 
+## 0.63.2
+
+### Patch Changes
+
+- Updated dependencies [394c9e4]
+  - @ikijs/format@0.19.0
+
 ## 0.63.1
 
 ### Patch Changes
