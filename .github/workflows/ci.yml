@@ -9,7 +9,37 @@ on:
 # The tests run split over parallel jobs: on one runner the coverage run and
 # the cut's tests took about 30 minutes, one after the other.
 jobs:
+  # Whether the tests have to run: a release's two commits (the versions, then
+  # the plugin's) and a docs commit leave the code the commit before them was
+  # tested with. Only after a commit whose own CI passed, so a red main never
+  # turns green, and releases, without its tests.
+  scope:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Compare with the commit before
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          full=true
+          passed=$(gh run list --workflow ci.yml --commit "$BASE" --event push --status success --json databaseId --jq length || true)
+          if [ "${passed:-0}" -gt 0 ] && git fetch -q --depth=1 origin "$BASE" && node scripts/ci-scope.mjs "$BASE"; then
+            full=false
+          fi
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+
   verify:
+    needs: scope
     runs-on: ubuntu-latest
 
     steps:
@@ -33,10 +63,19 @@ jobs:
       - name: Build, typecheck, format
         run: pnpm verify
 
+      - name: Test the versions
+        if: needs.scope.outputs.full == 'false'
+        run: >-
+          pnpm vitest run
+          packages/mcp/__tests__/plugin-version.test.ts
+          packages/editor/__tests__/editor-document.test.ts
+
   # `pnpm test:coverage`, a quarter each. Each shard writes a blob report with
   # its coverage and checks no threshold (a quarter of the tests covers too
   # little); `coverage` below merges them and checks the thresholds once.
   test:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -115,13 +154,16 @@ jobs:
   # Apart from the coverage run: block coverage slows the cut's pixel loops
   # many times over, and one cut then outlasts the test timeout. Its tests are
   # split across illustration-cut.*.test.ts so vitest runs them a worker each,
-  # and over three jobs here.
+  # and over four jobs here. A shard is a quarter of the files, whatever they
+  # take: split a file that outlasts the others.
   cut:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout repository
@@ -142,5 +184,5 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Test the illustration cut, shard ${{ matrix.shard }} of 3
-        run: pnpm test:cut --shard=${{ matrix.shard }}/3
+      - name: Test the illustration cut, shard ${{ matrix.shard }} of 4
+        run: pnpm test:cut --shard=${{ matrix.shard }}/4

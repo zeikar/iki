@@ -6,8 +6,6 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 import {
   cutLayersFromIllustration,
   formatCutReport,
@@ -36,25 +34,13 @@ import {
   tmpDir,
 } from "./helpers/illustration-cut";
 import { colours } from "./helpers/illustration-cut-decomposition";
+import {
+  filesOf,
+  type Written,
+} from "./helpers/illustration-cut-face-features";
 
 afterAll(removeCutDirs);
 vi.setConfig({ testTimeout: CUT_HOOK_TIMEOUT });
-
-type Written = Awaited<ReturnType<typeof writeFaceFeatures>>;
-
-/** Every file under `dir`, by path relative to it. */
-function filesOf(dir: string, rel = ""): Map<string, Buffer> {
-  const out = new Map<string, Buffer>();
-  for (const e of fs.readdirSync(path.join(dir, rel), {
-    withFileTypes: true,
-  })) {
-    const at = path.join(rel, e.name);
-    if (e.isDirectory()) {
-      for (const [k, v] of filesOf(dir, at)) out.set(k, v);
-    } else out.set(at, fs.readFileSync(path.join(dir, at)));
-  }
-  return out;
-}
 
 describe("face-feature layers the cut does not use", () => {
   let file: string;
