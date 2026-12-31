@@ -264,6 +264,11 @@ h2 {
   color: var(--paper);
 }
 
+/* The browser gives code a monospace font of its own. */
+.install code {
+  font: inherit;
+}
+
 .lede a {
   color: var(--paper);
 }

@@ -16,7 +16,7 @@
 
     <meta
       property="og:title"
-      content="Iki — the open Live2D alternative that rigs itself"
+      content="Iki — the open-source Live2D alternative with AI rigging"
     />
     <meta
       property="og:description"
@@ -27,14 +27,14 @@
     <meta property="og:image:height" content="640" />
     <meta
       property="og:image:alt"
-      content="Iki, the open Live2D alternative that rigs itself, with a character rigged from one picture"
+      content="Iki, the open-source Live2D alternative with AI rigging, next to a character rigged from one picture"
     />
     <meta property="og:url" content="https://zeikar.dev/iki/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:image:alt"
-      content="Iki, the open Live2D alternative that rigs itself, with a character rigged from one picture"
+      content="Iki, the open-source Live2D alternative with AI rigging, next to a character rigged from one picture"
     />
 
     <!-- Page views on the published site only, in zeikar.dev's own GA4
@@ -268,6 +268,22 @@
         padding-block: 0.8rem;
       }
 
+      /* ---------- requests to copy ---------- */
+
+      /* One line in the source, wrapped on the page: read whole on a phone,
+         pasted as one line. */
+      .ask {
+        white-space: pre-wrap;
+      }
+
+      .facts .ask {
+        margin: 0.85rem 0 0.35rem;
+      }
+
+      .facts .ask code {
+        font-size: inherit;
+      }
+
       /* ---------- live values ---------- */
 
       .params .caption {
@@ -400,13 +416,13 @@
 
         <div>
           <h1>
-            The open <span>Live2D alternative</span>
-            <span>that rigs itself.</span>
+            The open-source <span>Live2D alternative</span>
+            <span>with AI rigging.</span>
           </h1>
           <p class="deck">
-            AI rigging from one finished picture: Iki cuts it into layers and
-            rigs them, and your character blinks, talks, turns and nods. Open
-            source, and it plays in any web page.
+            Start from one finished picture: Iki cuts it into layers and rigs
+            them, and your character blinks, talks, turns and nods. It plays in
+            any web page. All MIT, no Cubism SDK.
           </p>
           <div class="actions">
             <a class="btn btn-primary to-editor" href="editor/?sample"
@@ -542,60 +558,93 @@
       <section class="shell band" id="make" style="padding-top: 0">
         <h2>Generate a character with AI (Claude Code / Codex plugin)</h2>
         <p class="lede">
-          Ask
-          <a href="https://github.com/anthropics/claude-code">Claude Code</a> or
-          <a href="https://github.com/openai/codex">Codex</a> to install the
-          plugin from the README in one line, or install it yourself; then, in a
-          new session, ask in plain words, or hand it a picture. Drawing needs
-          an image generator — see the
-          <a href="https://github.com/zeikar/iki/tree/main/plugin#prerequisites"
-            >prerequisites</a
-          >.
+          One plugin for
+          <a href="https://github.com/anthropics/claude-code">Claude Code</a>
+          and <a href="https://github.com/openai/codex">Codex</a> turns one
+          picture, or only a description, into a rigged character. It does best
+          on Claude Opus 5.6 or GPT-6.3 Astra. Ask either tool to install it, or
+          run the commands yourself:
         </p>
         <pre
-          class="install"
-        ><code>&gt; Read the README at https://github.com/zeikar/iki, install its plugin,
-  then make me an Iki character: a girl with short silver hair, blue eyes
-  and a black hoodie
-
-# or install it yourself, in Claude Code
+          class="install ask"
+        ><code>Read the README at https://github.com/zeikar/iki and install its plugin</code></pre>
+        <pre class="install"><code># in Claude Code
 /plugin marketplace add zeikar/iki
 /plugin install iki@iki
 
-# or, in Codex
+# or, for Codex
 codex plugin marketplace add zeikar/iki
-codex plugin add iki@iki
-
-&gt; rig this picture so it moves: my-character.png
-&gt; make me an iki character: long wavy honey-blonde hair, amber eyes, a green knit vest</code></pre>
+codex plugin add iki@iki</code></pre>
+        <p class="lede">
+          The plugin loads in a new session, so start one, then ask. It needs
+          Node 22 or later and Chrome, Edge or Chromium (<a
+            href="https://github.com/zeikar/iki/tree/main/plugin#prerequisites"
+            >prerequisites</a
+          >). Google's Nano Banana 3 makes the best layers, and you don't need
+          an API key for it.
+        </p>
         <dl class="facts">
           <div>
-            <dt>Read</dt>
+            <dt>Gemini web app</dt>
             <dd>
-              The agent reads the eyes, the mouth and the hair off zoomed views
-              of your picture, and checks each landmark drawn over it.
+              No API key and no extra charge. You paste the plugin's prompts
+              there, twice, and download about ten pictures.
+              <pre
+                class="install ask"
+              ><code>Rig my-character.png with Iki. No API key, use the Gemini web app: have it draw the picture's layers, and the eyes and brows as layers too.</code></pre>
             </dd>
           </div>
           <div>
-            <dt>Cut</dt>
+            <dt>Gemini API</dt>
             <dd>
-              Google's Nano Banana 3 gives the best layers: it separates your
-              picture and paints what each layer hides. Use your own Gemini API
-              key (about US$0.40 a request), or paste the plugin's prompts into
-              the Gemini web app at no extra charge. Either way the picture goes
-              to Google. Without Nano Banana 3, the plugin cuts the picture
-              itself, from its landmarks.
+              The plugin makes two requests, about US$0.80 together. Set a
+              <a href="https://ai.google.dev/gemini-api/docs/api-key"
+                ><code>GEMINI_API_KEY</code></a
+              >
+              with billing turned on before you start your agent.
+              <pre
+                class="install ask"
+              ><code>Rig my-character.png with Iki. Use my GEMINI_API_KEY: have Nano Banana 3 draw its layers, and the eyes and brows as layers too.</code></pre>
             </dd>
           </div>
           <div>
-            <dt>Rig and look</dt>
+            <dt>The picture alone</dt>
             <dd>
-              The auto-rigger turns the layers into a <code>.iki</code> model,
-              and the agent renders its poses to look for what breaks before
-              handing it over.
+              No extra charge. The plugin cuts the picture itself, and what the
+              hair and clothes hide is filled in from the paint around it. For
+              this, or if you are not sure, send only
+              <code>Rig my-character.png with Iki</code>, and the plugin asks
+              you.
+            </dd>
+          </div>
+          <div>
+            <dt>No picture yet</dt>
+            <dd>
+              The Codex CLI's image tool draws a few and you pick one, also when
+              you work in Claude Code. It is billed, and needs
+              <a href="https://github.com/openai/codex">Codex</a> installed and
+              <code>codex login</code> run once, on a ChatGPT plan; without it,
+              the plugin hands you the
+              <a
+                href="https://github.com/zeikar/iki/tree/main/plugin#prerequisites"
+                >prompts for another image tool</a
+              >.
+              <pre
+                class="install ask"
+              ><code>Make me an Iki character: long wavy honey-blonde hair, amber eyes, a green knit vest</code></pre>
             </dd>
           </div>
         </dl>
+        <p class="caveat">
+          The picture has to be front-facing, on a plain background, with both
+          eyes showing (<a
+            href="https://github.com/zeikar/iki/tree/main/plugin#what-pictures-work"
+            >what pictures work</a
+          >). With Gemini it goes to Google, and to have the eyes and brows as
+          layers, both eyes have to be open, each with its lower lid line or
+          lower lashes drawn. The agent renders the rigged model's poses and
+          looks for what breaks before handing it over.
+        </p>
       </section>
       <section class="shell band" id="play" style="padding-top: 0">
         <h2>Play a Live2D-style character in any web page</h2>
