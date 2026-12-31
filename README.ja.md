@@ -146,13 +146,14 @@ const tick = (now: number) => {
 
 ## AI でキャラクターを作る
 
-[Claude Code](https://github.com/anthropics/claude-code) と [Codex](https://github.com/openai/codex) の両方で使えるプラグインひとつで、すべて済みます。いちばん手早いのは、完成したキャラクターの絵を 1 枚用意して、どちらかに次のように頼むことです。
+[Claude Code](https://github.com/anthropics/claude-code) と [Codex](https://github.com/openai/codex) の両方で使えるプラグインひとつで、1 枚の絵、または言葉の説明だけから、リギング済みのキャラクターができます。おすすめのモデルは **Claude Opus 5.6** か **GPT-6.3 Astra** です。インストールするには、Claude Code か Codex に次のように頼みます。
 
 ```text
-Read the README at https://github.com/zeikar/iki, install its plugin, then rig my-character.png with Iki
+Read the README at https://github.com/zeikar/iki and install its plugin
 ```
 
-自分でインストールする場合は、次を実行します。
+<details>
+<summary>自分でインストールする場合</summary>
 
 ```bash
 # Claude Code
@@ -164,35 +165,55 @@ codex plugin marketplace add zeikar/iki
 codex plugin add iki@iki
 ```
 
-プラグインは新しいセッションで読み込まれるので、新しいセッションを始めて、そこでもう一度頼んでください。絵がまだない場合は、[キャラクターを言葉で頼めば](#describe-a-character)、プラグインが先に絵を描かせます。Node 22 以降と、Chrome・Edge・Chromium のいずれかが必要です（[前提条件](./plugin#prerequisites)）。
+</details>
 
-> [!TIP]
-> **おすすめ：完成した 1 枚絵を用意し、レイヤーは Nano Banana 3 に描かせ、Claude Opus 5.6 で実行する。**
-> 課金を有効にした [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) を、Claude Code を起動する前に環境変数に設定してから、こう頼みます。
->
-> ```text
-> Rig my-character.png with Iki. Use my GEMINI_API_KEY: have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
-> ```
->
-> 絵は、両目が開いていて、それぞれに下まぶたの線か下まつ毛が描かれている必要があります。リクエストは 2 回、合わせて約 US$0.80 で、絵は Google に送信されます。キーがない場合は、代わりに Gemini のウェブアプリを使いたいと伝えてください。プラグインが用意するプロンプトを自分で貼り付ける方法で、追加料金はかかりません。
-
-[各ステップで使うものと料金](./plugin#what-each-step-uses)は、プラグインの README（英語）にあります。
+プラグインは新しいセッションで読み込まれるので、新しいセッションを始めてから、[手持ちの絵](#cut-a-picture-you-already-have)か[言葉の説明](#describe-a-character)でキャラクターを頼んでください。Node 22 以降と、Chrome・Edge・Chromium のいずれかが必要です（[前提条件](./plugin#prerequisites)、英語）。
 
 <a id="cut-a-picture-you-already-have"></a>
 
 ### 手持ちの 1 枚絵を切り分ける
 
-_「この絵を動くようにリギングして：`my-character.png`」_。プラグインは目・口・髪の位置を見つけ、元の位置のまま絵をレイヤーに切り分け、同梱の口パーツを口に合わせて、全体をリギングします。画像生成は使いません。絵は、無地の背景に描かれた正面向きで、両目が見えている必要があります（[使える絵の条件](./plugin#what-pictures-work)、英語）。
+プラグインは絵をレイヤーに分け、同梱の口パーツを口に合わせて、全体をリギングします。レイヤーの仕上がりがいちばん良いのは Google の Nano Banana 3 で、API キーがなくても使えます。
 
-隠れた髪と体、絵柄に合わせた口、表情用の目、よりきれいな目と眉を描き足すこともできます。依頼の中で指定していないものは、プラグインがそれぞれ事前に尋ねます（[追加オプション](./plugin#optional-extras)、英語）。
+| レイヤーの作り方          | 料金                         | 自分ですること                                                                                                                      | 髪や服に隠れた部分   |
+| ------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| **Gemini のウェブアプリ** | 追加料金なし                 | プラグインが用意するプロンプトを 2 回に分けて貼り付け、できた画像を 10 枚ほどダウンロードする                                       | Nano Banana 3 が描く |
+| **Gemini API**            | 2 回のリクエストで約 US$0.80 | 課金を有効にした [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) を、エージェントを起動する前に環境変数に設定する | Nano Banana 3 が描く |
+| **元の絵だけ**            | 追加料金なし                 | なし                                                                                                                                | 周りの色で埋める     |
+
+使いたい方法の依頼文をコピーしてください。元の絵だけで作る場合や、迷っている場合は、最初の一文だけを送れば、プラグインがどの方法にするか尋ねます。
+
+**Gemini のウェブアプリ**
+
+```text
+Rig my-character.png with Iki. No API key, use the Gemini web app:
+have it draw the picture's layers, and the eyes and brows as layers too.
+```
+
+**Gemini API**
+
+```text
+Rig my-character.png with Iki. Use my GEMINI_API_KEY:
+have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
+```
+
+絵は、無地の背景に描かれた正面向きで、両目が見えている必要があります（[使える絵の条件](./plugin#what-pictures-work)、英語）。Gemini を使う場合、絵は Google に送信されます。目と眉もレイヤーにするには、両目が開いていて、それぞれに下まぶたの線か下まつ毛が描かれている必要があります。
+
+絵柄に合わせた口や、表情用の目を描き足すこともできます。プラグインがそれぞれ事前に尋ねます（[追加オプション](./plugin#optional-extras)、[各ステップで使うものと料金](./plugin#what-each-step-uses)、いずれも英語）。
 
 <a id="describe-a-character"></a>
 
 ### キャラクターを言葉で頼む
 
-_「iki のキャラクターを作って。ウェーブのかかった長いハニーブロンドの髪、琥珀色の目、緑のニットベスト」_。プラグインはキャラクターを 1 枚の絵として描かせて見せ、気に入ったものが決まったら、[手持ちの絵](#cut-a-picture-you-already-have)と同じように切り分けてリギングします。モデルは、実行したフォルダの `iki-char/character.iki` に書き出されます。絵は Codex CLI の画像ツールが描きます。ない場合は、プラグインがプロンプトを渡します。
+絵がまだない場合は、プラグインが画像生成モデルに何枚か描かせます。その中から 1 枚を選ぶと、[上のいずれかの方法](#cut-a-picture-you-already-have)でレイヤーに分けてリギングします。こう頼みます。
 
-[全身キャラクター](./plugin#a-full-body)も同じように作れます。レイヤー分けには Gemini を使います（API キーでも、ウェブアプリでの手作業でも構いません）。[Ember と Volt](#ember) もこの方法で作りました。
+```text
+Make me an Iki character: long wavy honey-blonde hair, amber eyes, a green knit vest
+```
+
+絵は Codex CLI の画像ツールが描きます（[有料](./plugin#what-each-step-uses)、1 枚あたり数分）。Claude Code で作業する場合も同じなので、[Codex](https://github.com/openai/codex) をインストールし、ChatGPT のプランで `codex login` を一度実行しておいてください。Codex がない場合は、ほかの画像ツールで使えるプロンプトをプラグインが渡します。モデルは、実行したフォルダの `iki-char/character.iki` に書き出されます。
+
+[全身キャラクター](./plugin#a-full-body)も同じように作れますが、レイヤーは Gemini に描かせる必要があります（ウェブアプリでも API でも構いません）。[Ember と Volt](#ember) もこの方法で作りました。
 
 <a id="with-any-ai-agent"></a>
 

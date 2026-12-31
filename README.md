@@ -169,14 +169,16 @@ and open it with `?character=twin` for an Iki character.
 ## Make a character with AI
 
 One plugin for [Claude Code](https://github.com/anthropics/claude-code) and
-[Codex](https://github.com/openai/codex) does it all. The quickest start is one
-finished picture of a character. Tell either one:
+[Codex](https://github.com/openai/codex) turns one picture, or only a description,
+into a rigged character. It does best on **Claude Opus 5.6** or **GPT-6.3 Astra**.
+To install it, tell Claude Code or Codex:
 
 ```text
-Read the README at https://github.com/zeikar/iki, install its plugin, then rig my-character.png with Iki
+Read the README at https://github.com/zeikar/iki and install its plugin
 ```
 
-Or install it yourself:
+<details>
+<summary>Or install it yourself</summary>
 
 ```bash
 # Claude Code
@@ -188,46 +190,67 @@ codex plugin marketplace add zeikar/iki
 codex plugin add iki@iki
 ```
 
-The plugin loads in a new session, so start one and ask again there. It needs
-Node 22 or later and Chrome, Edge or Chromium
-([prerequisites](./plugin#prerequisites)). No picture yet?
-[Describe a character](#describe-a-character) and the plugin has one drawn first.
+</details>
 
-> [!TIP]
-> **Best results: one finished picture, its layers drawn by Nano Banana 3, on Claude Opus 5.6.**
-> Set a [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) with billing turned on before you start Claude Code, then ask:
->
-> ```text
-> Rig my-character.png with Iki. Use my GEMINI_API_KEY: have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
-> ```
->
-> The picture needs both eyes open, each with its lower lid line or lower lashes drawn. The drawing takes two requests, about US$0.80 together, and the picture goes to Google. No key? Ask for the Gemini web app instead: you paste the plugin's prompts there yourself, at no extra charge.
-
-[What each step uses and costs](./plugin#what-each-step-uses) is in the plugin's README.
+The plugin loads in a new session, so start one, then ask for a character
+[from your picture](#cut-a-picture-you-already-have) or
+[from a description](#describe-a-character). It needs Node 22 or later and Chrome,
+Edge or Chromium ([prerequisites](./plugin#prerequisites)).
 
 ### Cut a picture you already have
 
-_"Rig this picture so it moves: `my-character.png`."_ The plugin finds the eyes,
-mouth and hair, cuts the picture into layers in place, fits a built-in lip set to
-the mouth and rigs it all, without generating any images. The picture has to be
-front-facing, on a plain background, with both eyes showing
-([what pictures work](./plugin#what-pictures-work)).
+The plugin splits the picture into layers, fits a built-in lip set to the mouth and
+rigs it all. Google's Nano Banana 3 makes the best layers, and you don't need an API
+key for it:
 
-It can also have the hidden hair and body, your own style of mouth, expression
-eyes, or cleaner eyes and brows drawn, and asks before each unless you already
-asked for it ([the extras](./plugin#optional-extras)).
+| Layers from           | Cost                        | Your part                                                                                                                  | What the hair and clothes hide     |
+| --------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| **Gemini web app**    | No extra charge             | Paste the plugin's prompts, twice, and download about ten pictures                                                         | Drawn by Nano Banana 3             |
+| **Gemini API**        | About US$0.80, two requests | Set a [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) with billing turned on before you start your agent | Drawn by Nano Banana 3             |
+| **The picture alone** | No extra charge             | Nothing                                                                                                                    | Filled in from the paint around it |
+
+Copy the request for the way you want. For the picture alone, or if you are not sure,
+send only its first sentence, and the plugin asks you.
+
+**Gemini web app**
+
+```text
+Rig my-character.png with Iki. No API key, use the Gemini web app:
+have it draw the picture's layers, and the eyes and brows as layers too.
+```
+
+**Gemini API**
+
+```text
+Rig my-character.png with Iki. Use my GEMINI_API_KEY:
+have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
+```
+
+The picture has to be front-facing, on a plain background, with both eyes showing
+([what pictures work](./plugin#what-pictures-work)). With Gemini it goes to Google.
+For the eyes and brows as layers, both eyes also have to be open, each with its lower
+lid line or lower lashes drawn.
+
+A mouth in your own style and eyes for expressions can be drawn too; the plugin asks
+before each ([the extras](./plugin#optional-extras),
+[what each step uses and costs](./plugin#what-each-step-uses)).
 
 ### Describe a character
 
-_"Make me an iki character: long wavy honey-blonde hair, amber eyes, a green knit
-vest."_ The plugin has it drawn as one picture and shows it to you; once you like
-it, it is cut and rigged like
-[a picture of your own](#cut-a-picture-you-already-have). The model is
-`iki-char/character.iki` in the folder you ran it from. The Codex CLI's image tool
-does the drawing; without it, the plugin hands you the prompts.
+No picture yet? The plugin has a few drawn and lets you pick one, then splits and
+rigs it in any of [the ways above](#cut-a-picture-you-already-have). Ask:
 
-A [full body](./plugin#a-full-body) is made the same way, its layers drawn by Gemini,
-with your key or by hand in the web app: that is how [Ember and Volt](#ember) were made.
+```text
+Make me an Iki character: long wavy honey-blonde hair, amber eyes, a green knit vest
+```
+
+The Codex CLI's image tool does the drawing, also when you work in Claude Code
+([billed](./plugin#what-each-step-uses), a few minutes a picture): install
+[Codex](https://github.com/openai/codex) and run `codex login` once, on a ChatGPT
+plan. Without it, the plugin hands you the prompts for another image tool. The model is `iki-char/character.iki` in the folder you ran it from.
+
+A [full body](./plugin#a-full-body) is made the same way, but only with layers from
+Gemini, in the web app or by the API: that is how [Ember and Volt](#ember) were made.
 
 ### With any AI agent
 

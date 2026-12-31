@@ -146,13 +146,14 @@ const tick = (now: number) => {
 
 ## 用 AI 制作角色
 
-一个插件就能完成全部工作，[Claude Code](https://github.com/anthropics/claude-code) 和 [Codex](https://github.com/openai/codex) 都能用。最快的开始方式，是准备一张画好的角色图，对其中任意一个说：
+一个插件，[Claude Code](https://github.com/anthropics/claude-code) 和 [Codex](https://github.com/openai/codex) 都能用：给它一张图，或者只用文字描述，就能得到绑定好的角色。推荐使用 **Claude Opus 5.6** 或 **GPT-6.3 Astra**，效果最好。要安装它，对 Claude Code 或 Codex 说：
 
 ```text
-Read the README at https://github.com/zeikar/iki, install its plugin, then rig my-character.png with Iki
+Read the README at https://github.com/zeikar/iki and install its plugin
 ```
 
-也可以自己安装：
+<details>
+<summary>也可以自己安装</summary>
 
 ```bash
 # Claude Code
@@ -164,35 +165,55 @@ codex plugin marketplace add zeikar/iki
 codex plugin add iki@iki
 ```
 
-插件要在新会话里才会加载，所以请新开一个会话，在那里再说一遍。还没有图？[描述一个角色](#describe-a-character)，插件会先让图像模型画出来。它需要 Node 22 或更高版本，以及 Chrome、Edge 或 Chromium（[前置条件](./plugin#prerequisites)）。
+</details>
 
-> [!TIP]
-> **效果最好的做法：准备一张画好的图，由 Nano Banana 3 绘制图层，用 Claude Opus 5.6 执行。**
-> 启动 Claude Code 之前，先把已开通付费的 [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) 设为环境变量，然后这样说：
->
-> ```text
-> Rig my-character.png with Iki. Use my GEMINI_API_KEY: have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
-> ```
->
-> 图中的角色要双眼睁开，并且每只眼睛都画出了下眼睑线或下睫毛。整个过程共两次请求，合计约 0.80 美元，图会发送给 Google。没有密钥？让插件改用 Gemini 网页版：你自己把插件给的提示词粘贴进去，不另收费。
-
-[每一步用到什么、花多少钱](./plugin#what-each-step-uses)，见插件的 README（英文）。
+插件要在新会话里才会加载，所以请先新开一个会话，再[用你的图](#cut-a-picture-you-already-have)或[用文字描述](#describe-a-character)来制作角色。它需要 Node 22 或更高版本，以及 Chrome、Edge 或 Chromium（[前置条件](./plugin#prerequisites)，英文）。
 
 <a id="cut-a-picture-you-already-have"></a>
 
 ### 切分你已有的图
 
-_“帮我把这张图绑定好，让它动起来：`my-character.png`。”_ 插件会找出眼睛、嘴和头发，把图按原位切成图层，将内置嘴部图层对齐到嘴上，再完成全部绑定，不需要生成任何图片。图必须是纯色背景的正面图，双眼都露出来（[哪些图可以用](./plugin#what-pictures-work)，英文）。
+插件会把图拆成图层，将内置嘴部图层对齐到嘴上，再完成全部绑定。Google 的 Nano Banana 3 画出的图层效果最好，而且没有 API 密钥也能用：
 
-它还可以补画被遮住的头发和身体、符合你画风的嘴、表情用的眼睛，或者更干净的眼睛和眉毛，除非你已经在请求里说明，否则做每一项之前都会先问你（[可选补画](./plugin#optional-extras)，英文）。
+| 图层来源          | 费用                   | 你要做的                                                                                                      | 被头发和衣服遮住的部分 |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| **Gemini 网页版** | 不另收费               | 分两次粘贴插件给的提示词，再下载生成的十来张图片                                                              | 由 Nano Banana 3 绘制  |
+| **Gemini API**    | 两次请求，约 0.80 美元 | 启动智能体之前，把已开通付费的 [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) 设为环境变量 | 由 Nano Banana 3 绘制  |
+| **只用原图**      | 不另收费               | 无                                                                                                            | 用周围的颜色填补       |
+
+复制你想用的那种方式的请求。如果只用原图，或者还没想好，只发第一句就行，插件会问你选哪种。
+
+**Gemini 网页版**
+
+```text
+Rig my-character.png with Iki. No API key, use the Gemini web app:
+have it draw the picture's layers, and the eyes and brows as layers too.
+```
+
+**Gemini API**
+
+```text
+Rig my-character.png with Iki. Use my GEMINI_API_KEY:
+have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
+```
+
+图必须是纯色背景的正面图，双眼都露出来（[哪些图可以用](./plugin#what-pictures-work)，英文）。使用 Gemini 时，图会发送给 Google。要把眼睛和眉毛也画成图层，角色还必须双眼睁开，并且每只眼睛都画出了下眼睑线或下睫毛。
+
+还可以补画符合你画风的嘴和表情用的眼睛，做每一项之前插件都会先问你（[可选补画](./plugin#optional-extras)、[每一步用到什么、花多少钱](./plugin#what-each-step-uses)，均为英文）。
 
 <a id="describe-a-character"></a>
 
 ### 描述一个角色
 
-_“给我做一个 iki 角色：蜂蜜金色的长卷发，琥珀色眼睛，绿色针织背心。”_ 插件会让图像模型把角色画成一张图给你看，等你选定满意的一张，再像[你自己的图](#cut-a-picture-you-already-have)一样切分并绑定。模型位于你运行插件的文件夹下的 `iki-char/character.iki`。画图用的是 Codex CLI 的图像工具；没有的话，插件会把提示词交给你。
+还没有图？插件会先让图像模型画几张，由你选定一张，再用[上面任意一种方式](#cut-a-picture-you-already-have)拆分图层并绑定。这样说：
 
-[全身角色](./plugin#a-full-body)也是同样的做法，图层由 Gemini 来画，用你的密钥或在网页版手动操作都行，[Ember 和 Volt](#ember) 就是这样做出来的。
+```text
+Make me an Iki character: long wavy honey-blonde hair, amber eyes, a green knit vest
+```
+
+画图用的是 Codex CLI 的图像工具（[会计费](./plugin#what-each-step-uses)，每张几分钟），在 Claude Code 里也一样：请安装 [Codex](https://github.com/openai/codex)，并用 ChatGPT 套餐运行一次 `codex login`。没有 Codex 的话，插件会把提示词交给你，用别的图像工具来画。模型位于你运行插件的文件夹下的 `iki-char/character.iki`。
+
+[全身角色](./plugin#a-full-body)也是同样的做法，但图层必须由 Gemini 来画，用网页版或 API 都行，[Ember 和 Volt](#ember) 就是这样做出来的。
 
 <a id="with-any-ai-agent"></a>
 
