@@ -1,15 +1,15 @@
 import { ease, shape } from "./shape.mjs";
-import { splitFringe } from "./fringe.mjs";
 
 const X = "ParamAngleX";
 const Y = "ParamAngleY";
+const centre = 550; // Stella's two drawings share a 1100 × 1100 canvas.
 
-export function tuneStella(model) {
+export function tuneStella(model, [pin]) {
   const part = (id) => model.parts.find((p) => p.id === id);
   tuneFace(part("face"));
-  tuneHair(part);
-  splitFringe(model, part);
-  pinStar(part("star"), part("temple_L"));
+  const front = part(pin.anchor);
+  tuneHair(front, part("hair_back"));
+  pinStar(part(pin.id), front, pin.tie);
   for (const lash of ["lash", "lash_closed", "lash_smile", "lash_lower"]) {
     for (const side of ["L", "R"]) foreshortenWing(part(`${lash}_${side}`));
   }
@@ -37,118 +37,109 @@ function mix(a, b, t) {
   return a + (b - a) * t;
 }
 
-// The ink both hair layers share above her ears, in model pixels.
-const crown = { y: 294, rx: 248, ry: 256 };
-// 0 on her axis, 1 on that ink.
-function rimAt(x, y) {
-  const h = Math.max(0, y - crown.y);
-  return (x / crown.rx) ** 2 + (h / crown.ry) ** 2;
-}
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const round = (n) => Math.round(n * 1e5) / 1e5;
+const keys = (p, id) => p.warps.find((w) => w.parameter === id).keyforms;
 
-// A part's turn in model pixels, and an average of it over about a cell of
-// the mesh, for places where the cells show in a projected line.
-function turnField({ transform, mesh, width, height, warps }) {
-  const keys = warps.find((w) => w.parameter === X).keyforms;
-  const reach = 34;
-  const at = [];
-  for (let i = 0; i < mesh.vertices.length; i += 2) {
-    at.push([
-      transform.x + mesh.vertices[i] * width,
-      transform.y + mesh.vertices[i + 1] * height,
-    ]);
-  }
-  const moves = keys.map(({ offsets }) =>
-    at.map((_, i) => [offsets[2 * i] * width, offsets[2 * i + 1] * height]),
-  );
-  // A local straight-line fit, so the average holds up at the mesh's edge.
-  const smooth = (k, x, y) => {
-    const m = [0, 0, 0, 0, 0, 0];
-    const r = [
-      [0, 0, 0],
-      [0, 0, 0],
-    ];
-    at.forEach(([px, py], i) => {
-      const u = (px - x) / reach;
-      const v = (py - y) / reach;
-      const w = Math.exp(-(u * u + v * v) / 2);
-      if (w < 1e-4) return;
-      [1, u, v, u * u, u * v, v * v].forEach((q, n) => (m[n] += w * q));
-      for (const j of [0, 1])
-        [1, u, v].forEach((q, n) => (r[j][n] += w * q * moves[k][i][j]));
-    });
-    const [a, b, c, d, e, f] = m;
-    const det = a * (d * f - e * e) - b * (b * f - e * c) + c * (b * e - d * c);
-    return r.map(
-      ([p, q, s]) =>
-        (p * (d * f - e * e) - b * (q * f - e * s) + c * (q * e - d * s)) / det,
+// The hair study measures x from the centre and y down from the top.
+function visit(p, apply) {
+  const { vertices } = p.mesh;
+  for (let k = 0; k < vertices.length; k += 2)
+    apply(
+      p.transform.x + p.width * vertices[k],
+      centre - p.transform.y - p.height * vertices[k + 1],
+      k,
     );
-  };
-  return { keys, at, smooth };
 }
 
-// The sides of the crown share a stroke with the back hair. Average out
-// the wave the steep projection draws there. Leave the top arc alone:
-// both layers already have matching rows along it.
-function shareRim(front, back) {
-  const [bangs, behind] = [turnField(front), turnField(back)];
-  bangs.keys.forEach(({ value, offsets }, k) => {
-    if (!value) return;
-    bangs.at.forEach(([x, y], i) => {
-      const r = rimAt(x, y);
-      const low = ease(190, 300, y) * ease(460, 325, y);
-      const calm = ease(0.2, 0.5, r) * low;
-      if (!calm) return;
-      const own = bangs.smooth(k, x, y);
-      const rear = behind.smooth(k, x, y);
-      const share = ease(0.4, 1, r) * low;
-      [front.width, front.height].forEach((size, j) => {
-        const eased = mix(own[j], rear[j], share) / size;
-        offsets[2 * i + j] = Number(
-          mix(offsets[2 * i + j], eased, calm).toFixed(5),
+function tuneHair(front, back) {
+  limitSway(front, "ParamHairSwayX", 13);
+  limitSway(front, "ParamHairSwayZ", 4);
+  // The centre fringe is shorter and lifts less than the side locks.
+  for (const warp of front.warps) {
+    if (!warp.parameter.startsWith("ParamHairFrontLift")) continue;
+    for (const f of warp.keyforms) {
+      if (!f.value) continue;
+      visit(front, (x, _, k) => {
+        f.offsets[k + 1] = round(
+          f.offsets[k + 1] * mix(0.68, 1, ease(124, 183, Math.abs(x))),
         );
       });
-    });
-  });
-}
-
-function tuneHair(part) {
-  const front = part("hair_front");
-  const back = part("hair_back");
-  const locks = [part("hair_side_L"), part("hair_side_R")];
-  shareRim(front, back);
-  // The turn opens skin between the near ear and the lock in front of it.
-  // Let the lock, and the bangs over its root, stay back by the gap.
-  for (const hair of [front, ...locks]) {
-    shape(hair, X, (x, y, d, v) => {
-      if (x * v > 0) return d;
-      const temple = ease(100, 150, Math.abs(x)) * ease(330, 235, y);
-      return d - 17 * (Math.abs(v) / 30) * temple * ease(40, 150, y);
-    });
+    }
   }
 
-  // The quick Shake reaches 12.3 on X, the Tilt under 2 on Z. Let the
-  // roots give less beyond those motions so two full swings together
-  // don't carry the fringe over the iris. Keep full travel at the locks' tips.
-  for (const hair of [front, ...locks]) {
-    limitSway(hair, "ParamHairSwayX", 13);
-    limitSway(hair, "ParamHairSwayZ", 4);
+  // Both drawings describe the same dome. Leave the rim room to bend into
+  // the crown and let the fringe tips travel less than the central parting.
+  for (const p of [front, back]) {
+    const nod = new Float64Array(p.mesh.vertices.length / 2);
+    for (const f of keys(p, Y)) {
+      if (!f.value) continue;
+      const up = f.value > 0;
+      visit(p, (x, y, k) => {
+        const s = Math.abs(x);
+        const rim = 220 * (1 - Math.sqrt(1 - Math.min(1, s / 252) ** 2));
+        const top = up
+          ? mix(0.18, 1, clamp(y / 56)) *
+            (1 - ease(65, 202, y)) *
+            ease(157, 4, s)
+          : clamp((y - rim) / 55) * (1 - ease(63, 212, y)) * ease(192, 71, s);
+        const end =
+          ease(146, 288, y) *
+          mix(1, 0.68, ease(100, 166, s)) *
+          ease(242, 185, s);
+        const temple = ease(275, 424, y) * ease(259, 197, s) * ease(70, 134, s);
+        const dy =
+          top * (up ? -21 : 26) +
+          (p === front ? end * (up ? 10 : -11) + temple * (up ? 10 : -12) : 0);
+        f.offsets[k + 1] = round(f.offsets[k + 1] - dy / p.height);
+        nod[k / 2] -= dy / p.height;
+      });
+    }
+    // Interpolate the asymmetric up/down response between the full nods.
+    const grid = p.warp2d;
+    for (const [i, f] of grid.keyforms2d.entries()) {
+      const a = Math.abs(
+        grid.valuesY[Math.floor(i / grid.valuesX.length)] / 30,
+      );
+      if (!a) continue;
+      for (let k = 0; k < f.offsets.length; k += 2)
+        f.offsets[k + 1] = round(
+          f.offsets[k + 1] + ((a * a - a) / 2) * nod[k / 2],
+        );
+    }
+  }
+
+  // Clear the near eye while the far temple wraps around the cheek.
+  for (const f of keys(front, X)) {
+    if (!f.value) continue;
+    const t = f.value / 30;
+    visit(front, (x, y, k) => {
+      const s = Math.abs(x);
+      const near = x * t < 0;
+      const cheek = ease(79, 175, s) * ease(132, 306, y);
+      const tip = ease(60, 138, s) * ease(298, 446, y);
+      const dx = (near ? -17 : 8) * cheek + (near ? -14.64 : 7.32) * tip;
+      f.offsets[k] = round(f.offsets[k] + (t * dx) / front.width);
+    });
   }
 }
 
-// The pin keeps its shape and goes where the tuned bangs under its middle go.
-// Its bakes follow the bangs as rigged, before this file bends them.
-function pinStar(star, { width, height, transform, mesh, warps, warp2d }) {
-  const { x, y } = star.transform;
+// A rigid pin can only follow one material point. Ease the nearby strands onto
+// its motion and keep the more distant hair free to foreshorten on a turn.
+function pinStar(star, front, [tieX, y]) {
+  const x = tieX - centre;
+  const { width, height, transform, mesh } = front;
   const { vertices, indices } = mesh;
   const px = (i) => transform.x + vertices[2 * i] * width;
-  const py = (i) => transform.y + vertices[2 * i + 1] * height;
-  // The cell under its middle, and how near that is to each corner.
+  const py = (i) => centre - transform.y - vertices[2 * i + 1] * height;
+  // Barycentric weights at the painted tie, slightly off the pin's centre.
   let under;
   for (let t = 0; t < indices.length && !under; t += 3) {
     const [a, b, c] = indices.slice(t, t + 3);
     const [ux, uy] = [px(b) - px(a), py(b) - py(a)];
     const [vx, vy] = [px(c) - px(a), py(c) - py(a)];
     const area = ux * vy - uy * vx;
+    if (!area) continue;
     const v = ((x - px(a)) * vy - (y - py(a)) * vx) / area;
     const w = (ux * (y - py(a)) - uy * (x - px(a))) / area;
     if (v >= 0 && w >= 0 && v + w <= 1) {
@@ -159,24 +150,40 @@ function pinStar(star, { width, height, transform, mesh, warps, warp2d }) {
       ];
     }
   }
-  const pin = ({ offsets, ...key }) => {
-    const move = (j) =>
-      under.reduce((sum, [i, share]) => sum + share * offsets[2 * i + j], 0);
-    const d = [
-      (move(0) * width) / star.width,
-      (move(1) * height) / star.height,
-    ];
+  if (!under) throw new Error("Stella's pin lies outside the front hair mesh");
+  const move = (offsets) =>
+    [0, 1].map((j) =>
+      under.reduce((sum, [i, share]) => sum + share * offsets[2 * i + j], 0),
+    );
+  for (const warp of [...front.warps, front.warp2d]) {
+    const weight = warp.parameter === X && warp !== front.warp2d ? 0.21 : 0.95;
+    for (const { offsets } of warp.keyforms ?? warp.keyforms2d) {
+      const [u, v] = move(offsets);
+      visit(front, (px, py, k) => {
+        const w = weight * ease(111, 41, Math.hypot(px - x, py - y));
+        if (!w) return;
+        offsets[k] = round(mix(offsets[k], u, w));
+        offsets[k + 1] = round(mix(offsets[k + 1], v, w));
+      });
+    }
+  }
+  const pin = ({ offsets, ...other }) => {
+    const [u, v] = move(offsets);
+    const dx = round((u * width) / star.width);
+    const dy = round((v * height) / star.height);
     return {
-      ...key,
-      offsets: star.mesh.vertices.map((_, i) => Number(d[i % 2].toFixed(5))),
+      ...other,
+      offsets: star.mesh.vertices.map((_, i) => (i % 2 ? dy : dx)),
     };
   };
-  star.warps = warps.map(({ parameter, keyforms }) => ({
-    parameter,
-    keyforms: keyforms.map(pin),
+  star.warps = front.warps.map((w) => ({
+    ...w,
+    keyforms: w.keyforms.map(pin),
   }));
-  if (warp2d)
-    star.warp2d = { ...warp2d, keyforms2d: warp2d.keyforms2d.map(pin) };
+  star.warp2d = {
+    ...front.warp2d,
+    keyforms2d: front.warp2d.keyforms2d.map(pin),
+  };
 }
 
 function limitSway(hair, parameter, free) {
@@ -193,9 +200,7 @@ function limitSway(hair, parameter, free) {
   });
 }
 
-// Her lashes flick out into long wings. On a turn the far one runs under a
-// thin lock, and its tip came out beyond when the lock swung back. Draw the
-// wing in as it goes round the face.
+// Keep the wing of the far lash behind the lock as it swings back.
 function foreshortenWing(lash) {
   lash.warps.push(still(lash, X));
   shape(lash, X, (x, _, d, v) =>

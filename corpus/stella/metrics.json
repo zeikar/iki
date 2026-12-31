@@ -3,55 +3,23 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 47,
-  "parameterCount": 37,
-  "atlasBytes": 1024627,
-  "modelBytes": 3992831,
-  "modelSha256": "b39cf20845c15fcc7c424f7fdcdddd8afba2a3bd0c2ca37fdd16a2c1a4d99299",
+  "partCount": 33,
+  "parameterCount": 35,
+  "atlasBytes": 786341,
+  "modelBytes": 2755807,
+  "modelSha256": "ae24405dabba430e779907d70ac243c48fa3f9bc030fbe4701ba83c461967641",
   "turn": {
     "achieved": {
-      "eyeShift": 0.3431,
+      "eyeShift": 0.3597,
       "farEyeRatio": 0.5987,
       "silhouetteRatio": 0.9703
     },
     "clamped": [],
-    "strandOverlap": null,
-    "hairSide": {
-      "right": {
-        "role": "hair_side_L",
-        "cover": {
-          "deg": 30,
-          "px": 1.315,
-          "y": 261.5,
-          "rest": 1.778
-        },
-        "tail": {
-          "deg": 30,
-          "eyeToLock": 2.495,
-          "lashToLock": -15.467,
-          "eyeToPlate": 2.65
-        }
-      },
-      "left": {
-        "role": "hair_side_R",
-        "cover": {
-          "deg": -30,
-          "px": 4.26,
-          "y": 257.5,
-          "rest": 6.556
-        },
-        "tail": {
-          "deg": -30,
-          "eyeToLock": 5.349,
-          "lashToLock": -12.613,
-          "eyeToPlate": 4.842
-        }
-      }
-    }
+    "strandOverlap": null
   },
   "patches": null,
   "folds": {
-    "poses": 880,
+    "poses": 876,
     "offenders": []
   },
   "physics": [
@@ -65,8 +33,6 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_side_L",
-        "hair_side_R",
         "hair_front",
         "star"
       ],
@@ -77,11 +43,11 @@
         "peak": -13.701,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 31.827
+        "displacementPx": 18.036
       },
       "idle": {
         "peak": 3.697,
-        "displacementPx": 8.588
+        "displacementPx": 5.056
       }
     },
     {
@@ -93,8 +59,6 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_side_L",
-        "hair_side_R",
         "hair_front",
         "star"
       ],
@@ -105,11 +69,11 @@
         "peak": -8.807,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 20.46
+        "displacementPx": 6.78
       },
       "idle": {
         "peak": 0.015,
-        "displacementPx": 0.035
+        "displacementPx": 0.021
       }
     },
     {
@@ -134,11 +98,11 @@
         "peak": -6.546,
         "at": 0.017,
         "final": -0.002,
-        "displacementPx": 98.998
+        "displacementPx": 98.988
       },
       "idle": {
         "peak": 2.137,
-        "displacementPx": 32.731
+        "displacementPx": 32.727
       }
     },
     {
@@ -163,11 +127,11 @@
         "peak": -7.635,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 68.522
+        "displacementPx": 68.49
       },
       "idle": {
         "peak": 1.042,
-        "displacementPx": 11.098
+        "displacementPx": 11.093
       }
     },
     {
@@ -189,11 +153,11 @@
         "peak": -5.923,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 29.613
+        "displacementPx": 29.615
       },
       "idle": {
         "peak": 0.887,
-        "displacementPx": 4.435
+        "displacementPx": 4.436
       }
     },
     {
@@ -206,7 +170,8 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_front"
+        "hair_front",
+        "star"
       ],
       "step": {
         "values": {
@@ -215,11 +180,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 12.604
+        "displacementPx": 5.135
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.575
+        "displacementPx": 0.642
       }
     },
     {
@@ -232,7 +197,8 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_front"
+        "hair_front",
+        "star"
       ],
       "step": {
         "values": {
@@ -241,68 +207,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 12.103
+        "displacementPx": 5.141
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 1.097
-      }
-    },
-    {
-      "id": "hairSideWave",
-      "input": [
-        "ParamAngleX",
-        "ParamAngleZ",
-        "ParamBodyAngleX",
-        "ParamBodyAngleZ",
-        "ParamAmbientSway"
-      ],
-      "output": "ParamHairSideWave",
-      "kind": "ok",
-      "why": null,
-      "drives": [
-        "hair_side_L",
-        "hair_side_R"
-      ],
-      "step": {
-        "values": {
-          "ParamAngleX": 30
-        },
-        "peak": -5.92,
-        "at": 0.017,
-        "final": 0,
-        "displacementPx": 60.381
-      },
-      "idle": {
-        "peak": 2.247,
-        "displacementPx": 22.914
-      }
-    },
-    {
-      "id": "hairSideLift",
-      "input": [
-        "ParamAngleY",
-        "ParamBodyAngleY"
-      ],
-      "output": "ParamHairSideLift",
-      "kind": "ok",
-      "why": null,
-      "drives": [
-        "hair_side_L",
-        "hair_side_R"
-      ],
-      "step": {
-        "values": {
-          "ParamAngleY": 30
-        },
-        "peak": -5.894,
-        "at": 0.017,
-        "final": 0,
-        "displacementPx": 26.034
-      },
-      "idle": {
-        "peak": 0.75,
-        "displacementPx": 3.311
+        "displacementPx": 0.466
       }
     }
   ],
@@ -338,59 +247,91 @@
     "squeeze"
   ],
   "customParts": {
-    "ok": false,
-    "poses": 910,
+    "ok": true,
+    "poses": 1354,
     "parts": [
       {
         "id": "star",
-        "ok": false,
+        "ok": true,
         "folds": {
-          "ratio": 0.998,
-          "pose": "ParamAngleY=-30 ParamHairSwayX=-20"
+          "ratio": 1,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
         },
-        "tiePx": 1.977,
+        "tiePx": 0.105,
         "slide": {
-          "px": 4.323,
-          "onAnchorPx": 2.22
+          "px": 2,
+          "onAnchorPx": 2.253
         },
         "exposed": {
           "hiddenPx": 1978,
-          "noTurnPx2": 508,
-          "turningPx2": 840
+          "noTurnPx2": 16,
+          "turningPx2": 573
         },
-        "rigidPx": 0.05,
+        "rigidPx": 0,
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              68.839,
-              33.237
+              59.393,
+              34.394
             ],
-            "travel": 109.676
+            "travel": 101.387
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              40.611,
-              30.185
+              32.83,
+              24.095
             ],
-            "travel": 70.796
+            "travel": 56.925
           },
           {
             "param": "ParamHairSwayX",
             "fromBare": [
-              17.888,
-              17.888
+              6.417,
+              6.417
             ],
-            "travel": 35.776
+            "travel": 12.835
           },
           {
             "param": "ParamHairSwayZ",
             "fromBare": [
-              17.888,
-              17.888
+              2.295,
+              2.295
             ],
-            "travel": 35.776
+            "travel": 4.589
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 0
+          },
+          {
+            "param": "ParamHairFrontLiftB",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 0
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 213.395
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 129.07
           }
         ]
       }
@@ -403,9 +344,7 @@
         "parameter": "ParamEyeSetSqueeze",
         "parts": [
           "eyes_squeeze_L",
-          "eyes_squeeze_R",
-          "eyes_squeeze_cover_L",
-          "eyes_squeeze_cover_R"
+          "eyes_squeeze_R"
         ],
         "eyes": {
           "L": {
@@ -419,20 +358,6 @@
             "y": 327,
             "w": 84,
             "h": 62
-          }
-        },
-        "covers": {
-          "L": {
-            "x": 580,
-            "y": 300,
-            "w": 141,
-            "h": 107
-          },
-          "R": {
-            "x": 372,
-            "y": 301,
-            "w": 151,
-            "h": 105
           }
         },
         "grown": {
@@ -455,9 +380,7 @@
         "parameter": "ParamEyeSetLaugh",
         "parts": [
           "eyes_laugh_L",
-          "eyes_laugh_R",
-          "eyes_laugh_cover_L",
-          "eyes_laugh_cover_R"
+          "eyes_laugh_R"
         ],
         "eyes": {
           "L": {
@@ -471,20 +394,6 @@
             "y": 334,
             "w": 104,
             "h": 40
-          }
-        },
-        "covers": {
-          "L": {
-            "x": 579,
-            "y": 300,
-            "w": 150,
-            "h": 107
-          },
-          "R": {
-            "x": 372,
-            "y": 301,
-            "w": 152,
-            "h": 105
           }
         },
         "grown": {
@@ -507,9 +416,7 @@
         "parameter": "ParamEyeSetSurprised",
         "parts": [
           "eyes_surprised_L",
-          "eyes_surprised_R",
-          "eyes_surprised_cover_L",
-          "eyes_surprised_cover_R"
+          "eyes_surprised_R"
         ],
         "eyes": {
           "L": {
@@ -523,20 +430,6 @@
             "y": 307,
             "w": 113,
             "h": 93
-          }
-        },
-        "covers": {
-          "L": {
-            "x": 580,
-            "y": 293,
-            "w": 135,
-            "h": 116
-          },
-          "R": {
-            "x": 373,
-            "y": 294,
-            "w": 150,
-            "h": 115
           }
         },
         "grown": {

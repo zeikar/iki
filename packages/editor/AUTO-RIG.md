@@ -773,8 +773,9 @@ To check for stretch, mark two points across a lock at the near temple
 and follow their distance as the parting turns. If they spread to fill
 the gap behind the lock, give the lock its own drawing and paint the
 crown underneath. Keep the overlap with the long side strand moving
-together near the ear. [Stella's rig](../../corpus/stella/fringe.mjs)
-does this after generation with her own drawings and mesh coordinates.
+together near the ear. For short locks painted into the bangs,
+[Stella's rig](../../corpus/stella/tune.mjs) shows how to adjust the
+near and far temples on one front mesh and carry a pin with it.
 
 ## The plate, the neck and the ears
 

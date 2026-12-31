@@ -69,6 +69,7 @@ import { isDeepStrictEqual } from "node:util";
 import sharp from "sharp";
 import {
   autoRigFromLayers,
+  checkCustomGate,
   checkModelFolds,
   cutLayersFromIllustration,
   formatCustomGate,
@@ -76,6 +77,7 @@ import {
   probeRig,
 } from "../packages/mcp/dist/index.mjs";
 import { isEyeSetExpressionId } from "../packages/editor/dist/index.mjs";
+import { checkPhysics } from "../packages/engine/dist/index.mjs";
 import {
   compactProjection,
   writeLayerRig,
@@ -342,19 +344,27 @@ async function rig(name, outputPath, turnAngle) {
   let modelFile = await readFile(result.path);
   const model = JSON.parse(modelFile.toString());
   let folds = result.folds;
+  let physics = result.physics;
+  let gate = result.customParts?.gate;
   if (tuned) {
-    tunings[name](model);
+    tunings[name](model, customParts);
     if (result.rigPlan.effective["nod.angle"] > 0)
       await compactProjection(model, customParts ?? [], result.patches);
-    folds = checkModelFolds(parseIkiModel(model));
+    const final = parseIkiModel(model);
+    folds = checkModelFolds(final);
     modelFile = Buffer.from(JSON.stringify(model));
     await writeFile(result.path, modelFile);
+    // Tuning changes the motion of the bangs and ties the pin to their
+    // springs. Both reports need the finished mesh.
+    if (name === "stella") {
+      physics = checkPhysics(final);
+      gate = await checkStellaPin(final, result.path, layers, customParts);
+    }
   }
   const metrics = {
     canvas: result.canvas,
     partCount: model.parts.length,
     parameterCount: model.parameters.length,
-    // A character's tuning may add a page, as Stella's fringe does.
     atlasBytes: model.textures.reduce(
       (sum, page) => sum + page.source.length,
       0,
@@ -388,7 +398,7 @@ async function rig(name, outputPath, turnAngle) {
     // Rounded so a last-ulp drift in the simulated runs cannot fail a check.
     // The idle's `at` is left out: a symmetric sway peaks equally both ways,
     // so which extreme it names is float noise.
-    physics: result.physics.targets.map((target) => ({
+    physics: physics.targets.map((target) => ({
       id:
         target.rig.kind === "chain"
           ? `${target.rig.id}/${target.rig.segment}`
@@ -415,9 +425,7 @@ async function rig(name, outputPath, turnAngle) {
     expressions: (model.expressions ?? []).map((expression) => expression.id),
     // Only a character with custom parts has the key, so the others' metrics
     // stay as committed.
-    ...(result.customParts === undefined
-      ? {}
-      : { customParts: customPartMetrics(result.customParts.gate) }),
+    ...(gate === undefined ? {} : { customParts: customPartMetrics(gate) }),
     // Only a picture entry has the key: what guards the cut on real art.
     ...(cut === undefined
       ? {}
@@ -434,7 +442,21 @@ async function rig(name, outputPath, turnAngle) {
           },
         }),
   };
-  return { metrics, modelFile, gate: result.customParts?.gate, acceptGate };
+  return { metrics, modelFile, gate, acceptGate };
+}
+
+async function checkStellaPin(model, modelPath, layers, [pin]) {
+  const hair = layers.find((l) => path.basename(l.path, ".png") === pin.anchor);
+  const probe = await probeRig({
+    modelPath,
+    queries: [hair, pin].map(({ path }) => ({ op: "paint", path })),
+  });
+  if (!probe.ok) throw new Error(probe.error);
+  const paints = new Map([
+    [pin.anchor, probe.results[0]],
+    [pin.id, probe.results[1]],
+  ]);
+  return checkCustomGate(model, [pin], paints);
 }
 
 /**
@@ -655,7 +677,12 @@ async function layeredInputs(name, characterDir) {
       L: path.join(characterDir, dir, `${kind}_L.png`),
       R: path.join(characterDir, dir, `${kind}_R.png`),
     });
-    return { expression, eyes: pair("eyes"), covers: pair("cover") };
+    // Stella's face is already bare. The old covers draw a vertical line
+    // where the shorter locks now leave the temple visible.
+    const eyes = pair("eyes");
+    return name === "stella"
+      ? { expression, eyes }
+      : { expression, eyes, covers: pair("cover") };
   });
 
   const mouthFile = await readIfExists(
