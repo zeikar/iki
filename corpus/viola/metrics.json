@@ -3,16 +3,16 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 29,
+  "partCount": 31,
   "parameterCount": 35,
-  "atlasBytes": 92582,
-  "modelBytes": 2182158,
-  "modelSha256": "cc78de517d109f07d279b61e28864df88b9bb18108b73fadc6032c610c132ccb",
+  "atlasBytes": 95006,
+  "modelBytes": 2307857,
+  "modelSha256": "fb7aabcb625cd6e05327746609e2a3f26be4b2221aee4262802205bcd67009ca",
   "turn": {
     "achieved": {
-      "eyeShift": 0.2947,
+      "eyeShift": 0.2952,
       "farEyeRatio": 0.5681,
-      "silhouetteRatio": 0.9113
+      "silhouetteRatio": 0.9111
     },
     "clamped": [],
     "strandOverlap": null,
@@ -21,30 +21,30 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 30,
-          "px": 7.1,
+          "px": 6.655,
           "y": 142.5,
-          "rest": 13.5
+          "rest": 12.5
         },
         "tail": {
           "deg": 30,
-          "eyeToLock": 1.102,
-          "lashToLock": -13.668,
-          "eyeToPlate": -3.173
+          "eyeToLock": 1.705,
+          "lashToLock": -13.065,
+          "eyeToPlate": -0.751
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
           "deg": -30,
-          "px": 8.829,
+          "px": 9.718,
           "y": 143.5,
-          "rest": 16.545
+          "rest": 17.545
         },
         "tail": {
           "deg": -30,
-          "eyeToLock": 1.385,
-          "lashToLock": -12.817,
-          "eyeToPlate": -0.957
+          "eyeToLock": 0.896,
+          "lashToLock": -13.306,
+          "eyeToPlate": -0.49
         }
       }
     }
@@ -187,11 +187,11 @@
         "peak": -5.901,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 26.923
+        "displacementPx": 30.516
       },
       "idle": {
         "peak": 0.782,
-        "displacementPx": 3.569
+        "displacementPx": 4.045
       }
     },
     {
@@ -213,11 +213,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 9.69
+        "displacementPx": 9.603
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.211
+        "displacementPx": 1.2
       }
     },
     {
@@ -239,11 +239,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 8.197
+        "displacementPx": 8.376
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.743
+        "displacementPx": 0.759
       }
     },
     {

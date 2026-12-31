@@ -3,11 +3,11 @@
     "width": 1100,
     "height": 3692
   },
-  "partCount": 36,
+  "partCount": 38,
   "parameterCount": 43,
-  "atlasBytes": 1204702,
-  "modelBytes": 3091981,
-  "modelSha256": "afd7ded852eb018ce2df074c2a3bed2580205937f4928a4ce0145bfbac0f5f6f",
+  "atlasBytes": 1277282,
+  "modelBytes": 3270982,
+  "modelSha256": "c95773e0dc5b83ea81a473cf24081e5a1795cc5d6776ff14d138292e48b99ce7",
   "turn": {
     "achieved": {
       "eyeShift": 0.3205,
@@ -21,7 +21,7 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 30,
-          "px": 0.262,
+          "px": 0.381,
           "y": 1453.5,
           "rest": 0.227
         },
@@ -29,14 +29,14 @@
           "deg": 30,
           "eyeToLock": -0.877,
           "lashToLock": -0.877,
-          "eyeToPlate": -8.132
+          "eyeToPlate": -6.888
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
           "deg": -30,
-          "px": 0.262,
+          "px": 0.377,
           "y": 1453.5,
           "rest": 0.227
         },
@@ -44,7 +44,7 @@
           "deg": -30,
           "eyeToLock": -2.314,
           "lashToLock": -2.314,
-          "eyeToPlate": -8.107
+          "eyeToPlate": -6.921
         }
       }
     }

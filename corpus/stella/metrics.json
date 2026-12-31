@@ -3,16 +3,16 @@
     "width": 1100,
     "height": 1100
   },
-  "partCount": 33,
+  "partCount": 35,
   "parameterCount": 35,
-  "atlasBytes": 786341,
-  "modelBytes": 2755807,
-  "modelSha256": "ae24405dabba430e779907d70ac243c48fa3f9bc030fbe4701ba83c461967641",
+  "atlasBytes": 781461,
+  "modelBytes": 2837404,
+  "modelSha256": "29e7bdab8059b4ff7b66b13ac96d4c64673f1c03c65aea660d8ef818010625ea",
   "turn": {
     "achieved": {
-      "eyeShift": 0.3597,
+      "eyeShift": 0.3594,
       "farEyeRatio": 0.5987,
-      "silhouetteRatio": 0.9703
+      "silhouetteRatio": 0.9704
     },
     "clamped": [],
     "strandOverlap": null
@@ -180,11 +180,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 5.135
+        "displacementPx": 5.224
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 0.642
+        "displacementPx": 0.653
       }
     },
     {
@@ -207,11 +207,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 5.141
+        "displacementPx": 5.213
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.466
+        "displacementPx": 0.473
       }
     }
   ],
@@ -255,35 +255,35 @@
         "ok": true,
         "folds": {
           "ratio": 1,
-          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
         },
-        "tiePx": 0.105,
+        "tiePx": 0.104,
         "slide": {
-          "px": 2,
-          "onAnchorPx": 2.253
+          "px": 1.996,
+          "onAnchorPx": 0.751
         },
         "exposed": {
           "hiddenPx": 1978,
-          "noTurnPx2": 16,
-          "turningPx2": 573
+          "noTurnPx2": 18,
+          "turningPx2": 575
         },
         "rigidPx": 0,
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              59.393,
-              34.394
+              59.856,
+              34.657
             ],
-            "travel": 101.387
+            "travel": 102.113
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              32.83,
-              24.095
+              33.015,
+              24.282
             ],
-            "travel": 56.925
+            "travel": 57.297
           },
           {
             "param": "ParamHairSwayX",
@@ -323,7 +323,7 @@
               0,
               0
             ],
-            "travel": 213.395
+            "travel": 213.766
           },
           {
             "param": "ParamBodyAngleZ",
@@ -331,7 +331,7 @@
               0,
               0
             ],
-            "travel": 129.07
+            "travel": 129.289
           }
         ]
       }

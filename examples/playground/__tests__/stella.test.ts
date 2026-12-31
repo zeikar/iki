@@ -105,25 +105,28 @@ describe("playground's starting model", () => {
       };
       const slope = (a: number[], b: number[]) =>
         (b[1] - a[1]) / Math.abs(b[0] - a[0]);
-      for (const [a, b, c, d, e] of [
+      for (const [a, b, c, d, e, f] of [
         [
-          stroke(-11, 3),
-          stroke(-38, 16),
-          stroke(-68, 33),
-          stroke(-96, 52),
-          stroke(-123, 85),
+          stroke(-9, 2.3),
+          stroke(-33, 13.7),
+          stroke(-60, 27.8),
+          stroke(-84, 43.2),
+          stroke(-108, 64.3),
+          stroke(-132, 103),
         ],
         [
-          stroke(17, 3),
-          stroke(44, 16),
-          stroke(68, 30),
-          stroke(96, 49),
-          stroke(123, 79),
+          stroke(15, 2.3),
+          stroke(39, 13.7),
+          stroke(62, 26),
+          stroke(86, 41.5),
+          stroke(110, 62.1),
+          stroke(135, 103),
         ],
       ]) {
         expect(slope(a, b)).toBeLessThan(slope(b, c));
         expect(slope(b, c)).toBeLessThan(slope(c, d));
         expect(slope(c, d)).toBeLessThan(slope(d, e));
+        expect(slope(d, e)).toBeLessThan(slope(e, f));
       }
     }
   });

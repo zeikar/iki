@@ -3,11 +3,11 @@
     "width": 1400,
     "height": 3420
   },
-  "partCount": 37,
+  "partCount": 39,
   "parameterCount": 48,
-  "atlasBytes": 1524913,
-  "modelBytes": 3973400,
-  "modelSha256": "41cd30b6daafda33a634fdcac3a821986b016036d13d24ecda862f1923a74f56",
+  "atlasBytes": 1512053,
+  "modelBytes": 4095094,
+  "modelSha256": "1855cc69053bfb5cd99f745e77d83e2eb0ce416e7245589aff9e45860c2fec2a",
   "turn": {
     "achieved": {
       "eyeShift": 0.3919,
@@ -21,30 +21,30 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 30,
-          "px": 4.893,
+          "px": 4.36,
           "y": 1300.5,
-          "rest": 4.455
+          "rest": 2.955
         },
         "tail": {
           "deg": 30,
-          "eyeToLock": 0.226,
-          "lashToLock": -24.655,
-          "eyeToPlate": -3.277
+          "eyeToLock": 1.061,
+          "lashToLock": -23.82,
+          "eyeToPlate": -0.977
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
           "deg": -30,
-          "px": 6.387,
+          "px": 7.116,
           "y": 1300.5,
-          "rest": 7.455
+          "rest": 8.955
         },
         "tail": {
           "deg": -30,
-          "eyeToLock": 3.341,
-          "lashToLock": -22.147,
-          "eyeToPlate": 0.313
+          "eyeToLock": 2.502,
+          "lashToLock": -22.986,
+          "eyeToPlate": -0.7
         }
       }
     }
@@ -187,11 +187,11 @@
         "peak": -5.951,
         "at": 0.017,
         "final": -0.002,
-        "displacementPx": 27.647
+        "displacementPx": 27.748
       },
       "idle": {
         "peak": 1.039,
-        "displacementPx": 4.826
+        "displacementPx": 4.844
       }
     },
     {
@@ -213,11 +213,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 7.876
+        "displacementPx": 7.779
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 0.984
+        "displacementPx": 0.972
       }
     },
     {
@@ -239,11 +239,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 7.418
+        "displacementPx": 7.22
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.672
+        "displacementPx": 0.655
       }
     },
     {
@@ -565,13 +565,13 @@
           "ratio": 0.41,
           "pose": "ParamSkirtRippleB=1 ParamSkirtTurn=-1"
         },
-        "tiePx": 0.096,
+        "tiePx": 0.082,
         "slide": {
-          "px": 0.183,
-          "onAnchorPx": 2.349
+          "px": 0.18,
+          "onAnchorPx": 0.825
         },
         "exposed": {
-          "hiddenPx": 5947,
+          "hiddenPx": 4838,
           "noTurnPx2": 0,
           "turningPx2": 0
         },
@@ -579,34 +579,34 @@
           {
             "param": "ParamSkirtSway",
             "fromBare": [
-              43.026,
-              44.309
+              43.148,
+              44.435
             ],
-            "travel": 87.335
+            "travel": 87.583
           },
           {
             "param": "ParamSkirtLift",
             "fromBare": [
-              8.992,
-              26.819
+              9.018,
+              26.894
             ],
-            "travel": 35.808
+            "travel": 35.91
           },
           {
             "param": "ParamSkirtRippleA",
             "fromBare": [
-              5.97,
-              6.038
+              5.994,
+              6.062
             ],
-            "travel": 12.006
+            "travel": 12.052
           },
           {
             "param": "ParamSkirtRippleB",
             "fromBare": [
-              6.746,
-              6.746
+              6.774,
+              6.774
             ],
-            "travel": 13.492
+            "travel": 13.548
           },
           {
             "param": "ParamSkirtTurn",
@@ -622,43 +622,43 @@
         "id": "ribbon",
         "ok": false,
         "folds": {
-          "ratio": 0.752,
+          "ratio": 0.75,
           "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
         },
         "tiePx": 0.071,
         "slide": {
-          "px": 0.014,
-          "onAnchorPx": 2.459
+          "px": 0.039,
+          "onAnchorPx": 0.831
         },
         "exposed": {
-          "hiddenPx": 7109,
-          "noTurnPx2": 190,
+          "hiddenPx": 6056,
+          "noTurnPx2": 135,
           "turningPx2": 0
         },
         "tip": [
           {
             "param": "ParamRibbonSway",
             "fromBare": [
-              22.942,
-              22.949
+              23.066,
+              23.073
             ],
-            "travel": 45.891
+            "travel": 46.14
           },
           {
             "param": "ParamRibbonTip",
             "fromBare": [
-              13.717,
-              13.717
+              13.861,
+              13.861
             ],
-            "travel": 27.435
+            "travel": 27.722
           },
           {
             "param": "ParamRibbonLift",
             "fromBare": [
-              8.9,
-              8.9
+              8.95,
+              8.95
             ],
-            "travel": 17.8
+            "travel": 17.899
           }
         ]
       }

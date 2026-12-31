@@ -3,11 +3,11 @@
     "width": 1400,
     "height": 3420
   },
-  "partCount": 37,
+  "partCount": 39,
   "parameterCount": 38,
-  "atlasBytes": 1013937,
-  "modelBytes": 3121685,
-  "modelSha256": "3d5adff54aa3847e2985cc902d84f62d90526f96ce0a22ec7c32f7d5480374de",
+  "atlasBytes": 1008981,
+  "modelBytes": 3200423,
+  "modelSha256": "1094a61e3ae4e0f243890198cc0bb77ab8290b3e9f3417ac3657d69e059f2ac4",
   "turn": {
     "achieved": {
       "eyeShift": 0.2839,
@@ -21,30 +21,30 @@
         "role": "hair_side_L",
         "cover": {
           "deg": 30,
-          "px": 37.263,
-          "y": 1414.5,
-          "rest": 60.889
+          "px": 37.879,
+          "y": 1420.5,
+          "rest": 63.5
         },
         "tail": {
           "deg": 30,
-          "eyeToLock": 34.976,
-          "lashToLock": 15.228,
-          "eyeToPlate": 3.265
+          "eyeToLock": 34.656,
+          "lashToLock": 14.908,
+          "eyeToPlate": 2.621
         }
       },
       "left": {
         "role": "hair_side_R",
         "cover": {
           "deg": -30,
-          "px": 45.36,
-          "y": 1424.5,
-          "rest": 69.056
+          "px": 44.753,
+          "y": 1409.5,
+          "rest": 63.333
         },
         "tail": {
           "deg": -30,
-          "eyeToLock": 34.426,
-          "lashToLock": 15.276,
-          "eyeToPlate": -1.074
+          "eyeToLock": 34.936,
+          "lashToLock": 15.786,
+          "eyeToPlate": 0.131
         }
       }
     }
@@ -236,11 +236,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 6.75
+        "displacementPx": 6.842
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 0.843
+        "displacementPx": 0.855
       }
     },
     {
@@ -262,11 +262,11 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 5.579
+        "displacementPx": 5.362
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.506
+        "displacementPx": 0.486
       }
     },
     {
@@ -365,44 +365,44 @@
         "id": "clip",
         "ok": false,
         "folds": {
-          "ratio": 0.996,
-          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
+          "ratio": 0.995,
+          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
         },
-        "tiePx": 1.519,
+        "tiePx": 1.508,
         "slide": {
-          "px": 14.958,
-          "onAnchorPx": 2.432
+          "px": 14.536,
+          "onAnchorPx": 2.333
         },
         "exposed": {
-          "hiddenPx": 1505,
-          "noTurnPx2": 336,
-          "turningPx2": 510
+          "hiddenPx": 1469,
+          "noTurnPx2": 309,
+          "turningPx2": 481
         },
         "rigidPx": 0.296,
         "tip": [
           {
             "param": "ParamAngleX",
             "fromBare": [
-              55.496,
-              31.619
+              55.636,
+              31.756
             ],
-            "travel": 143.113
+            "travel": 143.391
           },
           {
             "param": "ParamAngleY",
             "fromBare": [
-              42.249,
-              24.478
+              42.253,
+              24.485
             ],
-            "travel": 66.723
+            "travel": 66.733
           },
           {
             "param": "ParamAngleZ",
             "fromBare": [
-              0.001,
-              0.001
+              0.223,
+              0.223
             ],
-            "travel": 164.194
+            "travel": 163.749
           },
           {
             "param": "ParamHairSwayX",

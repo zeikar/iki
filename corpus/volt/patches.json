@@ -12,9 +12,9 @@
       },
       "by": {
         "dx": 0,
-        "dy": 0.013
+        "dy": 0.0149
       },
-      "falloff": 0.135,
+      "falloff": 0.1547,
       "why": "Let the lock under the pin nod as one strand. Bring its outer edge with the inner strands so the pin can turn with it without stretching."
     },
     {
@@ -29,9 +29,9 @@
       },
       "by": {
         "dx": 0,
-        "dy": -0.009
+        "dy": -0.0103
       },
-      "falloff": 0.135
+      "falloff": 0.1547
     }
   ]
 }
