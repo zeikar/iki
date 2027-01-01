@@ -15,7 +15,7 @@ Facts:
 ## Links
 
 - [README](https://github.com/zeikar/iki#readme): what it is, the three ways in, and how to play a model in a page
-- [Live2D alternatives compared](https://zeikar.dev/iki/live2d-alternative/): Live2D Cubism, Inochi2D, Spine and Iki side by side
+- [Live2D alternatives compared](https://zeikar.dev/iki/live2d-alternative/): Live2D Cubism, Inochi2D, Spine and Iki side by side, and which are free, open source or paid
 - [Playground](https://zeikar.dev/iki/playground/): drive sample characters with sliders
 - [Editor](https://zeikar.dev/iki/editor/): auto-rig PNG or PSD layers in the browser
 - [@ikijs/engine on npm](https://www.npmjs.com/package/@ikijs/engine)
