@@ -65,6 +65,33 @@ describe("parseIkiModel — happy path", () => {
   });
 });
 
+describe("requires", () => {
+  it("refuses a model that needs a feature this version does not know, before any other fault", () => {
+    const needs = { ...validModel(), requires: ["jelly"] };
+    const message =
+      'requires[0] "jelly" is a feature this version of Iki does not know; update @ikijs/format and @ikijs/engine to open this model';
+    expect(() => parseIkiModel(needs)).toThrow(new IkiFormatError(message));
+    expect(() => parseIkiModel({ ...needs, deformers: "jelly" })).toThrow(
+      new IkiFormatError(message),
+    );
+  });
+
+  it.each([
+    ["not a list", "jelly", "requires must be an array"],
+    ["a name that is no string", [1], "requires[0]"],
+    ["a blank name", [" "], "requires[0]"],
+  ])("refuses %s", (_, requires, message) => {
+    expect(() => parseIkiModel({ ...validModel(), requires })).toThrow(message);
+  });
+
+  it("opens a model that needs none, and adds no key to one that says nothing", () => {
+    expect(parseIkiModel({ ...validModel(), requires: [] }).requires).toEqual(
+      [],
+    );
+    expect(parseIkiModel(validModel())).not.toHaveProperty("requires");
+  });
+});
+
 describe("generator", () => {
   it("keeps a model's generator, the optional labels only where given, and drops other keys", () => {
     const tool = "@ikijs/mcp@0.39.0";

@@ -1179,6 +1179,28 @@ export function parseIkiMeta(input: unknown, path = "meta"): IkiMeta {
 }
 
 /**
+ * The names a model's `requires` may hold (see {@link IkiModel.requires}). A
+ * field added from here on gets a name here when a reader that dropped it would
+ * draw the model wrong, and what writes the field lists the name.
+ */
+const KNOWN_FEATURES: ReadonlySet<string> = new Set();
+
+function parseRequires(input: unknown): string[] {
+  if (!Array.isArray(input)) {
+    throw new IkiFormatError("requires must be an array");
+  }
+  return input.map((value, i) => {
+    const feature = label(value, `requires[${i}]`);
+    if (!KNOWN_FEATURES.has(feature)) {
+      throw new IkiFormatError(
+        `requires[${i}] "${feature}" is a feature this version of Iki does not know; update @ikijs/format and @ikijs/engine to open this model`,
+      );
+    }
+    return feature;
+  });
+}
+
+/**
  * Validate and normalize arbitrary input into an {@link IkiModel}.
  * Throws {@link IkiFormatError} with a path-qualified message on bad input.
  */
@@ -1191,6 +1213,10 @@ export function parseIkiModel(input: unknown): IkiModel {
       `unsupported version ${version}; expected ${IKI_FORMAT_VERSION}`,
     );
   }
+  // Before the rest: what a feature brings may fail a check below, with a
+  // message that does not name the cause.
+  const requires =
+    input.requires !== undefined ? parseRequires(input.requires) : undefined;
 
   if (!isObject(input.canvas)) {
     throw new IkiFormatError("canvas must be an object");
@@ -1652,6 +1678,7 @@ export function parseIkiModel(input: unknown): IkiModel {
 
   return {
     version,
+    ...(requires !== undefined ? { requires } : {}),
     name: str(input.name, "name"),
     ...(input.generator !== undefined
       ? { generator: parseIkiGenerator(input.generator) }

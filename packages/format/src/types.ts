@@ -512,6 +512,14 @@ export interface IkiMeta {
 export interface IkiModel {
   /** Format version; see {@link IKI_FORMAT_VERSION}. */
   version: number;
+  /**
+   * The format features without which this model would be drawn wrong, by name.
+   * A reader refuses a model that names one it does not know, where it would
+   * drop an unknown field without a word. No feature has a name yet: every
+   * reader that knows this list knows all the fields there were before it. A
+   * reader from before 0.20.0 ignores the list.
+   */
+  requires?: string[];
   name: string;
   /** What generated the model; absent on one written by hand or by a host
    *  that does not say. A model keeps it through a load and a save. */
