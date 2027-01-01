@@ -240,8 +240,12 @@ not capped at half the clip.
 Each `update(now)` runs in a fixed order: `IdleMotion`, then the active loop,
 the host gaze and the one-shot over them, then expressions, then physics and
 chains. Physics
-reads the head the stages before it just wrote, and owns its outputs: a clip or
-expression that writes one is overwritten in the same update. The host writes
+reads the head the stages before it just wrote. A clip or a loop may key a
+physics output (a gust through the hair): its keys go over the
+value physics gives that output, fading in from it and back to it, and the
+spring runs on underneath, so it takes over again in motion. An output the clip
+does not key stays on its spring. An expression that writes a physics output is
+overwritten in the same update. The host writes
 the signals it owns (lip-sync, brows and arms it drives itself) after
 `update()`, and the last write wins: an expression that opens the mouth writes
 `MouthOpen` on every update, so lip-sync written before `update()` would be
@@ -252,7 +256,8 @@ axes the active loop leaves to the idle.
 
 A clip or expression composes over a base, never over a parameter's current
 value. The base is what an earlier stage wrote in the same update, else the
-resting value `clamp(default, min, max)`. So an `add` cannot accumulate across
+resting value `clamp(default, min, max)`; under a clip, a physics output's base
+is the value physics gives it. So an `add` cannot accumulate across
 frames, a `multiply` on `EyeOpen` keeps the blink, and a parameter nothing
 else writes rests at its default once the expressions let go of it (a stop, or
 a replace by one that doesn't drive it) or a one-shot ends.

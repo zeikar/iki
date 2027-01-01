@@ -156,6 +156,10 @@ interface Slot {
  *   the frame's base value and its own curves with its fade-in and fade-out;
  *   a new `play` replaces the running clip and fades in from its last output.
  *
+ * A curve on a physics output composes the same way over a base the frame does
+ * not have yet: what the spring or chain gives it this update. It waits for
+ * {@link overPhysics}.
+ *
  * IkiMotion steps it once per update; this class has no timers, rAF, DOM, or
  * Date.now.
  */
@@ -168,6 +172,14 @@ export class ClipPlayer {
   private readonly motions: Record<string, IkiMotionClip[]>;
   private readonly loops: Record<string, IkiMotionClip[]>;
   private readonly params: Map<string, IkiParameter>;
+  private readonly physicsIds: ReadonlySet<string>;
+  /**
+   * Per physics output the stages write this update, its value as a function
+   * of its base, the value physics gives it. Kept until the next
+   * {@link applyLoop}, so a dropped frame, on which physics re-emits and the
+   * stages do not run, gives the same value again.
+   */
+  private readonly pending = new Map<string, (physics: number) => number>();
   /** Key slopes of every `"smooth"` curve; a linear curve has no entry. */
   private readonly slopes: Map<IkiMotionCurve, readonly number[]>;
 
@@ -204,10 +216,12 @@ export class ClipPlayer {
     motions: Record<string, IkiMotionClip[]> | undefined,
     loops: Record<string, IkiMotionClip[]> | undefined,
     parameters: IkiParameter[],
+    physicsIds: Iterable<string> = [],
   ) {
     this.motions = motions ?? {};
     this.loops = loops ?? {};
     this.params = new Map(parameters.map((p) => [p.id, p]));
+    this.physicsIds = new Set(physicsIds);
     // Own-property checks throughout: a group named after an Object.prototype
     // member ("toString") is not declared.
     this.loopIds = new Map(
@@ -302,13 +316,26 @@ export class ClipPlayer {
   }
 
   /**
+   * What goes on screen for physics output `id`, which physics puts at
+   * `value`: that value under the stages' curves on it, or as it is when they
+   * have none. For the caller to run each physics write through, after both
+   * stages have applied. The curves go over the value clamped as the store
+   * shows it, so a fade from a spring past its range starts at once.
+   */
+  overPhysics(id: string, value: number): number {
+    const over = this.pending.get(id);
+    return over ? over(this.displayed(id, value)) : value;
+  }
+
+  /**
    * Advance `dtS` seconds and write into `frame`: the active loop layer, then
    * the one-shot slot over it.
    *
    * `frame` holds what earlier stages wrote this update. An id's base is its
    * frame value, else `rest(id)` — the parameter's resting value,
    * `clamp(default, min, max)`. The base is never the store's current value,
-   * so a clip cannot accumulate across frames.
+   * so a clip cannot accumulate across frames. A physics output is not written
+   * into `frame`; see {@link overPhysics}.
    */
   apply(
     dtS: number,
@@ -329,7 +356,8 @@ export class ClipPlayer {
    * - the frozen pose is this stage's own last writes (`held`), so a one-shot
    *   or expression running at the switch is not in it, plus, for each head or
    *   gaze id the entering loop animates and the stage does not hold, the
-   *   frame's value for it after the last apply (`headAfterStage`);
+   *   frame's value for it after the last apply (`headAfterStage`), unless
+   *   physics writes it: that one fades in from physics, as an id not frozen;
    * - a frozen id in the entering curve set moves to its sample; one outside
    *   it is handed back and moves to the frame's base, which for a head or
    *   gaze id is the procedural idle's live value. It gets one last write at
@@ -347,6 +375,7 @@ export class ClipPlayer {
     frame: Map<string, number>,
     rest: (id: string) => number,
   ): boolean {
+    this.pending.clear();
     let switched = false;
     if (this.applied === undefined) {
       this.enter(this.requested);
@@ -364,26 +393,24 @@ export class ClipPlayer {
     if (fade) {
       for (const [id, from] of fade.frozen) {
         if (this.appliedIds.has(id)) continue;
-        const value = blend(landed, w, from, frame.get(id) ?? rest(id));
-        frame.set(id, value);
-        if (landed) this.held.delete(id);
-        else this.held.set(id, value);
+        this.write(id, frame, rest, (base) => {
+          const value = blend(landed, w, from, base);
+          if (landed) this.held.delete(id);
+          else this.held.set(id, value);
+          return value;
+        });
       }
     }
     if (this.loopClips.length > 0) {
       for (const curve of this.loopClips[this.loopIndex].curves) {
         const id = curve.parameter;
         const sample = this.sample(curve, this.loopTime);
-        const value = fade
-          ? blend(
-              landed,
-              w,
-              fade.frozen.get(id) ?? frame.get(id) ?? rest(id),
-              sample,
-            )
-          : sample;
-        frame.set(id, value);
-        this.held.set(id, value);
+        const from = fade?.frozen.get(id);
+        this.write(id, frame, rest, (base) => {
+          const value = blend(landed, w, from ?? base, sample);
+          this.held.set(id, value);
+          return value;
+        });
       }
     }
     if (landed) this.fade = undefined;
@@ -402,6 +429,25 @@ export class ClipPlayer {
     rest: (id: string) => number,
   ): void {
     if (this.slot) this.applySlot(this.slot, dtS, frame, rest);
+  }
+
+  /**
+   * Put `over(base)` on `id`, the base being what an earlier stage left there
+   * this update, else rest. For a physics output that is physics' value with
+   * any earlier stage over it, so it waits in {@link pending}.
+   */
+  private write(
+    id: string,
+    frame: Map<string, number>,
+    rest: (id: string) => number,
+    over: (base: number) => number,
+  ): void {
+    if (!this.physicsIds.has(id)) {
+      frame.set(id, over(frame.get(id) ?? rest(id)));
+      return;
+    }
+    const under = this.pending.get(id);
+    this.pending.set(id, under ? (value) => over(under(value)) : over);
   }
 
   /** The curve parameters of loop `group`; none for the procedural idle. */
@@ -430,7 +476,11 @@ export class ClipPlayer {
   ): void {
     const frozen = new Map(this.held);
     for (const id of this.idsOf(entering)) {
-      if (HEAD_AND_GAZE.has(id) && !frozen.has(id)) {
+      if (
+        HEAD_AND_GAZE.has(id) &&
+        !frozen.has(id) &&
+        !this.physicsIds.has(id)
+      ) {
         frozen.set(id, this.headAfterStage.get(id) ?? rest(id));
       }
     }
@@ -479,8 +529,6 @@ export class ClipPlayer {
     rest: (id: string) => number,
   ): void {
     const { clip, from } = slot;
-    // What earlier stages (and the Idle layer) wrote this update, else rest.
-    const base = (id: string): number => frame.get(id) ?? rest(id);
     slot.t += dtS;
 
     if (slot.t >= clip.duration) {
@@ -489,7 +537,7 @@ export class ClipPlayer {
       // of holding the clip's final value.
       const ids = new Set(clip.curves.map((curve) => curve.parameter));
       for (const id of from.keys()) ids.add(id);
-      for (const id of ids) frame.set(id, base(id));
+      for (const id of ids) this.write(id, frame, rest, (base) => base);
       this.slot = undefined;
       return;
     }
@@ -499,16 +547,21 @@ export class ClipPlayer {
     const { wIn, wOut } = fadeWeights(clip, slot.t);
     const last = new Map<string, number>();
     const write = (id: string, sample: number | undefined): void => {
-      const b = base(id);
-      const f = from.get(id) ?? b;
-      const value = lerp(b, lerp(f, sample ?? b, wIn), wOut);
-      frame.set(id, value);
-      last.set(id, this.displayed(id, value));
+      this.write(id, frame, rest, (base) => {
+        const old = from.get(id) ?? base;
+        const value = lerp(base, lerp(old, sample ?? base, wIn), wOut);
+        last.set(id, this.displayed(id, value));
+        return value;
+      });
     };
     for (const curve of clip.curves) {
       write(curve.parameter, this.sample(curve, slot.t));
     }
-    for (const id of from.keys()) if (!last.has(id)) write(id, undefined);
+    for (const id of from.keys()) {
+      if (!clip.curves.some((curve) => curve.parameter === id)) {
+        write(id, undefined);
+      }
+    }
     slot.last = last;
 
     // From here on every value equals the no-`from` value, to rounding, and an
@@ -523,10 +576,11 @@ export class ClipPlayer {
   }
 
   /**
-   * The clip stage's output for an id, clamped to the parameter's range as
-   * the store clamps every write. A replacing clip fades in from this, not
-   * the raw value — a curve past the max would otherwise sit still on screen
-   * until the fade got back inside the range.
+   * A value for an id, the clip stage's output or physics', clamped to the
+   * parameter's range as the store clamps every write. A replacing clip fades
+   * in from this, and a clip over a physics output from physics' own, not the
+   * raw value — one past the max would otherwise sit still on screen until the
+   * fade got back inside the range.
    */
   private displayed(id: string, value: number): number {
     const param = this.params.get(id);

@@ -190,6 +190,7 @@ The idle, the default expressions and a custom part's `occlusion` never read
 the parameter and the idle never writes it. A host sets it (the playground
 shows a slider under the name given), and the player clamps the value to the
 declared range. A spring of the file writes it on every update, over a host's
-earlier write; a host's write after the update shows until the next one. An
-expression, a motion or a loop of `animations.json` (`extra-animations.md`)
-may write a parameter no spring drives.
+earlier write; a host's write after the update shows until the next one. A
+motion or a loop of `animations.json` (`extra-animations.md`) may write the
+parameter, over its spring's value too, and an expression one no spring
+drives.

@@ -163,7 +163,8 @@ class HostGaze {
  * value: an id's base is the value an earlier stage put in this update's
  * frame (for the one-shot: the procedural idle and the active loop; for an
  * expression: those and the one-shot), else its resting value
- * `clamp(default, min, max)`. So an `add` on a brow cannot accumulate across
+ * `clamp(default, min, max)`; under a clip, a physics output's base is the
+ * value physics gives it. So an `add` on a brow cannot accumulate across
  * frames, and an expression composes with the blink and a clip-driven head.
  * When an expression's stop completes or a one-shot ends, the ids it drove
  * are written once more at base and then dropped; so are the ids only a
@@ -239,7 +240,22 @@ export class IkiMotion {
     this.sink = sink;
     this.rest = (id) => restPose.get(id);
     this.hostGaze = new HostGaze(this.rest);
-    this.clips = new ClipPlayer(model.motions, model.loops, model.parameters);
+    // A clip's keys on a physics output go over what physics writes there. The
+    // spring steps on underneath, so it is in motion when the clip lets go.
+    const physicsSink = (id: string, value: number): void =>
+      sink(id, this.clips.overPhysics(id, value));
+    this.physics = new PhysicsMotion(rigs, model.parameters, read, physicsSink);
+    this.chains = new HairChainMotion(
+      chains,
+      model.parameters,
+      model.deformers ?? [],
+      read,
+      physicsSink,
+    );
+    this.clips = new ClipPlayer(model.motions, model.loops, model.parameters, [
+      ...this.physics.drivenParameterIds,
+      ...this.chains.drivenParameterIds,
+    ]);
     this.expressions = new ExpressionPlayer(
       model.expressions,
       model.parameters,
@@ -251,14 +267,6 @@ export class IkiMotion {
         if (!this.clips.loopOwns(id)) this.frame.set(id, value);
       },
       { parameters: model.parameters },
-    );
-    this.physics = new PhysicsMotion(rigs, model.parameters, read, sink);
-    this.chains = new HairChainMotion(
-      chains,
-      model.parameters,
-      model.deformers ?? [],
-      read,
-      sink,
     );
     this.drivenParameterIds = [
       ...new Set([
@@ -387,8 +395,10 @@ export class IkiMotion {
    * 5. Physics, then chains. They read their inputs through `read`, so the
    *    springs lag the head this update put on screen (idle sway or loops),
    *    and a chain resolves its anchor from that same pose (which may include
-   *    a physics output). Physics outputs are physics-owned: a clip or
-   *    expression that writes one is overwritten here.
+   *    a physics output). A clip's or loop's curve on a physics output goes
+   *    over the value physics gives it, with the clip's or the loop switch's
+   *    fades; the spring steps on underneath, so it is in motion when it takes
+   *    over again. An expression that writes one is overwritten here.
    *
    * The host writes the signals it owns (lip-sync MouthOpen, brows it drives
    * itself, arms it poses itself) AFTER update(); the last write wins. That is

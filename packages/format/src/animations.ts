@@ -74,7 +74,8 @@ export type IkiMotionInterpolation = "linear" | "smooth";
 /**
  * One animated parameter of an {@link IkiMotionClip}. Before the first key the
  * value holds at the first key's value; after the last key it holds at the
- * last key's value.
+ * last key's value. On a physics output the keys go over the value the spring
+ * or chain gives it while the clip plays.
  */
 export interface IkiMotionCurve {
   /** A declared parameter id; at most once per clip. */

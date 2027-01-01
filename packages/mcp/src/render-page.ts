@@ -150,11 +150,12 @@ window.__ikiRender = {
     }
     const p = player;
     resetParameters(p);
-    // The idle, clips and expressions flush through the one sink; only the
-    // physics outputs get through, so the hair moves and nothing else does.
+    // The idle flushes through the one sink; only the physics outputs get
+    // through, so the hair moves and nothing else does. Without the loops: a
+    // loops.Idle that keys a physics output would show in place of its spring.
     const outputs = new Set(spec.physicsOutputs);
     const motion = new IkiMotion(
-      loaded,
+      { ...loaded, loops: undefined },
       (id) => p.getParameter(id),
       (id, value) => {
         if (outputs.has(id)) p.setParameter(id, value);

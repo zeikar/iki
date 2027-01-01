@@ -152,6 +152,38 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
       expect(sheet.height!).toBeLessThanOrEqual(2000);
     }, 120_000);
 
+    it("shows the spring where the model's Idle loop keys its output", async () => {
+      const { modelPath } = await rigged();
+      const m = JSON.parse(fs.readFileSync(modelPath, "utf8"));
+      m.loops = {
+        ...m.loops,
+        Idle: [
+          {
+            description: "hair held aside",
+            duration: 1,
+            curves: [{ parameter: "ParamHairSwayX", keys: [[0, 15]] }],
+          },
+        ],
+      };
+      const dir = tmpDir();
+      const heldPath = path.join(dir, "held.iki");
+      fs.writeFileSync(heldPath, JSON.stringify(m));
+      const { sweep } = await sweepOk({
+        modelPath: heldPath,
+        outDir: dir,
+        poses: [{ name: "rest", values: {} }],
+        sweep: SWEEP,
+      });
+      const { frames } = JSON.parse(fs.readFileSync(sweep.manifest, "utf8"));
+      const sway = frames.map(
+        (f: { values: Record<string, number> }) => f.values.ParamHairSwayX,
+      );
+      // At rest through the warm-up, then behind the turn.
+      expect(sway[0]).toBeCloseTo(0, 1);
+      expect(Math.min(...sway)).toBeLessThan(-0.1);
+      expect(Math.max(...sway)).toBeGreaterThan(0.1);
+    }, 120_000);
+
     it("renders the same model twice to the same bytes, the unchanged A/B pair", async () => {
       const { modelPath } = await rigged();
       const input = {

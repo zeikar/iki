@@ -273,7 +273,7 @@ describe("the editor's own refusals", () => {
     );
   });
 
-  it("refuses a physics output in a term, a motion curve and a loop curve", () => {
+  it("refuses a physics output in a term, and takes one in a motion or a loop curve", () => {
     const springs = {
       extraParameters: [ear, lift],
       extraPhysics: [liftSpring],
@@ -293,18 +293,10 @@ describe("the editor's own refusals", () => {
           `extraExpressions[0].parameters[0].parameter "${parameter}"`,
         ),
       ).toContain(writer);
-      expect(
-        refused(
-          { ...springs, extraMotions: { Sway: [clip(parameter)] } },
-          `extraMotions["Sway"][0].curves[0].parameter "${parameter}"`,
-        ),
-      ).toContain(writer);
-      expect(
-        refused(
-          { ...springs, extraLoops: { Sway: [clip(parameter)] } },
-          `extraLoops["Sway"][0].curves[0].parameter "${parameter}"`,
-        ),
-      ).toContain(writer);
+      const sway = { Sway: [clip(parameter)] };
+      const model = rig({ ...springs, extraMotions: sway, extraLoops: sway });
+      expect(model.motions!.Sway).toEqual(sway.Sway);
+      expect(model.loops!.Sway).toEqual(sway.Sway);
     }
   });
 

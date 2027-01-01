@@ -103,11 +103,19 @@ curve may name, a loop's own rules); this file does not restate them.
 - **A motion group is replaced whole.** An entry named `Nod` replaces every
   clip of the default `Nod`; a motion of the character's own takes a name of
   its own unless the default itself is wrong for this character.
-- **A pose on its own parameter.** A pose an expression or a motion sets goes
+- **A pose on its own parameter.** A pose an expression sets goes
   on a parameter no spring writes: a part a spring also swings (ears on a lag)
   takes its pose on a parameter of its own beside the spring's
-  (`extra-channels.md`), baked on the same part. A term or a curve on the
-  spring's output would never show.
+  (`extra-channels.md`), baked on the same part. A term on the
+  spring's output would never show. A motion's pose goes there too when the
+  spring should go on swinging the part under it.
+- **Hair a motion moves itself.** A motion or a loop may key a spring's output
+  (`ParamHairSwayX` in a gust of wind), which holds the spring off that
+  parameter while it plays, so key it all the way through, as the hair should
+  move. A loop holds it for as long as it is active: on `Idle` the hair would
+  never answer the head again. Needs `@ikijs/mcp` 0.71.0; an older server
+  refuses the curve (`INVALID: … is the output of …`), and a host's
+  `@ikijs/engine` before 0.18.0 plays the clip with the spring's hair.
 - **A quick one-shot sets its own fades.** A clip without `fadeIn` fades in
   over the format's default, capped at half the clip, and a peak inside that
   time plays scaled down: an ear flick keyed to 1 at 0.12 s of a 0.6 s clip

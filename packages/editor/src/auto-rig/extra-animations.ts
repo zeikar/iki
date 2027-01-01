@@ -6,8 +6,8 @@
  * runs through `parseIkiModel` on a minimal model (the rig's declared
  * parameters, no parts), and a refusal at that field's path is rethrown at
  * the input's. Only what the format does not say is checked here: a key it
- * would drop without a word, a parameter physics writes, an eye set's term or curve, a hole in an array,
- * and an expression's id against the rig's.
+ * would drop without a word, a term on a parameter physics writes, an eye set's term or curve, a hole in an
+ * array, and an expression's id against the rig's.
  */
 
 import {
@@ -108,13 +108,13 @@ function noHoles(list: unknown, at: string): void {
   }
 }
 
-/** A parameter a term or a curve may not name: physics writes it after every
- *  expression and clip, so the value would never show. */
+/** A parameter a term may not name: physics writes it after every expression,
+ *  so the value would never show. A curve may: a clip's keys go over physics. */
 function checkWritten(at: string, parameter: string, rig: AnimationRig): void {
   const writer = rig.physicsWriters.get(parameter);
   if (writer !== undefined) {
     throw new ExtraAnimationError(
-      `${at}.parameter "${parameter}" is the output of ${writer}: physics writes it after every expression and clip, so this value would never show`,
+      `${at}.parameter "${parameter}" is the output of ${writer}: physics writes it after every expression, so this value would never show`,
     );
   }
 }
@@ -233,7 +233,6 @@ export function checkExtraClips(
         const where = `${at}.curves[${c}]`;
         checkedKeys(where, curve, CURVE_KEYS, ExtraAnimationError);
         const parameter = parsed[group][k].curves[c].parameter;
-        checkWritten(where, parameter, rig);
         if (rig.eyeSetParameters.has(parameter)) {
           throw new ExtraAnimationError(
             `${where}.parameter "${parameter}" is an eye set's parameter: the rig writes it, and a clip that holds it would keep a second pair of eyes drawn, so name the expression in eyeSets`,

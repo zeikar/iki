@@ -9,8 +9,9 @@ import type {
 } from "@ikijs/format";
 import { DEFAULT_LOOP, StandardParameter } from "@ikijs/format";
 import { IdleMotion, IkiMotion, ParameterStore } from "@ikijs/engine";
+import { fadeWeights } from "../src/clip-player";
 import { MAX_DT_MS } from "../src/frame-clock";
-import { smoothstep } from "../src/math";
+import { clamp, lerp, smoothstep } from "../src/math";
 
 // --- Fixture ------------------------------------------------------------------
 
@@ -963,6 +964,253 @@ describe("IkiMotion setLoop", () => {
     const a = dropped.run(5);
     const b = control.run(5);
     expectSame(a, b, IDLE_IDS);
+  });
+});
+
+describe("IkiMotion clip on a physics output", () => {
+  const HAIR = 12;
+  const LOCK = -25;
+
+  /** The head's ramp on AngleX, the rig's input and the chain's anchor, with `curves` beside it. */
+  function swing(curves: IkiMotionClip["curves"] = []): IkiMotionClip {
+    const head = ramp(StandardParameter.AngleX, -20, 20, 1);
+    return {
+      ...head,
+      fadeIn: 0.25,
+      fadeOut: 0.25,
+      curves: [...head.curves, ...curves],
+    };
+  }
+
+  const KEYED: IkiMotionClip["curves"] = [
+    { parameter: RIG_OUT, keys: [[0, HAIR]] },
+    { parameter: SEG0_OUT, keys: [[0, LOCK]] },
+  ];
+
+  /** A rig and a chain off a head only the clips move (the Idle loop holds it at 0). */
+  function swayModel(overrides: Partial<IkiModel>): IkiModel {
+    return model({
+      deformers: [HEAD_DEFORMER],
+      physics: [RIG],
+      physicsChains: [CHAIN],
+      loops: { [DEFAULT_LOOP]: [clip(StandardParameter.AngleX, 0)] },
+      ...overrides,
+    });
+  }
+
+  it("plays its keys, faded against the live physics, and hands back to a spring that never stopped", () => {
+    const keyed = clocked(swayModel({ motions: { Swing: [swing(KEYED)] } }));
+    const free = clocked(swayModel({ motions: { Swing: [swing()] } }));
+    for (const h of [keyed, free]) {
+      h.run(5);
+      h.motion.playMotion("Swing", 0);
+    }
+    const a = keyed.run(90);
+    const b = free.run(90);
+    for (const [id, key] of [
+      [RIG_OUT, HAIR],
+      [SEG0_OUT, LOCK],
+    ] as const) {
+      // As the store shows them: the chain swings past its range here.
+      const { min, max } = PARAMS.find((p) => p.id === id)!;
+      const shown = (v: number) => clamp(v, min, max);
+      const raw = valuesOf(b, id).map(shown);
+      // The spring has somewhere to be, so a blend against rest would show.
+      expect(Math.max(...raw.map(Math.abs))).toBeGreaterThan(1);
+      valuesOf(a, id).forEach((value, i) => {
+        const t = ((i + 1) * FRAME_MS) / 1000;
+        const { wIn, wOut } = fadeWeights(swing(), t);
+        expect(shown(value), `${id} at ${t}`).toBeCloseTo(
+          t < 1 ? lerp(raw[i], key, wIn * wOut) : raw[i],
+          10,
+        );
+      });
+    }
+  });
+
+  it("a replacing clip fades in from the keyed value, and one that leaves the output alone fades it to physics", () => {
+    const h = clocked(
+      swayModel({
+        motions: {
+          Up: [clip(RIG_OUT, HAIR)],
+          Down: [{ ...clip(RIG_OUT, -HAIR), fadeIn: 0.25 }],
+          Look: [{ ...clip(StandardParameter.AngleY, 5), fadeIn: 0.25 }],
+        },
+      }),
+    );
+    const wIn = (i: number) => smoothstep(((i + 1) * FRAME_MS) / 250);
+    h.motion.playMotion("Up", 0);
+    h.run(10);
+    h.motion.playMotion("Down", 0);
+    valuesOf(h.run(20), RIG_OUT).forEach((value, i) =>
+      expect(value).toBeCloseTo(lerp(HAIR, -HAIR, wIn(i)), 10),
+    );
+    // The head is still, so physics alone is at 0.
+    h.motion.playMotion("Look", 0);
+    valuesOf(h.run(20), RIG_OUT).forEach((value, i) =>
+      expect(value).toBeCloseTo(lerp(-HAIR, 0, wIn(i)), 10),
+    );
+  });
+
+  it("a loop holds it, a one-shot goes over the loop, and leaving the loop fades back to physics", () => {
+    // The head is held still in both loops, so physics alone is at 0.
+    const windy: IkiMotionClip = {
+      ...clip(RIG_OUT, HAIR),
+      curves: [
+        { parameter: RIG_OUT, keys: [[0, HAIR]] },
+        { parameter: StandardParameter.AngleX, keys: [[0, 0]] },
+      ],
+    };
+    const h = clocked(
+      swayModel({
+        loops: {
+          [DEFAULT_LOOP]: [
+            { ...clip(StandardParameter.AngleX, 0), fadeIn: 0.25 },
+          ],
+          Windy: [{ ...windy, fadeIn: 0.25 }, windy],
+        },
+        motions: { Gust: [{ ...clip(RIG_OUT, -HAIR), fadeOut: 0.5 }] },
+      }),
+    );
+    const w = (i: number) => smoothstep(((i + 1) * FRAME_MS) / 250);
+    h.run(5);
+    h.motion.setLoop("Windy");
+    // 200 updates cross the seam between the two clips, which shows nothing.
+    valuesOf(h.run(200), RIG_OUT).forEach((value, i) =>
+      expect(value).toBeCloseTo(HAIR * w(i), 10),
+    );
+    h.motion.playMotion("Gust", 0);
+    valuesOf(h.run(70), RIG_OUT).forEach((value, i) => {
+      const t = ((i + 1) * FRAME_MS) / 1000;
+      const { wOut } = fadeWeights(
+        { ...clip(RIG_OUT, 0), fadeOut: 0.5 },
+        Math.min(t, 1),
+      );
+      expect(value).toBeCloseTo(lerp(HAIR, -HAIR, wOut), 10);
+    });
+    h.motion.setLoop(DEFAULT_LOOP);
+    const back = valuesOf(h.run(40), RIG_OUT);
+    expect(back[0]).toBeGreaterThan(0.9 * HAIR);
+    expect(largestStep(back)).toBeLessThan(0.15 * HAIR);
+    expect(back.at(-1)).toBe(0);
+  });
+
+  it("a chain anchored on the keyed output follows the keys", () => {
+    const anchored = (curves: IkiMotionClip["curves"]) =>
+      clocked(
+        swayModel({
+          deformers: [
+            {
+              ...HEAD_DEFORMER,
+              bindings: [
+                { parameter: RIG_OUT, channel: "rotate", from: -60, to: 60 },
+              ],
+            } as IkiDeformer,
+          ],
+          motions: {
+            Swing: [{ ...clip(StandardParameter.AngleY, 5), curves }],
+          },
+        }),
+      );
+    const keyed = anchored([KEYED[0]]);
+    const free = anchored([
+      { parameter: StandardParameter.AngleY, keys: [[0, 5]] },
+    ]);
+    const [a, b] = [keyed, free].map((h) => {
+      h.run(2);
+      h.motion.playMotion("Swing", 0);
+      return valuesOf(h.run(40), SEG0_OUT).at(-1)!;
+    });
+    expect(Math.abs(a - b)).toBeGreaterThan(5);
+  });
+
+  it("fades in from the range's end where the spring is past it", () => {
+    const h = clocked(
+      swayModel({
+        physics: [{ ...RIG, output: { parameter: RIG_OUT, scale: 60 } }],
+        loops: { [DEFAULT_LOOP]: [clip(StandardParameter.AngleX, 30)] },
+        motions: { Calm: [{ ...clip(RIG_OUT, 0), fadeIn: 0.25 }] },
+      }),
+    );
+    // The spring is at 60, the store holds the output at its max, 20.
+    h.run(5);
+    expect(h.store.get(RIG_OUT)).toBe(20);
+    h.motion.playMotion("Calm", 0);
+    valuesOf(h.run(15), RIG_OUT).forEach((value, i) =>
+      expect(value).toBeCloseTo(
+        lerp(20, 0, smoothstep(((i + 1) * FRAME_MS) / 250)),
+        10,
+      ),
+    );
+  });
+
+  it("a dropped frame writes the same value again", () => {
+    const h = clocked(swayModel({ motions: { Swing: [swing(KEYED)] } }));
+    h.motion.playMotion("Swing", 0);
+    const before = h.run(8).at(-1)!;
+    const dropped = h.step(NaN);
+    for (const id of [RIG_OUT, SEG0_OUT]) {
+      expect(only(dropped, id)).toBe(only(before, id));
+    }
+  });
+
+  it("a loop entering on a head angle a spring writes fades from the spring, not from the idle", () => {
+    const h = clocked(
+      model({
+        physics: [
+          {
+            ...RIG,
+            output: { parameter: StandardParameter.AngleZ, scale: 30 },
+          },
+        ],
+        loops: {
+          [DEFAULT_LOOP]: [clip(StandardParameter.AngleX, 30)],
+          Tilted: [
+            {
+              ...clip(StandardParameter.AngleX, 30),
+              fadeIn: 0.25,
+              curves: [
+                { parameter: StandardParameter.AngleX, keys: [[0, 30]] },
+                { parameter: StandardParameter.AngleZ, keys: [[0, 25]] },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    // The idle writes the angle too, ahead of the spring: what shows is the last write.
+    const shown = (count: number) =>
+      h
+        .run(count)
+        .map(
+          (writes) =>
+            writes.filter(([id]) => id === StandardParameter.AngleZ).at(-1)![1],
+        );
+    expect(shown(300).at(-1)).toBeCloseTo(30, 3);
+    h.motion.setLoop("Tilted");
+    const values = shown(30);
+    expect(Math.min(...values)).toBeGreaterThan(24.99);
+    expect(values.at(-1)).toBe(25);
+  });
+
+  it("an expression on one still loses to physics", () => {
+    const h = clocked(
+      swayModel({
+        expressions: [
+          expression(
+            "windswept",
+            [{ parameter: RIG_OUT, value: HAIR, blend: "overwrite" }],
+            CUT,
+          ),
+        ],
+      }),
+    );
+    h.motion.playExpression("windswept");
+    const writes = h.run(5).at(-1)!;
+    expect(writes.filter(([id]) => id === RIG_OUT).at(-1)).toEqual([
+      RIG_OUT,
+      0,
+    ]);
   });
 });
 

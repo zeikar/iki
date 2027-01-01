@@ -385,8 +385,9 @@ export function generateIkiFromLayerSet(
           new Set(extraParameters.map((p) => p.id)),
           physics ?? [],
         );
-  // Once every parameter and spring is known and before any rigging: a term or
-  // curve names a declared parameter no spring writes. Absent runs nothing.
+  // Once every parameter and spring is known and before any rigging: a term
+  // names a declared parameter no spring writes, a curve any declared one.
+  // Absent runs nothing.
   const animationRig = {
     canvas,
     parameters,

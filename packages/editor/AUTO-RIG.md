@@ -1706,7 +1706,8 @@ non-empty, unique parameter id with finite numbers.
   value, or a spring of `extraPhysics` does, every update; the motion driver
   writes only the ids it drives, so a host's write holds until a spring
   overwrites it, and the store clamps it to the declared range. An extra
-  expression, motion or loop may write one no spring drives (`Extra
+  motion or loop may write one, over a spring's value too, and an extra
+  expression one no spring drives (`Extra
 expressions, motions and loops`).
 
 ## Extra physics
@@ -1805,7 +1806,8 @@ generically.
   -0.70.
 - **Who writes the parameter, and what moves its input** — `IkiMotion.update`
   flushes the idle, the loop, the one-shot and the expression, then physics,
-  which writes every output on every update. The idle writes standard ids only
+  which writes every output on every update, under a clip's or a loop's keys
+  on it where they play. The idle writes standard ids only
   and the default animations are filtered to ids the rig declares by name, so
   none writes a declared parameter. A host's write before `update` is
   overwritten in that update; one after `update` shows until the next update
@@ -1971,16 +1973,19 @@ non-empty, unique expression id and any non-empty group name, and
   format does not define, which it would drop without a word (an entry: `id`,
   `description`, `parameters`; a term: `parameter`, `value`, `blend`; a clip:
   `description`, `duration`, `fadeIn`, `fadeOut`, `curves`; a curve:
-  `parameter`, `keys`, `interpolation`); a term or a curve on a physics
+  `parameter`, `keys`, `interpolation`); a term on a physics
   output, a rig spring's (named by its id) or `extraPhysics[j]`'s; a term on a
   parameter one of the model's eye sets declares, or a curve on one (the rig
   writes that term, and a loop that holds the parameter would keep a second
   pair of eyes drawn after the fade: name the expression in `eyeSets`); a hole
   in a term, clip, curve or key array (serializing would turn it into `null`).
-- **Why a physics output is refused** — `IkiMotion.update` flushes the idle,
-  the loop, the one-shot and the expression, then physics, which writes every
-  output on every update, so a term or a curve on one would never show.
-- **What they may move** — any declared parameter no spring writes: a channel
+- **Why a term on a physics output is refused** — `IkiMotion.update` flushes
+  the idle, the loop, the one-shot and the expression, then physics, which
+  writes every output on every update, so a term on one would never show. A
+  curve on one is taken: the engine puts a clip's keys over the value physics
+  gives the output, with the clip's fades, and the spring runs on underneath.
+- **What they may move** — a curve any declared parameter, a term one no
+  spring writes: a channel
   of `extraParameters` (an ear's pose a motion flicks) or a rig parameter, the
   ones the idle leaves still among them (`ParamBodyAngleX`, `ParamBodyAngleZ`),
   so a spring fed by one of those moves while such an animation plays.
