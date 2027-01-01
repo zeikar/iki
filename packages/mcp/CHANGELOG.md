@@ -1,5 +1,14 @@
 # @ikijs/mcp
 
+## 0.70.2
+
+### Patch Changes
+
+- d11f4ba: `render_poses` still fails on a lost WebGL context now that the engine recovers from one, so a shot taken before the model is drawn again is never returned as a good one.
+- Updated dependencies [736510e]
+  - @ikijs/format@0.20.0
+  - @ikijs/editor@0.63.3
+
 ## 0.70.1
 
 ### Patch Changes
