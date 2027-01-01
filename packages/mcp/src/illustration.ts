@@ -1003,6 +1003,9 @@ export function boxMask(size: CanvasSize, [x0, y0, x1, y1]: Box): Mask {
   return m;
 }
 
+// The masks below are a canvas each and a cut makes thousands, so these are
+// plain loops: a callback per pixel (`map`, `from`) took a third of a cut.
+
 /** Grow a mask by a Chebyshev radius `r` (a square), in two separable passes. */
 export function dilate(size: CanvasSize, m: Mask, r: number): Mask {
   const { width, height } = size;
@@ -1021,31 +1024,47 @@ export function dilate(size: CanvasSize, m: Mask, r: number): Mask {
       if (run - x <= r) t[row + x] = 1;
     }
   }
-  for (let x = 0; x < width; x++) {
-    let run = -Infinity;
-    for (let y = 0; y < height; y++) {
-      if (t[y * width + x]) run = y;
-      if (y - run <= r) o[y * width + x] = 1;
+  // Down and up the columns, all of them a row at a time.
+  const run = new Float64Array(width).fill(-Infinity);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (t[row + x]) run[x] = y;
+      if (y - run[x] <= r) o[row + x] = 1;
     }
-    run = Infinity;
-    for (let y = height - 1; y >= 0; y--) {
-      if (t[y * width + x]) run = y;
-      if (run - y <= r) o[y * width + x] = 1;
+  }
+  run.fill(Infinity);
+  for (let y = height - 1; y >= 0; y--) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (t[row + x]) run[x] = y;
+      if (run[x] - y <= r) o[row + x] = 1;
     }
   }
   return o;
 }
 
 function invert(m: Mask): Mask {
-  return m.map((v) => (v ? 0 : 1));
+  const o = new Uint8Array(m.length);
+  for (let i = 0; i < o.length; i++) o[i] = m[i] ? 0 : 1;
+  return o;
 }
 
-export const and = (a: Mask, b: Mask): Mask =>
-  a.map((v, i) => (v && b[i] ? 1 : 0));
-export const or = (a: Mask, b: Mask): Mask =>
-  a.map((v, i) => (v || b[i] ? 1 : 0));
-export const andNot = (a: Mask, b: Mask): Mask =>
-  a.map((v, i) => (v && !b[i] ? 1 : 0));
+export function and(a: Mask, b: Mask): Mask {
+  const o = new Uint8Array(a.length);
+  for (let i = 0; i < o.length; i++) o[i] = a[i] && b[i] ? 1 : 0;
+  return o;
+}
+export function or(a: Mask, b: Mask): Mask {
+  const o = new Uint8Array(a.length);
+  for (let i = 0; i < o.length; i++) o[i] = a[i] || b[i] ? 1 : 0;
+  return o;
+}
+export function andNot(a: Mask, b: Mask): Mask {
+  const o = new Uint8Array(a.length);
+  for (let i = 0; i < o.length; i++) o[i] = a[i] && !b[i] ? 1 : 0;
+  return o;
+}
 
 /** The number of on pixels. */
 export function count(m: ArrayLike<number>): number {

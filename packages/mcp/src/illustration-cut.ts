@@ -2743,9 +2743,10 @@ function coverage(
   size: CanvasSize,
   layer: LayerPaint,
 ): { box: Box | null; pixels: number } {
-  const on = Uint8Array.from(layer.alpha, (a) =>
-    Math.round(a * 255) > 0 ? 1 : 0,
-  );
+  const on = new Uint8Array(layer.alpha.length);
+  for (let i = 0; i < on.length; i++) {
+    on[i] = Math.round(layer.alpha[i] * 255) > 0 ? 1 : 0;
+  }
   return { box: maskBox(size, on), pixels: count(on) };
 }
 
