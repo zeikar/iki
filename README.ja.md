@@ -13,7 +13,7 @@
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ ライブデモ：Stella に会う](https://zeikar.dev/iki/playground/)** · **[ブラウザでサンプルをリギング](https://zeikar.dev/iki/editor/?sample)** · **[AI で作る](#make-a-character-with-ai)** · **[自分のページで使う](#play-a-model)**
+**[▶ ライブデモ：Stella に会う](https://zeikar.dev/iki/playground/?model=stella)** · **[ブラウザでサンプルをリギング](https://zeikar.dev/iki/editor/?sample)** · **[AI で作る](#make-a-character-with-ai)** · **[自分のページで使う](#play-a-model)**
 
 </div>
 
@@ -25,12 +25,12 @@
     <th colspan="3">Kuro</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=stella"><img src="./.github/assets/stella-picture.png" width="190" alt="ラベンダー色の髪でカーディガンを着た女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="同じイラストを Iki でリギングしたもの。辺りを見回し、話しながら体を揺らし、ウインクし、笑い、驚いて、目を閉じてぷいとそっぽを向き、ちらりとこちらを見て、最後は笑顔で機嫌を直します。" /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="黒髪で鈴付きの首輪をした猫耳の女の子の、完成した正面向きの絵。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=stella"><img src="./.github/assets/stella-rigged.webp" width="190" alt="同じイラストを Iki でリギングしたもの。辺りを見回し、話しながら体を揺らし、ウインクし、笑い、驚いて、目を閉じてぷいとそっぽを向き、ちらりとこちらを見て、最後は笑顔で機嫌を直します。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=kuro"><img src="./.github/assets/kuro-picture.png" width="190" alt="黒髪で鈴付きの首輪をした猫耳の女の子の、完成した正面向きの絵。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="同じ絵を Iki でリギングしたもの。猫耳を伏せてむくれ、耳をぴんと立て、笑い、得意げな顔で話し、ウインクし、驚いて、ぎゅっと目をつぶって首を振り、ぷいとそっぽを向きます。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=kuro"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="同じ絵を Iki でリギングしたもの。猫耳を伏せてむくれ、耳をぴんと立て、笑い、得意げな顔で話し、ウインクし、驚いて、ぎゅっと目をつぶって首を振り、ぷいとそっぽを向きます。" /></a></td>
   </tr>
 </table>
 

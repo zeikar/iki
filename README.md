@@ -14,7 +14,7 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ Live demo: meet Stella](https://zeikar.dev/iki/playground/)** · **[Rig a sample in your browser](https://zeikar.dev/iki/editor/?sample)** · **[Make one with AI](#make-a-character-with-ai)** · **[Use it in your page](#play-a-model)**
+**[▶ Live demo: meet Stella](https://zeikar.dev/iki/playground/?model=stella)** · **[Rig a sample in your browser](https://zeikar.dev/iki/editor/?sample)** · **[Make one with AI](#make-a-character-with-ai)** · **[Use it in your page](#play-a-model)**
 
 </div>
 
@@ -24,12 +24,12 @@ English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
     <th colspan="3">Kuro</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=stella"><img src="./.github/assets/stella-picture.png" width="190" alt="A finished front-facing picture of a lavender-haired girl in a cardigan." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="The same picture rigged by Iki: she looks around, sways while she talks, winks, laughs, is startled, turns away in a huff with her eyes shut, peeks back and gives in with a smile." /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="A finished front-facing picture of a black-haired cat girl with a bell collar." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=stella"><img src="./.github/assets/stella-rigged.webp" width="190" alt="The same picture rigged by Iki: she looks around, sways while she talks, winks, laughs, is startled, turns away in a huff with her eyes shut, peeks back and gives in with a smile." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=kuro"><img src="./.github/assets/kuro-picture.png" width="190" alt="A finished front-facing picture of a black-haired cat girl with a bell collar." /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="The same picture rigged by Iki: she sulks with her cat ears folded back, pricks them up, laughs, talks with a smug look, winks, is startled, shakes her head with her eyes squeezed shut and turns away in a huff." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=kuro"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="The same picture rigged by Iki: she sulks with her cat ears folded back, pricks them up, laughs, talks with a smug look, winks, is startled, shakes her head with her eyes squeezed shut and turns away in a huff." /></a></td>
   </tr>
 </table>
 

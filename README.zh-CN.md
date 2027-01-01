@@ -13,7 +13,7 @@
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-**[▶ 在线演示：来见见 Stella](https://zeikar.dev/iki/playground/)** · **[在浏览器里绑定示例角色](https://zeikar.dev/iki/editor/?sample)** · **[用 AI 制作](#make-a-character-with-ai)** · **[在你的网页里使用](#play-a-model)**
+**[▶ 在线演示：来见见 Stella](https://zeikar.dev/iki/playground/?model=stella)** · **[在浏览器里绑定示例角色](https://zeikar.dev/iki/editor/?sample)** · **[用 AI 制作](#make-a-character-with-ai)** · **[在你的网页里使用](#play-a-model)**
 
 </div>
 
@@ -25,12 +25,12 @@
     <th colspan="3">Kuro</th>
   </tr>
   <tr>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-picture.png" width="190" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=stella"><img src="./.github/assets/stella-picture.png" width="190" alt="一张画好的正面图：穿开衫、薰衣草色头发的女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/stella-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她环顾四周，边说话边左右摇摆，冲你眨了眨一只眼，大笑，吃了一惊，闭上眼赌气扭过头，又偷偷瞄过来一眼，最后笑着消了气。" /></a></td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-picture.png" width="190" alt="一张画好的正面图：戴铃铛项圈的黑发猫耳女孩。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=stella"><img src="./.github/assets/stella-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她环顾四周，边说话边左右摇摆，冲你眨了眨一只眼，大笑，吃了一惊，闭上眼赌气扭过头，又偷偷瞄过来一眼，最后笑着消了气。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=kuro"><img src="./.github/assets/kuro-picture.png" width="190" alt="一张画好的正面图：戴铃铛项圈的黑发猫耳女孩。" /></a></td>
     <td>→</td>
-    <td><a href="https://zeikar.dev/iki/playground/"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她耷拉着猫耳生闷气，竖起耳朵，大笑，一脸得意地说话，冲你眨了眨一只眼，吃了一惊，紧闭双眼摇头，最后赌气扭过头去。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=kuro"><img src="./.github/assets/kuro-rigged.webp" width="190" alt="经 Iki 绑定后的同一张图：她耷拉着猫耳生闷气，竖起耳朵，大笑，一脸得意地说话，冲你眨了眨一只眼，吃了一惊，紧闭双眼摇头，最后赌气扭过头去。" /></a></td>
   </tr>
 </table>
 
