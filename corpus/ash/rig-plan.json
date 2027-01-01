@@ -1,1 +1,11 @@
-{ "body": { "angle": 10 }, "legs": { "sway": 1 } }
+{
+  "body": {
+    "angle": 10
+  },
+  "legs": {
+    "sway": 1
+  },
+  "hair": {
+    "sway": 0
+  }
+}

@@ -3,23 +3,23 @@
     "width": 1400,
     "height": 3300
   },
-  "partCount": 34,
-  "parameterCount": 36,
-  "atlasBytes": 937722,
-  "modelBytes": 2345740,
-  "modelSha256": "56f26b4f7d87125e7f2787c50febb30a02630ef9f8bad77be992fe30d84d2694",
+  "partCount": 57,
+  "parameterCount": 52,
+  "atlasBytes": 959945,
+  "modelBytes": 3455029,
+  "modelSha256": "e57998a89db5cc0a87fc6998013561ae7a4370415226f75c070da34921fe250a",
   "turn": {
     "achieved": {
-      "eyeShift": 0.436,
+      "eyeShift": 0.4415,
       "farEyeRatio": 0.6052,
-      "silhouetteRatio": 1.011
+      "silhouetteRatio": 1.0165
     },
     "clamped": [],
     "strandOverlap": null
   },
   "patches": null,
   "folds": {
-    "poses": 2414,
+    "poses": 2446,
     "offenders": []
   },
   "physics": [
@@ -33,7 +33,18 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_front"
+        "hair_front",
+        "shade",
+        "f3",
+        "f4",
+        "f5",
+        "f2",
+        "f1",
+        "f6",
+        "f7",
+        "f10",
+        "f9",
+        "f8"
       ],
       "step": {
         "values": {
@@ -42,11 +53,11 @@
         "peak": -13.701,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 28.362
+        "displacementPx": 37.68
       },
       "idle": {
         "peak": 3.697,
-        "displacementPx": 7.653
+        "displacementPx": 10.207
       }
     },
     {
@@ -58,7 +69,18 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_front"
+        "hair_front",
+        "shade",
+        "f3",
+        "f4",
+        "f5",
+        "f2",
+        "f1",
+        "f6",
+        "f7",
+        "f10",
+        "f9",
+        "f8"
       ],
       "step": {
         "values": {
@@ -67,11 +89,11 @@
         "peak": -8.807,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 18.232
+        "displacementPx": 23.063
       },
       "idle": {
         "peak": 0.015,
-        "displacementPx": 0.031
+        "displacementPx": 0.04
       }
     },
     {
@@ -87,7 +109,19 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_back"
+        "hair_back",
+        "b7",
+        "b6",
+        "b5",
+        "b4",
+        "b3",
+        "b12",
+        "b11",
+        "b10",
+        "b9",
+        "b2",
+        "b8",
+        "b1"
       ],
       "step": {
         "values": {
@@ -96,11 +130,11 @@
         "peak": -6.327,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 64.574
+        "displacementPx": 20.953
       },
       "idle": {
         "peak": 0.897,
-        "displacementPx": 9.574
+        "displacementPx": 3.09
       }
     },
     {
@@ -116,7 +150,19 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_back"
+        "hair_back",
+        "b7",
+        "b6",
+        "b5",
+        "b4",
+        "b3",
+        "b12",
+        "b11",
+        "b10",
+        "b9",
+        "b2",
+        "b8",
+        "b1"
       ],
       "step": {
         "values": {
@@ -125,11 +171,11 @@
         "peak": -6.241,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 18.55
+        "displacementPx": 4.773
       },
       "idle": {
         "peak": 0.323,
-        "displacementPx": 0.997
+        "displacementPx": 0.254
       }
     },
     {
@@ -142,7 +188,19 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_back"
+        "hair_back",
+        "b7",
+        "b6",
+        "b5",
+        "b4",
+        "b3",
+        "b12",
+        "b11",
+        "b10",
+        "b9",
+        "b2",
+        "b8",
+        "b1"
       ],
       "step": {
         "values": {
@@ -151,11 +209,11 @@
         "peak": -5.612,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 16.077
+        "displacementPx": 27.697
       },
       "idle": {
         "peak": 0.336,
-        "displacementPx": 0.963
+        "displacementPx": 1.659
       }
     },
     {
@@ -168,7 +226,18 @@
       "kind": "ok",
       "why": null,
       "drives": [
-        "hair_front"
+        "hair_front",
+        "shade",
+        "f3",
+        "f4",
+        "f5",
+        "f2",
+        "f1",
+        "f6",
+        "f7",
+        "f10",
+        "f9",
+        "f8"
       ],
       "step": {
         "values": {
@@ -177,11 +246,11 @@
         "peak": -5.883,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 8.108
+        "displacementPx": 26.382
       },
       "idle": {
         "peak": 0.735,
-        "displacementPx": 1.013
+        "displacementPx": 3.296
       }
     },
     {
@@ -191,8 +260,8 @@
         "ParamBodyAngleY"
       ],
       "output": "ParamHairFrontLiftB",
-      "kind": "ok",
-      "why": null,
+      "kind": "frozen",
+      "why": "moves 0.0 model px over the step ParamAngleY=30",
       "drives": [
         "hair_front"
       ],
@@ -203,11 +272,522 @@
         "peak": -5.787,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 8.516
+        "displacementPx": 0
       },
       "idle": {
         "peak": 0.525,
-        "displacementPx": 0.772
+        "displacementPx": 0
+      }
+    },
+    {
+      "id": "strandF1",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF1",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f1"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.586,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 17.593
+      },
+      "idle": {
+        "peak": 0.172,
+        "displacementPx": 5.2
+      }
+    },
+    {
+      "id": "strandF2",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF2",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f2"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.477,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.884
+      },
+      "idle": {
+        "peak": 0.242,
+        "displacementPx": 6.58
+      }
+    },
+    {
+      "id": "strandF3",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF3",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f3"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.493,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 14.24
+      },
+      "idle": {
+        "peak": 0.186,
+        "displacementPx": 5.335
+      }
+    },
+    {
+      "id": "strandF4",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF4",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f4"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.502,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 22.308
+      },
+      "idle": {
+        "peak": 0.303,
+        "displacementPx": 13.474
+      }
+    },
+    {
+      "id": "strandF5",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF5",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f5"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.554,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 19.075
+      },
+      "idle": {
+        "peak": 0.214,
+        "displacementPx": 7.377
+      }
+    },
+    {
+      "id": "strandF6",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF6",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f6"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.566,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 26.859
+      },
+      "idle": {
+        "peak": 0.228,
+        "displacementPx": 10.814
+      }
+    },
+    {
+      "id": "strandF7",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF7",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f7"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.538,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 19.668
+      },
+      "idle": {
+        "peak": 0.252,
+        "displacementPx": 9.202
+      }
+    },
+    {
+      "id": "strandF8",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF8",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f8"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.547,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 15.43
+      },
+      "idle": {
+        "peak": 0.211,
+        "displacementPx": 5.959
+      }
+    },
+    {
+      "id": "strandF9",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandF9",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "shade",
+        "f10",
+        "f9"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.573,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 17.81
+      },
+      "idle": {
+        "peak": 0.274,
+        "displacementPx": 8.45
+      }
+    },
+    {
+      "id": "strandB1",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB1",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b1"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": -0.461,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.18
+      },
+      "idle": {
+        "peak": 0.225,
+        "displacementPx": 6.075
+      }
+    },
+    {
+      "id": "strandB2",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB2",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b2",
+        "b8"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.512,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 10.577
+      },
+      "idle": {
+        "peak": 0.19,
+        "displacementPx": 3.925
+      }
+    },
+    {
+      "id": "strandB3",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB3",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b3"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.578,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 14.857
+      },
+      "idle": {
+        "peak": 0.27,
+        "displacementPx": 7.006
+      }
+    },
+    {
+      "id": "strandB4",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB4",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b4",
+        "b9"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.536,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 18.818
+      },
+      "idle": {
+        "peak": 0.213,
+        "displacementPx": 7.502
+      }
+    },
+    {
+      "id": "strandB5",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB5",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b5",
+        "b12"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleX": 30
+        },
+        "peak": 0.419,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 8.298
+      },
+      "idle": {
+        "peak": 0.171,
+        "displacementPx": 3.396
+      }
+    },
+    {
+      "id": "strandB6",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB6",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b6",
+        "b10"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.485,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.809
+      },
+      "idle": {
+        "peak": 0.237,
+        "displacementPx": 6.251
+      }
+    },
+    {
+      "id": "strandB7",
+      "input": [
+        "ParamAngleX",
+        "ParamAngleY",
+        "ParamAngleZ",
+        "ParamBodyAngleX",
+        "ParamBodyAngleY",
+        "ParamBodyAngleZ",
+        "ParamAmbientSway"
+      ],
+      "output": "ParamStrandB7",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "b7",
+        "b11"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -0.483,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 12.665
+      },
+      "idle": {
+        "peak": 0.196,
+        "displacementPx": 5.146
       }
     }
   ],
@@ -242,8 +822,2005 @@
     "unimpressed"
   ],
   "customParts": {
-    "ok": true,
-    "poses": 0,
-    "parts": []
+    "ok": false,
+    "poses": 5628,
+    "parts": [
+      {
+        "id": "shade",
+        "ok": false,
+        "folds": {
+          "ratio": 0.214,
+          "pose": "ParamAngleX=30 ParamHairFrontLift=-20"
+        },
+        "tiePx": 18.169,
+        "slide": {
+          "px": 11.623,
+          "onAnchorPx": 10.582
+        },
+        "exposed": {
+          "hiddenPx": 0,
+          "noTurnPx2": 0,
+          "turningPx2": null
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              64.559,
+              79.984
+            ],
+            "travel": 198.623
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              51.514,
+              46.383
+            ],
+            "travel": 97.897
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.003
+            ],
+            "travel": 126.547
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.003
+            ],
+            "travel": 131.169
+          },
+          {
+            "param": "ParamStrandF3",
+            "fromBare": [
+              0.081,
+              0.082
+            ],
+            "travel": 0.163
+          },
+          {
+            "param": "ParamStrandF4",
+            "fromBare": [
+              2.839,
+              3.009
+            ],
+            "travel": 5.822
+          },
+          {
+            "param": "ParamStrandF5",
+            "fromBare": [
+              5.544,
+              5.776
+            ],
+            "travel": 11.258
+          },
+          {
+            "param": "ParamStrandF2",
+            "fromBare": [
+              0.13,
+              0.131
+            ],
+            "travel": 0.26
+          },
+          {
+            "param": "ParamStrandF1",
+            "fromBare": [
+              0.008,
+              0.009
+            ],
+            "travel": 0.017
+          },
+          {
+            "param": "ParamStrandF6",
+            "fromBare": [
+              5.926,
+              5.925
+            ],
+            "travel": 11.785
+          },
+          {
+            "param": "ParamStrandF7",
+            "fromBare": [
+              2.983,
+              2.933
+            ],
+            "travel": 5.865
+          },
+          {
+            "param": "ParamStrandF9",
+            "fromBare": [
+              0.001,
+              0.001
+            ],
+            "travel": 0.001
+          },
+          {
+            "param": "ParamStrandF8",
+            "fromBare": [
+              0.005,
+              0.004
+            ],
+            "travel": 0.009
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              21.057,
+              20.729
+            ],
+            "travel": 41.517
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              13.463,
+              13.43
+            ],
+            "travel": 26.813
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              9.251,
+              9.362
+            ],
+            "travel": 18.587
+          }
+        ]
+      },
+      {
+        "id": "f3",
+        "ok": false,
+        "folds": {
+          "ratio": 0.37,
+          "pose": "ParamAngleX=-30 ParamStrandF3=-1"
+        },
+        "tiePx": 0.325,
+        "slide": {
+          "px": 0.364,
+          "onAnchorPx": 2.191
+        },
+        "exposed": {
+          "hiddenPx": 1163,
+          "noTurnPx2": 121,
+          "turningPx2": 133
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              37.338,
+              72.954
+            ],
+            "travel": 164.372
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              40.362,
+              42.132
+            ],
+            "travel": 82.494
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.004
+            ],
+            "travel": 115.836
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.001,
+              0.002
+            ],
+            "travel": 122.201
+          },
+          {
+            "param": "ParamStrandF3",
+            "fromBare": [
+              21.974,
+              23.877
+            ],
+            "travel": 45.201
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              23.585,
+              22.153
+            ],
+            "travel": 45.24
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              8.01,
+              7.838
+            ],
+            "travel": 15.827
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              16.396,
+              17.163
+            ],
+            "travel": 33.363
+          }
+        ]
+      },
+      {
+        "id": "f4",
+        "ok": false,
+        "folds": {
+          "ratio": 0.245,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 1.708,
+        "slide": {
+          "px": 2.261,
+          "onAnchorPx": 1.86
+        },
+        "exposed": {
+          "hiddenPx": 1884,
+          "noTurnPx2": 81,
+          "turningPx2": 122
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              45.235,
+              75.354
+            ],
+            "travel": 174.669
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              43.667,
+              43.831
+            ],
+            "travel": 87.497
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 118.521
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.001,
+              0.002
+            ],
+            "travel": 124.816
+          },
+          {
+            "param": "ParamStrandF4",
+            "fromBare": [
+              36.884,
+              38.36
+            ],
+            "travel": 74.428
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              40.025,
+              38.823
+            ],
+            "travel": 78.131
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              22.635,
+              22.25
+            ],
+            "travel": 44.753
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              28.846,
+              29.498
+            ],
+            "travel": 58.055
+          }
+        ]
+      },
+      {
+        "id": "f5",
+        "ok": false,
+        "folds": {
+          "ratio": 0.432,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 0.532,
+        "slide": {
+          "px": 0.697,
+          "onAnchorPx": 2.139
+        },
+        "exposed": {
+          "hiddenPx": 1180,
+          "noTurnPx2": 131,
+          "turningPx2": 119
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              67.27,
+              83.547
+            ],
+            "travel": 204.898
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              52.789,
+              51.884
+            ],
+            "travel": 104.674
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.002
+            ],
+            "travel": 114.177
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.001,
+              0.002
+            ],
+            "travel": 124.42
+          },
+          {
+            "param": "ParamStrandF5",
+            "fromBare": [
+              27.554,
+              28.77
+            ],
+            "travel": 55.517
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              33.138,
+              31.856
+            ],
+            "travel": 64.044
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              18.376,
+              17.978
+            ],
+            "travel": 36.189
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              11.975,
+              12.151
+            ],
+            "travel": 24.078
+          }
+        ]
+      },
+      {
+        "id": "f2",
+        "ok": false,
+        "folds": {
+          "ratio": 0.324,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 0.928,
+        "slide": {
+          "px": 0.922,
+          "onAnchorPx": 2.188
+        },
+        "exposed": {
+          "hiddenPx": 1068,
+          "noTurnPx2": 89,
+          "turningPx2": 105
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              16.395,
+              52.729
+            ],
+            "travel": 123.204
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              23.124,
+              19.56
+            ],
+            "travel": 42.684
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.004,
+              0.004
+            ],
+            "travel": 150.029
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0
+            ],
+            "travel": 140.199
+          },
+          {
+            "param": "ParamStrandF2",
+            "fromBare": [
+              19.92,
+              20.244
+            ],
+            "travel": 39.934
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              14.346,
+              14.243
+            ],
+            "travel": 28.526
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              3.17,
+              3.162
+            ],
+            "travel": 6.331
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              24.644,
+              24.955
+            ],
+            "travel": 49.268
+          }
+        ]
+      },
+      {
+        "id": "f1",
+        "ok": true,
+        "folds": {
+          "ratio": 0.301,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 1.005,
+        "slide": {
+          "px": 1.224,
+          "onAnchorPx": 2.343
+        },
+        "exposed": {
+          "hiddenPx": 827,
+          "noTurnPx2": 72,
+          "turningPx2": 244
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              45.196,
+              45.207
+            ],
+            "travel": 144.379
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              26.379,
+              5.397
+            ],
+            "travel": 31.776
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0,
+              0.001
+            ],
+            "travel": 204.474
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 173.613
+          },
+          {
+            "param": "ParamStrandF1",
+            "fromBare": [
+              3.084,
+              3.087
+            ],
+            "travel": 6.169
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              0.518,
+              0.52
+            ],
+            "travel": 1.039
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              0.521,
+              0.524
+            ],
+            "travel": 1.045
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              6.633,
+              6.662
+            ],
+            "travel": 13.275
+          }
+        ]
+      },
+      {
+        "id": "f6",
+        "ok": false,
+        "folds": {
+          "ratio": 0.318,
+          "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=-10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 0.618,
+        "slide": {
+          "px": 1.131,
+          "onAnchorPx": 2.2
+        },
+        "exposed": {
+          "hiddenPx": 1159,
+          "noTurnPx2": 144,
+          "turningPx2": 138
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              81.985,
+              76.698
+            ],
+            "travel": 212.763
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              55.168,
+              55.267
+            ],
+            "travel": 110.435
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 109.356
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 122.337
+          },
+          {
+            "param": "ParamStrandF6",
+            "fromBare": [
+              39.797,
+              42.167
+            ],
+            "travel": 80.827
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              48.159,
+              45.512
+            ],
+            "travel": 92.252
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              33.067,
+              31.803
+            ],
+            "travel": 64.4
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              15.922,
+              16.235
+            ],
+            "travel": 32.099
+          }
+        ]
+      },
+      {
+        "id": "f7",
+        "ok": false,
+        "folds": {
+          "ratio": 0.293,
+          "pose": "ParamAngleX=30 ParamHairSwayX=20"
+        },
+        "tiePx": 0.673,
+        "slide": {
+          "px": 0.625,
+          "onAnchorPx": 2.146
+        },
+        "exposed": {
+          "hiddenPx": 2050,
+          "noTurnPx2": 358,
+          "turningPx2": 252
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              81.166,
+              74.173
+            ],
+            "travel": 209.419
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              54.691,
+              51.291
+            ],
+            "travel": 105.982
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 119.694
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.003
+            ],
+            "travel": 127.859
+          },
+          {
+            "param": "ParamStrandF7",
+            "fromBare": [
+              30.852,
+              32.356
+            ],
+            "travel": 62.318
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              35.035,
+              33.505
+            ],
+            "travel": 67.548
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              28.79,
+              27.75
+            ],
+            "travel": 55.984
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              17.235,
+              17.625
+            ],
+            "travel": 34.731
+          }
+        ]
+      },
+      {
+        "id": "f10",
+        "ok": true,
+        "folds": {
+          "ratio": 0.346,
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 0.462,
+        "slide": {
+          "px": 0.366,
+          "onAnchorPx": 2.401
+        },
+        "exposed": {
+          "hiddenPx": 335,
+          "noTurnPx2": 63,
+          "turningPx2": 66
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              56.897,
+              16.794
+            ],
+            "travel": 127.771
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              25.991,
+              25.733
+            ],
+            "travel": 51.725
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 134.712
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.003,
+              0.004
+            ],
+            "travel": 130.703
+          },
+          {
+            "param": "ParamStrandF9",
+            "fromBare": [
+              26.91,
+              26.958
+            ],
+            "travel": 53.283
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              29.722,
+              29.783
+            ],
+            "travel": 58.902
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              12.403,
+              12.418
+            ],
+            "travel": 24.777
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              17.516,
+              17.534
+            ],
+            "travel": 34.927
+          }
+        ]
+      },
+      {
+        "id": "f9",
+        "ok": false,
+        "folds": {
+          "ratio": 0.355,
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 0.649,
+        "slide": {
+          "px": 0.544,
+          "onAnchorPx": 2.405
+        },
+        "exposed": {
+          "hiddenPx": 568,
+          "noTurnPx2": 129,
+          "turningPx2": 139
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              71.257,
+              38.051
+            ],
+            "travel": 163.388
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              40.178,
+              40.247
+            ],
+            "travel": 80.425
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 121.075
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.003,
+              0.003
+            ],
+            "travel": 125.476
+          },
+          {
+            "param": "ParamStrandF9",
+            "fromBare": [
+              26.994,
+              26.381
+            ],
+            "travel": 52.809
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              31.933,
+              32.688
+            ],
+            "travel": 63.847
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              19.217,
+              19.489
+            ],
+            "travel": 38.54
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              6.665,
+              6.699
+            ],
+            "travel": 13.358
+          }
+        ]
+      },
+      {
+        "id": "f8",
+        "ok": false,
+        "folds": {
+          "ratio": 0.237,
+          "pose": "ParamAngleX=30 ParamHairSwayX=-20"
+        },
+        "tiePx": 0.524,
+        "slide": {
+          "px": 0.585,
+          "onAnchorPx": 2.176
+        },
+        "exposed": {
+          "hiddenPx": 1534,
+          "noTurnPx2": 387,
+          "turningPx2": 395
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              74.167,
+              43.799
+            ],
+            "travel": 172.046
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              42.999,
+              39.715
+            ],
+            "travel": 82.714
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 128.925
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.003,
+              0.003
+            ],
+            "travel": 130.795
+          },
+          {
+            "param": "ParamStrandF8",
+            "fromBare": [
+              24.445,
+              23.608
+            ],
+            "travel": 47.504
+          },
+          {
+            "param": "ParamHairSwayX",
+            "fromBare": [
+              26.157,
+              27.119
+            ],
+            "travel": 52.618
+          },
+          {
+            "param": "ParamHairSwayZ",
+            "fromBare": [
+              16.136,
+              16.499
+            ],
+            "travel": 32.484
+          },
+          {
+            "param": "ParamHairFrontLift",
+            "fromBare": [
+              11.516,
+              11.701
+            ],
+            "travel": 23.163
+          }
+        ]
+      },
+      {
+        "id": "b7",
+        "ok": false,
+        "folds": {
+          "ratio": 0.511,
+          "pose": "ParamAngleX=-30 ParamAngleY=-30"
+        },
+        "tiePx": 0.426,
+        "slide": {
+          "px": 0.445,
+          "onAnchorPx": 2.275
+        },
+        "exposed": {
+          "hiddenPx": 1650,
+          "noTurnPx2": 138,
+          "turningPx2": 123
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              13.981,
+              3.346
+            ],
+            "travel": 36.752
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 0
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.003
+            ],
+            "travel": 126.663
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.004,
+              0.002
+            ],
+            "travel": 124.492
+          },
+          {
+            "param": "ParamStrandB7",
+            "fromBare": [
+              15.709,
+              16.473
+            ],
+            "travel": 31.898
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              9.249,
+              9.049
+            ],
+            "travel": 18.257
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              2.164,
+              2.115
+            ],
+            "travel": 4.277
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              20.09,
+              21.127
+            ],
+            "travel": 40.737
+          }
+        ]
+      },
+      {
+        "id": "b6",
+        "ok": false,
+        "folds": {
+          "ratio": 0.439,
+          "pose": "ParamAngleX=-30 ParamAngleY=-30"
+        },
+        "tiePx": 0.377,
+        "slide": {
+          "px": 0.536,
+          "onAnchorPx": 2.47
+        },
+        "exposed": {
+          "hiddenPx": 1559,
+          "noTurnPx2": 117,
+          "turningPx2": 112
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              8.548,
+              2.394
+            ],
+            "travel": 43.137
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0.027,
+              0.019
+            ],
+            "travel": 0.046
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.001
+            ],
+            "travel": 156.928
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0,
+              0.001
+            ],
+            "travel": 140.744
+          },
+          {
+            "param": "ParamStrandB6",
+            "fromBare": [
+              13.023,
+              13.227
+            ],
+            "travel": 26.089
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              8.335,
+              8.283
+            ],
+            "travel": 16.588
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              2.466,
+              2.464
+            ],
+            "travel": 4.928
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              18.008,
+              18.262
+            ],
+            "travel": 35.948
+          }
+        ]
+      },
+      {
+        "id": "b5",
+        "ok": false,
+        "folds": {
+          "ratio": 0.385,
+          "pose": "ParamAngleX=-30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 0.57,
+        "slide": {
+          "px": 0.809,
+          "onAnchorPx": 2.331
+        },
+        "exposed": {
+          "hiddenPx": 1405,
+          "noTurnPx2": 146,
+          "turningPx2": 107
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              4.792,
+              1.338
+            ],
+            "travel": 47.95
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0.032,
+              0.007
+            ],
+            "travel": 0.04
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.001
+            ],
+            "travel": 172.83
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.003,
+              0.004
+            ],
+            "travel": 149.301
+          },
+          {
+            "param": "ParamStrandB5",
+            "fromBare": [
+              16.329,
+              16.549
+            ],
+            "travel": 32.531
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              15.318,
+              15.173
+            ],
+            "travel": 30.281
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              1.239,
+              0.732
+            ],
+            "travel": 1.927
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              16.604,
+              16.78
+            ],
+            "travel": 33.109
+          }
+        ]
+      },
+      {
+        "id": "b4",
+        "ok": false,
+        "folds": {
+          "ratio": 0.316,
+          "pose": "ParamAngleX=-30 ParamAngleY=30"
+        },
+        "tiePx": 1.417,
+        "slide": {
+          "px": 1.957,
+          "onAnchorPx": 2.17
+        },
+        "exposed": {
+          "hiddenPx": 1778,
+          "noTurnPx2": 117,
+          "turningPx2": 122
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              0.419,
+              0.552
+            ],
+            "travel": 54.343
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0.214,
+              0.295
+            ],
+            "travel": 0.082
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.004,
+              0.001
+            ],
+            "travel": 186.809
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 159.065
+          },
+          {
+            "param": "ParamStrandB4",
+            "fromBare": [
+              19.49,
+              19.948
+            ],
+            "travel": 39.163
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              8.646,
+              8.585
+            ],
+            "travel": 17.214
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              2.223,
+              2.206
+            ],
+            "travel": 4.429
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              28.692,
+              29.416
+            ],
+            "travel": 57.436
+          }
+        ]
+      },
+      {
+        "id": "b3",
+        "ok": false,
+        "folds": {
+          "ratio": 0.346,
+          "pose": "ParamAngleX=-30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 1.07,
+        "slide": {
+          "px": 1.303,
+          "onAnchorPx": 2.187
+        },
+        "exposed": {
+          "hiddenPx": 1323,
+          "noTurnPx2": 79,
+          "turningPx2": 68
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              14.451,
+              14.004
+            ],
+            "travel": 78.281
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0.995,
+              2.523
+            ],
+            "travel": 1.528
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.003
+            ],
+            "travel": 206.945
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.002
+            ],
+            "travel": 172.482
+          },
+          {
+            "param": "ParamStrandB3",
+            "fromBare": [
+              16.114,
+              16.347
+            ],
+            "travel": 32.356
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              1.429,
+              1.427
+            ],
+            "travel": 2.856
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              0.475,
+              0.476
+            ],
+            "travel": 0.951
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              25.108,
+              25.522
+            ],
+            "travel": 50.326
+          }
+        ]
+      },
+      {
+        "id": "b12",
+        "ok": false,
+        "folds": {
+          "ratio": 0.607,
+          "pose": "ParamAngleX=30 ParamStrandB5=1"
+        },
+        "tiePx": 0.756,
+        "slide": {
+          "px": 0.986,
+          "onAnchorPx": 2.136
+        },
+        "exposed": {
+          "hiddenPx": 1031,
+          "noTurnPx2": 130,
+          "turningPx2": 123
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              4.02,
+              14.41
+            ],
+            "travel": 35.65
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 0
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.001
+            ],
+            "travel": 134.25
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.001,
+              0.004
+            ],
+            "travel": 127.87
+          },
+          {
+            "param": "ParamStrandB5",
+            "fromBare": [
+              12.12,
+              12.037
+            ],
+            "travel": 23.887
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              13.387,
+              13.508
+            ],
+            "travel": 26.616
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              0.267,
+              0.811
+            ],
+            "travel": 0.858
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              8.291,
+              8.337
+            ],
+            "travel": 16.563
+          }
+        ]
+      },
+      {
+        "id": "b11",
+        "ok": false,
+        "folds": {
+          "ratio": 0.41,
+          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=-10 ParamBodyAngleY=-10 ParamBodyAngleZ=-10"
+        },
+        "tiePx": 0.53,
+        "slide": {
+          "px": 0.662,
+          "onAnchorPx": 2.356
+        },
+        "exposed": {
+          "hiddenPx": 2387,
+          "noTurnPx2": 128,
+          "turningPx2": 129
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              3.177,
+              11.129
+            ],
+            "travel": 39.775
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0,
+              0
+            ],
+            "travel": 0
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.001,
+              0.002
+            ],
+            "travel": 149.737
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.004,
+              0.003
+            ],
+            "travel": 136.083
+          },
+          {
+            "param": "ParamStrandB7",
+            "fromBare": [
+              17.341,
+              17.719
+            ],
+            "travel": 34.734
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              13.114,
+              13.22
+            ],
+            "travel": 26.23
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              1.634,
+              1.967
+            ],
+            "travel": 3.595
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              20.557,
+              20.818
+            ],
+            "travel": 40.972
+          }
+        ]
+      },
+      {
+        "id": "b10",
+        "ok": false,
+        "folds": {
+          "ratio": 0.334,
+          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=-30 ParamBodyAngleX=10 ParamBodyAngleY=10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 0.633,
+        "slide": {
+          "px": 0.717,
+          "onAnchorPx": 2.709
+        },
+        "exposed": {
+          "hiddenPx": 2369,
+          "noTurnPx2": 116,
+          "turningPx2": 103
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              3.532,
+              6.863
+            ],
+            "travel": 43.865
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              1.129,
+              0.315
+            ],
+            "travel": 1.444
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 171.006
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.001,
+              0.003
+            ],
+            "travel": 147.935
+          },
+          {
+            "param": "ParamStrandB6",
+            "fromBare": [
+              15.189,
+              14.9
+            ],
+            "travel": 29.9
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              11.744,
+              11.619
+            ],
+            "travel": 23.296
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              2.363,
+              2.166
+            ],
+            "travel": 4.518
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              18.099,
+              17.81
+            ],
+            "travel": 35.667
+          }
+        ]
+      },
+      {
+        "id": "b9",
+        "ok": false,
+        "folds": {
+          "ratio": 0.283,
+          "pose": "ParamAngleX=30 ParamHairBackLift=-20"
+        },
+        "tiePx": 1.043,
+        "slide": {
+          "px": 1.355,
+          "onAnchorPx": 2.631
+        },
+        "exposed": {
+          "hiddenPx": 1422,
+          "noTurnPx2": 94,
+          "turningPx2": 99
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              0.336,
+              0.43
+            ],
+            "travel": 53.931
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0.026,
+              0.486
+            ],
+            "travel": 0.46
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 190.305
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 160.499
+          },
+          {
+            "param": "ParamStrandB4",
+            "fromBare": [
+              16.872,
+              16.988
+            ],
+            "travel": 33.674
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              7.575,
+              7.603
+            ],
+            "travel": 15.166
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              1.477,
+              1.496
+            ],
+            "travel": 2.969
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              23.714,
+              23.999
+            ],
+            "travel": 47.311
+          }
+        ]
+      },
+      {
+        "id": "b2",
+        "ok": true,
+        "folds": {
+          "ratio": 0.387,
+          "pose": "ParamAngleX=30 ParamAngleY=-30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 0.693,
+        "slide": {
+          "px": 1.026,
+          "onAnchorPx": 2.431
+        },
+        "exposed": {
+          "hiddenPx": 1388,
+          "noTurnPx2": 49,
+          "turningPx2": 215
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              33.333,
+              31.121
+            ],
+            "travel": 115.449
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              0.035,
+              4.821
+            ],
+            "travel": 4.787
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.004
+            ],
+            "travel": 228.516
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.003,
+              0.004
+            ],
+            "travel": 185.976
+          },
+          {
+            "param": "ParamStrandB2",
+            "fromBare": [
+              19.676,
+              19.836
+            ],
+            "travel": 39.399
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              16.038,
+              16.172
+            ],
+            "travel": 32.161
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              0.806,
+              2.137
+            ],
+            "travel": 2.928
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              25.04,
+              25.361
+            ],
+            "travel": 50.213
+          }
+        ]
+      },
+      {
+        "id": "b8",
+        "ok": false,
+        "folds": {
+          "ratio": 0.275,
+          "pose": "ParamAngleX=30 ParamHairBackLift=-20"
+        },
+        "tiePx": 0.827,
+        "slide": {
+          "px": 1.226,
+          "onAnchorPx": 2.432
+        },
+        "exposed": {
+          "hiddenPx": 948,
+          "noTurnPx2": 153,
+          "turningPx2": 147
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              27.452,
+              29.029
+            ],
+            "travel": 106.791
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              2.722,
+              2.587
+            ],
+            "travel": 0.136
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.002,
+              0.003
+            ],
+            "travel": 208.687
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.003,
+              0.002
+            ],
+            "travel": 174.663
+          },
+          {
+            "param": "ParamStrandB2",
+            "fromBare": [
+              1.788,
+              1.761
+            ],
+            "travel": 3.546
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              0.837,
+              0.841
+            ],
+            "travel": 1.678
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              0.465,
+              0.466
+            ],
+            "travel": 0.932
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              3.842,
+              3.773
+            ],
+            "travel": 7.595
+          }
+        ]
+      },
+      {
+        "id": "b1",
+        "ok": false,
+        "folds": {
+          "ratio": 0.318,
+          "pose": "ParamAngleX=30 ParamAngleY=30 ParamAngleZ=30 ParamBodyAngleX=10 ParamBodyAngleY=-10 ParamBodyAngleZ=10"
+        },
+        "tiePx": 1.16,
+        "slide": {
+          "px": 1.871,
+          "onAnchorPx": 2.334
+        },
+        "exposed": {
+          "hiddenPx": 894,
+          "noTurnPx2": 177,
+          "turningPx2": 176
+        },
+        "tip": [
+          {
+            "param": "ParamAngleX",
+            "fromBare": [
+              28.514,
+              29.755
+            ],
+            "travel": 111.41
+          },
+          {
+            "param": "ParamAngleY",
+            "fromBare": [
+              2.258,
+              6.121
+            ],
+            "travel": 8.379
+          },
+          {
+            "param": "ParamAngleZ",
+            "fromBare": [
+              0.003,
+              0.003
+            ],
+            "travel": 229.677
+          },
+          {
+            "param": "ParamBodyAngleZ",
+            "fromBare": [
+              0.002,
+              0.001
+            ],
+            "travel": 187.083
+          },
+          {
+            "param": "ParamStrandB1",
+            "fromBare": [
+              21.525,
+              22.697
+            ],
+            "travel": 43.59
+          },
+          {
+            "param": "ParamHairBackSway",
+            "fromBare": [
+              27.526,
+              29.175
+            ],
+            "travel": 55.649
+          },
+          {
+            "param": "ParamHairBackWave",
+            "fromBare": [
+              3.66,
+              5.11
+            ],
+            "travel": 8.767
+          },
+          {
+            "param": "ParamHairBackLift",
+            "fromBare": [
+              19.256,
+              20.05
+            ],
+            "travel": 38.958
+          }
+        ]
+      }
+    ]
   }
 }

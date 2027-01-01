@@ -1,0 +1,854 @@
+{
+  "extraParameters": [
+    {
+      "id": "ParamStrandF1",
+      "name": "Strand F1",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF2",
+      "name": "Strand F2",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF3",
+      "name": "Strand F3",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF4",
+      "name": "Strand F4",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF5",
+      "name": "Strand F5",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF6",
+      "name": "Strand F6",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF7",
+      "name": "Strand F7",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF8",
+      "name": "Strand F8",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandF9",
+      "name": "Strand F9",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB1",
+      "name": "Strand B1",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB2",
+      "name": "Strand B2",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB3",
+      "name": "Strand B3",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB4",
+      "name": "Strand B4",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB5",
+      "name": "Strand B5",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB6",
+      "name": "Strand B6",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    {
+      "id": "ParamStrandB7",
+      "name": "Strand B7",
+      "min": -1,
+      "max": 1,
+      "default": 0
+    }
+  ],
+  "extraPhysics": [
+    {
+      "id": "strandF1",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.094,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.996,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.082,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.047,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.498,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.049,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.245
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF1",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 69.084,
+      "damping": 2.826
+    },
+    {
+      "id": "strandF2",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.573,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.82,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.109,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.286,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.41,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.065,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.375
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF2",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 113.276,
+      "damping": 3.619
+    },
+    {
+      "id": "strandF3",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.857,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.516,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.254,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.428,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.258,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.152,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.295
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF3",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 151.12,
+      "damping": 4.18
+    },
+    {
+      "id": "strandF4",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.855,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.519,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.416,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.427,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.26,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.25,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.424
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF4",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 80.551,
+      "damping": 3.052
+    },
+    {
+      "id": "strandF5",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.957,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.29,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.457,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.478,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.145,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.274,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.344
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF5",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 126.749,
+      "damping": 3.828
+    },
+    {
+      "id": "strandF6",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.963,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.27,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.57,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.481,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.135,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.342,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.264
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF6",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 76.064,
+      "damping": 2.965
+    },
+    {
+      "id": "strandF7",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.923,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.385,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.652,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.462,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.192,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.391,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.394
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF7",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 99.669,
+      "damping": 3.394
+    },
+    {
+      "id": "strandF8",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.942,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": -0.336,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.494,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.471,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": -0.168,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.296,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.313
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF8",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 118.254,
+      "damping": 3.697
+    },
+    {
+      "id": "strandF9",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.986,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": -0.167,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.505,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.493,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": -0.083,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.303,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.443
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandF9",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 113.543,
+      "damping": 3.623
+    },
+    {
+      "id": "strandB1",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": 0.8,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.6,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.764,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": 0.4,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.3,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.459,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.363
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB1",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 143.14,
+      "damping": 4.068
+    },
+    {
+      "id": "strandB2",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": 0.488,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.873,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.556,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": 0.244,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.436,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.334,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.283
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB2",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 79.701,
+      "damping": 3.035
+    },
+    {
+      "id": "strandB3",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.152,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.988,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.22,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.076,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.494,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.132,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.413
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB3",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 91.055,
+      "damping": 3.244
+    },
+    {
+      "id": "strandB4",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.392,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.92,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.141,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.196,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.46,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.085,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.332
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB4",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 105.364,
+      "damping": 3.49
+    },
+    {
+      "id": "strandB5",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.737,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.676,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": -0.093,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.368,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.338,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": -0.056,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.252
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB5",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 188.497,
+      "damping": 4.668
+    },
+    {
+      "id": "strandB6",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.54,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.842,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.158,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.27,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.421,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.095,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": -0.382
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB6",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 142.397,
+      "damping": 4.057
+    },
+    {
+      "id": "strandB7",
+      "inputs": [
+        {
+          "parameter": "ParamAngleX",
+          "weight": -0.538,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleY",
+          "weight": 0.843,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "weight": 0.193,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleX",
+          "weight": -0.269,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "weight": 0.421,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "weight": 0.116,
+          "mode": "lag"
+        },
+        {
+          "parameter": "ParamAmbientSway",
+          "weight": 0.302
+        }
+      ],
+      "output": {
+        "parameter": "ParamStrandB7",
+        "scale": 0.6
+      },
+      "mass": 1,
+      "stiffness": 159.599,
+      "damping": 4.295
+    }
+  ]
+}

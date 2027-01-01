@@ -169,6 +169,21 @@ codex plugin add iki@iki
 
 插件要在新会话里才会加载，所以请先新开一个会话，再[用你的图](#cut-a-picture-you-already-have)或[用文字描述](#describe-a-character)来制作角色。它需要 Node 22 或更高版本，以及 Chrome、Edge 或 Chromium（[前置条件](./plugin#prerequisites)，英文）。
 
+插件的工具也接受智能体自己制作的部件和弹簧。下面两例中，Claude 为每个角色各写了一个脚本，把 Ash 的头发和 Ember 脑后的长发切成发缕，并用弹簧带动：
+
+<table align="center">
+  <tr>
+    <th>Ash</th>
+    <th>Ember</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ash"><img src="./.github/assets/ash-strands.webp" width="400" alt="两个银发青年 Ash 并排，同步转头、点头、歪头：左边的头发整片摆动，右边的发缕分开摆动。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-strands.webp" width="400" alt="两个 Ember 并排，同步转头、歪头：左边的长发整片摆动，右边的发缕散开、拖在身后，再一缕缕先后停下。" /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>每组左边是自动绑定做出的头发动作，右边把头发切成了发缕：Ash 22 缕，Ember 21 缕。插件不会自动做到这一步。</sub></p>
+
 <a id="cut-a-picture-you-already-have"></a>
 
 ### 切分你已有的图

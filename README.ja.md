@@ -169,6 +169,21 @@ codex plugin add iki@iki
 
 プラグインは新しいセッションで読み込まれるので、新しいセッションを始めてから、[手持ちの絵](#cut-a-picture-you-already-have)か[言葉の説明](#describe-a-character)でキャラクターを頼んでください。Node 22 以降と、Chrome・Edge・Chromium のいずれかが必要です（[前提条件](./plugin#prerequisites)、英語）。
 
+プラグインのツールには、エージェントが自分で作ったパーツやばねも渡せます。次の例では、Claude がキャラクターごとにスクリプトを書き、Ash の髪と Ember の後ろ髪を毛束に切り分けて、ばねで揺れるようにしました。
+
+<table align="center">
+  <tr>
+    <th>Ash</th>
+    <th>Ember</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ash"><img src="./.github/assets/ash-strands.webp" width="400" alt="銀髪の青年 Ash を 2 つ並べ、同じように首を回し、うなずき、傾けています。左は髪がひとかたまりで揺れ、右は毛束がばらばらに揺れます。" /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-strands.webp" width="400" alt="Ember を 2 つ並べ、同じように首を回し、傾けています。左は長い髪がひとかたまりで揺れ、右は毛束が広がって遅れてついてきて、順に収まっていきます。" /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>それぞれ左は自動リガーによる髪の動き、右は髪を Ash は 22 本、Ember は 21 本の毛束に切り分けたものです。プラグインが自動でここまで行うわけではありません。</sub></p>
+
 <a id="cut-a-picture-you-already-have"></a>
 
 ### 手持ちの 1 枚絵を切り分ける

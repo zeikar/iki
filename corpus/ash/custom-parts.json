@@ -1,1 +1,166 @@
-{ "customParts": [], "armsBehind": ["L", "R"] }
+{
+  "customParts": [
+    {
+      "id": "shade",
+      "file": "shade.png",
+      "anchor": "hair_front",
+      "tie": [728, 362],
+      "after": "hair_front"
+    },
+    {
+      "id": "f3",
+      "file": "f3.png",
+      "anchor": "hair_front",
+      "tie": [606, 352],
+      "after": "hair_front"
+    },
+    {
+      "id": "f4",
+      "file": "f4.png",
+      "anchor": "hair_front",
+      "tie": [697, 276],
+      "after": "hair_front"
+    },
+    {
+      "id": "f5",
+      "file": "f5.png",
+      "anchor": "hair_front",
+      "tie": [684, 312],
+      "after": "hair_front"
+    },
+    {
+      "id": "f2",
+      "file": "f2.png",
+      "anchor": "hair_front",
+      "tie": [650, 290],
+      "after": "hair_front"
+    },
+    {
+      "id": "f1",
+      "file": "f1.png",
+      "anchor": "hair_front",
+      "tie": [754, 290],
+      "after": "hair_front"
+    },
+    {
+      "id": "f6",
+      "file": "f6.png",
+      "anchor": "hair_front",
+      "tie": [752, 290],
+      "after": "hair_front"
+    },
+    {
+      "id": "f7",
+      "file": "f7.png",
+      "anchor": "hair_front",
+      "tie": [757, 318],
+      "after": "hair_front"
+    },
+    {
+      "id": "f10",
+      "file": "f10.png",
+      "anchor": "hair_front",
+      "tie": [790, 306],
+      "after": "hair_front"
+    },
+    {
+      "id": "f9",
+      "file": "f9.png",
+      "anchor": "hair_front",
+      "tie": [785, 306],
+      "after": "hair_front"
+    },
+    {
+      "id": "f8",
+      "file": "f8.png",
+      "anchor": "hair_front",
+      "tie": [762, 328],
+      "after": "hair_front"
+    },
+    {
+      "id": "b7",
+      "file": "b7.png",
+      "anchor": "hair_back",
+      "tie": [572, 378],
+      "after": "hair_back"
+    },
+    {
+      "id": "b6",
+      "file": "b6.png",
+      "anchor": "hair_back",
+      "tie": [566, 338],
+      "after": "hair_back"
+    },
+    {
+      "id": "b5",
+      "file": "b5.png",
+      "anchor": "hair_back",
+      "tie": [545, 310],
+      "after": "hair_back"
+    },
+    {
+      "id": "b4",
+      "file": "b4.png",
+      "anchor": "hair_back",
+      "tie": [610, 258],
+      "after": "hair_back"
+    },
+    {
+      "id": "b3",
+      "file": "b3.png",
+      "anchor": "hair_back",
+      "tie": [690, 219],
+      "after": "hair_back"
+    },
+    {
+      "id": "b12",
+      "file": "b12.png",
+      "anchor": "hair_back",
+      "tie": [846, 392],
+      "after": "hair_back"
+    },
+    {
+      "id": "b11",
+      "file": "b11.png",
+      "anchor": "hair_back",
+      "tie": [832, 345],
+      "after": "hair_back"
+    },
+    {
+      "id": "b10",
+      "file": "b10.png",
+      "anchor": "hair_back",
+      "tie": [838, 308],
+      "after": "hair_back"
+    },
+    {
+      "id": "b9",
+      "file": "b9.png",
+      "anchor": "hair_back",
+      "tie": [798, 264],
+      "after": "hair_back"
+    },
+    {
+      "id": "b2",
+      "file": "b2.png",
+      "anchor": "hair_back",
+      "tie": [772, 275],
+      "after": "hair_back"
+    },
+    {
+      "id": "b8",
+      "file": "b8.png",
+      "anchor": "hair_back",
+      "tie": [784, 268],
+      "after": "hair_back"
+    },
+    {
+      "id": "b1",
+      "file": "b1.png",
+      "anchor": "hair_back",
+      "tie": [784, 258],
+      "after": "hair_back"
+    }
+  ],
+  "armsBehind": ["L", "R"]
+}

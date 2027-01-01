@@ -15,6 +15,153 @@
       "tie": [700, 790],
       "after": "body",
       "deformer": "bodyWarp"
+    },
+    {
+      "id": "c0",
+      "file": "c0.png",
+      "anchor": "hair_back",
+      "tie": [700, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "l11",
+      "file": "l11.png",
+      "anchor": "hair_back",
+      "tie": [640, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "r11",
+      "file": "r11.png",
+      "anchor": "hair_back",
+      "tie": [765, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "l10",
+      "file": "l10.png",
+      "anchor": "hair_back",
+      "tie": [585, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "r10",
+      "file": "r10.png",
+      "anchor": "hair_back",
+      "tie": [815, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "l9",
+      "file": "l9.png",
+      "anchor": "hair_back",
+      "tie": [520, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "r9",
+      "file": "r9.png",
+      "anchor": "hair_back",
+      "tie": [880, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "l8",
+      "file": "l8.png",
+      "anchor": "hair_back",
+      "tie": [485, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "r8",
+      "file": "r8.png",
+      "anchor": "hair_back",
+      "tie": [912, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "l7",
+      "file": "l7.png",
+      "anchor": "hair_back",
+      "tie": [462, 940],
+      "after": "hair_back"
+    },
+    {
+      "id": "r7",
+      "file": "r7.png",
+      "anchor": "hair_back",
+      "tie": [930, 940],
+      "after": "hair_back"
+    },
+    {
+      "id": "l6",
+      "file": "l6.png",
+      "anchor": "hair_back",
+      "tie": [436, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "r6",
+      "file": "r6.png",
+      "anchor": "hair_back",
+      "tie": [958, 930],
+      "after": "hair_back"
+    },
+    {
+      "id": "l4",
+      "file": "l4.png",
+      "anchor": "hair_back",
+      "tie": [385, 900],
+      "after": "hair_back"
+    },
+    {
+      "id": "r4",
+      "file": "r4.png",
+      "anchor": "hair_back",
+      "tie": [1003, 900],
+      "after": "hair_back"
+    },
+    {
+      "id": "l5",
+      "file": "l5.png",
+      "anchor": "hair_back",
+      "tie": [412, 960],
+      "after": "hair_back"
+    },
+    {
+      "id": "r5",
+      "file": "r5.png",
+      "anchor": "hair_back",
+      "tie": [984, 960],
+      "after": "hair_back"
+    },
+    {
+      "id": "l3",
+      "file": "l3.png",
+      "anchor": "hair_back",
+      "tie": [322, 1060],
+      "after": "hair_back"
+    },
+    {
+      "id": "r3",
+      "file": "r3.png",
+      "anchor": "hair_back",
+      "tie": [1068, 1060],
+      "after": "hair_back"
+    },
+    {
+      "id": "l2",
+      "file": "l2.png",
+      "anchor": "hair_back",
+      "tie": [378, 840],
+      "after": "hair_back"
+    },
+    {
+      "id": "r2",
+      "file": "r2.png",
+      "anchor": "hair_back",
+      "tie": [1012, 840],
+      "after": "hair_back"
     }
   ],
   "armsBehind": ["L", "R"]

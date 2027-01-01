@@ -1,5 +1,6 @@
 {
   "acceptGate": {
-    "EXPOSED": "ribbon: with ParamRibbonLift and ParamRibbonSway both at -1 the wings drop and swing off about 135 px² of the body they hid at rest (limit 117). What shows there is the collar and the shirt painted again behind the ribbon, no hole; a few px of the collar's outline read broken along the wing's top edge. The skirt passes every line, and the ribbon the others."
+    "EXPOSED": "ribbon: with ParamRibbonLift and ParamRibbonSway both at -1 the wings drop and swing off about 135 px² of the body they hid at rest (limit 117). What shows there is the collar and the shirt painted again behind the ribbon, no hole; a few px of the collar's outline read broken along the wing's top edge. The skirt passes every line, and the ribbon the others. l2 and r2, the outermost strands, bare up to 681 px² of the hair behind them (limit 117) as they swing out: the next strand or the darker hair under them.",
+    "TIE": "l2 and r2, the outermost strands, read 5.5 and 4.4 px (limit 1.8) with the head tilted all the way and ParamHairBackWave at its end the other way: a strand's bakes add up, where the back hair they replace turned the one with the other. The wave's spring reaches 8 of its 20 on a hard shake; no gap shows there."
   }
 }

@@ -197,6 +197,23 @@ The plugin loads in a new session, so start one, then ask for a character
 [from a description](#describe-a-character). It needs Node 22 or later and Chrome,
 Edge or Chromium ([prerequisites](./plugin#prerequisites)).
 
+The plugin's tools also take parts and springs of your agent's own making. Here
+Claude cut Ash's hair and Ember's back hair into strands and put them on springs,
+with a script for each character:
+
+<table align="center">
+  <tr>
+    <th>Ash</th>
+    <th>Ember</th>
+  </tr>
+  <tr>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ash"><img src="./.github/assets/ash-strands.webp" width="400" alt="Two copies of Ash, a silver-haired young man, turn, nod and tilt their heads side by side: on the left his hair sways in one piece, on the right the locks swing separately." /></a></td>
+    <td><a href="https://zeikar.dev/iki/playground/?model=ember"><img src="./.github/assets/ember-strands.webp" width="400" alt="Two copies of Ember turn and tilt their heads side by side: on the left her long hair sways in one piece, on the right its strands spread, trail behind her and settle one after another." /></a></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Left of each pair: the hair as the auto-rigger moves it. Right: cut into 22 strands for Ash and 21 for Ember. The plugin does not do this by itself.</sub></p>
+
 ### Cut a picture you already have
 
 The plugin splits the picture into layers, fits a built-in lip set to the mouth and

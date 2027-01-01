@@ -124,8 +124,9 @@ takes longer, since the agent writes scripts for each character.
 this so far, so yours may come out as a bust instead. For Ember, Nano Banana
 3 split the picture into layers, an image model painted the shirt behind the
 ribbon, and Claude's scripts tidied the layers, cut the skirt out as a layer of
-its own, painted the tops of the legs under it and shaped how the ribbon and the
-skirt swing. The auto-rigger did the rest.
+its own, painted the tops of the legs under it, cut the back hair into strands
+and shaped how the strands, the ribbon and the skirt swing. The auto-rigger did
+the rest.
 
 A hand that waves is one more part, drawn against the picture and put on the elbow,
 and so is a second hand that shows while the elbow is bent, as Volt has.
