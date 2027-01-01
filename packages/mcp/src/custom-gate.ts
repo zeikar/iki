@@ -24,7 +24,14 @@ import {
   occlusionAmount,
   type FoldPose,
 } from "@ikijs/engine";
-import { StandardParameter, type IkiModel, type IkiPart } from "@ikijs/format";
+import {
+  StandardParameter,
+  partWarps2d,
+  type IkiDeformer,
+  type IkiGrid2DWarp,
+  type IkiModel,
+  type IkiPart,
+} from "@ikijs/format";
 import { foldPose } from "./fold-report";
 import {
   landLocated,
@@ -389,6 +396,70 @@ function poseKey(pose: FoldPose): string {
   );
 }
 
+/**
+ * `model` cut down to the named parts and the deformers they hang from, which
+ * lands them where the whole model does, and the parameters that move any of
+ * them. Another parameter changes no landing.
+ */
+function only(
+  model: IkiModel,
+  ids: readonly string[],
+): { model: IkiModel; movedBy: Set<string> } {
+  const parts = model.parts.filter((p) => ids.includes(p.id));
+  const byId = new Map((model.deformers ?? []).map((d) => [d.id, d]));
+  const hungFrom = new Set<IkiDeformer>();
+  for (const part of parts) {
+    let id = part.deformer;
+    while (id !== undefined) {
+      const d = byId.get(id)!;
+      hungFrom.add(d);
+      id = d.parent;
+    }
+  }
+  const movedBy = new Set<string>();
+  const add = (o: {
+    bindings?: { parameter: string }[];
+    warps?: { parameter: string }[];
+  }) =>
+    [...(o.bindings ?? []), ...(o.warps ?? [])].forEach((m) =>
+      movedBy.add(m.parameter),
+    );
+  const add2d = (warps2d: readonly IkiGrid2DWarp[]) =>
+    warps2d.forEach((w) => movedBy.add(w.parameter).add(w.parameterY));
+  for (const part of parts) {
+    add(part);
+    add2d(partWarps2d(part));
+  }
+  for (const d of hungFrom) {
+    add(d);
+    if (d.kind === "warp" && d.warp2d) add2d([d.warp2d]);
+  }
+  return { model: { ...model, parts, deformers: [...hungFrom] }, movedBy };
+}
+
+/**
+ * `poses` grouped by their values for `params`, in the order each group's first
+ * pose comes: the others read the same as it does, and a worst value keeps the
+ * first pose that reads it.
+ */
+function alike(
+  model: IkiModel,
+  poses: FoldPose[],
+  params: ReadonlySet<string>,
+): { pose: FoldPose; count: number }[] {
+  const defaults = model.parameters
+    .filter((p) => params.has(p.id))
+    .map((p): [string, number] => [p.id, p.default]);
+  const groups = new Map<string, { pose: FoldPose; count: number }>();
+  for (const pose of poses) {
+    const key = defaults.map(([id, d]) => pose.values[id] ?? d).join();
+    const group = groups.get(key);
+    if (group) group.count++;
+    else groups.set(key, { pose, count: 1 });
+  }
+  return [...groups.values()];
+}
+
 /** The poses the gate reads for one part: the engine's fold poses, each of the
  *  part's own stops alone, and every combination of two baked parameters'
  *  stops. `baked` also carries the stops of the part's occlusion on its key
@@ -539,10 +610,10 @@ export function checkCustomGate(
       ) ?? roleParts[0];
     // Each part's worst ratio is read over its own pose set only, and nothing
     // else's is: measuring the other parts too would cost parts x parts.
-    const folds = checkFolds(
-      { ...model, parts: model.parts.filter((p) => p.id === part.id) },
-      { poses },
-    );
+    const alone = only(model, [part.id]);
+    const folds = checkFolds(alone.model, {
+      poses: alike(model, poses, alone.movedBy).map((g) => g.pose),
+    });
     const anchorPart = model.parts.find((p) => p.id === anchorId);
     if (anchorPart === undefined) {
       throw new Error(`custom gate: the model has no part "${anchorId}"`);
@@ -738,12 +809,16 @@ export function checkCustomGate(
       keep(worstOf.rigid, rigidResidual(restPoints, moved), pose.name);
     };
 
-    for (const pose of poses) {
+    const read = only(model, [part.id, anchorId, ...coverIds]);
+    // What the readings ask of a pose besides its landing.
+    read.movedBy.add(StandardParameter.AngleX);
+    if (keyParam !== undefined) read.movedBy.add(keyParam.id);
+    for (const { pose, count } of alike(model, poses, read.movedBy)) {
       // The player hides the part wholly over the stretch this pose stands
       // for; only then are the occluders landed, for the spots the readings
       // below ask about.
       const hiding = occlusion !== undefined && hiddenAt(keyOf(pose.values));
-      const landed = landParts(model, pose.values, [
+      const landed = landParts(read.model, pose.values, [
         ...new Set([
           part.id,
           anchorId,
@@ -782,10 +857,10 @@ export function checkCustomGate(
         ringLands.every((p) => p !== null) &&
         underCover(ringLands as ProbePoint[]).every(Boolean);
       if (ringHidden) {
-        leftOut++;
-        if (turning) leftOutTurning++;
-      } else if (turning) turningPoses++;
-      else readNoTurn++;
+        leftOut += count;
+        if (turning) leftOutTurning += count;
+      } else if (turning) turningPoses += count;
+      else readNoTurn += count;
 
       let gap = 0;
       for (const i of shared) {

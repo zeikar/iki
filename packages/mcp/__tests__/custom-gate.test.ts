@@ -184,6 +184,95 @@ describe("checkCustomGate: the tie, folds and slide", () => {
     );
   });
 
+  it("reads what the deformers a part hangs from do, through the whole chain", () => {
+    const model = bust({});
+    const hung = (id: string) =>
+      parseIkiModel({
+        ...model,
+        deformers: [
+          {
+            id: "sway",
+            pivot: { x: 0, y: 0 },
+            transform: { x: 0, y: 0 },
+            bindings: [
+              {
+                parameter: "ParamHairBackSway",
+                channel: "translateX",
+                from: -20,
+                to: 20,
+              },
+            ],
+          },
+          {
+            id: "still",
+            parent: "sway",
+            pivot: { x: 0, y: 0 },
+            transform: { x: 0, y: 0 },
+          },
+        ],
+        parts: model.parts.map((p) =>
+          p.id === "strip" || p.id === id ? { ...p, deformer: "still" } : p,
+        ),
+      });
+
+    const apart = checkCustomGate(hung("strip"), part(), paints());
+    // The strip leaves its tie, and with it the art it hid.
+    expect(apart.failed).toEqual(["strip TIE", "strip EXPOSED"]);
+    expect(apart.parts[0].tie.px).toBeCloseTo(20, 3);
+    const together = checkCustomGate(hung("hair_back"), part(), paints());
+    expect(together.ok).toBe(true);
+    expect(together.parts[0].tie.px).toBeCloseTo(0, 3);
+  });
+
+  it("reads a two-parameter warp that moves the strip, its own or its deformer's", () => {
+    const model = bust({});
+    /** Moves by `offsets` at ParamAngleY 30, whatever the sway. */
+    const pair = (offsets: number[]) => ({
+      parameter: "ParamAngleY",
+      parameterY: "ParamHairBackSway",
+      valuesX: [-30, 0, 30],
+      valuesY: [-20, 0, 20],
+      keyforms2d: Array.from({ length: 9 }, (_, i) => ({
+        offsets: i % 3 === 2 ? offsets : offsets.map(() => 0),
+      })),
+    });
+    const strip = (extra: object) =>
+      model.parts.map((p) => (p.id === "strip" ? { ...p, ...extra } : p));
+    const half = CANVAS / 2;
+    // 20 px right: one width of the strip, 20 units of the grid.
+    for (const moved of [
+      { parts: strip({ warp2d: pair([1, 0, 1, 0, 1, 0, 1, 0]) }) },
+      {
+        deformers: [
+          {
+            kind: "warp",
+            id: "cloth",
+            grid: {
+              cols: 1,
+              rows: 1,
+              points: [-half, half, half, half, -half, -half, half, -half],
+            },
+            warp2d: pair([20, 0, 20, 0, 20, 0, 20, 0]),
+          },
+        ],
+        parts: strip({ deformer: "cloth" }),
+      },
+    ]) {
+      const r = checkCustomGate(
+        parseIkiModel({ ...model, ...moved }),
+        part(),
+        paints(),
+      );
+      expect(r.parts[0].tie.px).toBeCloseTo(20, 3);
+      expect(r.parts[0].tie.pose).toBe("ParamAngleY=30");
+    }
+  });
+
+  it("counts the poses that turn the head though the turn moves neither part", () => {
+    // ParamAngleX at +-30, alone and crossed with ParamAngleY.
+    expect(gate({}).parts[0].slide.turningPoses).toBe(6);
+  });
+
   it("passes when the strip is baked to follow the anchor", () => {
     const r = gate({
       anchorWarps: SWAY_ANCHOR,
@@ -637,6 +726,12 @@ describe("checkCustomGate: what an occlusion hides", () => {
     expect(line).toMatch(
       /left out of TIE and SLIDE: 6 of 15 poses \(reported, no limit\)/,
     );
+  });
+
+  it("leaves the hidden poses out where the occlusion's parameter moves neither part", () => {
+    const h = hides({ occlusion: DEEP("ParamAngleY", 1) }).parts[0].hidden!;
+    // ParamAngleY at +-30: two alone, and four corners that turn the head.
+    expect([h.leftOut, h.leftOutTurning, h.poses]).toEqual([6, 4, 15]);
   });
 
   it("samples the occlusion's stops: a bake key where the fade ends changes nothing", () => {
