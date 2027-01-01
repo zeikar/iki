@@ -57,7 +57,7 @@ talk, turn and nod, with hair that sways. It is a free alternative to Live2D and
   </tr>
 </table>
 
-<p align="center"><sub>Ember and Volt, full bodies, each from one picture and scripts the agent wrote for her; Volt's hands were drawn again. With <a href="https://zeikar.dev/iki/playground/?model=ash">Ash</a>, only three have been made this way so far, so yours may come out as a bust.</sub></p>
+<p align="center"><sub>Ember and Volt, full bodies, each from one picture and scripts the agent wrote for her; Volt's hands were drawn again. <a href="https://zeikar.dev/iki/playground/?model=ash">Ash</a> was made the same way. See <a href="./plugin#what-pictures-work">which pictures work for a full body</a>.</sub></p>
 
 Start from whichever you have:
 

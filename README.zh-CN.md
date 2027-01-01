@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-<p align="center"><sub>Ember 和 Volt，两个全身角色，各来自一张图，加上智能体专门为她们写的脚本；Volt 的手是重新画的。算上 <a href="https://zeikar.dev/iki/playground/?model=ash">Ash</a>，目前用这种方式做出来的也只有三个，所以你得到的也可能是半身像。</sub></p>
+<p align="center"><sub>Ember 和 Volt，两个全身角色，各来自一张图，加上智能体专门为她们写的脚本；Volt 的手是重新画的。<a href="https://zeikar.dev/iki/playground/?model=ash">Ash</a> 也是这样做出来的。哪些图适合做成全身角色，见<a href="./plugin#what-pictures-work">这里</a>（英文）。</sub></p>
 
 手上有什么，就从哪里开始：
 
