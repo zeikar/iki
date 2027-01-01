@@ -660,6 +660,50 @@ describe("applyWarpToChild", () => {
   });
 });
 
+describe("applyWarpToChild against bindPointToRestGrid + sampleWarpGrid", () => {
+  it("gives the same numbers bit for bit, whatever vertex comes before", () => {
+    // Uneven columns and rows, so no cell follows from an even spacing.
+    const xs = [-10, -7, -6.5, 0, 1, 9, 10];
+    const ys = [8, 7.5, 2, 1, -6, -8];
+    const rest: IkiWarpGrid = {
+      cols: xs.length - 1,
+      rows: ys.length - 1,
+      points: ys.flatMap((y) => xs.flatMap((x) => [x, y])),
+    };
+    const deformed: ResolvedWarpGrid = {
+      cols: rest.cols,
+      rows: rest.rows,
+      points: Float32Array.from(rest.points, (v, i) => v + Math.sin(i * 7)),
+    };
+    // Every grid line, points between them and points outside on each side, in
+    // an order that jumps across the grid and back.
+    const at = [-50, -10, -8.3, -7, -6.5, -3, 0, 0.4, 1, 5, 9, 9.9, 10, 50];
+    const verts = at.flatMap((_, i) =>
+      at.flatMap((_, j) => [
+        at[(i * 5 + j * 9) % at.length],
+        at[(i * 3 + j * 11) % at.length],
+      ]),
+    );
+    for (const affine of [
+      IDENTITY_AFFINE,
+      [0.8, 0.3, -0.2, 1.1, 0.7, -0.4] as Affine,
+    ]) {
+      const out = new Float32Array(verts.length);
+      applyWarpToChild(verts, affine, rest, deformed, out);
+
+      const expected = new Float32Array(verts.length);
+      for (let v = 0; v < verts.length; v += 2) {
+        const [x, y] = applyAffine(affine, verts[v], verts[v + 1]);
+        expected.set(
+          sampleWarpGrid(deformed, bindPointToRestGrid(x, y, rest)),
+          v,
+        );
+      }
+      expect(Array.from(out)).toEqual(Array.from(expected));
+    }
+  });
+});
+
 // --- (i) warpRigidFrame — pivot carried rigidly through a deformed grid ------
 
 describe("warpRigidFrame", () => {

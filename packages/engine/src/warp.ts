@@ -2,10 +2,39 @@ import type { IkiGrid2DKeyform, IkiGrid2DWarp, IkiWarp } from "@ikijs/format";
 import type { ParameterStore } from "./parameter-store";
 
 /**
+ * `warps` with every all-zero `offsets` list replaced by an empty one, which the
+ * accumulators below read as zeros and skip: a rig's warps mostly rest on such a
+ * keyform. Shares everything else with the model.
+ */
+export function dropZeroOffsets(warps: IkiWarp[]): IkiWarp[] {
+  return warps.map((warp) => ({
+    ...warp,
+    keyforms: warp.keyforms.map(withoutZeros),
+  }));
+}
+
+/** {@link dropZeroOffsets} for two-parameter warps. */
+export function dropZeroOffsets2d(
+  warps2d: readonly IkiGrid2DWarp[],
+): IkiGrid2DWarp[] {
+  return warps2d.map((warp2d) => ({
+    ...warp2d,
+    keyforms2d: warp2d.keyforms2d.map(withoutZeros),
+  }));
+}
+
+function withoutZeros<T extends { offsets: number[] }>(keyform: T): T {
+  return keyform.offsets.every((v) => v === 0)
+    ? { ...keyform, offsets: [] }
+    : keyform;
+}
+
+/**
  * Accumulate one keyform set's interpolated offsets into `out` (out += ...).
  * Clamps `value` to [keyforms[0].value, keyforms[last].value] (no extrapolation),
  * linearly interpolates the bracketing pair, and adds. `out.length` must be >=
- * each keyform's `offsets.length`. Shared by part-local mesh warps and grid warps.
+ * each keyform's `offsets.length`; an empty `offsets` is all zeros (see
+ * {@link dropZeroOffsets}). Shared by part-local mesh warps and grid warps.
  */
 export function accumulateKeyformOffsets(
   keyforms: { value: number; offsets: ArrayLike<number> }[],
@@ -39,11 +68,22 @@ export function accumulateKeyformOffsets(
     const t = (value - lo.value) / (hi.value - lo.value);
     const loOff = lo.offsets;
     const hiOff = hi.offsets;
-    for (let i = 0; i < loOff.length; i++) {
-      out[i] += loOff[i] + (hiOff[i] - loOff[i]) * t;
+    // Each shortcut is the last branch's own arithmetic, with zeros for the
+    // empty list and, at `t` 0, without the `hi` that weighs nothing.
+    if (t === 0 || hiOff.length === 0) {
+      for (let i = 0; i < loOff.length; i++) out[i] += loOff[i] - loOff[i] * t;
+    } else if (loOff.length === 0) {
+      for (let i = 0; i < hiOff.length; i++) out[i] += hiOff[i] * t;
+    } else {
+      for (let i = 0; i < loOff.length; i++) {
+        out[i] += loOff[i] + (hiOff[i] - loOff[i]) * t;
+      }
     }
   }
 }
+
+/** What an empty `offsets` stands for, as long as the longest one met. */
+let zeros: number[] = [];
 
 /**
  * Accumulate a 2D keyform grid's bilinear-interpolated offsets into `out` (out += ...).
@@ -55,7 +95,7 @@ export function accumulateKeyformOffsets(
  * the spatial `s`/`t` in sampleWarpGrid.
  *
  * Contract mirrors {@link accumulateKeyformOffsets}: `out += blended offsets`,
- * pure, deterministic, no allocation inside the function, O(points).
+ * pure, deterministic, an empty `offsets` read as zeros, O(points).
  *
  * Bracket rule (applied identically to X and Y; length ≥ 2 is validator-guaranteed):
  *   - v <= values[0]          → i = 0,          t = 0
@@ -111,17 +151,24 @@ export function accumulate2DKeyformOffsets(
 
   // Row-major corners: k(i, j) = j * valuesX.length + i.
   const W = valuesX.length;
-  const c00 = keyforms2d[iy * W + ix];
-  const c10 = keyforms2d[iy * W + ix + 1];
-  const c01 = keyforms2d[(iy + 1) * W + ix];
-  const c11 = keyforms2d[(iy + 1) * W + ix + 1];
+  // On a stop the corners beyond it weigh nothing, so the stop's own stand in.
+  const nextX = tx === 0 ? 0 : 1;
+  const nextY = ty === 0 ? 0 : W;
+  const k = iy * W + ix;
+  let o00 = keyforms2d[k].offsets;
+  let o10 = keyforms2d[k + nextX].offsets;
+  let o01 = keyforms2d[k + nextY].offsets;
+  let o11 = keyforms2d[k + nextY + nextX].offsets;
+  const length = Math.max(o00.length, o10.length, o01.length, o11.length);
+  if (length === 0) return;
+  if (zeros.length < length) zeros = new Array<number>(length).fill(0);
+  if (o00.length === 0) o00 = zeros;
+  if (o10.length === 0) o10 = zeros;
+  if (o01.length === 0) o01 = zeros;
+  if (o11.length === 0) o11 = zeros;
 
   // Per-component bilinear: top/bot over tx, then ty into out.
-  const o00 = c00.offsets;
-  const o10 = c10.offsets;
-  const o01 = c01.offsets;
-  const o11 = c11.offsets;
-  for (let n = 0; n < o00.length; n++) {
+  for (let n = 0; n < length; n++) {
     const top = o00[n] + (o10[n] - o00[n]) * tx;
     const bot = o01[n] + (o11[n] - o01[n]) * tx;
     out[n] += top + (bot - top) * ty;
@@ -158,8 +205,7 @@ export function applyWarps(
  * A part's mesh at the live parameters, part-local: `rest`, plus every 1D warp
  * ({@link applyWarps}), plus each two-parameter warp's (`partWarps2d`)
  * bilinear blend on its two live values. All of them sum, even on the same
- * parameter. Like {@link applyWarps} it writes `out` only and allocates
- * nothing.
+ * parameter. Like {@link applyWarps} it writes `out` only.
  */
 export function applyPartKeyforms(
   rest: Float32Array,

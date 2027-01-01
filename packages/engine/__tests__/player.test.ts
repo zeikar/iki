@@ -234,6 +234,54 @@ describe("IkiPlayer.renderFrame", () => {
     expect(count(calls, "drawArrays") + count(calls, "drawElements")).toBe(0);
   });
 
+  it("uploads a mask's pose once a frame, however many parts it clips", async () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const calls: GlCall[] = [];
+    const { player } = newSizedPlayer(40, 20, calls);
+    const quad = (id: string, order: number) => ({
+      ...quadModel().parts[0],
+      id,
+      order,
+    });
+    await player.load({
+      ...model("A"),
+      parts: [
+        {
+          ...quad("mask", 0),
+          mesh: {
+            vertices: [-0.5, -0.5, 0.5, -0.5, 0, 0.5],
+            uvs: [0, 1, 1, 1, 0.5, 0],
+            indices: [0, 1, 2],
+          },
+          warps: [
+            {
+              parameter: "A",
+              keyforms: [
+                { value: 0, offsets: [0, 0, 0, 0, 0, 0] },
+                { value: 1, offsets: [1, 0, 1, 0, 1, 0] },
+              ],
+            },
+          ],
+        },
+        { ...quad("left", 1), clip: { masks: ["mask"] } },
+        { ...quad("right", 2), clip: { masks: ["mask"] } },
+      ],
+    });
+    const posed = (value: number) => {
+      calls.length = 0;
+      player.setParameter("A", value);
+      player.renderFrame();
+      const uploads = calls.filter((c) => c.name === "bufferSubData");
+      expect(uploads).toHaveLength(1);
+      // Drawn itself, and into the stencil for each of the two it clips.
+      expect(count(calls, "drawElements")).toBe(3);
+      return (uploads[0].args[2] as Float32Array)[0];
+    };
+
+    expect(posed(0.25)).toBe(-0.25);
+    expect(posed(0.75)).toBe(0.25);
+  });
+
   it("with a model loaded, issues a draw", async () => {
     vi.stubGlobal("window", { devicePixelRatio: 1 });
     const calls: GlCall[] = [];

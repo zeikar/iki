@@ -22,7 +22,7 @@ import { poseBox } from "./land";
 import { occlusionAmount } from "./occlusion";
 import { drawnView, targetSize, topmostDrawn } from "./readback";
 import { checkedView, projectPixel, projectView, type IkiView } from "./view";
-import { applyPartKeyforms } from "./warp";
+import { applyPartKeyforms, dropZeroOffsets, dropZeroOffsets2d } from "./warp";
 import { applyWarpToChild, type ResolvedWarpGrid } from "./warp-grid";
 
 /**
@@ -80,6 +80,8 @@ interface PartMesh {
   warpDeformer?: IkiWarpDeformer;
   /** Local-space scratch (same length as `rest`) for the per-frame warp pipeline. */
   local?: Float32Array;
+  /** The {@link IkiPlayer.drawParts} call whose pose `position` holds. */
+  posedIn?: number;
 }
 
 /**
@@ -154,6 +156,8 @@ export class IkiPlayer {
    * (NOT by part id — duplicate ids must not swap buffers).
    */
   private partMeshes = new Map<number, PartMesh>();
+  /** Counts the {@link drawParts} calls, each one pose. */
+  private drawCall = 0;
   /**
    * Clip groups resolved once per `load()`: consumer part index (into `this.parts`)
    * → its mask part indices. A part absent from this map is unclipped.
@@ -265,6 +269,9 @@ export class IkiPlayer {
    * so you never see a partially-textured frame. `start()` may be called any
    * time, but nothing renders until the first `load()` resolves. For an
    * embedded `data:` atlas this is near-instant.
+   *
+   * The player keeps its own copy of some of the model: to show an edit, load
+   * the edited model rather than change the loaded one in place.
    *
    * Individual texture decode/upload failures are non-fatal: they are logged
    * via `console.error`, the affected parts are skipped, and `load()` still
@@ -513,7 +520,7 @@ export class IkiPlayer {
       const isWarpChild = warpDeformer !== undefined;
       // Only allocate scratch and use DYNAMIC_DRAW when this part has warps of
       // either kind, or is a warp child; the rest never morph and skip per-frame upload.
-      const warps2d = partWarps2d(part);
+      const warps2d = dropZeroOffsets2d(partWarps2d(part));
       const hasWarps = (part.warps?.length ?? 0) > 0 || warps2d.length > 0;
       const dynamic = hasWarps || isWarpChild;
       const scratch = dynamic
@@ -573,7 +580,7 @@ export class IkiPlayer {
         indexCount: mesh.indices.length,
         rest,
         scratch,
-        warps: part.warps,
+        warps: part.warps && dropZeroOffsets(part.warps),
         warps2d,
         warpDeformer,
         local,
@@ -985,6 +992,7 @@ export class IkiPlayer {
    */
   private drawParts(project: Affine, strip = false): void {
     const { gl } = this;
+    this.drawCall++;
     gl.useProgram(this.program);
 
     // Every deformer for this frame: matrix worlds, and warp grids (grid
@@ -1214,8 +1222,14 @@ export class IkiPlayer {
 
       // For warped meshes, compute morphed positions and upload to the
       // DYNAMIC_DRAW VBO. Warp-less meshes skip this — their VBO already
-      // holds `rest` from load().
-      if (pm.warpDeformer) {
+      // holds `rest` from load() — and so does a part drawn again in the same
+      // call (a mask, an occluder, one that is occluded), whose VBO holds this
+      // pose.
+      const posed = pm.posedIn === this.drawCall;
+      pm.posedIn = this.drawCall;
+      if (posed) {
+        // Nothing to upload.
+      } else if (pm.warpDeformer) {
         // --- Warp-deformer (group warp) child pipeline ---
         // Coordinate invariant (top bug risk): BIND against the RAW rest grid
         // (warpDeformer.grid — no keyform offsets, no parent affine), SAMPLE

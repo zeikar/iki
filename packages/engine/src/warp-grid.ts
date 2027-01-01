@@ -136,6 +136,11 @@ export function bindPointToRestGrid(
  * transform each LOCAL-space vertex by `partAffine`, rebind to the RAW rest
  * grid, and bilinear-sample the deformed grid. Writes `out` (length ===
  * localVerts.length). Affine layout [a,b,c,d,e,f]: x'=a*x+c*y+e, y'=b*x+d*y+f.
+ *
+ * The same numbers as {@link sampleWarpGrid} on {@link bindPointToRestGrid},
+ * written out: this runs for every warped vertex of every frame, so it looks
+ * for the cell from the last vertex's, which a mesh's next one is mostly in or
+ * beside, instead of from the grid's edge, and allocates nothing.
  */
 export function applyWarpToChild(
   localVerts: Float32Array | number[],
@@ -144,16 +149,36 @@ export function applyWarpToChild(
   deformedGrid: ResolvedWarpGrid,
   out: Float32Array,
 ): void {
-  const n = localVerts.length / 2;
-  for (let v = 0; v < n; v++) {
-    const lx = localVerts[v * 2];
-    const ly = localVerts[v * 2 + 1];
-    const mx = partAffine[0] * lx + partAffine[2] * ly + partAffine[4];
-    const my = partAffine[1] * lx + partAffine[3] * ly + partAffine[5];
-    const binding = bindPointToRestGrid(mx, my, restGrid);
-    const [sx, sy] = sampleWarpGrid(deformedGrid, binding);
-    out[v * 2] = sx;
-    out[v * 2 + 1] = sy;
+  const { cols, rows, points: rest } = restGrid;
+  const { points } = deformedGrid;
+  const stride = (cols + 1) * 2;
+  const [a, b, c, d, e, f] = partAffine;
+  let col = 0;
+  let row = 0;
+  for (let v = 0; v < localVerts.length; v += 2) {
+    const lx = localVerts[v];
+    const ly = localVerts[v + 1];
+    const x = a * lx + c * ly + e;
+    const y = b * lx + d * ly + f;
+
+    while (col > 0 && x < rest[col * 2]) col--;
+    while (col < cols - 1 && x >= rest[(col + 1) * 2]) col++;
+    const xLeft = rest[col * 2];
+    const s = clamp((x - xLeft) / (rest[(col + 1) * 2] - xLeft), 0, 1);
+
+    while (row > 0 && y > rest[row * stride + 1]) row--;
+    while (row < rows - 1 && y <= rest[(row + 1) * stride + 1]) row++;
+    const yTop = rest[row * stride + 1];
+    const t = clamp((yTop - y) / (yTop - rest[(row + 1) * stride + 1]), 0, 1);
+
+    const i00 = row * stride + col * 2;
+    const i01 = i00 + stride;
+    const topX = points[i00] + (points[i00 + 2] - points[i00]) * s;
+    const topY = points[i00 + 1] + (points[i00 + 3] - points[i00 + 1]) * s;
+    const botX = points[i01] + (points[i01 + 2] - points[i01]) * s;
+    const botY = points[i01 + 1] + (points[i01 + 3] - points[i01 + 1]) * s;
+    out[v] = topX + (botX - topX) * t;
+    out[v + 1] = topY + (botY - topY) * t;
   }
 }
 

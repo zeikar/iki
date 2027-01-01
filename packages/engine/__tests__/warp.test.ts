@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { IkiGrid2DWarp, IkiParameter, IkiWarp } from "@ikijs/format";
 import { ParameterStore } from "@ikijs/engine";
-import { applyPartKeyforms, applyWarps } from "../src/warp";
+import {
+  applyPartKeyforms,
+  applyWarps,
+  dropZeroOffsets,
+  dropZeroOffsets2d,
+} from "../src/warp";
 
 // --- helpers ------------------------------------------------------------------
 
@@ -325,5 +330,59 @@ describe("applyPartKeyforms", () => {
       new Float32Array(4),
     );
     expect(Array.from(rest)).toEqual(Array.from(REST));
+  });
+});
+
+// --- all-zero keyforms as empty lists -----------------------------------------
+
+describe("dropZeroOffsets", () => {
+  const ZERO = [0, 0, 0, 0];
+  const A = [0.1, -0.7, 3.3, 0];
+  const B = [-5.1, 0.2, 0, 9.9];
+  const stops = [-30, -10, 10, 30];
+  const values = [-30, -23.7, -10, -3.1, 0, 7.9, 10, 11.3, 30];
+  const params = [PARAM_ANGLE_X, { ...PARAM_ANGLE_X, id: "ParamAngleY" }];
+
+  it("lands every value where the whole lists do, and leaves the model's own alone", () => {
+    const warps: IkiWarp[] = [
+      [ZERO, A, ZERO, ZERO],
+      [A, B, ZERO, B],
+      [ZERO, ZERO, ZERO, ZERO],
+    ].map((offsets) => ({
+      parameter: "ParamAngleX",
+      keyforms: offsets.map((o, i) => ({ value: stops[i], offsets: o })),
+    }));
+    const warps2d: IkiGrid2DWarp[] = [
+      [ZERO, A, B, ZERO, ZERO, ZERO, A, ZERO, B],
+      [A, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, B],
+      Array<number[]>(9).fill(ZERO),
+    ].map((offsets) => ({
+      parameter: "ParamAngleX",
+      parameterY: "ParamAngleY",
+      valuesX: [-30, 0, 30],
+      valuesY: [-30, 0, 30],
+      keyforms2d: offsets.map((o) => ({ offsets: o })),
+    }));
+    const before = JSON.stringify([warps, warps2d]);
+    const short = dropZeroOffsets(warps);
+    const short2d = dropZeroOffsets2d(warps2d);
+    expect(short[0].keyforms.map((k) => k.offsets.length)).toEqual([
+      0, 4, 0, 0,
+    ]);
+    expect(short[0].keyforms[1].offsets).toBe(A);
+    expect(JSON.stringify([warps, warps2d])).toBe(before);
+
+    const store = makeStore(params);
+    for (const x of values) {
+      for (const y of values) {
+        store.set("ParamAngleX", x);
+        store.set("ParamAngleY", y);
+        const whole = new Float32Array(4);
+        const dropped = new Float32Array(4);
+        applyPartKeyforms(REST, warps, warps2d, store, whole);
+        applyPartKeyforms(REST, short, short2d, store, dropped);
+        expect(Array.from(dropped)).toEqual(Array.from(whole));
+      }
+    }
   });
 });
