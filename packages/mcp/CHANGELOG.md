@@ -1,5 +1,11 @@
 # @ikijs/mcp
 
+## 0.70.1
+
+### Patch Changes
+
+- af2933a: `auto_rig_from_layers` checks a rig with many custom parts faster: the fold reading of each part no longer measures every other part as well. With 23 custom parts the check takes about half the time; its report is the same.
+
 ## 0.70.0
 
 ### Minor Changes
