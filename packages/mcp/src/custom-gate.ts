@@ -537,8 +537,12 @@ export function checkCustomGate(
         (id) =>
           locatePoints(restMesh(model, cache, id), [part.tie])[0] !== null,
       ) ?? roleParts[0];
-    // Each part's worst ratio is read over its own pose set only.
-    const folds = checkFolds(model, { poses });
+    // Each part's worst ratio is read over its own pose set only, and nothing
+    // else's is: measuring the other parts too would cost parts x parts.
+    const folds = checkFolds(
+      { ...model, parts: model.parts.filter((p) => p.id === part.id) },
+      { poses },
+    );
     const anchorPart = model.parts.find((p) => p.id === anchorId);
     if (anchorPart === undefined) {
       throw new Error(`custom gate: the model has no part "${anchorId}"`);
