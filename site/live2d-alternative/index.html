@@ -302,12 +302,21 @@
               </tr>
               <tr>
                 <th scope="row">Model format</th>
-                <td><code>.moc3</code>, compiled and proprietary</td>
-                <td>INP / INX, open; may change before 1.0</td>
-                <td>Spine JSON or binary skeleton data</td>
                 <td>
-                  <code>.iki</code>, plain JSON, typed and validated; may change
-                  before 1.0
+                  <code>.moc3</code>, compiled and proprietary; exported with a
+                  <code>.model3.json</code> and texture images beside it
+                </td>
+                <td>
+                  INP / INX, open: one binary file with JSON and the textures
+                  inside; may change before 1.0
+                </td>
+                <td>
+                  Spine JSON or binary skeleton data, plus a texture atlas and
+                  its images
+                </td>
+                <td>
+                  <code>.iki</code>, open: one plain-JSON file with the textures
+                  inside; may change before 1.0
                 </td>
               </tr>
               <tr>
@@ -334,7 +343,9 @@
                 <td>Rigged and animated in the editor</td>
                 <td>
                   The whole face and head rig, from named layers, one picture,
-                  or parts an AI draws
+                  or parts an AI draws. A full body is possible from one tall
+                  picture, with an AI agent writing scripts for it; only three
+                  made so far
                 </td>
               </tr>
               <tr>
@@ -345,11 +356,8 @@
                 <td>
                   No face tracking yet: your code or a host app drives it, in a
                   page or an OBS browser source.
-                  <a
-                    href="https://github.com/zeikar/charivo/tree/main/examples/vtuber"
-                    >Charivo's VTuber example</a
-                  >
-                  runs an AITuber, an AI-hosted show, on an Iki character
+                  <a href="https://github.com/zeikar/ikiru">ikiru</a>, an AI
+                  VTuber (AITuber), runs her own show on an Iki character
                 </td>
               </tr>
               <tr>
@@ -423,14 +431,11 @@
             <dt>An AITuber: an AI VTuber that runs its own show</dt>
             <dd>
               Iki with Charivo.
-              <a
-                href="https://github.com/zeikar/charivo/tree/main/examples/vtuber"
-                >Its VTuber example</a
-              >
-              has an AI host on an Iki character open the stream, talk through
-              topics, answer chat and react to a game, choosing its expression
-              and voice for each line. It is an example you run locally, with a
-              mock chat, not a streaming product.
+              <a href="https://github.com/zeikar/ikiru">ikiru</a>, an
+              open-source AI VTuber built on both, opens her own show, talks
+              through topics or plays Minesweeper or High-Low, and answers chat,
+              with nobody at the controls. For now it runs on your own machine
+              with a mock chat, not on a live channel.
             </dd>
           </div>
           <div>
@@ -469,8 +474,13 @@
               The Claude Code / Codex plugin cuts a front-facing picture into
               layers in place, fills in what each layer hides, and rigs them.
               The mouth gets a lip set that opens over teeth and a tongue; the
-              rest keeps your picture's own pixels (a full body may be mostly
-              redrawn).
+              rest keeps your picture's own pixels. A tall picture can become a
+              full body, mostly redrawn: Gemini draws its layers and the agent
+              writes scripts for each character.
+              <a href="../playground/?model=ember">Ember</a>,
+              <a href="../playground/?model=volt">Volt</a> and
+              <a href="../playground/?model=ash">Ash</a> were made this way, but
+              yours may still come out as a bust.
             </dd>
           </div>
           <div>
@@ -518,6 +528,15 @@
             </dd>
           </div>
           <div>
+            <dt>How do I share or open an Iki character?</dt>
+            <dd>
+              Send its <code>.iki</code> file. The textures are inside, so there
+              is nothing else to pack; the sample characters are 1.5 to 5.6 MB.
+              To see one, drop it on the
+              <a href="../playground/">playground</a>, with no install.
+            </dd>
+          </div>
+          <div>
             <dt>Can AI rig a 2D character?</dt>
             <dd>
               Iki rigs a whole face and head from separated layers with no AI at
@@ -537,8 +556,8 @@
           </div>
         </dl>
         <p class="sources">
-          Sources, read on 5 December 2026, with the prices read again on 1
-          January 2027:
+          Sources, read on 5 December 2026, with the prices and export formats
+          read on 1 January 2027:
           <a href="https://www.live2d.com/en/cubism/comparison/"
             >Cubism FREE and PRO</a
           >,
@@ -548,6 +567,10 @@
             href="https://docs.live2d.com/en/cubism-editor-manual/new-function5-1/"
             >Cubism 5.1</a
           >,
+          <a
+            href="https://docs.live2d.com/en/cubism-editor-manual/export-moc3-motion3-files/"
+            >Cubism export files</a
+          >,
           <a href="https://github.com/Inochi2D/inochi-creator"
             >Inochi Creator</a
           >
@@ -555,6 +578,9 @@
           <a href="https://kitsunebi-games.itch.io/inochi-creator">its builds</a
           >, <a href="https://github.com/Inochi2D/inox2d">Inox2D</a>,
           <a href="https://esotericsoftware.com/spine-purchase">Spine pricing</a
+          >,
+          <a href="https://esotericsoftware.com/spine-loading-skeleton-data"
+            >Spine skeleton data</a
           >,
           <a href="https://esotericsoftware.com/spine-runtimes"
             >Spine runtimes</a
