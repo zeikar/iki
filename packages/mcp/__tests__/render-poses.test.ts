@@ -980,11 +980,24 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
       );
       const capture = () => evaluate("window.__ikiRender.capture({})", 20_000);
       expect(await capture()).toMatch(/^data:image\/png/);
-      // What a GPU process that dies does to the page.
+      // What a GPU process that dies does to the page. A lost context hands out
+      // no extension, so the one that restores it below is kept.
       await evaluate(
-        `document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`,
+        `(window.loss = document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context")).loseContext()`,
         20_000,
       );
+      await expect(capture()).rejects.toThrow(/lost its WebGL context/);
+      // The player draws again once the browser restores the context, but not by
+      // the next shot, so the render stays failed.
+      const restored = await evaluate(
+        `new Promise((resolve) => {
+          const canvas = document.querySelector("canvas");
+          canvas.addEventListener("webglcontextrestored", () => resolve(!canvas.getContext("webgl2").isContextLost()));
+          window.loss.restoreContext();
+        })`,
+        20_000,
+      );
+      expect(restored).toBe(true);
       await expect(capture()).rejects.toThrow(/lost its WebGL context/);
     });
   }, 120_000);

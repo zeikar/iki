@@ -299,6 +299,14 @@ stops writing it, and a target cleared is not chased by a loop entered later.
   occluders' coverage is cut at their half-opaque contour, and the part is drawn
   outside it at full strength and inside it at `1 − amount`. Without a stencil
   buffer the part draws unhidden and `load()` logs it.
+- A lost WebGL context (the GPU ran out of memory, a phone put the page in the
+  background) needs nothing of the host. The canvas is blank until the browser
+  restores the context; the player then uploads the model again from its `data:`
+  URIs and draws it with the parameters as they are, `start()` running or not. A
+  `load()` that ends meanwhile resolves, and its model is the one drawn;
+  `getContentBounds()` and `hitTest()` return `undefined` until then. A host that
+  makes a new player on its own after a loss calls `destroy()` on the old one,
+  which would otherwise draw on the same canvas again.
 - Textures are decoded from `data:` URIs only; external URLs are skipped with a
   warning (a resolver is not part of v1).
 - Atlas authors should pad / extrude sub-rect borders to avoid LINEAR-filter

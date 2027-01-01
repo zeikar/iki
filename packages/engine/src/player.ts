@@ -34,8 +34,9 @@ const MASK_ALPHA_CUTOFF = 0.5;
 
 /**
  * Outcome of {@link IkiPlayer.load}: the indices into `model.textures` that
- * failed to decode or upload (empty = every declared texture loaded). The model
- * is still swapped in and rendered; parts using a failed texture are skipped.
+ * failed to decode or upload (empty = every declared texture loaded or, with the
+ * WebGL context lost meanwhile, decoded). The model is still swapped in and
+ * rendered; parts using a failed texture are skipped.
  * A host can inspect this to detect and report a partial load.
  */
 export interface IkiLoadResult {
@@ -92,24 +93,34 @@ interface PartMesh {
  * The model's box is fitted and centred on the canvas unless the host frames
  * something else with {@link IkiPlayer.setView}. {@link IkiPlayer.start} runs
  * the frame loop; a host with its own frame rate calls
- * {@link IkiPlayer.renderFrame} instead.
+ * {@link IkiPlayer.renderFrame} instead. A lost WebGL context needs nothing of
+ * the host: the canvas is blank until the browser restores it, and the player
+ * then uploads the model again and draws it as it is posed by then.
  */
 export class IkiPlayer {
   private readonly gl: WebGL2RenderingContext;
-  private readonly program: WebGLProgram;
-  private readonly quad: WebGLBuffer;
-  private readonly uMatrix: WebGLUniformLocation;
-  private readonly uColor: WebGLUniformLocation;
-  private readonly uUseTexture: WebGLUniformLocation;
-  private readonly uTex: WebGLUniformLocation;
-  private readonly uUvOffset: WebGLUniformLocation;
-  private readonly uUvScale: WebGLUniformLocation;
-  private readonly uUseMeshUv: WebGLUniformLocation;
-  private readonly uAlphaCutoff: WebGLUniformLocation;
-  private readonly aPos: number;
-  private readonly aUv: number;
+  // Made by setUpGl(): in the constructor, and again when a lost context is back.
+  private program!: WebGLProgram;
+  private quad!: WebGLBuffer;
+  private uMatrix!: WebGLUniformLocation;
+  private uColor!: WebGLUniformLocation;
+  private uUseTexture!: WebGLUniformLocation;
+  private uTex!: WebGLUniformLocation;
+  private uUvOffset!: WebGLUniformLocation;
+  private uUvScale!: WebGLUniformLocation;
+  private uUseMeshUv!: WebGLUniformLocation;
+  private uAlphaCutoff!: WebGLUniformLocation;
+  private aPos!: number;
+  private aUv!: number;
   /** True when the context granted a stencil buffer; clipping and occlusion need it. */
-  private readonly stencilAvailable: boolean;
+  private stencilAvailable!: boolean;
+  /**
+   * False from the loss of the WebGL context until the installed model is
+   * uploaded to the restored one: there is nothing to draw with.
+   */
+  private glReady = true;
+  /** Bumped by every context loss; lets a restore another loss overtook bail. */
+  private contextLosses = 0;
   /**
    * The offscreen target `getContentBounds` and `hitTest` draw into, created
    * on first use. `size` is the size its storage was last specified at.
@@ -175,6 +186,14 @@ export class IkiPlayer {
     });
     if (!gl) throw new Error("WebGL2 is not available in this browser");
     this.gl = gl;
+    this.setUpGl();
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
+    canvas.addEventListener("webglcontextrestored", this.onContextRestored);
+  }
+
+  /** The program, the quad and the blend state: all that no model owns. */
+  private setUpGl(): void {
+    const { gl } = this;
     this.stencilAvailable = gl.getContextAttributes()?.stencil ?? false;
 
     this.program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
@@ -200,6 +219,46 @@ export class IkiPlayer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  private readonly onContextLost = (event: Event): void => {
+    // Unless the event is cancelled the browser never restores the context.
+    event.preventDefault();
+    this.glReady = false;
+    this.contextLosses++;
+    // All of it died with the context; a restored one refuses the old handles.
+    this.textures = [];
+    this.partMeshes = new Map();
+    this.offscreen = undefined;
+  };
+
+  private readonly onContextRestored = (): void => {
+    this.restore().catch((error: unknown) => {
+      console.error(
+        "Iki: could not draw the model again after the WebGL context was restored",
+        error,
+      );
+    });
+  };
+
+  /** Upload the installed model to a restored context, and draw it as it is posed. */
+  private async restore(): Promise<void> {
+    this.setUpGl();
+    const { model, params, contextLosses } = this;
+    if (model) {
+      // Every load installs a parameter store of its own, so another store means
+      // that a newer model is in, and it is on the new context already.
+      const { superseded } = await this.adoptModel(
+        model,
+        () => this.params !== params || this.contextLosses !== contextLosses,
+        params,
+      );
+      if (superseded) return;
+    } else {
+      this.glReady = true;
+    }
+    // A host that draws only on change has no frame coming.
+    this.renderFrame();
+  }
+
   /**
    * Load a model and reset parameters to their defaults. All textures are
    * decoded and uploaded before the model is swapped in — the swap is atomic,
@@ -212,6 +271,10 @@ export class IkiPlayer {
    * resolves — the returned {@link IkiLoadResult} lists the indices of any
    * textures that failed, so a host can detect and report a partial load. The
    * model is assumed already validated by `@ikijs/format`.
+   *
+   * A WebGL context lost meanwhile is no failure either: the model is
+   * installed, and drawn once the browser restores the context. Until then
+   * {@link getContentBounds} and {@link hitTest} answer `undefined`.
    *
    * Mesh buffer allocation failure IS fatal (unlike per-texture skip) because
    * textures have an `IkiLoadResult.failedTextures` reporting surface and mesh
@@ -228,7 +291,12 @@ export class IkiPlayer {
     // false alarm.
     this.loadPending = true;
     try {
-      return await this.adoptModel(model);
+      const generation = ++this.loadGeneration;
+      return await this.adoptModel(
+        model,
+        () => generation !== this.loadGeneration,
+        new ParameterStore(model.parameters),
+      );
     } finally {
       this.loadPending = false;
     }
@@ -245,42 +313,75 @@ export class IkiPlayer {
     ++this.loadGeneration;
   }
 
-  private async adoptModel(model: IkiModel): Promise<IkiLoadResult> {
-    const { gl } = this;
-    const generation = ++this.loadGeneration;
-
+  /**
+   * Decode and upload `model`, then swap it in with `params`, unless
+   * `superseded` says so once the textures are decoded.
+   */
+  private async adoptModel(
+    model: IkiModel,
+    superseded: () => boolean,
+    params: ParameterStore,
+  ): Promise<IkiLoadResult> {
     // v1 decodes `data:` URIs only; external sources are skipped (resolver TBD).
     const sources = model.textures ?? [];
     const decoded = await Promise.allSettled(
       sources.map((tex) => decodeTexture(tex.source)),
     );
 
-    // A newer load(), cancelLoad() or destroy() superseded us while decoding —
-    // bail without creating GL textures or swapping any state.
-    if (generation !== this.loadGeneration || this.destroyed) {
+    const closeBitmaps = (): void => {
       for (const result of decoded) {
         if (result.status === "fulfilled" && result.value) result.value.close();
       }
+    };
+    // A newer load(), cancelLoad() or destroy() superseded us while decoding —
+    // bail without creating GL textures or swapping any state.
+    if (superseded() || this.destroyed) {
+      closeBitmaps();
       return { failedTextures: [], superseded: true };
     }
 
+    const lost = (): boolean => this.gl.isContextLost();
+    if (!lost()) {
+      try {
+        const result = this.upload(model, params, decoded);
+        if (!lost()) return result;
+      } catch (error) {
+        if (!lost()) throw error;
+      }
+    }
+    // Lost while decoding or uploading: install the model without its GPU half,
+    // which restore() uploads once the browser gives the context back.
+    console.warn(
+      "Iki: the WebGL context is lost; the model is drawn once the browser restores it",
+    );
+    closeBitmaps();
+    this.glReady = false;
+    this.model = model;
+    this.params = params;
+    return {
+      failedTextures: decoded.flatMap((result, i) =>
+        result.status === "fulfilled" && result.value ? [] : [i],
+      ),
+      superseded: false,
+    };
+  }
+
+  /** The GPU half of {@link adoptModel}, and the swap. */
+  private upload(
+    model: IkiModel,
+    params: ParameterStore,
+    decoded: PromiseSettledResult<ImageBitmap | null>[],
+  ): IkiLoadResult {
+    const { gl } = this;
+
     // Queried once per load, not per texture: a GL parameter read is a driver
     // round-trip and this bound is constant for the context's lifetime.
-    // `getParameter` yields null on a LOST context — reachable here, because
-    // load() awaits decoding — and `width > null` coerces to `width > 0`, which
-    // would reject every texture and blame a "nullpx limit". Skip the bound
-    // instead when it is unavailable; the upload path below reports the real
-    // failure.
+    // `getParameter` yields null on a context lost since adoptModel's check, and
+    // `width > null` coerces to `width > 0`, which would reject every texture
+    // and blame a "nullpx limit". Skip the bound then; adoptModel sees the loss.
     const maxTextureSizeRaw: unknown = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const maxTextureSize =
       typeof maxTextureSizeRaw === "number" ? maxTextureSizeRaw : undefined;
-    if (maxTextureSize === undefined) {
-      // A non-number here has one cause: the context is gone. Report it, because
-      // the drain below consumes the single CONTEXT_LOST_WEBGL the spec
-      // guarantees, and a model of implicit quads would otherwise adopt cleanly
-      // and blame "textures failed to load".
-      console.error("Iki: WebGL context lost during load()");
-    }
 
     // [7] getError returns the OLDEST latched error and says nothing about which
     // call produced it, so anything the render loop left pending during the
@@ -529,12 +630,13 @@ export class IkiPlayer {
     }
 
     this.model = model;
-    this.params = new ParameterStore(model.parameters);
+    this.params = params;
     this.parts = nextParts;
     this.partMeshes = nextPartMeshes;
     this.partClipGroups = nextClipGroups;
     this.partOcclusions = nextOcclusions;
     this.textures = uploaded;
+    this.glReady = true;
 
     return {
       failedTextures: uploaded.flatMap((t, i) => (t === null ? [i] : [])),
@@ -626,7 +728,9 @@ export class IkiPlayer {
     // Invalidate any in-flight load so it bails before touching GL state.
     this.destroyed = true;
     ++this.loadGeneration;
-    const { gl } = this;
+    const { gl, canvas } = this;
+    canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     for (const texture of this.textures) {
       if (texture) gl.deleteTexture(texture);
     }
@@ -654,16 +758,16 @@ export class IkiPlayer {
    *
    * Before a model is loaded it clears the canvas. During a `load()` it draws
    * the model installed so far (the previous one, or none, which clears). After
-   * {@link destroy} it does nothing: no canvas or GL access. While the
-   * {@link start} loop runs it draws one extra frame and the loop keeps
-   * running.
+   * {@link destroy}, and while the WebGL context is lost, it does nothing: no
+   * canvas or GL access. While the {@link start} loop runs it draws one extra
+   * frame and the loop keeps running.
    *
    * The canvas must be laid out: a detached or `display: none` canvas has a
    * client size of 0 and gets a 1 x 1 buffer. A host that draws only on change
    * calls this after a resize too; until then the old buffer shows stretched.
    */
   renderFrame(): void {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.glReady) return;
     const { gl, canvas } = this;
 
     const { width, height } = this.bufferSize();
@@ -705,9 +809,9 @@ export class IkiPlayer {
    * The box of what the current pose DRAWS, as an {@link IkiView} (centre and
    * size in model units) ready for {@link setView}: the figure's own extent,
    * not the model's canvas and not what any view shows. `undefined` before a
-   * model is loaded, after {@link destroy}, for a model with no parts, when
-   * nothing is drawn, or when the offscreen target cannot be made (reported
-   * through `console.error`).
+   * model is loaded, after {@link destroy}, while the WebGL context is lost, for
+   * a model with no parts, when nothing is drawn, or when the offscreen target
+   * cannot be made (reported through `console.error`).
    *
    * The geometry of every part at this pose frames an offscreen render, longer
    * side 1024 px, drawn by the frame's own path, so clip masks, occlusion,
@@ -726,7 +830,7 @@ export class IkiPlayer {
    */
   getContentBounds(): IkiView | undefined {
     const { model } = this;
-    if (this.destroyed || !model) return undefined;
+    if (this.destroyed || !this.glReady || !model) return undefined;
     const box = poseBox(model, this.params);
     if (!box) return undefined;
     const frame: IkiView = {
@@ -759,8 +863,9 @@ export class IkiPlayer {
    * nothing. `x` and `y` are CSS pixels from the canvas's top-left (a pointer
    * event's `offsetX` / `offsetY`); a point outside the canvas, or not finite,
    * is `undefined`, as is a call before a model is loaded, after
-   * {@link destroy}, for a model with no parts, or when the offscreen target
-   * cannot be made (reported through `console.error`).
+   * {@link destroy}, while the WebGL context is lost, for a model with no parts,
+   * or when the offscreen target cannot be made (reported through
+   * `console.error`).
    *
    * The answer is for the frame {@link renderFrame} would draw now: the
    * current pose and view, the canvas's size times `devicePixelRatio`, and the
@@ -781,7 +886,9 @@ export class IkiPlayer {
    */
   hitTest(x: number, y: number): string | undefined {
     const { model, canvas, gl } = this;
-    if (this.destroyed || !model || this.parts.length === 0) return undefined;
+    if (this.destroyed || !this.glReady || !model || this.parts.length === 0) {
+      return undefined;
+    }
     // Written so that NaN fails too.
     if (
       !(x >= 0 && x < canvas.clientWidth && y >= 0 && y < canvas.clientHeight)

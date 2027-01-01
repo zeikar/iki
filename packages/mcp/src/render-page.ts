@@ -78,12 +78,16 @@ const frameCanvas = (c: HTMLCanvasElement, crop?: RenderCrop) => {
   return out;
 };
 
+let contextLost = false;
+
 // A lost context draws nothing and raises nothing, so the shot would be a clear
 // PNG that reads as a good one. Called once the canvas is read, and a task
 // later: a loss the read itself runs into reaches the flag through a task.
+// `contextLost` stays set when the browser restores the context: the player
+// draws again only once its textures are decoded, and no shot waits for that.
 const assertContext = async (c: HTMLCanvasElement): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
-  if (c.getContext("webgl2")?.isContextLost()) {
+  if (contextLost || c.getContext("webgl2")?.isContextLost()) {
     throw new Error(
       "the browser lost its WebGL context (its GPU process stopped), so nothing more could be drawn; any image this call already wrote is good. Render again; if it happens every time, the session the browser runs in has no working graphics",
     );
@@ -106,18 +110,22 @@ window.__ikiRender = {
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
     document.body.appendChild(canvas);
+    canvas.addEventListener("webglcontextlost", () => {
+      contextLost = true;
+    });
     player = new IkiPlayer(canvas);
     player.start();
     loaded = model;
     const { failedTextures } = await player.load(model);
     if (view) player.setView(view);
     await settle();
+    // First: the player sizes no canvas while its context is lost.
+    await assertContext(canvas);
     if (canvas.width !== size.width || canvas.height !== size.height) {
       throw new Error(
         `canvas is ${canvas.width}x${canvas.height}, expected ${size.width}x${size.height} (device pixel ratio?)`,
       );
     }
-    await assertContext(canvas);
     return { failedTextures };
   },
 

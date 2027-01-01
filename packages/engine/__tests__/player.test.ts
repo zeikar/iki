@@ -49,13 +49,15 @@ function fakeGl(
 }
 
 function newPlayer(): IkiPlayer {
-  return new IkiPlayer({
-    getContext: () => fakeGl(),
-  } as unknown as HTMLCanvasElement);
+  return new IkiPlayer(
+    Object.assign(new EventTarget(), {
+      getContext: () => fakeGl(),
+    }) as unknown as HTMLCanvasElement,
+  );
 }
 
 /** The canvas stub a host-sized player draws on: CSS size in, buffer size out. */
-interface CanvasStub {
+interface CanvasStub extends EventTarget {
   clientWidth: number;
   clientHeight: number;
   width: number;
@@ -69,13 +71,13 @@ function newSizedPlayer(
   calls: GlCall[],
   answers: GlAnswers = {},
 ): { player: IkiPlayer; canvas: CanvasStub } {
-  const canvas: CanvasStub = {
+  const canvas: CanvasStub = Object.assign(new EventTarget(), {
     clientWidth,
     clientHeight,
     width: 300,
     height: 150,
     getContext: () => fakeGl(calls, answers),
-  };
+  });
   return {
     player: new IkiPlayer(canvas as unknown as HTMLCanvasElement),
     canvas,
@@ -660,5 +662,246 @@ describe("IkiPlayer.hitTest", () => {
       [3, 1],
       [3, 1],
     ]);
+  });
+});
+
+describe("a lost WebGL context", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** A player on a context `lose` and `giveBack` take away and return, as a browser does. */
+  function losable(calls: GlCall[] = []) {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const answers: GlAnswers = {};
+    const made = newSizedPlayer(40, 20, calls, answers);
+    return {
+      ...made,
+      calls,
+      answers,
+      lose: (): Event => {
+        answers.isContextLost = () => true;
+        const event = new Event("webglcontextlost", { cancelable: true });
+        made.canvas.dispatchEvent(event);
+        return event;
+      },
+      giveBack: async (): Promise<void> => {
+        answers.isContextLost = () => false;
+        made.canvas.dispatchEvent(new Event("webglcontextrestored"));
+        await settled();
+      },
+    };
+  }
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  /** The quad model with a mesh part on a texture. */
+  function meshModel(id = "A"): IkiModel {
+    const made = quadModel();
+    return {
+      ...made,
+      ...model(id, true),
+      parts: [
+        ...made.parts,
+        {
+          id: "mesh",
+          color: [1, 1, 1, 1],
+          texture: { index: 0, uv: { x: 0, y: 0, width: 1, height: 1 } },
+          width: 50,
+          height: 50,
+          transform: { x: 0, y: 0 },
+          order: 1,
+          mesh: {
+            vertices: [0, 0, 10, 0, 0, 10],
+            uvs: [0, 0, 1, 0, 0, 1],
+            indices: [0, 1, 2],
+          },
+        },
+      ],
+    };
+  }
+
+  it("asks for the context back, and draws nothing until then", async () => {
+    const { player, calls, lose } = losable();
+    await player.load(quadModel());
+    expect(lose().defaultPrevented).toBe(true);
+    calls.length = 0;
+    player.renderFrame();
+    expect(player.getContentBounds()).toBeUndefined();
+    expect(player.hitTest(20, 10)).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it("makes everything again on the restored context and draws a frame with the parameters as they are", async () => {
+    vi.stubGlobal("createImageBitmap", async () => ({
+      width: 1,
+      height: 1,
+      close: () => {},
+    }));
+    const { player, calls, lose, giveBack } = losable();
+    await player.load(meshModel());
+    player.renderFrame();
+    const created = (name: string): number => count(calls, name);
+    const first = ["createProgram", "createBuffer", "createTexture"].map(
+      created,
+    );
+    expect(first).toEqual([1, 4, 1]);
+    player.setParameter("A", 0.25);
+    lose();
+    player.setParameter("A", 0.75);
+    calls.length = 0;
+    await giveBack();
+    expect(
+      ["createProgram", "createBuffer", "createTexture"].map(created),
+    ).toEqual(first);
+    expect(created("drawArrays")).toBe(1);
+    expect(created("drawElements")).toBe(1);
+    // The handles of the lost context are not touched again.
+    expect(calls.filter((c) => c.name.startsWith("delete"))).toEqual([]);
+    expect(player.getParameter("A")).toBe(0.75);
+  });
+
+  it("draws again after a second loss that overtakes the first restore", async () => {
+    const held = holdDecodes();
+    const { player, calls, lose, giveBack } = losable();
+    const loading = player.load(meshModel());
+    held.release();
+    await loading;
+    const again = holdDecodes();
+    lose();
+    await giveBack();
+    lose();
+    await giveBack();
+    calls.length = 0;
+    again.release();
+    await settled();
+    expect(count(calls, "createTexture")).toBe(1);
+    expect(count(calls, "drawElements")).toBe(1);
+  });
+
+  it("keeps a load that ends while the context is lost, and draws it once it is back", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const held = holdDecodes();
+    const { player, calls, lose, giveBack } = losable();
+    const loading = player.load(meshModel("B"));
+    lose();
+    held.release();
+    expect(await loading).toEqual({ failedTextures: [], superseded: false });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("WebGL context is lost"),
+    );
+    expect(player.getParameters().map((p) => p.id)).toEqual(["B"]);
+    expect(count(calls, "createTexture")).toBe(0);
+    await giveBack();
+    expect(count(calls, "createTexture")).toBe(1);
+    expect(count(calls, "drawElements")).toBe(1);
+  });
+
+  it("draws nothing of a model whose load ends before the browser reports the loss", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { player, calls, answers, lose, giveBack } = losable();
+    await player.load(quadModel());
+    answers.isContextLost = () => true;
+    await player.load({ ...quadModel(), ...model("B"), parts: [] });
+    calls.length = 0;
+    player.renderFrame();
+    expect(calls).toEqual([]);
+    lose();
+    await giveBack();
+    expect(count(calls, "clear")).toBe(1);
+    expect(count(calls, "drawArrays")).toBe(0);
+    expect(player.getParameters().map((p) => p.id)).toEqual(["B"]);
+  });
+
+  it("keeps a load whose upload the loss cuts short, and lists a texture that did not decode", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("createImageBitmap", () =>
+      Promise.reject(new Error("bad image")),
+    );
+    const { player, calls, answers, lose, giveBack } = losable();
+    answers.createBuffer = () => {
+      answers.isContextLost = () => true;
+      return null;
+    };
+    expect(await player.load(meshModel("B"))).toEqual({
+      failedTextures: [0],
+      superseded: false,
+    });
+    delete answers.createBuffer;
+    lose();
+    calls.length = 0;
+    await giveBack();
+    expect(count(calls, "createBuffer")).toBe(4);
+    expect(count(calls, "drawArrays")).toBe(1);
+  });
+
+  it("does not call a texture failed when the context was lost in its upload", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("createImageBitmap", async () => ({
+      width: 1,
+      height: 1,
+      close: () => {},
+    }));
+    const { player, answers } = losable();
+    answers.texImage2D = () => {
+      answers.isContextLost = () => true;
+      answers.getError = () => 1;
+    };
+    expect(await player.load(model("A", true))).toEqual({
+      failedTextures: [],
+      superseded: false,
+    });
+  });
+
+  it("does not put the old model back over one loaded during the restore", async () => {
+    const first = holdDecodes();
+    const { player, lose, giveBack } = losable();
+    const loading = player.load(meshModel("old"));
+    first.release();
+    await loading;
+    const restoring = holdDecodes();
+    lose();
+    await giveBack();
+    await player.load(quadModel());
+    restoring.release();
+    await settled();
+    expect(player.getParameters().map((p) => p.id)).toEqual(["A"]);
+    expect(restoring.bitmap.close).toHaveBeenCalled();
+  });
+
+  it("is ready for a load when it held no model", async () => {
+    const { player, calls, lose, giveBack } = losable();
+    lose();
+    await giveBack();
+    calls.length = 0;
+    await player.load(quadModel());
+    player.renderFrame();
+    expect(count(calls, "drawArrays")).toBe(1);
+  });
+
+  it("reports a restore that fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { player, calls, lose, giveBack } = losable();
+    await player.load(quadModel());
+    lose();
+    const gl = fakeGl(calls, { getProgramParameter: () => false });
+    Object.assign(player, { gl });
+    await giveBack();
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("WebGL context was restored"),
+      expect.any(Error),
+    );
+  });
+
+  it("leaves the canvas alone after destroy()", async () => {
+    const { player, calls, lose, giveBack } = losable();
+    await player.load(quadModel());
+    player.destroy();
+    calls.length = 0;
+    expect(lose().defaultPrevented).toBe(false);
+    await giveBack();
+    expect(calls).toEqual([]);
   });
 });
