@@ -151,11 +151,10 @@ jobs:
       - name: Merge the reports and check the coverage thresholds
         run: pnpm exec vitest run --merge-reports=blob-reports --coverage
 
-  # Apart from the coverage run: block coverage slows the cut's pixel loops
-  # many times over, and one cut then outlasts the test timeout. Its tests are
-  # split across illustration-cut.*.test.ts so vitest runs them a worker each,
-  # and over six jobs here: three files each, one per worker, so none waits
-  # for another. Split a file that outlasts the others.
+  # Apart from the coverage run, which slows the cut's pixel loops. The cut's
+  # tests are split across illustration-cut.*.test.ts so vitest runs them a
+  # worker each, and over six jobs here: three files each, one per worker, so
+  # none waits for another. Split a file that outlasts the others.
   cut:
     needs: scope
     if: needs.scope.outputs.full != 'false'

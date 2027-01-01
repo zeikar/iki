@@ -31,7 +31,6 @@ export const VIEW_BACKDROP: RGB = [64, 160, 96];
 const WHITE: RGB = [240, 240, 245];
 const IRIS: RGB = [80, 55, 45];
 const LASH: RGB = [40, 28, 32];
-const FACE = { x: 550, y: 320, rx: 150, ry: 240 };
 
 const inEllipse = (
   x: number,
@@ -102,8 +101,10 @@ export const FRINGE: RGB = [235, 160, 185];
 export const FRINGE_Y = [EYE_Y - 30, EYE_Y - 12];
 export const FRINGE_X = [EYE_X.R - 70, EYE_X.L + 70];
 
-const inHead = (x: number, y: number) =>
-  inEllipse(x, y, FACE.x, FACE.y, FACE.rx, FACE.ry);
+// Plain numbers, not an object's fields: once the lift puts fractions in its own
+// `{ x, y, … }` boxes, V8 keeps dropping the optimized code that reads them, and
+// the later tests of a file draw their faces about three times slower.
+const inHead = (x: number, y: number) => inEllipse(x, y, 550, 320, 150, 240);
 
 /** The old eye's parts at a point, each its own layer's paint. */
 function oldEyeParts(x: number, y: number, side: Side) {

@@ -122,7 +122,7 @@ async function createPair(): Promise<Pair> {
   return { server, client, cleanup };
 }
 
-/** The MCP request's budget for the full cut under v8 coverage on a CI runner,
+/** The MCP request's budget for the full cut under coverage on a CI runner,
  *  inside that test's own 180 s. */
 const CUT_REQUEST_TIMEOUT = 170_000;
 
@@ -1762,8 +1762,7 @@ describe("MCP server integration", () => {
       const [msg] = refused.content as { type: string; text: string }[];
       expect(msg.text).toMatch(message);
     }
-    // The one full cut in the coverage run: v8's block coverage slows its
-    // pixel loops to over a minute on a CI runner.
+    // The one full cut in the coverage run, which slows its pixel loops.
   }, 180_000);
 
   it("cut_layers_from_illustration lists a decomposition input, and refuses a bad entry as INVALID: decomposition.layers[0] before writing anything", async () => {

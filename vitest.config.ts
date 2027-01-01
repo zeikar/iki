@@ -19,12 +19,14 @@ export default defineConfig({
     environment: "node",
     // `iki-char/` is git-ignored scratch; a test left there is not the repo's.
     exclude: [...configDefaults.exclude, "iki-char/**"],
-    // An async @ikijs/mcp test that rigs a model or renders one takes 20 to 60 s
+    // An async @ikijs/mcp test that rigs a model or renders one takes up to 60 s
     // under CI coverage, and the same test twice as long on one runner as on
     // another (sync tests are never cut).
     testTimeout: 120_000,
     coverage: {
-      provider: "v8",
+      // Not v8: its block coverage runs the pixel loops several times slower,
+      // the test helpers' too; this instruments `include` alone.
+      provider: "istanbul",
       all: true,
       include: ["packages/*/src/**/*.ts"],
       exclude: [
@@ -38,10 +40,9 @@ export default defineConfig({
         "packages/mcp/src/cli.ts",
         // The illustration cut's pixel passes: their tests
         // (illustration-cut.*.test.ts) run without coverage (`pnpm test:cut`),
-        // since v8's block coverage slows those loops enough to push one cut
-        // past 30 s on a CI runner. `pnpm test` runs them after the rest for
-        // the same load: six cuts at once starve the render tests' browser
-        // of its 30 s to start.
+        // since coverage slows those loops and a cut is long without it.
+        // `pnpm test` runs them after the rest for the same load: six cuts at
+        // once starve the render tests' browser of its 30 s to start.
         "packages/mcp/src/illustration-cut.ts",
         "packages/mcp/src/illustration-features.ts",
       ],

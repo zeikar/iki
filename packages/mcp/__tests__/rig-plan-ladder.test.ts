@@ -934,7 +934,7 @@ describe.skipIf(findBrowser() === undefined)(
       expect(r.report).not.toContain("NO REGION");
     }, 120_000);
 
-    // The two sweeps take 32 to 60 s under CI's coverage run.
+    // The two sweeps take up to a minute under CI's coverage run.
     it("returns each value's turn sweep sheet with sweep: true", async () => {
       const { layers } = await parts();
       const r = await ok({
