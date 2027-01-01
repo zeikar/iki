@@ -934,38 +934,6 @@ describe.skipIf(findBrowser() === undefined)(
       expect(r.report).not.toContain("NO REGION");
     }, 120_000);
 
-    // The two sweeps take up to a minute under CI's coverage run.
-    it("returns each value's turn sweep sheet with sweep: true", async () => {
-      const { layers } = await parts();
-      const r = await ok({
-        layers,
-        field: "turn.amount",
-        values: [1.3],
-        outDir: tmpDir(),
-        sweep: true,
-      });
-      for (const v of r.values) {
-        expect(v.sweepSheet).toBe(path.join(v.dir, "turn", "sheet.png"));
-        expect(fs.existsSync(v.sweepSheet!)).toBe(true);
-      }
-      expect(r.report).toContain("sweep ");
-    }, 180_000);
-
-    it("sweeps the nod of a field that is judged on it", async () => {
-      const { layers } = await parts();
-      const r = await ok({
-        layers,
-        rigPlan: { turn: { angle: 28 } },
-        field: "nod.angle",
-        values: [25],
-        outDir: tmpDir(),
-        sweep: true,
-      });
-      expect(r.values.map((v) => v.sweepSheet)).toEqual(
-        r.values.map((v) => path.join(v.dir, "turn-nod", "sheet.png")),
-      );
-    }, 180_000);
-
     it("counts the folds the render found at the poses it was asked for", async () => {
       const { layers } = await parts();
       const real = (input: Parameters<typeof renderPoses>[0]) =>

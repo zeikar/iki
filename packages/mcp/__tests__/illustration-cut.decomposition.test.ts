@@ -3,7 +3,8 @@
  * pixel, what a layer shows where another hides it, and that every landmark
  * cut's own stage still stands in where a generated layer has nothing. The
  * synthetic character's own shapes, each drawn alone, are the layers. The
- * arms layer is in illustration-cut.decomposition-arms.test.ts, the
+ * arms layer is in illustration-cut.decomposition-arms.test.ts and
+ * illustration-cut.decomposition-arms-checks.test.ts, the
  * refusals and the later checks in illustration-cut.decomposition-checks.test.ts:
  * apart, vitest runs them a worker each.
  */

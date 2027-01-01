@@ -70,9 +70,10 @@ jobs:
           packages/mcp/__tests__/plugin-version.test.ts
           packages/editor/__tests__/editor-document.test.ts
 
-  # `pnpm test:coverage`, a quarter each. Each shard writes a blob report with
-  # its coverage and checks no threshold (a quarter of the tests covers too
-  # little); `coverage` below merges them and checks the thresholds once.
+  # `pnpm test:coverage`, a fifth each. Each shard writes a blob report with its
+  # coverage and checks no threshold (a fifth of the tests covers too little);
+  # `coverage` below merges them and checks the thresholds once. A shard lasts at
+  # least as long as its longest file: split that file before adding a shard.
   test:
     needs: scope
     if: needs.scope.outputs.full != 'false'
@@ -80,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - name: Checkout repository
@@ -102,12 +103,12 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Test with coverage, shard ${{ matrix.shard }} of 4
+      - name: Test with coverage, shard ${{ matrix.shard }} of 5
         run: >-
           pnpm test:coverage
           --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
           --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
-          --shard=${{ matrix.shard }}/4
+          --shard=${{ matrix.shard }}/5
           --reporter=default --reporter=blob
           --outputFile.blob=blob-reports/blob-${{ matrix.shard }}.json
 

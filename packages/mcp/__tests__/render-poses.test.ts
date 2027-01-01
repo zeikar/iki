@@ -13,36 +13,17 @@ import {
   renderPoses,
   type RenderPosesInput,
 } from "../src/render-poses";
-import { SHEET_MARGIN, boxAngles, sweepSpec, turnTheta } from "../src/sweep";
-import {
-  checkSweep,
-  formatNodReport,
-  formatSweepReport,
-} from "../src/sweep-report";
 import { autoRigFromLayers } from "../src/tools";
-import { writeFullBodyParts, writePartsSet } from "./helpers/parts";
-
-const part = (id: string, x: number, y: number) => ({
-  id,
-  color: [1, 1, 1, 1] as [number, number, number, number],
-  width: 10,
-  height: 10,
-  transform: { x, y },
-  order: 0,
-});
-
-const model = (
-  width: number,
-  height: number,
-  ids: string[] = [],
-  parts = [part("mouth", 0, 0)],
-): IkiModel => ({
-  version: 1,
-  name: "t",
-  canvas: { width, height },
-  parameters: ids.map((id) => ({ id, min: 0, max: 1, default: 0 })),
-  parts,
-});
+import { writeFullBodyParts } from "./helpers/parts";
+import {
+  corner,
+  createdDirs,
+  model,
+  part,
+  removeRenderDirs,
+  rigged,
+  tmpDir,
+} from "./helpers/render-poses";
 
 const table = (m: IkiModel) =>
   planRenders(m).poses.map((p) => [p.name, p.values]);
@@ -324,51 +305,7 @@ describe("planRenders", () => {
   });
 });
 
-// Temp dirs live UNDER cwd (node_modules is gitignored) so they satisfy the
-// output-dir confinement to the working directory.
-const createdDirs: string[] = [];
-// One pixel of a PNG, the top-left corner unless `at` says otherwise.
-async function corner(
-  file: string,
-  at: { left: number; top: number } = { left: 0, top: 0 },
-): Promise<number[]> {
-  const { data } = await sharp(file)
-    .ensureAlpha()
-    .extract({ ...at, width: 1, height: 1 })
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return [...data];
-}
-
-// The first fully opaque pixel of a PNG: a pixel of the model's paint.
-async function opaquePixel(
-  file: string,
-): Promise<{ at: { left: number; top: number }; pixel: number[] }> {
-  const { data, info } = await sharp(file)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < info.width * info.height; i++) {
-    if (data[i * 4 + 3] === 255) {
-      return {
-        at: { left: i % info.width, top: Math.floor(i / info.width) },
-        pixel: [...data.subarray(i * 4, i * 4 + 4)],
-      };
-    }
-  }
-  throw new Error(`${file} has no opaque pixel`);
-}
-
-function tmpDir(): string {
-  const d = fs.mkdtempSync(
-    path.join(process.cwd(), "node_modules", ".iki-mcp-render-"),
-  );
-  createdDirs.push(d);
-  return d;
-}
-afterAll(() => {
-  for (const d of createdDirs) fs.rmSync(d, { recursive: true, force: true });
-});
+afterAll(removeRenderDirs);
 
 describe("renderPoses refusals", () => {
   it("refuses an outDir outside the working directory", async () => {
@@ -1002,475 +939,59 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
     });
   }, 120_000);
 
-  describe("the turn sweep", () => {
-    const SWEEP = { name: "turn", preset: "turn" } as const;
-    let fixture: { modelPath: string; model: IkiModel } | undefined;
+  it("draws without the hidden parts and still reports the whole model", async () => {
+    const { modelPath, model: rigged_ } = await rigged();
+    // The back hair masks nothing (the face masks the brows).
+    const hide = rigged_.parts.find((p) => p.id === "hair_back")?.id;
+    if (!hide) throw new Error("the fixture has no back hair");
+    const [a, b] = [tmpDir(), tmpDir()];
+    const poses = [{ name: "rest", values: {} }];
+    const shown = await renderPoses({ modelPath, outDir: a, poses });
+    const hidden = await renderPoses({
+      modelPath,
+      outDir: b,
+      poses,
+      hideParts: [hide],
+    });
+    if (!shown.ok || !hidden.ok) throw new Error("render failed");
+    expect(
+      fs
+        .readFileSync(path.join(a, "rest.png"))
+        .equals(fs.readFileSync(path.join(b, "rest.png"))),
+    ).toBe(false);
+    expect(hidden.folds).toEqual(shown.folds);
+    expect(hidden.physics).toEqual(shown.physics);
 
-    async function rigged() {
-      if (fixture) return fixture;
-      const parts = fs.mkdtempSync(path.join(os.tmpdir(), "iki-sweep-parts-"));
-      createdDirs.push(parts);
-      await writePartsSet(parts);
-      const work = tmpDir();
-      const composed = await composeLayersFromParts({
-        partsDir: parts,
-        outDir: work,
-      });
-      if (!composed.ok) throw new Error(composed.error);
-      const modelPath = path.join(work, "bust.iki");
-      const done = await autoRigFromLayers({
-        layers: composed.layers.map((l) => ({ path: l.path })),
-        outputPath: modelPath,
-      });
-      if (!done.ok) throw new Error(done.error);
-      fixture = {
+    // A mask goes with the parts it clips: hiding it alone is refused, all
+    // of them together is not.
+    const mask = rigged_.parts.find((p) =>
+      rigged_.parts.some((q) => q.clip?.masks.includes(p.id)),
+    );
+    if (!mask) throw new Error("the fixture has no clip mask");
+    const clippedByMask = rigged_.parts
+      .filter((q) => q.clip?.masks.includes(mask.id))
+      .map((q) => q.id);
+    expect(clippedByMask.length).toBeGreaterThan(0);
+    const together = await renderPoses({
+      modelPath,
+      outDir: tmpDir(),
+      poses,
+      hideParts: [mask.id, ...clippedByMask],
+    });
+    expect(together.ok).toBe(true);
+  }, 120_000);
+  it("draws with a part hidden together with its occluder, or the occluded part alone", async () => {
+    const dir = tmpDir();
+    const modelPath = path.join(dir, "m.iki");
+    fs.writeFileSync(modelPath, JSON.stringify(occludedModel()));
+    for (const hideParts of [["face", "tail_L"], ["tail_L"]]) {
+      const r = await renderPoses({
         modelPath,
-        model: parseIkiModel(JSON.parse(fs.readFileSync(modelPath, "utf8"))),
-      };
-      return fixture;
+        outDir: tmpDir(),
+        poses: [{ name: "rest", values: {} }],
+        hideParts,
+      });
+      expect(r.ok).toBe(true);
     }
-
-    const sweepOk = async (input: RenderPosesInput) => {
-      const r = await renderPoses(input);
-      if (!r.ok) throw new Error(r.error);
-      if (!r.sweep) throw new Error("no sweep in the result");
-      return { r, sweep: r.sweep };
-    };
-
-    it("writes 90 frames, a manifest on the capture rule, the sheet, the kymograph and the flipbook, with the hair moving", async () => {
-      const { modelPath } = await rigged();
-      const out = tmpDir();
-      const { r, sweep } = await sweepOk({
-        modelPath,
-        outDir: out,
-        poses: [{ name: "rest", values: {} }],
-        sweep: SWEEP,
-      });
-
-      expect(sweep.dir).toBe(path.join(fs.realpathSync(out), "turn"));
-      expect(
-        fs.readdirSync(sweep.dir).filter((f) => /^f\d{3}\.png$/.test(f)),
-      ).toHaveLength(90);
-      for (const k of [0, 44, 89]) {
-        const meta = await sharp(
-          path.join(sweep.dir, `f${String(k).padStart(3, "0")}.png`),
-        ).metadata();
-        expect([meta.width, meta.height]).toEqual([560, 560]);
-      }
-      const manifest = JSON.parse(fs.readFileSync(sweep.manifest, "utf8"));
-      expect(manifest.version).toBe(2);
-      expect(manifest.parameters).toEqual(["ParamAngleX"]);
-      expect(manifest.kymographRow.at).toBe("eye row");
-      expect(manifest.fps).toBe(30);
-      expect(manifest.frames).toHaveLength(90);
-      let hairMoved = false;
-      for (const f of manifest.frames) {
-        expect(f.t).toBeCloseTo(f.i / 30, 12);
-        expect(f).not.toHaveProperty("theta");
-        expect(f.values.ParamAngleX).toBeCloseTo(turnTheta(f.t), 9);
-        if (Math.abs(f.values.ParamHairSwayX ?? 0) > 1e-6) hairMoved = true;
-      }
-      expect(hairMoved).toBe(true);
-
-      const sheet = await sharp(sweep.sheet).metadata();
-      expect(sheet.width).toBe(3 * 560 + 2 * SHEET_MARGIN);
-      expect(sheet.width).toBeLessThanOrEqual(2000);
-      expect(sheet.height).toBeLessThanOrEqual(2000);
-      const kymo = await sharp(sweep.kymograph!).metadata();
-      expect([kymo.width, kymo.height]).toEqual([560, 270]);
-      const html = fs.readFileSync(sweep.flipbook, "utf8");
-      expect(html).toContain("f000.png");
-      expect(html).toContain("f089.png");
-
-      expect(sweep.report).not.toHaveProperty("unavailable");
-      if ("unavailable" in sweep.report) return;
-      expect(sweep.report.landmarks).toHaveLength(3);
-      for (const l of sweep.report.landmarks) {
-        expect(l.amplitude).toBeGreaterThan(0);
-      }
-      expect(
-        formatSweepReport(sweep.report).some((l) =>
-          l.startsWith("SWEEP turn eye_L:"),
-        ),
-      ).toBe(true);
-      expect(sweep.nod).not.toHaveProperty("unavailable");
-      if ("unavailable" in sweep.nod) return;
-      expect(sweep.nod.nod[0].id).toBe("eyes");
-      const nodLines = formatNodReport(sweep.nod);
-      expect(nodLines.some((l) => l.startsWith("SWEEP nod eyes:"))).toBe(true);
-      expect(nodLines.some((l) => l.startsWith("SWEEP corner eye_L:"))).toBe(
-        true,
-      );
-      // The stills went where they always do.
-      expect(r.poses.map((p) => p.name)).toEqual(["rest"]);
-    }, 120_000);
-
-    it("paints the background under the model, the sweep's frames, the sheet's cells and the kymograph", async () => {
-      const { modelPath } = await rigged();
-      const bare = tmpDir();
-      const a = await sweepOk({
-        modelPath,
-        outDir: bare,
-        poses: [{ name: "rest", values: {} }],
-        sweep: SWEEP,
-      });
-      const out = tmpDir();
-      const { sweep } = await sweepOk({
-        modelPath,
-        outDir: out,
-        poses: [{ name: "rest", values: {} }],
-        sweep: SWEEP,
-        background: "#101014",
-      });
-      const ground = [0x10, 0x10, 0x14, 255];
-      expect(await corner(path.join(sweep.dir, "f044.png"))).toEqual(ground);
-      expect(
-        await corner(sweep.sheet, { left: SHEET_MARGIN, top: SHEET_MARGIN }),
-      ).toEqual(ground);
-      expect(await corner(sweep.kymograph!)).toEqual(ground);
-
-      // The ground goes under the model: a pixel of its paint is unchanged.
-      for (const [bareFile, paintedFile] of [
-        [path.join(bare, "rest.png"), path.join(out, "rest.png")],
-        [path.join(a.sweep.dir, "f044.png"), path.join(sweep.dir, "f044.png")],
-      ]) {
-        const on = await opaquePixel(bareFile);
-        expect(on.pixel[3]).toBe(255);
-        expect(await corner(paintedFile, on.at)).toEqual(on.pixel);
-        expect(on.pixel).not.toEqual(ground);
-      }
-    }, 120_000);
-
-    it("renders sweep and sweeps in one call: the turn as before, the box with 180 frames on its stops, no kymograph", async () => {
-      const { modelPath } = await rigged();
-      const out = tmpDir();
-      const r = await renderPoses({
-        modelPath,
-        outDir: out,
-        poses: [{ name: "rest", values: {} }],
-        sweep: SWEEP,
-        sweeps: [{ name: "turn-nod", preset: "turn-nod" }],
-      });
-      if (!r.ok) throw new Error(r.error);
-      expect(r.sweep!.frames).toBe(90);
-      expect(fs.existsSync(path.join(r.sweep!.dir, "kymograph.png"))).toBe(
-        true,
-      );
-      expect(r.sweeps).toHaveLength(1);
-      const nod = r.sweeps![0];
-      expect(nod.dir).toBe(path.join(fs.realpathSync(out), "turn-nod"));
-      expect(nod.preset).toBe("turn-nod");
-      expect(nod).not.toHaveProperty("kymograph");
-      expect(fs.existsSync(path.join(nod.dir, "kymograph.png"))).toBe(false);
-      expect(
-        fs.readdirSync(nod.dir).filter((f) => /^f\d{3}\.png$/.test(f)),
-      ).toHaveLength(180);
-      for (const k of [0, 90, 179]) {
-        const meta = await sharp(
-          path.join(nod.dir, `f${String(k).padStart(3, "0")}.png`),
-        ).metadata();
-        expect([meta.width, meta.height]).toEqual([560, 560]);
-      }
-      const manifest = JSON.parse(fs.readFileSync(nod.manifest, "utf8"));
-      expect(manifest.version).toBe(2);
-      expect(manifest.kymographRow).toBeNull();
-      expect(manifest.durationS).toBe(6);
-      expect(manifest.parameters).toEqual(["ParamAngleX", "ParamAngleY"]);
-      expect(manifest.frames).toHaveLength(180);
-      let hairMoved = false;
-      for (const f of manifest.frames) {
-        const a = boxAngles(f.i / 30);
-        expect(f.values.ParamAngleX).toBeCloseTo(a.x, 9);
-        expect(f.values.ParamAngleY).toBeCloseTo(a.y, 9);
-        if (Math.abs(f.values.ParamHairSwayX ?? 0) > 1e-6) hairMoved = true;
-      }
-      expect(hairMoved).toBe(true);
-      const stops: [number, number, number][] = [
-        [18, 0, -30],
-        [36, -30, -30],
-        [72, -30, 30],
-        [108, 30, 30],
-        [144, 30, -30],
-      ];
-      for (const [k, x, y] of stops) {
-        expect(manifest.frames[k].values.ParamAngleX).toBeCloseTo(x, 9);
-        expect(manifest.frames[k].values.ParamAngleY).toBeCloseTo(y, 9);
-      }
-      const sheet = await sharp(nod.sheet).metadata();
-      expect(sheet.width).toBe(3 * 560 + 2 * SHEET_MARGIN);
-      expect(sheet.width!).toBeLessThanOrEqual(2000);
-      expect(sheet.height!).toBeLessThanOrEqual(2000);
-      const html = fs.readFileSync(nod.flipbook, "utf8");
-      expect(html).toContain("f000.png");
-      expect(html).toContain("f179.png");
-    }, 120_000);
-
-    it("renders a roll through sweeps: ParamAngleZ on the turn's curve, no kymograph, the sweep lines read off the model", async () => {
-      const { modelPath, model } = await rigged();
-      const out = tmpDir();
-      const r = await renderPoses({
-        modelPath,
-        outDir: out,
-        poses: [{ name: "rest", values: {} }],
-        sweeps: [{ name: "roll", preset: "roll" }],
-      });
-      if (!r.ok) throw new Error(r.error);
-      const roll = r.sweeps![0];
-      expect(roll.preset).toBe("roll");
-      expect(roll).not.toHaveProperty("kymograph");
-      expect(fs.existsSync(path.join(roll.dir, "kymograph.png"))).toBe(false);
-      const manifest = JSON.parse(fs.readFileSync(roll.manifest, "utf8"));
-      expect(manifest.parameters).toEqual(["ParamAngleZ"]);
-      expect(manifest.kymographRow).toBeNull();
-      expect(manifest.frames).toHaveLength(90);
-      for (const f of manifest.frames) {
-        expect(f.values.ParamAngleZ).toBeCloseTo(turnTheta(f.i / 30), 9);
-      }
-      // The same curve, so the same nine frames as the turn's sheet.
-      expect(manifest.sheet.frames).toEqual(
-        sweepSpec(model, "turn").sheet.frames,
-      );
-      expect(manifest.sheet.frames).toHaveLength(9);
-      // The lines are read off the model, not the preset.
-      expect(formatSweepReport(roll.report)).toEqual(
-        formatSweepReport(checkSweep(model)),
-      );
-    }, 120_000);
-
-    it("draws without the hidden parts and still reports the whole model", async () => {
-      const { modelPath, model: rigged_ } = await rigged();
-      // The back hair masks nothing (the face masks the brows).
-      const hide = rigged_.parts.find((p) => p.id === "hair_back")?.id;
-      if (!hide) throw new Error("the fixture has no back hair");
-      const [a, b] = [tmpDir(), tmpDir()];
-      const poses = [{ name: "rest", values: {} }];
-      const shown = await renderPoses({ modelPath, outDir: a, poses });
-      const hidden = await renderPoses({
-        modelPath,
-        outDir: b,
-        poses,
-        hideParts: [hide],
-      });
-      if (!shown.ok || !hidden.ok) throw new Error("render failed");
-      expect(
-        fs
-          .readFileSync(path.join(a, "rest.png"))
-          .equals(fs.readFileSync(path.join(b, "rest.png"))),
-      ).toBe(false);
-      expect(hidden.folds).toEqual(shown.folds);
-      expect(hidden.physics).toEqual(shown.physics);
-
-      // A mask goes with the parts it clips: hiding it alone is refused, all
-      // of them together is not.
-      const mask = rigged_.parts.find((p) =>
-        rigged_.parts.some((q) => q.clip?.masks.includes(p.id)),
-      );
-      if (!mask) throw new Error("the fixture has no clip mask");
-      const clippedByMask = rigged_.parts
-        .filter((q) => q.clip?.masks.includes(mask.id))
-        .map((q) => q.id);
-      expect(clippedByMask.length).toBeGreaterThan(0);
-      const together = await renderPoses({
-        modelPath,
-        outDir: tmpDir(),
-        poses,
-        hideParts: [mask.id, ...clippedByMask],
-      });
-      expect(together.ok).toBe(true);
-    }, 120_000);
-
-    it("draws with a part hidden together with its occluder, or the occluded part alone", async () => {
-      const dir = tmpDir();
-      const modelPath = path.join(dir, "m.iki");
-      fs.writeFileSync(modelPath, JSON.stringify(occludedModel()));
-      for (const hideParts of [["face", "tail_L"], ["tail_L"]]) {
-        const r = await renderPoses({
-          modelPath,
-          outDir: tmpDir(),
-          poses: [{ name: "rest", values: {} }],
-          hideParts,
-        });
-        expect(r.ok).toBe(true);
-      }
-    }, 120_000);
-
-    it("clears a sweep dir's other-preset files when a name is reused", async () => {
-      const { modelPath } = await rigged();
-      const out = tmpDir();
-      await renderPoses({
-        modelPath,
-        outDir: out,
-        poses: [{ name: "rest", values: {} }],
-        sweeps: [{ name: "reuse", preset: "turn-nod" }],
-      });
-      const { sweep } = await sweepOk({
-        modelPath,
-        outDir: out,
-        poses: [{ name: "rest", values: {} }],
-        sweep: { name: "reuse", preset: "turn" },
-      });
-      expect(
-        fs.readdirSync(sweep.dir).filter((f) => /^f\d{3}\.png$/.test(f)),
-      ).toHaveLength(90);
-      expect(JSON.parse(fs.readFileSync(sweep.manifest, "utf8")).preset).toBe(
-        "turn",
-      );
-    }, 120_000);
-
-    it("renders the box twice to the same bytes", async () => {
-      const { modelPath } = await rigged();
-      const input = {
-        modelPath,
-        poses: [{ name: "rest", values: {} }],
-        sweeps: [{ name: "turn-nod", preset: "turn-nod" }] as const,
-      };
-      const dirs: string[] = [];
-      for (let i = 0; i < 2; i++) {
-        const r = await renderPoses({
-          ...input,
-          sweeps: [...input.sweeps],
-          outDir: tmpDir(),
-        });
-        if (!r.ok) throw new Error(r.error);
-        dirs.push(r.sweeps![0].dir);
-      }
-      const files = fs.readdirSync(dirs[0]).filter((f) => f.endsWith(".png"));
-      expect(files).toHaveLength(181);
-      for (const f of files) {
-        expect(
-          fs
-            .readFileSync(path.join(dirs[0], f))
-            .equals(fs.readFileSync(path.join(dirs[1], f))),
-          f,
-        ).toBe(true);
-      }
-    }, 120_000);
-
-    it("frames a sweep by a crop, and keeps the sheet within 2000 px on both sides", async () => {
-      const { modelPath, model: m } = await rigged();
-      const face = m.parts.find((p) => p.id === "face")!;
-      const fw = face.width;
-      const { width: W, height: H } = m.canvas;
-      const left = W / 2 + face.transform.x - face.width / 2 - fw / 2;
-      const top = H / 2 - face.transform.y - face.height / 2 - fw / 2;
-      const { sweep } = await sweepOk({
-        modelPath,
-        outDir: tmpDir(),
-        poses: [{ name: "rest", values: {} }],
-        sweep: {
-          ...SWEEP,
-          crop: { x: left, y: top, w: face.width + fw, h: face.height + fw },
-        },
-      });
-      const frame = await sharp(path.join(sweep.dir, "f000.png")).metadata();
-      expect(frame.width).toBe(720);
-      expect(frame.height!).toBeGreaterThan(frame.width!);
-      const sheet = await sharp(sweep.sheet).metadata();
-      expect(sheet.width!).toBeLessThanOrEqual(2000);
-      expect(sheet.height!).toBeLessThanOrEqual(2000);
-    }, 120_000);
-
-    it("renders the same model twice to the same bytes, the unchanged A/B pair", async () => {
-      const { modelPath } = await rigged();
-      const input = {
-        modelPath,
-        poses: [{ name: "rest", values: {} }],
-        sweep: SWEEP,
-      };
-      const a = (await sweepOk({ ...input, outDir: tmpDir() })).sweep.dir;
-      const b = (await sweepOk({ ...input, outDir: tmpDir() })).sweep.dir;
-      const files = fs.readdirSync(a).filter((f) => f.endsWith(".png"));
-      expect(files).toHaveLength(92);
-      for (const f of files) {
-        expect(
-          fs
-            .readFileSync(path.join(a, f))
-            .equals(fs.readFileSync(path.join(b, f))),
-          f,
-        ).toBe(true);
-      }
-    }, 120_000);
-
-    it("reads a kink on one eye and a pop on the other off a hand-built model", async () => {
-      const quad = {
-        vertices: [-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5],
-        uvs: [0, 0, 1, 0, 0, 1, 1, 1],
-        indices: [0, 1, 2, 1, 3, 2],
-      };
-      const shift = (dx: number) => [dx, 0, dx, 0, dx, 0, dx, 0];
-      const warp = (keyforms: { value: number; offsets: number[] }[]) => [
-        { parameter: "ParamAngleX", keyforms },
-      ];
-      const line = (deg: number) => shift((0.5 * deg) / 30);
-      const quadPart = (
-        id: string,
-        x: number,
-        size: number,
-        warps: ReturnType<typeof warp>,
-      ) => ({
-        id,
-        color: [1, 1, 1, 1] as [number, number, number, number],
-        width: size,
-        height: size,
-        transform: { x, y: id === "face" ? 0 : 20 },
-        order: 0,
-        mesh: quad,
-        warps,
-      });
-      const m = {
-        ...model(400, 400, [], []),
-        parameters: [{ id: "ParamAngleX", min: -30, max: 30, default: 0 }],
-        parts: [
-          quadPart(
-            "face",
-            0,
-            200,
-            warp([
-              { value: -30, offsets: shift(-0.075) },
-              { value: 0, offsets: shift(0) },
-              { value: 30, offsets: shift(0.075) },
-            ]),
-          ),
-          quadPart(
-            "eye_L",
-            -50,
-            60,
-            warp([
-              { value: -30, offsets: shift(-0.25) },
-              { value: 0, offsets: shift(0) },
-              { value: 30, offsets: shift(0.5) },
-            ]),
-          ),
-          quadPart(
-            "eye_R",
-            50,
-            60,
-            warp([
-              { value: -30, offsets: line(-30) },
-              { value: -16, offsets: line(-16) },
-              { value: -15, offsets: shift(-0.25 + 1) },
-              { value: -14, offsets: line(-14) },
-              { value: 0, offsets: shift(0) },
-              { value: 30, offsets: line(30) },
-            ]),
-          ),
-        ],
-      };
-      const dir = tmpDir();
-      const modelPath = path.join(dir, "kink.iki");
-      fs.writeFileSync(modelPath, JSON.stringify(m));
-      const { sweep } = await sweepOk({
-        modelPath,
-        outDir: dir,
-        poses: [{ name: "rest", values: {} }],
-        sweep: SWEEP,
-      });
-      const lines = formatSweepReport(sweep.report);
-      expect(lines.find((l) => l.startsWith("SWEEP turn eye_L:"))).toContain(
-        "x kink 0.50",
-      );
-      const eyeR = lines.find((l) => l.startsWith("SWEEP turn eye_R:"))!;
-      expect(Number(/pop (\d+\.\d+)/.exec(eyeR)![1])).toBeGreaterThan(5);
-    }, 120_000);
-  });
+  }, 120_000);
 });
