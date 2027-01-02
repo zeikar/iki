@@ -65,6 +65,11 @@ again for what was answered:
   the Gemini web app, and for the eyes and brows one of six with a close-up of
   the face, and download what comes back; both pictures go to Google under their
   own account (**iki-import-illustration** Steps 1b and 1c);
+- **the split by the Codex image tool** (a bust, experimental), for a user without
+  Gemini or who would rather not use it: six images for the eyes and brows (and
+  the hair drawing of the cut below), or eleven with the picture's layers, on
+  their ChatGPT plan, and your own work to fit and clean them (that skill's
+  `codex-layers.md`);
 - **without a split**: the picture is cut from landmarks, and
   one more image draws the hair behind the bangs, two at most. It can leave small
   flecks where the bangs cross the skin on a turn.
@@ -73,7 +78,8 @@ With a key, recommend the split by API: two requests in place of ten or eleven
 downloads by hand. **Without one, or to a user who would rather not pay Google,
 recommend the web app.** To one who wants no picture sent to Google, or neither
 the charge nor the handwork, recommend the cut without a split; the image tool
-makes its one drawing. **For a full body** there is no cut without a split; ask
+makes its one drawing. The Codex split is theirs to choose, the eyes and brows
+first. **For a full body** there is no cut without a split; ask
 in the same message for what `full-figure.md`'s "Needs" adds, and say what its
 opening tells you to.
 

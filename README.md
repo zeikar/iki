@@ -221,11 +221,12 @@ The plugin splits the picture into layers, fits a built-in lip set to the mouth 
 rigs it all. Google's Nano Banana 3 makes the best layers, and you don't need an API
 key for it:
 
-| Layers from           | Cost                        | Your part                                                                                                                  | What the hair and clothes hide     |
-| --------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| **Gemini web app**    | No extra charge             | Paste the plugin's prompts, twice, and download about ten pictures                                                         | Drawn by Nano Banana 3             |
-| **Gemini API**        | About US$0.80, two requests | Set a [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) with billing turned on before you start your agent | Drawn by Nano Banana 3             |
-| **The picture alone** | No extra charge             | Nothing                                                                                                                    | Filled in from the paint around it |
+| Layers from                                | Cost                                | Your part                                                                                                                  | What the hair and clothes hide                |
+| ------------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| **Gemini web app**                         | No extra charge                     | Paste the plugin's prompts, twice, and download about ten pictures                                                         | Drawn by Nano Banana 3                        |
+| **Gemini API**                             | About US$0.80, two requests         | Set a [`GEMINI_API_KEY`](https://ai.google.dev/gemini-api/docs/api-key) with billing turned on before you start your agent | Drawn by Nano Banana 3                        |
+| **Codex image tool** (experimental, busts) | 6 to 11 images on your ChatGPT plan | Set up [Codex](#describe-a-character)                                                                                      | Filled in, or drawn if you ask for all layers |
+| **The picture alone**                      | No extra charge                     | Nothing                                                                                                                    | Filled in from the paint around it            |
 
 Copy the request for the way you want. For the picture alone, or if you are not sure,
 send only its first sentence, and the plugin asks you.
@@ -244,10 +245,13 @@ Rig my-character.png with Iki. Use my GEMINI_API_KEY:
 have Nano Banana 3 draw its layers, and the eyes and brows as layers too.
 ```
 
+No Gemini, or would rather not use it? Ask for the Codex image tool instead: it is
+experimental, and best kept to the eyes and brows ([what we saw](./plugin#what-each-step-uses)).
+
 The picture has to be front-facing, on a plain background, with both eyes showing
-([what pictures work](./plugin#what-pictures-work)). With Gemini it goes to Google.
-For the eyes and brows as layers, both eyes also have to be open, each with its lower
-lid line or lower lashes drawn.
+([what pictures work](./plugin#what-pictures-work)). With Gemini it goes to Google,
+with Codex to OpenAI. For the eyes and brows as layers, both eyes also have to be
+open, each with its lower lid line or lower lashes drawn.
 
 A mouth in your own style and eyes for expressions can be drawn too; the plugin asks
 before each ([the extras](./plugin#optional-extras),

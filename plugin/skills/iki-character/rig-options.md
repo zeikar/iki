@@ -142,7 +142,7 @@ The written model records what generated it, as `generator` right after its `nam
 Three inputs say the rest (`@ikijs/mcp` 0.70.0 on; an older server drops them without a word):
 
 - `name`: the character's name, where the user gave one. Left out, the model is called `auto-rigged`.
-- `models`: the AI models behind it, `{ picture, layers, agent }`, written as `generator.models`. `picture` drew it (`codex image tool` for this plugin's `gen-images.sh`), `layers` split it (the `gemini-…` id `decompose-layers.mjs` uses), `agent` is you, by your model id. Name only what you know, and leave out a step no AI model did: a picture a person drew (their name is no model) or one whose origin you were not told, a cut from landmarks alone, and the web app's model unless the user says which it was.
+- `models`: the AI models behind it, `{ picture, layers, agent }`, written as `generator.models`. `picture` drew it (`codex image tool` for this plugin's `gen-images.sh`), `layers` split it (the `gemini-…` id `decompose-layers.mjs` uses, or `codex image tool`), `agent` is you, by your model id. Name only what you know, and leave out a step no AI model did: a picture a person drew (their name is no model) or one whose origin you were not told, a cut from landmarks alone, and the web app's model unless the user says which it was.
 - `meta`: `{ author, license, source, created }`, only what the user asked to have in the file. It goes wherever the `.iki` goes, so do not fill in a name, an address or a licence you came by otherwise, and do not ask for them.
 
 A new rig of the same character starts without them: pass again what `describe_iki` shows on its last model.

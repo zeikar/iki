@@ -1,6 +1,6 @@
 ---
 name: iki-import-illustration
-description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing; a bust, or a whole figure from head to toe) into an animated Iki character (`.iki`) with a bundled lip set for talking — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key), and, after asking, the eyes and brows as layers from a crop of the face, the same two ways. Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
+description: Rig ONE finished, front-facing character picture the user already has (a PNG, JPEG or WebP illustration, a commission, their own drawing; a bust, or a whole figure from head to toe) into an animated Iki character (`.iki`) with a bundled lip set for talking — read landmarks off it with the `view_illustration_grid` MCP tool, cut it into in-place role layers with `cut_layers_from_illustration`, rig them with `auto_rig_from_layers` (tails and ponytails as custom parts), and check the result with `render_poses`; optionally, after asking, with the picture's layers drawn by Google's Gemini, by the user's own hand in its web app or by one request to its API (billed to the user's own key), and, after asking, the eyes and brows as layers from a crop of the face, the same two ways, or, on a bust, drawn by the Codex image tool (experimental). Use when the user hands over one finished picture and asks to rig, animate or "make it move", or to turn it into an Iki/VTuber-style model. Not for making a character from nothing (iki-character) or for art already split into layers or a PSD (the editor's import).
 ---
 
 # Iki Import Illustration (one finished picture → rigged `.iki`)
@@ -24,7 +24,7 @@ finds every part from **landmarks you read off the picture**, and it reports
 numeric checks that name the landmark to move. The work is reading coordinates
 carefully; most of this file is how.
 
-This file is the whole path on landmarks alone. Seven files beside it (resolve
+This file is the whole path on landmarks alone. Eight files beside it (resolve
 them from the loaded skill directory) hold what only some pictures need. **Read
 one when its row comes true, and not before:**
 
@@ -33,6 +33,7 @@ one when its row comes true, and not before:**
 | `custom-parts.md`    | tails, a ponytail, a long braid cut and rigged as parts of their own                                          | the survey (Step 1) shows one, or `hidden-paint.md` sends you there  |
 | `layers.md`          | the picture's layers drawn by an image model, its ears and arms as parts                                      | the user said yes to Step 1b                                         |
 | `face-features.md`   | the eyes and brows as layers drawn from a crop of the face, and what they change                              | the user said yes to Step 1c                                         |
+| `codex-layers.md`    | the same layers from the Codex image tool, without Gemini (experimental, a bust)                              | the user chose it in Step 1b or 1c                                   |
 | `full-figure.md`     | the whole figure rigged: hips and knees over planted feet, arms that bend, a skirt or a ribbon that swings    | the picture shows the whole figure, unless the user asked for a bust |
 | `custom-mouth.md`    | a new lip set drawn to match this picture                                                                     | the user requests a custom mouth                                     |
 | `hidden-paint.md`    | the fixes for what a tilt or a swing uncovers, an image model's drawing of hidden hair and clothes among them | Step 10 finds something, or the user wants the head to turn further  |
@@ -46,10 +47,13 @@ clothes (Step 10), the expression eyes (Step 11), the cloth behind a ribbon
 Steps 1b and 1c alone are not asked again where the user's own request names both
 the drawing and the way: "use my `GEMINI_API_KEY`: have Nano Banana 3 draw its
 layers, and the eyes and brows as layers too" is the yes to both, by the API; one
-that names the layers alone is the yes to Step 1b only, and 1c is still asked. The
-way is their key, the API or the web app, in their words. A key that is merely set,
+that names the layers alone is the yes to Step 1b only, and 1c is still asked; one
+that names the eyes and brows alone by the Codex image tool is the yes to Step 1c,
+and 1b is not asked. The way is their key, the API, the web app or the Codex image
+tool, in their words. A key that is merely set,
 or the model's name alone, is no yes: ask. Say in a sentence what each request
-costs and that the picture goes to Google, and go on. What either step checks
+costs and that the picture goes to Google (to OpenAI with the Codex tool), and go
+on. What either step checks
 before it offers still holds: where a check fails, make no request and say why.
 A second request for the same layers is always asked for.
 
@@ -190,7 +194,13 @@ otherwise fills it in from the paint around it. The decomposition only supplies 
 | **the Gemini web app**, by the user's own hand | `cut_layers_from_illustration`'s listed `landmarks` schema has an `arms` key (`@ikijs/mcp` **0.45.0** or later)                                                                                                               | nothing more, within their account's limits; five prompts to paste as one message         | back hair, body, a bust's ears (from 0.68.0; before it four prompts, the ears on the face), face, front hair; a bust's arms stay on the body, a whole figure's come apart (`full-figure.md`); tails untried |
 | **one request to Google's Gemini API**         | its input schema has a `decomposition` property (**0.44.0** or later), and `GEMINI_API_KEY` is set (the **iki-create-image** skill's `decompose-layers.mjs --check` says so; never print the key or put it on a command line) | about US$0.40 on their own key (measured 2026-12-12), 2 to 3 minutes, beside Steps 2 to 4 | the same, plus a custom-parts layer or, from 0.45.0, the two arms apart so that each moves                                                                                                                  |
 
-Offer nothing, and go on to Step 1c, when neither way is open (say the option
+**Without Gemini**, when neither way is open or the user has or wants none of it,
+a bust's layers and its eyes and brows can come from the Codex image tool
+(`gen-images.sh --check` passes): experimental, six to eleven images, and work of
+your own to fit them. Ask for both steps at once, as `codex-layers.md` says, and
+on a yes follow it; it needs the tool versions this step and Step 1c name.
+
+Offer nothing, and go on to Step 1c, when none of these is open (say the option
 exists, and that the plugin's server needs updating when that is why), or when
 the survey shows hair lying over the clothes that you will cut as a part of its
 own (Step 10's table): the layers cover parts behind the body only.
@@ -202,7 +212,9 @@ app. Arms can be asked for when the survey
 shows both, apart from each other, neither behind the body, no hand over the
 face or the hair, and no custom part is declared.
 
-Ask in plain words. For the web app: "You can have Gemini draw what your
+Ask in plain words, and for a bust, where `gen-images.sh --check` passes, end with: "If you have no Gemini or would rather
+not use it, the Codex image tool can draw the layers instead, which is experimental."
+For the web app: "You can have Gemini draw what your
 picture's layers hide, at no extra charge within your account's limits: I give
 you five prompts, you paste them into Gemini as one message with your picture,
 and download the five pictures one by one; I find them in your Downloads folder
@@ -238,7 +250,11 @@ skin. It does not depend on Step 1b's answer, and has the same two ways:
   `@ikijs/mcp` **0.61.0** (`faceFeatures`' description then says that the web
   app's star is cleared).
 
-It applies only when one of them is open and these hold:
+The Codex image tool is the way without Gemini (`codex-layers.md`). An answer to
+its question in Step 1b, a no included, settles this step too. Where Step 1b was not
+offered, end this step's question on a bust with Step 1b's sentence about it.
+
+Step 1c applies only when one of these three is open and these hold:
 
 - `cut_layers_from_illustration`'s listed schema has a `faceFeatures` property
   and `view_illustration_grid`'s has `outputWidth` (`@ikijs/mcp` **0.51.0**).
@@ -253,7 +269,7 @@ It applies only when one of them is open and these hold:
 When it does not apply, or the user declines or does not answer, go on with
 Step 2.
 
-With both ways open recommend the API, and the web app to a user who chose it in
+With both Gemini ways open recommend the API, and the web app to a user who chose it in
 Step 1b or would rather not pay Google.
 
 Ask on its own, after Step 1b's answer (a full figure: in one message with it,
@@ -976,7 +992,7 @@ and follow it.
   "Load a .iki file…").
 - Which mouth was used (bundled, custom or original), whether it follows the
   drawn curve and any fallback. Say what came from their picture and what
-  `layers.md`, `hidden-paint.md` and `expression-eyes.md` added.
+  `layers.md`, `codex-layers.md`, `hidden-paint.md` and `expression-eyes.md` added.
 - Each option skipped, and why: Step 1b, Step 1c, Step 10's drawings or Step 11 declined, not open here, or
   its tool older than it needs.
 - The three or four landmarks you are least sure of (a soft-edged brow, an iris

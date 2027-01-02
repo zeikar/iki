@@ -1,6 +1,6 @@
 ---
 name: iki-create-image
-description: Draw the images an Iki character is built from — the one finished picture it is cut from, a single part that picture lacks drawn against it, and the eye redraw of a face crop for an expression — with the Codex CLI's image tool on a model the plugin pins, or hand the user the prompts to run in another image tool when Codex is not set up; and, through Google's Gemini API instead of Codex, the layer decomposition of a picture the user already has. Used by the iki-character and iki-import-illustration skills; not for general image requests.
+description: Draw the images an Iki character is built from — the one finished picture it is cut from, a single part that picture lacks drawn against it, and the eye redraw of a face crop for an expression — with the Codex CLI's image tool on a model the plugin pins, or hand the user the prompts to run in another image tool when Codex is not set up; and the layers of a picture the user already has, through Google's Gemini API or, one image a layer, the same Codex tool. Used by the iki-character and iki-import-illustration skills; not for general image requests.
 user-invocable: false
 ---
 
@@ -20,7 +20,7 @@ skill's directory; Claude Code also exposes that directory as
 | Command                                                                   | Draws                                                                                                                                                                                                                                                |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `gen-images.sh --check`                                                   | nothing — runs the preflight alone and prints the model the jobs would use                                                                                                                                                                           |
-| `gen-images.sh [--ref <png>] <work_dir> "<prompt>::<out.png>" ...`        | a batch, up to five jobs at once. Without `--ref`, from the prompt alone: the front reference. With it, every job sees it: a part the picture lacks, or the face crop an expression's eyes are redrawn on                                            |
+| `gen-images.sh [--ref <png>] <work_dir> "<prompt>::<out.png>" ...`        | a batch, up to five jobs at once. Without `--ref`, from the prompt alone: the front reference. With it, every job sees it: a part the picture lacks, the face crop an expression's eyes are redrawn on, or one layer of the picture                  |
 | `decompose-layers.mjs --check`                                            | nothing — reports that `GEMINI_API_KEY` is set and prints the model the request would use                                                                                                                                                            |
 | `decompose-layers.mjs <picture> <out_dir> <prompt_file> [--aspect <w:h>]` | `<out_dir>/layer_0.png`, `layer_1.png`, …: the picture (or, for the eyes and brows, a crop of its face) split into full-canvas layers by one Gemini request, and the attempt's record `<out_dir>/decomposition.json` (see "The layer decomposition") |
 
@@ -161,7 +161,8 @@ Without a key, or to avoid the charge, the user can draw the layers in the
 Gemini web app by hand, all the prompts in one message: the import skill's `layers.md`
 and, for the eyes and brows, `face-features.md` have the prompts. Any other tool
 that returns the picture as in-place transparent layers serves too, its files in
-a directory of their own.
+a directory of their own. With the Codex jobs above that is the import skill's
+`codex-layers.md`, one job a layer.
 
 ## Failed jobs and quota
 
