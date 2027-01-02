@@ -1,6 +1,6 @@
 {
   "name": "@ikijs/format",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "The open .iki 2D puppet model format — schema, TypeScript types, loader and validator. Plain JSON and MIT-licensed: the format behind Iki, the open-source Live2D alternative with AI rigging.",
   "keywords": [
     "iki",
