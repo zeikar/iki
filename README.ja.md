@@ -11,6 +11,7 @@
 [English](./README.md) | 日本語 | [简体中文](./README.zh-CN.md)
 
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
+[![@ikijs/engine downloads per month](https://img.shields.io/npm/dm/@ikijs/engine?color=cb3837)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **[▶ ライブデモ：Stella に会う](https://zeikar.dev/iki/playground/?model=stella)** · **[ブラウザでサンプルをリギング](https://zeikar.dev/iki/editor/?sample)** · **[AI で作る](#make-a-character-with-ai)** · **[自分のページで使う](#play-a-model)**

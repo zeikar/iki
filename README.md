@@ -12,6 +12,7 @@ All MIT. No Cubism SDK.
 English | [日本語](./README.ja.md) | [简体中文](./README.zh-CN.md)
 
 [![@ikijs/engine on npm](https://img.shields.io/npm/v/@ikijs/engine?label=%40ikijs%2Fengine&color=cb3837&logo=npm)](https://www.npmjs.com/package/@ikijs/engine)
+[![@ikijs/engine downloads per month](https://img.shields.io/npm/dm/@ikijs/engine?color=cb3837)](https://www.npmjs.com/package/@ikijs/engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **[▶ Live demo: meet Stella](https://zeikar.dev/iki/playground/?model=stella)** · **[Rig a sample in your browser](https://zeikar.dev/iki/editor/?sample)** · **[Make one with AI](#make-a-character-with-ai)** · **[Use it in your page](#play-a-model)**
