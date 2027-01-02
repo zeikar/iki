@@ -436,6 +436,7 @@ const RIG_PHYSICS_IDS: ReadonlySet<string> = new Set([
   "hairBack",
   "hairBackWave",
   "hairBackLift",
+  "hairBackLiftWave",
   "hairFrontLift",
   "hairFrontLiftB",
   "hairSideWave",

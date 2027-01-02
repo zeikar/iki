@@ -123,19 +123,27 @@ const cutDir = path.join(checkDir, "cut");
 // The gate's limited lines, the ones an entry's `accept-gate.json` may name.
 const gateLines = ["FOLDS", "TIE", "SLIDE", "EXPOSED", "RIGID"];
 
-/** A tail's swing on each of the back hair's three, as its tip's travel over
+/** A tail's swing on each of the back hair's four, as its tip's travel over
  *  its height at 6 and at 20 (the values the rig keys the back hair's at), and
- *  the root of J0 that shapes it. */
+ *  the root of J0 that shapes it. On a nod that is outward, to the tail's own
+ *  side of the face, and toward the face it goes no further than `closes`. */
 const TAIL_SWING = {
   ParamHairBackSway: { at: { 6: 0.1, 20: 0.3 }, root: 2.4048 },
   ParamHairBackWave: { at: { 6: -0.075, 20: -0.125 }, root: 5.5201 },
-  ParamHairBackLift: { at: { 6: 0.035, 20: 0.07 }, root: 2.4048 },
+  ParamHairBackLift: { at: { 6: 0.09, 20: 0.16 }, root: 2.4048, closes: 0.05 },
+  ParamHairBackLiftWave: {
+    at: { 6: -0.085, 20: -0.1 },
+    root: 5.5201,
+    closes: 0.05,
+  },
 };
 
 /** The share of it a tail cut straight from a picture takes: it has 16 px of
  *  paint under the body's edge, and a full swing pulls that end off the
  *  shoulder (the import skill's `custom-parts.md`, "The bake"). */
 const CUT_TAIL_SHARE = 0.25;
+/** The same on a nod, which pulls both cut ends straight off the shoulders. */
+const CUT_TAIL_NOD_SHARE = 0.1;
 const mode = process.argv[2];
 if (mode !== "update" && mode !== "check") {
   console.error("usage: node scripts/corpus.mjs <update|check>");
@@ -957,17 +965,18 @@ function j0(x) {
 
 /** What a tail's lattice row `depth` (0 to 1 down its box) adds to its tie's
  *  displacement, canvas px: nothing down to the first row under the tie. On a
- *  nod its tip goes out, to its own side of the face, and a third as far up. */
+ *  nod it goes out, to its own side of the face, and an eighth as far up. */
 function tailSwing(param, value, depth, tie, [, y0, , y1], faceX) {
   const height = y1 - y0 + 1;
   const root = Math.ceil(((tie[1] - y0) / height + 0.02) * 12) / 12;
   const s = root < 1 ? (depth - root) / (1 - root) : 0;
   if (s <= 0) return [0, 0];
-  const { at, root: j } = TAIL_SWING[param];
+  const { at, root: j, closes } = TAIL_SWING[param];
   const by =
     Math.sign(value) * at[Math.abs(value)] * height * j0(j * Math.sqrt(1 - s));
-  if (param !== "ParamHairBackLift") return [by, 0];
-  return [tie[0] < faceX ? -by : by, -by / 3];
+  if (closes === undefined) return [by, 0];
+  const out = Math.max(by, -closes * height);
+  return [tie[0] < faceX ? -out : out, -out / 8];
 }
 
 /**
@@ -975,7 +984,7 @@ function tailSwing(param, value, depth, tie, [, y0, , y1], faceX) {
  * lines and the picture is the input. Each part hangs from its knot: on every
  * ParamAngleX, ParamAngleY and ParamAngleZ stop, all 14 points of its 1x6
  * lattice take `hair_back`'s displacement at its tie, read with `probeRig` on
- * a bare rig (so it stays plumb on a roll); on the back hair's three swings it
+ * a bare rig (so it stays plumb on a roll); on the back hair's four swings it
  * takes the same plus a swing of its own, on a 1x12 lattice (`tailSwing`).
  * This is the bake the plugin's `iki-import-illustration` skill gives users
  * (`custom-parts.md`, "The bake"). Sample the eased nod at its own stops.
@@ -1021,10 +1030,12 @@ async function pictureBakes(name, barePath, rigInput, boxes) {
             param in TAIL_SWING
               ? tailSwing(param, value, row / rows, part.tie, boxes[k], faceX)
               : [0, 0];
-          const point = [
-            dx + CUT_TAIL_SHARE * sx,
-            dy + CUT_TAIL_SHARE * sy,
-          ].map((v) => Math.round(v * 1000) / 1000);
+          const share = param.startsWith("ParamHairBackLift")
+            ? CUT_TAIL_NOD_SHARE
+            : CUT_TAIL_SHARE;
+          const point = [dx + share * sx, dy + share * sy].map(
+            (v) => Math.round(v * 1000) / 1000,
+          );
           return [point, point];
         }).flat();
       targets.push({

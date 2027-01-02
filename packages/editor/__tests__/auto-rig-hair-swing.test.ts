@@ -45,6 +45,12 @@ function backOf(h: number, options: object = {}): IkiModel {
     ...options,
   });
 }
+const BACK = [
+  P.HairBackSway,
+  P.HairBackWave,
+  P.HairBackLift,
+  P.HairBackLiftWave,
+];
 const short = backOf(700);
 const long = backOf(980);
 
@@ -83,6 +89,12 @@ describe("the springs", () => {
       // The second shape's own pitch, the ratio of J0's first two roots.
       expect(hzOf(m, "hairBackWave") / hzOf(m, "hairBack")).toBeCloseTo(
         2.295,
+        2,
+      );
+      // A nod swings the same strand.
+      expect(hzOf(m, "hairBackLift")).toBeCloseTo(hzOf(m, "hairBack"), 2);
+      expect(hzOf(m, "hairBackLiftWave")).toBeCloseTo(
+        hzOf(m, "hairBackWave"),
         2,
       );
     }
@@ -135,10 +147,11 @@ describe("the springs", () => {
       [P.BodyAngleZ, "lag"],
       [P.AmbientSway, "lag"],
     ]);
-    expect(inputs(long, "hairBackLift")).toEqual([
-      [P.AngleY, "lag"],
-      [P.BodyAngleY, "lag"],
-    ]);
+    for (const id of ["hairBackLift", "hairBackLiftWave"])
+      expect(inputs(long, id)).toEqual([
+        [P.AngleY, "lag"],
+        [P.BodyAngleY, "lag"],
+      ]);
     const { layers, options } = character();
     const head = generateIkiFromLayerSet(
       layers.filter((l) => l.role !== "body"),
@@ -164,7 +177,7 @@ describe("the back hair", () => {
     const down = [0.2, 0.4, 0.6, 0.8];
     for (const s of down) expect(strandShape(0, s)).toBeGreaterThan(0);
     expect(strandShape(1, 0.4)).toBeLessThan(-0.3);
-    for (const param of [P.HairBackSway, P.HairBackWave, P.HairBackLift]) {
+    for (const param of BACK) {
       const cell = b.height / 12;
       for (const y of [root + cell, b.transform.y + b.height / 2]) {
         const [dx, dy] = moved(short, "hair_back", 150, y, { [param]: 20 });
@@ -209,20 +222,65 @@ describe("the back hair", () => {
     expect(held).toBeCloseTo(0, 1);
   });
 
+  it("on a nod's second shape opens at the middle as its tips close, and closes less than it opens", () => {
+    const at = (s: number, v: number) =>
+      moved(short, "hair_back", 250, root + s * (tip - root), {
+        [P.HairBackLiftWave]: v,
+      })[0];
+    expect(at(0.4, 20)).toBeGreaterThan(5);
+    expect(at(1, 20)).toBeLessThan(-5);
+    expect(at(1, -20)).toBeGreaterThan(-at(1, 20));
+    const sway = (v: number) =>
+      moved(short, "hair_back", 250, tip, { [P.HairBackLift]: v })[0];
+    expect(sway(20)).toBeGreaterThan(-sway(-20));
+  });
+
+  it("narrow hair opens by its width on a nod, not by a head's", () => {
+    const { layers, options } = character();
+    const opens = (w: number) => {
+      const m = generateIkiFromLayerSet(
+        layers.map((l) =>
+          l.role === "hair_back"
+            ? {
+                ...l,
+                bbox: { ...l.bbox, x: 500 - w / 2, w, h: 700 },
+                cropW: w,
+                cropH: 700,
+              }
+            : l,
+        ),
+        CANVAS,
+        options,
+      );
+      const [dx] = moved(m, "hair_back", 500 - CANVAS.width / 2 + w / 2, tip, {
+        [P.HairBackLift]: 6,
+      });
+      return dx / (w / 2);
+    };
+    expect(opens(120)).toBeGreaterThan(0.1);
+    expect(opens(120)).toBeLessThan(0.6);
+  });
+
   it("scales with `hair.sway`, and is still at 0", () => {
-    const still = backOf(700, { rigPlan: { hair: { sway: 0 } } });
-    const half = backOf(700, { rigPlan: { hair: { sway: 0.5 } } });
-    for (const param of [P.HairBackSway, P.HairBackWave, P.HairBackLift]) {
-      const at = (m: IkiModel) =>
-        Math.hypot(
-          ...(moved(m, "hair_back", 250, tip, { [param]: 6 }) as [
-            number,
-            number,
-          ]),
-        );
-      expect(at(still), param).toBeLessThan(0.05);
-      expect(at(half) / at(short), param).toBeGreaterThan(0.49);
-      expect(at(half) / at(short), param).toBeLessThan(0.9);
+    const [still, half, most] = [0, 0.5, 1.5].map((sway) =>
+      backOf(700, { rigPlan: { hair: { sway } } }),
+    );
+    for (const param of BACK) {
+      const nod = param === P.HairBackLift || param === P.HairBackLiftWave;
+      for (const v of nod ? [-20, -6, 6, 20] : [6]) {
+        const at = (m: IkiModel) =>
+          Math.hypot(
+            ...(moved(m, "hair_back", 250, tip, { [param]: v }) as [
+              number,
+              number,
+            ]),
+          );
+        const what = `${param} ${v}`;
+        expect(at(still), what).toBeLessThan(0.05);
+        expect(at(half) / at(short), what).toBeGreaterThan(0.49);
+        expect(at(half) / at(short), what).toBeLessThan(0.9);
+        expect(at(most) / at(short), what).toBeGreaterThan(1.02);
+      }
     }
   });
 });
@@ -232,13 +290,19 @@ it("no value of `hair.sway` folds the hair on its strand springs", () => {
   for (const v of [-20, -6, 6, 20]) {
     const nod = {
       [P.HairBackLift]: v,
+      [P.HairBackLiftWave]: v,
       [P.HairFrontLift]: v,
       [P.HairFrontLiftB]: v,
       [P.HairSideLift]: v,
     };
     const turn = { [P.HairBackSway]: v, [P.HairSideWave]: v };
     for (const id of ["hair_back", "hair_front", "hair_side_L"]) {
-      for (const pose of [nod, turn, { ...nod, ...turn }]) {
+      for (const pose of [
+        nod,
+        { ...nod, [P.HairBackLiftWave]: -v },
+        turn,
+        { ...nod, ...turn },
+      ]) {
         expect(
           squeeze(most, id, pose),
           `${id} ${JSON.stringify(pose)}`,

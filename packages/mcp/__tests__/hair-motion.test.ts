@@ -87,13 +87,19 @@ function correlate(a: number[], b: number[], lag: number): number {
 }
 
 /** How far the back hair swings sideways `s` of the way down its box, px, at
- *  the outputs in `values`. */
+ *  the outputs in `values`: its left edge, the same way as the rest on a turn
+ *  and outward when negative on a nod. */
 function backAcross(s: number, values: Map<string, number>): number {
   const part = model.parts.find((p) => p.id === "hair_back")!;
   const v = part.mesh!.vertices;
+  const off = (k: number) => Math.abs(0.5 - v[k + 1] - s);
   let i = 0;
   for (let k = 0; k < v.length; k += 2)
-    if (Math.abs(0.5 - v[k + 1] - s) < Math.abs(0.5 - v[i + 1] - s)) i = k;
+    if (
+      off(k) < off(i) - 1e-6 ||
+      (Math.abs(off(k) - off(i)) <= 1e-6 && v[k] < v[i])
+    )
+      i = k;
   let sum = 0;
   for (const { parameter, keyforms } of part.warps!) {
     if (!OUTPUTS.includes(parameter)) continue;
@@ -133,9 +139,37 @@ describe("hair springs on the real driver", () => {
     expect(Math.abs(tip.at(-1)!)).toBeLessThan(2);
   });
 
+  it("the back hair spreads from its root down as the head bounces", () => {
+    const d = driver(new Set([P.AngleY, P.BodyAngleY]));
+    d.setDropping(true);
+    const beat = 48;
+    const wide = [0.55, 1].map(() => [] as number[]);
+    for (let f = 0; f < 10 * beat; f++) {
+      const turn = (2 * Math.PI * f) / beat;
+      d.values.set(P.AngleY, 20 * Math.sin(turn));
+      d.values.set(P.BodyAngleY, 7 * Math.sin(turn));
+      d.step();
+      if (f >= 6 * beat)
+        [0.55, 1].forEach((s, i) => wide[i].push(-backAcross(s, d.values)));
+    }
+    const [mid, tip] = wide;
+    for (const a of wide) {
+      expect(Math.max(...a)).toBeGreaterThan(10);
+      expect(Math.min(...a)).toBeLessThan(-10);
+    }
+    let best = { lag: 0, r: -Infinity };
+    for (let lag = 0; lag < beat / 2; lag++) {
+      const r = correlate(mid, tip, lag);
+      if (r > best.r) best = { lag, r };
+    }
+    console.log(`bounce: tips ${best.lag} frames behind the middle`);
+    expect(best.lag).toBeGreaterThanOrEqual(2);
+  });
+
   it("a nod moves the back hair, the bangs and the locks, and leaves them at rest", () => {
     const lifts = [
       P.HairBackLift,
+      P.HairBackLiftWave,
       P.HairFrontLift,
       P.HairFrontLiftB,
       P.HairSideLift,
@@ -150,7 +184,10 @@ describe("hair springs on the real driver", () => {
         peak.set(id, Math.max(peak.get(id) ?? 0, Math.abs(d.values.get(id)!)));
     }
     for (const id of lifts) {
-      expect(peak.get(id), id).toBeGreaterThan(2);
+      // The second shape is the quicker spring: it gives way sooner.
+      expect(peak.get(id), id).toBeGreaterThan(
+        id === P.HairBackLiftWave ? 1 : 2,
+      );
       expect(Math.abs(d.values.get(id)!), id).toBeLessThan(0.3);
     }
   });

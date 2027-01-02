@@ -355,8 +355,9 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     range: [0, 5],
     recommended: [0.5, 1.5],
     step: 0.25,
-    // The back hair's swing eases off toward a limit the plan does not move, so
-    // the values are read where the head's motion puts it, not at its end.
+    // A turn's swing of the back hair eases off toward a limit the plan does not
+    // move (a nod's goes with the plan), so the values are read where the head's
+    // motion puts it, not at its end.
     poses: [
       { ParamHairSwayX: 20 },
       { ParamHairBackSway: 12 },
@@ -366,7 +367,7 @@ export const RIG_PLAN_FIELDS: readonly RigPlanField[] = [
     fitBy: null,
     provisional: false,
     migratedFrom: "sway",
-    what: "how far all of the hair swings behind a turn, a nod and in idle: the back hair, the bangs and the side locks (past the bangs' own sway, a large swing still eases off toward the same limit)",
+    what: "how far all of the hair swings behind a turn, a nod and in idle: the back hair, the bangs and the side locks (past the bangs' own sway, a large swing on a turn still eases off toward the same limit)",
   },
   {
     path: "eyes.blink",

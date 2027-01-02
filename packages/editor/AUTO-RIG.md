@@ -2575,13 +2575,15 @@ old eye is closing as it fades.
   swing the hair with its tips behind its middle, and neither the engine nor
   the format needed a chain. One spring on one shape, as the back hair had
   until 2026-12-27, moves every row at the same instant and read as a board;
-  it also ignored the nod.
+  it also ignored the nod, which then had the first shape alone until
+  2027-01-02.
 
   | Spring                            | Output                            | Moves                                                             | Lags                                                   |
   | --------------------------------- | --------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
   | `hairBack`                        | `HairBackSway`                    | the back hair on the first shape                                  | AngleX 1, AngleZ 0.5, BodyAngleX 0.5, BodyAngleZ 0.6   |
   | `hairBackWave`                    | `HairBackWave`                    | the back hair on the second, an S                                 | the same                                               |
-  | `hairBackLift`                    | `HairBackLift`                    | the back hair's tips apart and up                                 | AngleY 1, BodyAngleY 0.5                               |
+  | `hairBackLift`                    | `HairBackLift`                    | the back hair apart on the first shape, its tips up               | AngleY 1, BodyAngleY 0.5                               |
+  | `hairBackLiftWave`                | `HairBackLiftWave`                | the back hair apart on the second                                 | the same                                               |
   | `hairFrontLift`, `hairFrontLiftB` | `HairFrontLift`, `HairFrontLiftB` | the bangs over the forehead apart and up, every other strand each | the same as the lift, 0.86 and 1.16 of their frequency |
   | `hairSideWave`                    | `HairSideWave`                    | the side locks, bent about `rootEnd`                              | as `hairBack`                                          |
   | `hairSideLift`                    | `HairSideLift`                    | the side locks' tips aside and up, mirrored                       | as `hairBackLift`                                      |
@@ -2599,8 +2601,8 @@ old eye is closing as it fades.
     0.3 hh (its tip 0.48 on the first shape, 0.38 on the second, 1.2 of its
     share). A swing eases off (tanh) toward a limit, 0.6 of the free length on
     the first shape (31° off plumb) and 0.13 on the second, whose end is five
-    times as steep, and 2 units on the lifts and the locks; hence stops at ±6
-    as well as ±20. The bangs' limit is 1.2: at 2 the strands at the edge of
+    times as steep, and 2 units on the bangs, the locks and how far up the back
+    hair's tips go; hence stops at ±6 as well as ±20. The bangs' limit is 1.2: at 2 the strands at the edge of
     what lifts were squeezed to 0.23 of their area on the test character where a
     turn, a nod, a roll and every swing are at their ends (about 0.4 now). On
     stella, ember, bob, kuro and mint-locks that corner leaves 0.02 (bob) to 0.20
@@ -2609,6 +2611,21 @@ old eye is closing as it fades.
     0.2 s takes the lifts to 10 of 20, and the least triangle keeps what it kept
     on the rig before, within 0.07 (0.25 to 0.35; volt's lock, which folds over
     at that corner of the head alone, goes from -0.03 to -0.14).
+  - _The back hair's nod_ takes it apart as a turn takes it aside, by how far
+    each point is from the axis: 0.3 hh a unit on the first shape, 1.8 times
+    that on the second, which has the tips still closing as the middle opens;
+    hair narrower to a side than 1 hh goes by that width instead. The springs
+    are at the turn's two frequencies but heavier, ζ 0.45 and 0.35, so a beat
+    runs down the hair once instead of ringing. The limits are near, 0.12 and
+    0.08 of the free length, so a nod shows and a hard bounce does not blow the
+    hair up. Falling in, each shape stops at 0.1 of the half width: the two add
+    up on the far side of a full turn, and at 0.25 a full nod and tilt on top
+    left a triangle there 0.14 of its area on the test character (0.34 with no
+    nod swing). No end is held still where the body hides it: viola's,
+    cut flat behind the sleeves, has 49 px of body beside it, goes 47 as her
+    head bounces ±22° and 62 at ±30°, where the render still showed no cut
+    edge, and holding it stopped the hair that shows. Where one does show,
+    `hair.sway` under 1 is the remedy.
   - _The bangs' lift_ is over the forehead only, fading out from 0.54 to all of
     0.56 hh from the axis, or of a side lock's inner edge at `rootEnd` where it
     starts further in: a lock carries on from the bangs' cut end, and where
@@ -2625,10 +2642,21 @@ old eye is closing as it fades.
     0.5 s behind them, its tips drifting about 0.14 hh on stella.
 
   The strengths are the user's pick (2026-12-27) from motion clips of the rig as
-  it was, this one and one 1.7 times as wide, on stella and ember, with this
-  one beside the old rig on mint-locks and kuro. On a 26° turn with the body
+  it was, this one and one 1.7 times as wide, on stella and ember, with this one
+  beside the old rig on mint-locks and kuro. On a 26° turn with the body
   stella's tips travel 87 px where they went 14, ember's 113 (14 before), the
-  tip 0.09 to 0.15 s after the middle.
+  tip 0.09 to 0.15 s after the middle. The nod's come from 2027-01-02, from
+  agents judging shuffled film strips without knowing which was which. Of the
+  old rig, this one and one with limits of 0.3 and 0.15 of the free length, on
+  stella, ember, twin-tails and viola, five put this one first 24 times of 30
+  and last never, the wider one first never. Viola's ends were still held then;
+  without that, six more, three of them with the order turned round, all took
+  this one over the old rig on her nod and on mint-locks' nod and bounce, and
+  split evenly on her bounce, whose smooth outline shows every change of width.
+  With the head bouncing ±22° every 0.75 s the outline's widest row changes by
+  1.34 times on ember (1.17 before) and 1.26 on stella (1.19); on a plain Nod by
+  1.15 (1.07) and 1.15 (1.09). The idle's slow nods move stella's tips by 7 px
+  at most.
 
   `packages/mcp/__tests__/hair-motion.test.ts` drives the real `IkiMotion`
   through the Shake, the Tilt, a 100 ms turn-and-tilt to the full range and
@@ -2640,7 +2668,8 @@ old eye is closing as it fades.
   range's end, where the swing has all but levelled off. A one-frame jump of
   `AmbientSway` (a slider) snaps the back by its bound, as `AngleX` already
   does. `rigPlan.hair.sway` scales every travel here, the turn's, the nod's and
-  the idle's alike. The strands' swings stay inside their limits at any value;
+  the idle's alike. The strands' swings stay inside their limits at any value
+  but the nod's, whose opening scales with it, its limits being near;
   `HairSwayX` and `HairSwayZ` have none and scale in full, so at 5, with every
   swing at its end, a side lock folds over (0.47 or more is kept at the outputs
   a turn gives). No spring constant is in the plan.

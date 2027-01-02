@@ -240,9 +240,9 @@ the **iki-visual-test** skill (repo-local, not part of this plugin) — same
 parameters and success criterion as above.
 
 `ParamHairSwayX`/`ParamHairSwayZ` (panel label "Hair Sway X"/"Hair Sway Z", the
-front hair), `ParamHairBackSway`, `ParamHairBackWave` and `ParamHairBackLift` (the
-back hair: its swing, the S that carries its tips behind its middle, and its answer
-to a nod), `ParamHairFrontLift` and `ParamHairFrontLiftB` (the bangs on a nod) and
+front hair), `ParamHairBackSway`, `ParamHairBackWave`, `ParamHairBackLift` and
+`ParamHairBackLiftWave` (the back hair: its swing, the S that carries its tips behind
+its middle, and the same two apart on a nod), `ParamHairFrontLift` and `ParamHairFrontLiftB` (the bangs on a nod) and
 `ParamHairSideWave` and `ParamHairSideLift` (the side locks) are physics OUTPUTS:
 the springs write them, so do not judge the hair from a
 frozen pose — physics only advances inside the playground's idle loop. A full turn of

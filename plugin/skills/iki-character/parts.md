@@ -47,7 +47,7 @@ How to measure and write those: "The bake" in the import skill's
 `custom-parts.md`, with the part's own anchor in place of the back hair, and the
 parameters that move that anchor (the bangs: `ParamHairSwayX`, `ParamHairSwayZ`,
 and over the forehead `ParamHairFrontLift` and `ParamHairFrontLiftB`) in place of
-the back hair's three swings and what they add (a `rigid` part, a hairpin
+the back hair's four swings and what they add (a `rigid` part, a hairpin
 say, takes one displacement for all the points of a stop, or a rotation). Its
 prompt:
 

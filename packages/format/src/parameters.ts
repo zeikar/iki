@@ -89,8 +89,10 @@ export const StandardParameter = {
   HairBackSway: "ParamHairBackSway",
   /** The back hair's second bend, an S that carries its tips behind its middle. Physics OUTPUT — driven by the spring, not set by the host. */
   HairBackWave: "ParamHairBackWave",
-  /** The back hair on a nod: its tips apart and up. Physics OUTPUT — driven by the spring, not set by the host. */
+  /** The back hair on a nod: apart, and its tips up. Physics OUTPUT — driven by the spring, not set by the host. */
   HairBackLift: "ParamHairBackLift",
+  /** The back hair's second bend on a nod, which spreads its tips after its middle. Physics OUTPUT — driven by the spring, not set by the host. */
+  HairBackLiftWave: "ParamHairBackLiftWave",
   /** The bangs on a nod: apart and up, with `HairFrontLiftB` on the strands between. Physics OUTPUT — driven by the spring, not set by the host. */
   HairFrontLift: "ParamHairFrontLift",
   /** The bangs' other strands on a nod, a little faster than `HairFrontLift`'s. Physics OUTPUT — driven by the spring, not set by the host. */

@@ -38,6 +38,7 @@ describe("checkPhysics — examples/playground/public/bob.iki", () => {
         "hairBack",
         "hairBackWave",
         "hairBackLift",
+        "hairBackLiftWave",
         "hairFrontLift",
         "hairFrontLiftB",
       ].map((id) => [{ kind: "spring", id }, "ok"]),
@@ -90,6 +91,7 @@ describe("checkPhysics — examples/playground/public/bob.iki", () => {
     expect(report.targets.map((t) => t.drives)).toEqual([
       front,
       front,
+      back,
       back,
       back,
       back,

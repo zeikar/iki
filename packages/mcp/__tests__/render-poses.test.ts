@@ -794,8 +794,8 @@ describe.skipIf(findBrowser() === undefined)("renderPoses in a browser", () => {
     expect(r.modelCanvas).toEqual({ width: 1100, height: TALL });
     expect(r.folds.poses).toBeGreaterThan(0);
     // The composer requires hair_front and adds hair_back and the side locks:
-    // the bangs' four springs, the back hair's three and the locks' two.
-    expect(r.physics.targets).toHaveLength(9);
+    // the bangs' four springs, the back hair's four and the locks' two.
+    expect(r.physics.targets).toHaveLength(10);
     for (const t of r.physics.targets) expect(t.kind, t.rig.id).toBe("ok");
     // The engine ignores an unknown parameter id, so a pose that never took
     // would still write a picture: each of these must differ from its rest.

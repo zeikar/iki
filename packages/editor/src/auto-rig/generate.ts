@@ -1815,6 +1815,13 @@ function declareParameters(
       add(P.HairBackSway, "Hair Back Sway", -SWAY_RANGE, SWAY_RANGE, 0);
       add(P.HairBackWave, "Hair Back Wave", -SWAY_RANGE, SWAY_RANGE, 0);
       add(P.HairBackLift, "Hair Back Lift", -SWAY_RANGE, SWAY_RANGE, 0);
+      add(
+        P.HairBackLiftWave,
+        "Hair Back Lift Wave",
+        -SWAY_RANGE,
+        SWAY_RANGE,
+        0,
+      );
     }
     add(P.HairFrontLift, "Hair Front Lift", -SWAY_RANGE, SWAY_RANGE, 0);
     add(P.HairFrontLiftB, "Hair Front Lift B", -SWAY_RANGE, SWAY_RANGE, 0);

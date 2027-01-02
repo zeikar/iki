@@ -215,6 +215,7 @@ describe("generateIkiFromLayerSet: the model", () => {
       P.HairBackSway,
       P.HairBackWave,
       P.HairBackLift,
+      P.HairBackLiftWave,
       P.HairFrontLift,
       P.HairFrontLiftB,
       P.AmbientSway,
@@ -255,6 +256,7 @@ describe("generateIkiFromLayerSet: the model", () => {
       "hairBack",
       "hairBackWave",
       "hairBackLift",
+      "hairBackLiftWave",
       "hairFrontLift",
       "hairFrontLiftB",
     ]);

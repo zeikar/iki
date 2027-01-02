@@ -488,7 +488,12 @@ const STANDARD_PARAMETER_INFO: StandardParameterInfo[] = [
   {
     id: StandardParameter.HairBackLift,
     description:
-      "Back hair on a nod: its tips apart and up. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+      "Back hair on a nod: apart, and its tips up. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
+  },
+  {
+    id: StandardParameter.HairBackLiftWave,
+    description:
+      "Back hair's second bend on a nod, which spreads its tips after its middle. Physics OUTPUT — driven by the spring, hosts should not set it directly.",
   },
   {
     id: StandardParameter.HairFrontLift,

@@ -4,10 +4,10 @@
     "height": 1100
   },
   "partCount": 37,
-  "parameterCount": 35,
+  "parameterCount": 36,
   "atlasBytes": 852185,
-  "modelBytes": 3911272,
-  "modelSha256": "ae9a84fcb09f17d993e6d4106f837ea598dad0616f99302161f3bfeac6160de0",
+  "modelBytes": 4022676,
+  "modelSha256": "ea75789dd54d5aeeaa4399f2e25aa5a0eb248c032625f0515cc5271b5f7991e0",
   "turn": {
     "achieved": {
       "eyeShift": 0.4325,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 876,
+    "poses": 878,
     "offenders": []
   },
   "physics": [
@@ -190,14 +190,42 @@
         "values": {
           "ParamAngleY": 30
         },
-        "peak": -5.893,
+        "peak": -5.932,
         "at": 0.017,
         "final": 0,
-        "displacementPx": 12.628
+        "displacementPx": 20.492
       },
       "idle": {
-        "peak": 0.754,
-        "displacementPx": 1.617
+        "peak": 0.982,
+        "displacementPx": 3.609
+      }
+    },
+    {
+      "id": "hairBackLiftWave",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairBackLiftWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "tail_R",
+        "tail_L"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.64,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 17.801
+      },
+      "idle": {
+        "peak": 0.378,
+        "displacementPx": 1.254
       }
     },
     {
@@ -343,7 +371,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 1192,
+    "poses": 1308,
     "parts": [
       {
         "id": "tail_R",
@@ -406,10 +434,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              19.172,
-              19.172
+              5.321,
+              16.759
             ],
-            "travel": 38.345
+            "travel": 22.08
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              9.886,
+              5.167
+            ],
+            "travel": 15.053
           }
         ]
       },
@@ -474,10 +510,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              19.145,
-              19.145
+              5.306,
+              16.734
             ],
-            "travel": 38.289
+            "travel": 22.04
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              9.912,
+              5.208
+            ],
+            "travel": 15.12
           }
         ]
       }

@@ -35,6 +35,7 @@ describe("StandardParameter", () => {
       HairBackSway: "ParamHairBackSway",
       HairBackWave: "ParamHairBackWave",
       HairBackLift: "ParamHairBackLift",
+      HairBackLiftWave: "ParamHairBackLiftWave",
       HairFrontLift: "ParamHairFrontLift",
       HairFrontLiftB: "ParamHairFrontLiftB",
       HairSideWave: "ParamHairSideWave",

@@ -4,10 +4,10 @@
     "height": 3420
   },
   "partCount": 60,
-  "parameterCount": 56,
+  "parameterCount": 57,
   "atlasBytes": 1764909,
-  "modelBytes": 5591824,
-  "modelSha256": "769fc263a01745dcd5fe7816378f49b5abb12367e7e49f57acbe41d6b468b555",
+  "modelBytes": 5695855,
+  "modelSha256": "299f4d99d51d6349279a495836d90706317cb016f1d4f426fc9436a3fb57d1ad",
   "turn": {
     "achieved": {
       "eyeShift": 0.3919,
@@ -51,7 +51,7 @@
   },
   "patches": null,
   "folds": {
-    "poses": 2454,
+    "poses": 2456,
     "offenders": []
   },
   "physics": [
@@ -247,14 +247,61 @@
         "values": {
           "ParamAngleY": 30
         },
-        "peak": -5.951,
+        "peak": -5.969,
         "at": 0.017,
-        "final": -0.002,
-        "displacementPx": 27.748
+        "final": 0,
+        "displacementPx": 48.051
       },
       "idle": {
-        "peak": 1.039,
-        "displacementPx": 4.844
+        "peak": 1.282,
+        "displacementPx": 13.63
+      }
+    },
+    {
+      "id": "hairBackLiftWave",
+      "input": [
+        "ParamAngleY",
+        "ParamBodyAngleY"
+      ],
+      "output": "ParamHairBackLiftWave",
+      "kind": "ok",
+      "why": null,
+      "drives": [
+        "hair_back",
+        "c0",
+        "l11",
+        "r11",
+        "l10",
+        "r10",
+        "l9",
+        "r9",
+        "l8",
+        "r8",
+        "l7",
+        "r7",
+        "l6",
+        "r6",
+        "l4",
+        "r4",
+        "l5",
+        "r5",
+        "l3",
+        "r3",
+        "l2",
+        "r2"
+      ],
+      "step": {
+        "values": {
+          "ParamAngleY": 30
+        },
+        "peak": -5.836,
+        "at": 0.017,
+        "final": 0,
+        "displacementPx": 55.653
+      },
+      "idle": {
+        "peak": 0.623,
+        "displacementPx": 5.944
       }
     },
     {
@@ -906,7 +953,7 @@
   ],
   "customParts": {
     "ok": false,
-    "poses": 3952,
+    "poses": 4196,
     "parts": [
       {
         "id": "skirt",
@@ -1081,10 +1128,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              20.568,
-              20.568
+              20.567,
+              20.587
             ],
-            "travel": 41.135
+            "travel": 41.149
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              0.821,
+              0.371
+            ],
+            "travel": 1.192
           },
           {
             "param": "ParamHairSlow1",
@@ -1181,10 +1236,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              20.352,
-              20.352
+              20.337,
+              20.907
             ],
-            "travel": 40.704
+            "travel": 41.124
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              3.113,
+              1.853
+            ],
+            "travel": 4.966
           },
           {
             "param": "ParamHairSlow3",
@@ -1281,10 +1344,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              20.603,
-              20.603
+              20.584,
+              21.328
             ],
-            "travel": 41.205
+            "travel": 41.753
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              3.959,
+              2.17
+            ],
+            "travel": 6.129
           },
           {
             "param": "ParamHairSlow2",
@@ -1381,10 +1452,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              20.854,
-              20.846
+              20.796,
+              22.865
             ],
-            "travel": 41.7
+            "travel": 43.252
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              6.436,
+              3.661
+            ],
+            "travel": 10.097
           },
           {
             "param": "ParamHairSlow4",
@@ -1481,10 +1560,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              21.12,
-              21.121
+              21.044,
+              24.15
             ],
-            "travel": 42.241
+            "travel": 44.607
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              8.298,
+              4.588
+            ],
+            "travel": 12.886
           },
           {
             "param": "ParamHairSlow3",
@@ -1581,10 +1668,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              22.092,
-              22.089
+              21.938,
+              28.742
             ],
-            "travel": 44.182
+            "travel": 49.616
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              12.938,
+              7.189
+            ],
+            "travel": 20.127
           },
           {
             "param": "ParamHairSlow1",
@@ -1681,10 +1776,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              22.495,
-              22.495
+              22.268,
+              30.658
             ],
-            "travel": 44.991
+            "travel": 51.716
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              14.754,
+              8.168
+            ],
+            "travel": 22.922
           },
           {
             "param": "ParamHairSlow4",
@@ -1781,10 +1884,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              25.109,
-              25.109
+              24.612,
+              40.834
             ],
-            "travel": 50.219
+            "travel": 63.833
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              22.849,
+              12.625
+            ],
+            "travel": 35.474
           },
           {
             "param": "ParamHairSlow2",
@@ -1881,10 +1992,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              25.624,
-              25.624
+              25.08,
+              42.909
             ],
-            "travel": 51.247
+            "travel": 66.359
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              24.082,
+              13.457
+            ],
+            "travel": 37.539
           },
           {
             "param": "ParamHairSlow1",
@@ -1981,10 +2100,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              28.575,
-              28.575
+              27.954,
+              53.396
             ],
-            "travel": 57.15
+            "travel": 79.756
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              29.333,
+              17.394
+            ],
+            "travel": 46.727
           },
           {
             "param": "ParamHairSlow3",
@@ -2016,8 +2143,8 @@
         "id": "r7",
         "ok": true,
         "folds": {
-          "ratio": 0.735,
-          "pose": "ParamHairBackWave=-20 ParamHairSlow2=-1"
+          "ratio": 0.73,
+          "pose": "ParamHairBackLift=-20 ParamHairQuick4=-1"
         },
         "tiePx": 0.584,
         "slide": {
@@ -2081,10 +2208,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              29.258,
-              29.258
+              28.519,
+              55.38
             ],
-            "travel": 58.515
+            "travel": 82.298
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              31.16,
+              18.235
+            ],
+            "travel": 49.396
           },
           {
             "param": "ParamHairSlow2",
@@ -2181,10 +2316,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              31.812,
-              31.812
+              30.816,
+              63.02
             ],
-            "travel": 63.624
+            "travel": 92.25
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              37.113,
+              21.16
+            ],
+            "travel": 58.273
           },
           {
             "param": "ParamHairSlow4",
@@ -2281,10 +2424,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              30.694,
-              30.688
+              29.726,
+              59.556
             ],
-            "travel": 61.382
+            "travel": 87.653
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              35.505,
+              19.936
+            ],
+            "travel": 55.442
           },
           {
             "param": "ParamHairSlow3",
@@ -2381,10 +2532,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              42.063,
-              42.058
+              41.628,
+              93.482
             ],
-            "travel": 84.121
+            "travel": 133.983
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              47.654,
+              31.426
+            ],
+            "travel": 79.08
           },
           {
             "param": "ParamHairSlow1",
@@ -2481,10 +2640,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              40.439,
-              40.438
+              39.7,
+              88.702
             ],
-            "travel": 80.876
+            "travel": 127.193
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              47.44,
+              29.984
+            ],
+            "travel": 77.424
           },
           {
             "param": "ParamHairSlow4",
@@ -2581,10 +2748,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              36.911,
-              36.909
+              35.557,
+              77.852
             ],
-            "travel": 73.82
+            "travel": 111.967
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              46.693,
+              26.707
+            ],
+            "travel": 73.4
           },
           {
             "param": "ParamHairSlow2",
@@ -2681,10 +2856,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              36.068,
-              36.071
+              34.835,
+              75.593
             ],
-            "travel": 72.139
+            "travel": 108.979
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              44.799,
+              25.839
+            ],
+            "travel": 70.638
           },
           {
             "param": "ParamHairSlow1",
@@ -2719,7 +2902,7 @@
           "ratio": 0.749,
           "pose": "ParamAngleZ=30 ParamHairBackWave=20"
         },
-        "tiePx": 0.398,
+        "tiePx": 0.468,
         "slide": {
           "px": 0.322,
           "onAnchorPx": 0.933
@@ -2781,10 +2964,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              48.888,
-              48.887
+              48.33,
+              111.164
             ],
-            "travel": 97.775
+            "travel": 158.528
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              55.173,
+              37.248
+            ],
+            "travel": 92.421
           },
           {
             "param": "ParamHairSlow3",
@@ -2816,17 +3007,17 @@
         "id": "r3",
         "ok": true,
         "folds": {
-          "ratio": 0.496,
-          "pose": "ParamHairBackSway=20 ParamHairBackWave=-20"
+          "ratio": 0.495,
+          "pose": "ParamHairBackLift=-20 ParamHairBackWave=-20"
         },
-        "tiePx": 0.468,
+        "tiePx": 0.594,
         "slide": {
           "px": 0.379,
           "onAnchorPx": 0.966
         },
         "exposed": {
           "hiddenPx": 1832,
-          "noTurnPx2": 22,
+          "noTurnPx2": 24,
           "turningPx2": 5
         },
         "tip": [
@@ -2881,10 +3072,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              48.396,
-              48.396
+              47.875,
+              109.966
             ],
-            "travel": 96.793
+            "travel": 156.871
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              54.52,
+              36.832
+            ],
+            "travel": 91.351
           },
           {
             "param": "ParamHairSlow2",
@@ -2981,10 +3180,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              48.417,
-              48.417
+              53.213,
+              114.723
             ],
-            "travel": 96.834
+            "travel": 167.323
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              29.33,
+              26.006
+            ],
+            "travel": 55.336
           },
           {
             "param": "ParamHairSlow4",
@@ -3081,10 +3288,18 @@
           {
             "param": "ParamHairBackLift",
             "fromBare": [
-              47.435,
-              47.436
+              52.98,
+              112.557
             ],
-            "travel": 94.871
+            "travel": 164.967
+          },
+          {
+            "param": "ParamHairBackLiftWave",
+            "fromBare": [
+              24.119,
+              21.913
+            ],
+            "travel": 46.032
           },
           {
             "param": "ParamHairSlow3",

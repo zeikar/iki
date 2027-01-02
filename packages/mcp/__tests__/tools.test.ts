@@ -448,8 +448,8 @@ describe("describeIkiAt", () => {
 });
 
 describe("listStandardParameters", () => {
-  it("returns exactly 43 entries", () => {
-    expect(listStandardParameters()).toHaveLength(43);
+  it("returns exactly 44 entries", () => {
+    expect(listStandardParameters()).toHaveLength(44);
   });
 
   it("ids match the full set of StandardParameter values", () => {
@@ -1867,6 +1867,7 @@ describe("autoRigFromLayers", () => {
       "hairBack",
       "hairBackWave",
       "hairBackLift",
+      "hairBackLiftWave",
       "hairFrontLift",
       "hairFrontLiftB",
     ]);

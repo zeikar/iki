@@ -7,7 +7,8 @@
  * its tip), its frequency goes with j_k, and a jerk of the root drives it by
  * 2 / (j_k J1(j_k)). A `lag` input's output is that shape's amount as it
  * stands, so two springs on the head's motion swing the back hair as a strand
- * does, its tip behind its middle, with nothing the engine lacks.
+ * does, its tip behind its middle, with nothing the engine lacks: two for a
+ * turn, which carry it aside, and two for a nod, which carry it apart.
  */
 
 import {
@@ -36,7 +37,6 @@ const FRINGE = { top: 1.15, full: -0.15 };
 /** Half the forehead the bangs lift over, hh: the strands past it are long and
  *  lie on the cheek. Less where a side lock starts further in. */
 const BROW_HALF = 0.56;
-
 /** Where each hair layer hangs free, model px. */
 export interface HairSwing {
   axisX: number;
@@ -117,7 +117,10 @@ const SCALE = 6;
 const ZETA = {
   backSway: 0.24,
   backWave: 0.22,
-  backLift: 0.28,
+  // Heavier than the turn's: the shapes then pass the swing down the strand,
+  // its tips up to 0.2 s behind its root, rather than ring in step.
+  backLift: 0.45,
+  backLiftWave: 0.35,
   side: 0.26,
   fringe: 0.32,
 };
@@ -234,7 +237,14 @@ export function hairPhysics(
         (hz * ROOTS[1]) / ROOTS[0],
         ZETA.backWave,
       ),
-      rig("hairBackLift", P.HairBackLift, down, hz * 1.25, ZETA.backLift),
+      rig("hairBackLift", P.HairBackLift, down, hz, ZETA.backLift),
+      rig(
+        "hairBackLiftWave",
+        P.HairBackLiftWave,
+        down,
+        (hz * ROOTS[1]) / ROOTS[0],
+        ZETA.backLiftWave,
+      ),
     );
   }
   const fringeHz = strandHz(FRINGE_LENGTH);
@@ -279,8 +289,10 @@ const TRAVEL = {
   back: 0.3,
   /** The second shape over the first's share: over 1, a livelier S. */
   wave: 1.2,
-  /** On a nod the back hair's tips go apart and up. */
-  backApart: 0.168,
+  /** The same two on a nod, which carries the back hair apart; and how far up
+   *  its tips go. */
+  nod: 0.3,
+  nodWave: 1.8,
   backUp: 0.06,
   /** On a nod the bangs go apart (at 0.6 hh from the axis) and up. */
   fringeApart: 0.048,
@@ -293,10 +305,17 @@ const TRAVEL = {
   sideCurl: 0.26,
 };
 /** A strand's tip swings no further than this share of its length on the first
- *  shape (31° off plumb) and on the second, whose end is five times as steep. */
-const LIMIT = { back: 0.6, wave: 0.13 };
-/** A nod's or a lock's swing tends to this many units, however hard the head
- *  is thrown. */
+ *  shape (31° off plumb) and on the second, whose end is five times as steep;
+ *  and on a nod's two, where each side goes its own way and the plan's
+ *  `hair.sway` scales the limit too. */
+const LIMIT = { back: 0.6, wave: 0.13, nod: 0.12, nodWave: 0.08 };
+/** Falling in on a nod, the back hair closes by no more than this share of its
+ *  half width on each shape: the far side of a full turn is narrow already, and
+ *  with a nod and a tilt at their ends too, 0.25 left its triangles 0.14 of
+ *  their area (0.34 without the nod's springs). */
+const CLOSE_LIMIT = 0.1;
+/** A lock's swing, and how far up a nod takes the back hair's tips, tend to
+ *  this many units, however hard the head is thrown. */
 const LIFT_LIMIT = 2;
 /** The bangs' limit is nearer: what lifts ends within a quarter of a head unit,
  *  and at 2 the strands there were squeezed to 0.23 of their area on the test
@@ -325,7 +344,7 @@ function j0(x: number): number {
 export const strandShape = (k: 0 | 1, s: number): number =>
   s <= 0 ? 0 : j0(ROOTS[k] * Math.sqrt(1 - Math.min(1, s)));
 
-/** The back hair on its three springs; `amount` is the plan's `hair.sway`. */
+/** The back hair on its four springs; `amount` is the plan's `hair.sway`. */
 export function backHairSwing(
   mesh: IkiMesh,
   box: Box,
@@ -343,16 +362,26 @@ export function backHairSwing(
       ) * strandShape(k, down(y)),
       0,
     ]);
+  const apart = (param: string, k: 0 | 1, travel: number, limit: number) =>
+    localWarp(param, mesh, box, STOPS, ([x, y], v) => {
+      const s = strandShape(k, down(y));
+      // Hair narrower than a head opens by its own width, or its two sides
+      // would part further than they are wide.
+      const unit = travel * DRIVE[k] * Math.min(hh, half);
+      // A common nod comes near this limit, so the plan scales what comes out:
+      // going in, more would hardly show.
+      const open = amount * soft((v / SCALE) * unit, limit * (root - tip)) * s;
+      const by =
+        open < 0 ? soft(open, CLOSE_LIMIT * half * Math.min(1, amount)) : open;
+      const up =
+        k === 1 || cut ? 0 : lifted(v * amount) * hh * s * TRAVEL.backUp;
+      return [by * clamp((x - axisX) / half, -1, 1), up];
+    });
   return [
     shape(P.HairBackSway, 0, TRAVEL.back, LIMIT.back),
     shape(P.HairBackWave, 1, TRAVEL.back * TRAVEL.wave, LIMIT.wave),
-    localWarp(P.HairBackLift, mesh, box, STOPS, ([x, y], v) => {
-      const by = lifted(v * amount) * hh * strandShape(0, down(y));
-      return [
-        by * TRAVEL.backApart * clamp((x - axisX) / half, -1, 1),
-        cut ? 0 : by * TRAVEL.backUp,
-      ];
-    }),
+    apart(P.HairBackLift, 0, TRAVEL.nod, LIMIT.nod),
+    apart(P.HairBackLiftWave, 1, TRAVEL.nod * TRAVEL.nodWave, LIMIT.nodWave),
   ];
 }
 
