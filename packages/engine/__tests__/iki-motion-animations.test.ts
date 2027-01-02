@@ -895,7 +895,7 @@ describe("IkiMotion setLoop", () => {
     expect(largestStep([...before, ...after])).toBeLessThan(1);
   });
 
-  it("a loop sample past the range is frozen as written: the store shows the cap before the switch and on the first update after it", () => {
+  it("an expression composes over a loop keyed past the range as over the range's end, and a loop switch does not move it", () => {
     const hold = (value: number): IkiMotionClip[] => [
       {
         description: "hold",
@@ -922,16 +922,15 @@ describe("IkiMotion setLoop", () => {
       step((now += FRAME_MS));
       shown.push(store.get(StandardParameter.AngleX));
     }
-    expect(shown).toEqual([30, 30, 30, 30, 30]);
+    // 30 - 5, not 40 - 5 capped to 30.
+    expect(shown).toEqual([25, 25, 25, 25, 25]);
 
-    // 40 - 5 = 35 is capped to 30; a clamped copy of the old pose (30 - 5)
-    // would show 25 here.
     motion.setLoop("Thinking");
     for (let i = 0; i < 40; i++) {
       step((now += FRAME_MS));
       shown.push(store.get(StandardParameter.AngleX));
     }
-    expect(shown.slice(5)).toEqual(shown.slice(5).map(() => 30));
+    expect(shown.slice(5)).toEqual(shown.slice(5).map(() => 25));
     expect(largestStep(shown)).toBe(0);
   });
 
@@ -1142,6 +1141,29 @@ describe("IkiMotion clip on a physics output", () => {
         10,
       ),
     );
+  });
+
+  it("fades a curve keyed past the range as one keyed at the range's end", () => {
+    const play = (key: number) => {
+      const h = clocked(
+        swayModel({
+          motions: {
+            Gust: [
+              {
+                ...clip(RIG_OUT, key),
+                duration: 1,
+                fadeIn: 0.25,
+                fadeOut: 0.5,
+              },
+            ],
+          },
+        }),
+      );
+      h.run(2);
+      h.motion.playMotion("Gust", 0);
+      return valuesOf(h.run(70), RIG_OUT);
+    };
+    expect(play(100)).toEqual(play(20));
   });
 
   it("a dropped frame writes the same value again", () => {

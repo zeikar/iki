@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FADE_SECONDS,
+  DEFAULT_LOOP,
   type IkiMotionClip,
   type IkiMotionInterpolation,
   type IkiParameter,
@@ -542,23 +543,42 @@ describe("ClipPlayer one-shot", () => {
     expect(step(0.3 / 2).get("X")).toBeCloseTo(8, 12);
   });
 
-  it("fades a replaced curve that overshot its max from the max, not the raw value", () => {
-    const { player, step, run, displayed } = makeStage(
+  it("fades a replaced clip whose output was past the max from the max, not the raw value", () => {
+    const { player, step, run } = makeStage(
       {
-        Old: [clip({ X: [[0, 15]] }, { duration: 4, ...CUT })],
+        Old: [clip({ X: [[0, 0]] }, { duration: 4, fadeIn: 0.5, fadeOut: 0 })],
         New: [
           clip({ X: [[0, 0]] }, { duration: 2, fadeIn: 0.5, fadeOut: 0.5 }),
         ],
       },
       [param("X", -10, 10)],
     );
+    // The first frame of Old's fade-in is still its base, which is past the max.
     player.play("Old", 0);
-    expect(step(0).get("X")).toBe(15);
-    expect(displayed.get("X")).toBe(10);
+    expect(step(0, { X: 15 }).get("X")).toBe(15);
 
     player.play("New", 0);
     expect(step(0).get("X")).toBe(10);
     expect(run(4, 1 / 16).get("X")).toBeCloseTo(5, 12); // t = 0.25: w = 0.5 of 10, not of 15
+  });
+
+  it("fades a curve keyed past its max in and out as one keyed at the max", () => {
+    const play = (key: number) => {
+      const { player, step } = makeStage(
+        {
+          Nod: [
+            clip(
+              { X: [[0, key]] },
+              { duration: 1, fadeIn: 0.25, fadeOut: 0.5 },
+            ),
+          ],
+        },
+        [param("X", -20, 20)],
+      );
+      player.play("Nod", 0);
+      return Array.from({ length: 18 }, () => step(1 / 16).get("X"));
+    };
+    expect(play(100)).toEqual(play(20));
   });
 
   it("cuts to an incoming clip's own output on the next apply when its fadeIn is zero", () => {
@@ -1351,20 +1371,28 @@ describe("ClipPlayer loops", () => {
     });
   });
 
-  it("freezes an out-of-range sample as written, not clamped", () => {
-    const { player, step } = loopStage(
-      {
-        A: [clip({ X: [[0, 20]] }, { duration: 1 })],
-        B: [clip({ X: [[0, -5]] }, { duration: 1, fadeIn: 0.5 })],
-      },
-      [param("X", -8, 8)],
-    );
-    player.setLoop("A");
-    step(0);
-    const before = step(DT).get("X");
-    expect(before).toBe(20);
-    player.setLoop("B");
-    expect(step(0).get("X")).toBe(20);
+  it("fades a loop keyed past its max in and out as one keyed at the max", () => {
+    const play = (key: number) => {
+      const { player, step } = loopStage(
+        {
+          A: [
+            clip(
+              { X: [[0, key]] },
+              { duration: 1, fadeIn: 0.25, fadeOut: 0.5 },
+            ),
+          ],
+        },
+        [param("X", -20, 20)],
+      );
+      step(0);
+      const frames = (count: number) =>
+        Array.from({ length: count }, () => step(1 / 16).get("X"));
+      player.setLoop("A");
+      const on = frames(8);
+      player.setLoop(DEFAULT_LOOP);
+      return [...on, ...frames(10)];
+    };
+    expect(play(100)).toEqual(play(20));
   });
 
   describe("head and gaze", () => {

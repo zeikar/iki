@@ -197,9 +197,9 @@ export class ClipPlayer {
   /** Seconds into the current loop clip. */
   private loopTime = 0;
   /**
-   * What the stage last wrote for each id it still holds, verbatim (no clamp,
-   * no one-shot or expression: those come after the stage). An id leaves it
-   * when its hand-back lands.
+   * What the stage last wrote for each id it still holds (no one-shot or
+   * expression: those come after the stage). An id leaves it when its
+   * hand-back lands.
    */
   private readonly held = new Map<string, number>();
   /**
@@ -570,17 +570,22 @@ export class ClipPlayer {
     if (wIn >= 1) from.clear();
   }
 
-  /** The curve at `t`, smooth unless it is marked `"linear"`. */
+  /**
+   * The curve at `t`, smooth unless it is marked `"linear"`, clamped to the
+   * parameter's range: the format lets a key lie past it.
+   */
   private sample(curve: IkiMotionCurve, t: number): number {
-    return sampleCurve(curve.keys, t, this.slopes.get(curve));
+    return this.displayed(
+      curve.parameter,
+      sampleCurve(curve.keys, t, this.slopes.get(curve)),
+    );
   }
 
   /**
-   * A value for an id, the clip stage's output or physics', clamped to the
-   * parameter's range as the store clamps every write. A replacing clip fades
-   * in from this, and a clip over a physics output from physics' own, not the
-   * raw value — one past the max would otherwise sit still on screen until the
-   * fade got back inside the range.
+   * A value for an id, a curve's sample, the clip stage's output or physics',
+   * clamped to the parameter's range as the store clamps every write. A
+   * fade between raw values would sit still on screen while it was past the
+   * range.
    */
   private displayed(id: string, value: number): number {
     const param = this.params.get(id);

@@ -231,7 +231,9 @@ starts and lands without a jolt and still takes exactly that long. A fade the
 model leaves out lasts `DEFAULT_FADE_SECONDS` from `@ikijs/format` (on a clip,
 at most half its duration, so two left out never overlap and the clip reaches
 full weight); `0` cuts. Clip curves are smooth, a monotone cubic that
-never overshoots its keys, unless a curve says `"linear"`. A loop's clips
+never overshoots its keys, unless a curve says `"linear"`. Where a curve goes
+past its parameter's range it counts as the range's end, so a fade starts
+from what is on screen and an expression composes over it. A loop's clips
 ignore fades at the seams between them, so they join without a dip; the first
 clip's fades time a switch instead (`fadeIn` into the loop, `fadeOut` back to
 the procedural idle), and an absent one lasts `DEFAULT_FADE_SECONDS` in full,
